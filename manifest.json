@@ -1,0 +1,9 @@
+{
+  "name": "Portal SPPG",
+  "short_name": "Portal SPPG",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0f2a5f",
+  "theme_color": "#0f2a5f",
+  "lang": "id"
+}
