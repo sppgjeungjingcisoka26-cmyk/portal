@@ -251,7 +251,7 @@ cek('L1 salinan kedua disiapkan dengan nama lain', r.ok && W2.panggil('status').
 const gs = fs.readFileSync(__dirname + '/../server/Code.gs', 'utf8');
 const js = fs.readFileSync(fs.existsSync(__dirname + '/../situs/app.js') ? __dirname + '/../situs/app.js' : __dirname + '/../app.js', 'utf8');
 cek('L2 tidak ada nama SPPG tertulis di kode', !/jeungjing/i.test(gs + js));
-cek('L3 tidak ada ID spreadsheet tertulis di kode', !/[A-Za-z0-9_-]{40,}/.test(gs.replace(/abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/g, '')));
+cek('L3 tidak ada ID spreadsheet tertulis di kode', !/[A-Za-z0-9_-]{40,}/.test(gs.replace(/abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/g, '').replace(/data:image\/png;base64,[A-Za-z0-9+\/=]+/g, '')));
 
 bagian('M. Pasang mandiri: spreadsheet dan folder Drive dibuat sendiri');
 const W3 = buatDunia({ mandiri: true });

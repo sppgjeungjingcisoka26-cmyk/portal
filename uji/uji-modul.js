@@ -593,6 +593,38 @@ cek('T4 tanda tangan Kepala dipakai di slip yang ia setujui', SR('slipLihat', { 
 r = KP('ttdOrang', { orang_id: sari.orang_id, gambar: pngKecil });
 cek('T5 selain Admin tidak bisa memasang tanda tangan orang lain', !r.ok && r.kode === 'AKSES', r);
 
+bagian('U. Kop surat dinamis');
+r = A('kopData', {});
+cek('U1 data kop: setelan standar + logo BGN + daftar identitas kurang', r.ok && r.data.setelan.posisi === 'kiri-kanan' && /^data:image\/png;base64,/.test(r.data.logoBgn) && r.data.kurang.indexOf('Nama yayasan') >= 0, r.data && r.data.kurang);
+A('pengaturanSimpan', { profil: { nama: 'SPPG Uji Kop Satu', yayasan: 'Yayasan Contoh Uji', alamat: 'Kp. Contoh, RT.004/RW.001, Desa Contoh', kecamatan: 'Cisoka', kabupaten: 'Kabupaten Tangerang', provinsi: 'Banten', kode_pos: '15730' } });
+r = A('kopData', {});
+cek('U2 identitas lengkap, alamat disusun tanpa mengulang desa', r.data.kurang.length === 0 && r.data.alamatLengkap === 'Kp. Contoh, RT.004/RW.001, Desa Contoh, Kecamatan Cisoka, Kabupaten Tangerang, Provinsi Banten 15730', r.data.alamatLengkap);
+const idPak = SR('suratSaya', {}).data[0].dokumen_id;
+let dv = SR('dokumenLihat', { id: idPak }).data;
+cek('U3 dokumen memakai kop dengan identitas terbaru', /SPPG UJI KOP SATU/.test(dv.kop) && /Yayasan Contoh Uji/.test(dv.kop) && /BADAN GIZI NASIONAL/.test(dv.kop) && /NATIONAL NUTRITION AGENCY/.test(dv.kop), dv.kop && dv.kop.slice(0, 200));
+A('pengaturanSimpan', { profil: { nama: 'SPPG Uji Kop Dua' } });
+dv = SR('dokumenLihat', { id: idPak }).data;
+cek('U4 nama SPPG diubah → kop dokumen lama ikut nama terbaru', /SPPG UJI KOP DUA/.test(dv.kop) && !/KOP SATU/.test(dv.kop));
+r = A('kopSimpan', { setelan: { posisi: 'tengah', ukuranLogo: 99, warna: 'merah', garis: 'ganda', huruf: 'Comic' } });
+cek('U5 setelan disimpan dan nilai di luar batas dirapikan', r.ok && r.data.setelan.posisi === 'tengah' && r.data.setelan.ukuranLogo === 36 && r.data.setelan.warna === '#0b1f4d' && r.data.setelan.huruf === 'Arial', r.data);
+r = SR('kopSimpan', { setelan: { posisi: 'kiri' } });
+cek('U6 relawan tidak bisa mengubah kop', !r.ok, r);
+r = KP('pengaturanSimpan', { profil: { nama: 'Diubah Kepala' } });
+cek('U7 identitas kelembagaan hanya diubah administrator', !r.ok, r);
+r = A('dokumenWord', { id: idPak });
+cek('U8 ekspor Word memuat kop + gambar tertanam', r.ok && /\.doc$/.test(r.data.nama) && /kop-surat/.test(r.data.html) && /data:image\/png;base64/.test(r.data.html), r.data && r.data.nama);
+r = A('dokumenPdf', { id: idPak });
+cek('U9 ekspor PDF berjalan dengan kop', r.ok && r.data.nama.endsWith('.pdf'), r);
+A('kopSimpan', { setelan: { aktif: false } });
+cek('U10 kop dinonaktifkan → dokumen tanpa kop dinamis', SR('dokumenLihat', { id: idPak }).data.kop === '');
+r = A('kopSimpan', { reset: true });
+cek('U11 reset ke desain standar', r.ok && r.data.setelan.posisi === 'kiri-kanan' && r.data.setelan.aktif === true, r.data);
+const vm = require('vm'), ctxK = { window: { Portal: {} } }; vm.createContext(ctxK); vm.runInContext(fs.readFileSync(__dirname + '/../kop-surat.js', 'utf8').split('/* ---------- Layar')[0], ctxK);
+const KC = ctxK.window.Portal.kop, prof = W.jalan('profilSppg_()'), lg = W.jalan('LOGO_BGN');
+const sama = [{}, { posisi: 'tengah', garis: 'tunggal', inggris: false }, { posisi: 'kiri', logoYayasan: true, huruf: 'Times New Roman', ukuranNama: 16 }].every(st =>
+  KC.kopSurat(prof, st, lg) === W.jalan('kopSurat_(' + JSON.stringify(prof) + ', ' + JSON.stringify(st) + ', LOGO_BGN)'));
+cek('U12 kop di layar identik dengan kop di PDF/Word (satu rancangan)', sama);
+
 bagian('M. Kesehatan');
 const nilaiSel = [].concat(...W.ss.sheets.map(s => s.data)).flat();
 cek('M1 tidak ada rumus tersimpan', !nilaiSel.some(v => typeof v === 'string' && v[0] === '='));

@@ -373,3 +373,17 @@ code{background:var(--lembut);padding:1px 5px;border-radius:5px;font-size:13px}
 .tugas small.kritis{color:var(--kuning);font-weight:600}.tugas small.evaluasi{color:var(--utama)}.tugas small.oleh{color:var(--hijau);font-weight:600}
 .tugas.ok b{text-decoration:line-through;color:var(--mute)}
 .teks-bagi{white-space:pre-wrap;font:14px/1.5 var(--huruf);background:var(--lembut);border-radius:12px;padding:12px;max-height:360px;overflow:auto}
+
+/* Kop surat */
+.kop-tata{display:grid;grid-template-columns:minmax(280px,360px) minmax(0,1fr);gap:14px;align-items:start}
+.kop-panel h3{margin:14px 0 6px}.kop-centang{display:flex!important;margin:6px 0;font-size:14px}
+.kop-identitas{display:flex;flex-direction:column;gap:2px;padding:10px;border-radius:12px;background:var(--lembut);margin-bottom:10px;font-size:13.5px}
+.kop-identitas span{color:var(--mute)}
+.kop-rentang input{min-height:28px;padding:0;accent-color:var(--utama)}
+.kop-panel input[type=color]{min-height:40px;padding:2px;width:72px}
+.kop-pratinjau{position:sticky;top:76px}
+.a4-bingkai{overflow:hidden;background:#e7e3da;border-radius:12px;padding:0}
+.a4-halaman{width:210mm;min-height:297mm;background:#fff;color:#111;padding:15mm 18mm;box-sizing:border-box;transform-origin:0 0;box-shadow:0 2px 12px rgba(0,0,0,.15)}
+.a4-contoh{font:11pt Arial,sans-serif}.a4-contoh i{display:block;height:3.2mm;background:#eceae4;border-radius:2px;margin:0 0 2.6mm}
+.kop-dinamis{margin-bottom:6px}
+@media (max-width:900px){.kop-tata{grid-template-columns:minmax(0,1fr)}.kop-pratinjau{position:static;order:-1}}

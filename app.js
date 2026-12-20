@@ -1,7 +1,7 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '2026.12.21-2';
+  var VERSI = '2026.12.21-4';
   var API = (window.PORTAL_CONFIG || {}).API_URL || '';
   var S = { token: null, sesi: null, status: null };
   var app = document.getElementById('app');
@@ -782,6 +782,15 @@
         '<div class="kartu" style="margin-top:14px"><h2>Aturan kerja</h2>' + ['JENDELA_BUKA_MENIT', 'TOLERANSI_TERLAMBAT_MENIT', 'SESI_HARI'].map(function (k) {
           return '<label class="f"><span>' + esc(p.nilai[k].keterangan) + '</span><input id="n_' + k + '" inputmode="numeric" value="' + esc(p.nilai[k].nilai) + '"' + (ubah ? '' : ' disabled') + '></label>';
         }).join('') + '</div>' + (ubah ? '<div class="baris" style="margin-top:14px;justify-content:flex-end"><button class="btn utama" id="ps">Simpan pengaturan</button></div>' : '');
+      [['p_logo_yayasan_url', 'Unggah logo yayasan']].forEach(function (x) {
+        var inp = $('#' + x[0], w); if (!inp || !ubah) return;
+        var id = x[0] + '_f';
+        inp.insertAdjacentHTML('afterend', '<div class="baris" style="margin-top:8px"><span class="logo-bulat ada-logo" id="' + x[0] + '_pv" style="margin:0;width:56px;height:56px">' + (inp.value ? '<img src="' + esc(inp.value) + '" alt="">' : '') + '</span><label class="btn kecil">' + x[1] + '<input type="file" accept="image/*" id="' + id + '" hidden></label></div>');
+        $('#' + id, w).onchange = function () {
+          var f = this.files[0]; if (!f) return;
+          window.Portal.alat.gambarKeDataUrl(f, { maksSisi: 320, maksPanjang: 58000, jenis: 'logo' }).then(function (u) { inp.value = u; $('#' + x[0] + '_pv', w).innerHTML = '<img src="' + u + '" alt="">'; toast('Logo siap. Ketuk Simpan pengaturan.'); }, function (e) { toast(e.message || 'Gambar tidak bisa dibaca.', true); });
+        };
+      });
       var inLogo = $('#p_logo_url', w);
       if (inLogo && ubah) {
         inLogo.insertAdjacentHTML('afterend', '<div class="baris" style="margin-top:8px"><span class="logo-bulat ada-logo" id="lg_pv" style="margin:0;width:56px;height:56px">' + (p.profil.logo_url ? '<img src="' + esc(p.profil.logo_url) + '" alt="">' : '') + '</span><label class="btn kecil">Unggah logo<input type="file" accept="image/*" id="lg_f" hidden></label></div>');

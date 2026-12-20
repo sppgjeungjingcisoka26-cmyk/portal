@@ -411,7 +411,7 @@
 
   function htmlDok(v) {
     var d = v.dokumen, s = v.sppg;
-    return '<div class="kertas"><div class="kop">' + (s.logo ? '<img src="' + esc(s.logo) + '" alt="">' : '') + '<div><b>' + esc(s.nama) + '</b><br><span>' + esc(s.alamat || '') + (s.telepon ? ' · ' + esc(P.hpTampil(s.telepon)) : '') + (s.id_sppg ? '<br>ID SPPG ' + esc(s.id_sppg) : '') + '</span></div></div>' +
+    return '<div class="kertas">' + (v.kop ? '<div class="kop-dinamis">' + v.kop + '</div><div style="display:none">' : '') + '<div class="kop">' + (s.logo ? '<img src="' + esc(s.logo) + '" alt="">' : '') + '<div><b>' + esc(s.nama) + '</b><br><span>' + esc(s.alamat || '') + (s.telepon ? ' · ' + esc(P.hpTampil(s.telepon)) : '') + (s.id_sppg ? '<br>ID SPPG ' + esc(s.id_sppg) : '') + '</span></div></div>' + (v.kop ? '</div>' : '') +
       '<h3 class="judul-dok">' + esc(d.judul) + '</h3>' + (d.nomor ? '<p class="no-dok">Nomor: ' + esc(d.nomor) + '</p>' : '') +
       (d.tujuan && d.arah === 'KELUAR' ? '<p>Kepada Yth. ' + esc(d.tujuan) + '</p>' : d.arah === 'MASUK' ? '<p>Dari: ' + esc(d.tujuan || '-') + '</p>' : '') +
       '<p class="isi-dok">' + esc(d.isi) + '</p><p style="text-align:right">' + esc(d.tanggal_panjang) + '</p>' +
@@ -427,6 +427,7 @@
       var d = v.dokumen, saya = v.pihak.filter(function (p) { return p.saya && p.status === 'MENUNGGU'; })[0];
       var tombol = [];
       if (d.lampiran.length) tombol.push({ label: 'Lampiran (' + d.lampiran.length + ')', klik: function () { d.lampiran.forEach(function (x) { A.unduhBerkas(x); }); } });
+      if (d.arah !== 'MASUK') tombol.push({ label: 'Unduh Word', klik: function (l, b) { P.sibuk(b, true); P.api('dokumenWord', { id: d.id }).then(function (f) { P.sibuk(b, false); A.unduhWord(f.nama, f.html); }, function (e) { P.sibuk(b, false); P.galat(e); }); } });
       if (d.arah !== 'MASUK') tombol.push({ label: 'Unduh PDF', klik: function (l, b) { P.sibuk(b, true); P.api('dokumenPdf', { id: d.id }).then(function (f) { P.sibuk(b, false); A.unduhBase64(f.nama, 'application/pdf', f.data); }, function (e) { P.sibuk(b, false); P.galat(e); }); } });
       if (v.bolehUbah && d.status !== 'BATAL') tombol.push({ label: v.pihak.some(function (p) { return p.status !== 'SUDAH' && !p.digital; }) ? 'Penanda tangan & ttd basah' : 'Atur penanda tangan', klik: function (l) { l.tutup(); aturPihak(v, segar); } });
       if (v.bolehUbah && d.status !== 'BATAL') tombol.push({ label: 'Batalkan', kelas: 'bahaya', klik: function (l) {
