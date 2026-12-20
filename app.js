@@ -58,9 +58,11 @@
       if ($('.selubung') || $('video') || $('[data-tanpa-segar]')) return;
       var a = document.activeElement;
       if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
-      var y = window.scrollY;
+      var y = window.scrollY, r = document.documentElement;
+      r.classList.add('tanpa-anim');
       jalur(true);
       window.scrollTo(0, y);
+      setTimeout(function () { r.classList.remove('tanpa-anim'); }, 500);
     }, 250);
   }
 
@@ -201,8 +203,10 @@
     }
     S.token = simpan.get('token');
     var pub = halamanPublik();
+    var tokenAwal = S.token;
     api('awal', { t: S.token ? S.token.slice(-8) : '' }, false, function (a) {
       // Data pembuka terbaru dari server (setelah layar tampil dari simpanan).
+      if (S.token !== tokenAwal) return; // sudah masuk/keluar sejak permintaan dikirim
       if (S.token && !a.sesi) return keluarLokal();
       if (a.beranda) isiC('beranda', {}, a.beranda);
       if (a.sesi && S.sesi) { S.sesi = a.sesi; terapkanMerk(a.sesi.sppg); }
@@ -218,6 +222,14 @@
       if (a.beranda) isiC('beranda', {}, a.beranda);
       setSesi(a.sesi);
     }, function (e) {
+      // Server versi lama (belum diperbarui): pakai jalur lama status → sesi.
+      if (e && e.kode === 'AKSI') return api('status').then(function (st) {
+        S.status = st; terapkanMerk(st);
+        if (!st.disiapkan) return vPenyiapan();
+        if (pub) return pub();
+        if (!S.token) return vMasuk();
+        return api('sesi').then(function (s) { setSesi(s); }, function () { vMasuk(); });
+      });
       app.innerHTML = '<div class="layar-tengah"><div class="panel-masuk"><h1>Tidak dapat terhubung</h1><p>' + esc(e.pesan) + '</p><button class="btn utama penuh" id="ulang">Coba lagi</button></div></div>';
       $('#ulang').onclick = mulai;
     });
@@ -374,6 +386,7 @@
     var bag = location.hash.replace(/^#\/?/, '').split('/');
     var r = bag[0] || 'beranda', sub = bag[1] || '';
     if (!RUTE[r] || !bolehLihat(r)) { location.hash = '#/beranda'; return; }
+    $$('.selubung').forEach(function (e) { e.remove(); }); // lembar yang masih terbuka ditutup saat pindah halaman
     kerangka(r);
     var main = $('main');
     main.innerHTML = '<div class="kerangka"></div><div class="kerangka"></div><div class="kerangka"></div>';
@@ -435,7 +448,10 @@
       var jam = new Date().getHours();
       var salam = jam < 11 ? 'Selamat pagi' : jam < 15 ? 'Selamat siang' : jam < 18 ? 'Selamat sore' : 'Selamat malam';
       var s = S.sesi, h = '';
-      h += '<div class="kepala-hal"><div><h1>' + salam + ', ' + esc(s.orang.panggilan || String(s.orang.nama || '').split(' ')[0]) + '</h1><p class="mute">' + esc(tglIndo(b.tanggal)) + ' · ' + esc(b.sppg || '') + '</p></div></div>';
+      var hariN = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'][new Date(b.tanggal + 'T00:00:00').getDay()] || '';
+      h += '<div class="sapa"><div><span class="sapa-tgl">' + esc(hariN) + ', ' + esc(tglIndo(b.tanggal)) + '</span><h1>' + salam + ', ' + esc(s.orang.panggilan || String(s.orang.nama || '').split(' ')[0]) + '</h1>' +
+        '<p>' + esc(b.sppg || '') + ' · ' + esc(s.peran.map(function (p) { return p.nama; }).slice(0, 2).join(', ')) + '</p></div>' +
+        (s.orang.foto ? '<img class="sapa-foto" src="' + esc(s.orang.foto) + '" alt="">' : '<span class="sapa-foto">' + inisial(s.orang.panggilan || s.orang.nama) + '</span>') + '</div>';
       var kl = b.saya && b.saya.kelengkapan;
       if (kl && kl.total && kl.persen < 100) {
         h += '<a class="kartu" href="#/saya" style="display:block;text-decoration:none;color:inherit;margin-bottom:14px"><div class="baris antara"><b>Lengkapi data diri Anda</b><span class="lencana kuning">' + kl.terisi + ' dari ' + kl.total + '</span></div>' +

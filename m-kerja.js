@@ -474,82 +474,6 @@
     ];
   });
 
-  // ================= UPAH =================
-  function vUpah(main, sub) {
-    var h = P.hak('UPAH');
-    if (h.cakupan === 'DIRI') { main.innerHTML = '<div id="wadah"></div>'; return uRekap($('#wadah'), true); }
-    var tabs = [['rekap', 'Rekap & slip'], ['tarif', 'Tarif jabatan'], ['pita', 'Pita jumlah PM'], ['insentif', 'Insentif PIC'], ['periode', 'Periode']];
-    sub = tabs.some(function (t) { return t[0] === sub; }) ? sub : 'rekap';
-    main.innerHTML = P.tabHtml(tabs, sub, 'upah') + '<div id="wadah"></div>';
-    P.pasangTab(main);
-    var w = $('#wadah');
-    if (sub === 'tarif') return P.vGenerik(w, 'TARIF', 'Tarif per hari hadir untuk tiap jabatan. Tarif baru berlaku mulai tanggalnya; tarif lama tetap dipakai untuk hari sebelumnya.');
-    if (sub === 'pita') return P.vGenerik(w, 'PITA_PM', 'Persen tarif menurut jumlah penerima manfaat (PM) hari itu, mis. ≤1.000 PM = 80%. Kosongkan bila tarif tidak mengikuti PM.');
-    if (sub === 'insentif') return P.vGenerik(w, 'TARIF_INSENTIF', 'Insentif PIC per hari penerimaan yang dikonfirmasi, menurut jenis instansi dan jumlah penerima.');
-    if (sub === 'periode') return P.vGenerik(w, 'PERIODE', 'Periode rekap (mis. per bulan). Dikunci Akuntan lalu disetujui Kepala.');
-    uRekap(w, false);
-  }
-  var STATUS_PER = { TERBUKA: ['Terbuka', 'biru'], DIKUNCI: ['Dikunci', 'kuning'], DISETUJUI: ['Disetujui', 'hijau'] };
-  function uRekap(w, diri) {
-    w.innerHTML = '<div class="kerangka"></div>';
-    P.api('daftar', { entitas: 'PERIODE' }).then(function (pr) {
-      var per = pr.baris.slice().sort(function (a, b) { return a.mulai < b.mulai ? 1 : -1; });
-      if (!per.length) { w.innerHTML = P.kosong('Belum ada periode', diri ? 'Slip tampil setelah periode dibuat.' : 'Buat periode dulu, mis. Desember 2026.', diri ? '' : '<button class="btn utama" id="ur_np">Buat periode</button>'); var np = $('#ur_np'); if (np) np.onclick = function () { A.tombolTambahPeriode(function (id) { uRekap.p = id; uRekap(w, diri); }); }; return; }
-      var pid = uRekap.p && per.some(function (x) { return x.id === uRekap.p; }) ? uRekap.p : per[0].id;
-      w.innerHTML = '<div class="baris">' + A.pilihSelect('ur_p', 'Periode', per.map(function (x) { return { id: x.id, nama: x.nama + ' (' + (STATUS_PER[x.status] || [x.status])[0] + ')' }; }), pid) + (diri ? '' : '<button class="btn" id="ur_np" style="align-self:flex-end">' + P.ikon('tambah') + ' Periode</button>') + '</div><div id="ur_h"><div class="kerangka"></div></div>';
-      $('#ur_p').onchange = function () { uRekap.p = this.value; uRekap(w, diri); };
-      var np2 = $('#ur_np'); if (np2) np2.onclick = function () { A.tombolTambahPeriode(function (id) { uRekap.p = id; uRekap(w, diri); }); };
-      P.api('upahRekap', { periode_id: pid }).then(function (r) { gambarRekap($('#ur_h'), r, diri, function () { uRekap(w, diri); }); }, function (e) { P.gagalMuat($('#ur_h'), e, function () { uRekap(w, diri); }); });
-    }, function (e) { P.gagalMuat(w, e, function () { uRekap(w, diri); }); });
-  }
-  function gambarRekap(h, r, diri, segar) {
-    var p = r.periode, st = STATUS_PER[p.status] || [p.status, ''];
-    var tombol = '';
-    if (r.bolehKunci && p.status === 'TERBUKA') tombol += '<button class="btn utama" data-a="KUNCI">Kunci rekap</button>';
-    if (r.bolehSetuju && p.status === 'DIKUNCI') tombol += '<button class="btn utama" data-a="SETUJU">Setujui</button>';
-    if (P.S.sesi.admin && p.status === 'DIKUNCI') tombol += '<button class="btn" data-a="BUKA">Buka kembali</button>';
-    if (!diri && p.status !== 'TERBUKA' && P.bolehUbah('DOKUMEN')) tombol += '<button class="btn" id="ur_sah">Lembar pengesahan</button>';
-    var rel = r.baris.filter(function (x) { return x.jenis === 'RELAWAN'; }), pic = r.baris.filter(function (x) { return x.jenis === 'PIC'; });
-    h.innerHTML = '<div class="kartu"><div class="baris antara"><div><b>' + esc(p.nama) + '</b> ' + A.lencana(st[0], st[1]) + '<div class="kecil mute">' + P.tglIndo(p.mulai) + ' – ' + P.tglIndo(p.selesai) +
-      (p.status === 'TERBUKA' ? ' · angka masih bisa berubah sampai dikunci' : ' · angka terkunci') + '</div></div><div class="angka" style="font-size:22px">' + A.rp(r.total) + '</div></div>' +
-      '<div class="baris" style="justify-content:flex-end;margin-top:8px">' + tombol + (diri ? '' : '<button class="btn" id="ur_x">Unduh Excel</button>') + '</div></div>' +
-      (rel.length ? '<h3>Relawan</h3>' + A.tabel(['Nama', 'Hari dibayar', 'Total', ''], rel.map(function (x, i) {
-        return [esc(x.nama) + (x.tanpaTarif ? ' ' + A.lencana('tarif belum ada', 'merah') : ''), x.hari, '<b>' + A.rp(x.total) + '</b>', '<button class="tautan" data-r="' + i + '">Slip</button>'];
-      })) : '') +
-      (pic.length ? '<h3>Insentif PIC</h3>' + A.tabel(['Nama', 'Instansi', 'Hari', 'Total', ''], pic.map(function (x, i) { return [esc(x.nama), esc(x.instansi || ''), x.hari, '<b>' + A.rp(x.total) + '</b>', '<button class="tautan" data-pc="' + i + '">Slip</button>']; })) : '') +
-      (r.baris.length ? '' : P.kosong('Belum ada data', 'Kehadiran dan penerimaan pada periode ini akan muncul di sini.'));
-    $$('[data-a]', h).forEach(function (b) { b.onclick = function () {
-      var aksi = b.dataset.a, pesan = { KUNCI: 'Angka dibekukan dan dikirim ke Kepala SPPG untuk disetujui. Perubahan kehadiran setelah ini tidak mengubah rekap.', SETUJU: 'Rekap disetujui dan menjadi final.', BUKA: 'Rekap dibuka lagi dan dihitung ulang dari data terbaru.' }[aksi];
-      P.konfirmasi({ KUNCI: 'Kunci rekap?', SETUJU: 'Setujui rekap?', BUKA: 'Buka kembali?' }[aksi], pesan, 'Ya').then(function (ya) {
-        if (!ya) return; P.sibuk(b, true);
-        P.api('upahStatus', { periode_id: p.id, aksi: aksi }).then(function () { P.toast('Status periode diperbarui.'); segar(); }, function (e) { P.sibuk(b, false); P.galat(e); });
-      });
-    }; });
-    $$('[data-r]', h).forEach(function (b) { b.onclick = function () { slip(p, rel[Number(b.dataset.r)]); }; });
-    var sah = $('#ur_sah', h); if (sah) sah.onclick = function () {
-      var tr = rel.reduce(function (s2, x) { return s2 + x.total; }, 0), tp = pic.reduce(function (s2, x) { return s2 + x.total; }, 0);
-      P.sibuk(sah, true);
-      P.api('dokumenBuat', { jenis: 'PENGESAHAN_UPAH', tanggal: A.tglLokal(), perihal: 'Pengesahan ' + p.nama, data: { periode: p.nama, periode_tanggal: P.tglIndo(p.mulai) + ' – ' + P.tglIndo(p.selesai),
-        jumlah_relawan: rel.length, total_relawan: A.rp(tr), jumlah_pic: pic.length, total_pic: A.rp(tp), total: A.rp(r.total) } })
-        .then(function () { P.sibuk(sah, false); P.toast('Lembar pengesahan dibuat. Ditandatangani Akuntan, Pengawas Keuangan, dan Kepala SPPG di Dokumen.'); location.hash = '#/dokumen/semua'; }, function (e) { P.sibuk(sah, false); P.galat(e); });
-    };
-    $$('[data-pc]', h).forEach(function (b) { b.onclick = function () { slip(p, pic[Number(b.dataset.pc)]); }; });
-    var x = $('#ur_x'); if (x) x.onclick = function () {
-      A.tulisExcel('Rekap upah ' + p.nama + '.xlsx', [
-        { nama: 'Ringkas', kepala: ['Jenis', 'Nama', 'Instansi', 'Hari', 'Total'], baris: r.baris.map(function (y) { return [y.jenis, y.nama, y.instansi || '', y.hari, y.total]; }) },
-        { nama: 'Rincian', kepala: ['Jenis', 'Nama', 'Tanggal', 'Tarif/Penerima', 'Persen', 'Nilai'], baris: [].concat.apply([], r.baris.map(function (y) { return (y.rincian || []).map(function (z) { return [y.jenis, y.nama, z.tanggal, z.tarif !== undefined ? z.tarif : z.penerima, z.persen !== undefined ? z.persen : '', z.nilai]; }); })) }
-      ]).catch(P.galat);
-    };
-  }
-  function slip(p, x) {
-    var ring = x.ringkas ? '<div class="kecil mute">Jadwal ' + x.ringkas.jadwal + ' · hadir ' + x.ringkas.hadir + ' · terlambat ' + x.ringkas.terlambat + ' · alfa ' + x.ringkas.alfa + ' · izin/sakit/cuti ' + x.ringkas.izin + ' · libur ' + x.ringkas.libur + '</div>' : '';
-    P.lembar({ judul: 'Slip ' + x.nama, isi: '<div class="slip"><b>' + esc(P.S.sesi.sppg.nama) + '</b><div class="kecil mute">' + esc(p.nama) + ' · ' + P.tglIndo(p.mulai) + ' – ' + P.tglIndo(p.selesai) + '</div>' +
-      '<h3 style="margin:10px 0 4px">' + esc(x.nama) + (x.instansi ? ' · PIC ' + esc(x.instansi) : '') + '</h3>' + ring +
-      A.tabel(x.jenis === 'PIC' ? ['Tanggal', 'Penerima', 'Insentif'] : ['Tanggal', 'Tarif', '%', 'Nilai'], (x.rincian || []).map(function (z) { return x.jenis === 'PIC' ? [P.tglIndo(z.tanggal), z.penerima, A.rp(z.nilai)] : [P.tglIndo(z.tanggal), A.rp(z.tarif), z.persen + '%', A.rp(z.nilai)]; }), { rapat: 1 }) +
-      '<div class="baris antara" style="margin-top:10px"><b>Total</b><b style="font-size:20px">' + A.rp(x.total) + '</b></div>' + (p.status !== 'DISETUJUI' ? '<p class="kecil mute">Status: ' + esc((STATUS_PER[p.status] || [p.status])[0]) + ' — belum final.</p>' : '') + '</div>',
-      tombol: [{ label: 'Cetak', klik: function () { window.print(); } }, { label: 'Tutup', kelas: 'utama', klik: function (l) { l.tutup(); } }] });
-  }
-
   // ================= PENILAIAN =================
   function vPenilaian(main, sub) {
     var h = P.hak('PENILAIAN');
@@ -622,6 +546,5 @@
 
   P.RUTE.jadwal = vJadwal;
   P.RUTE.kehadiran = vKehadiran;
-  P.RUTE.upah = vUpah;
   P.RUTE.penilaian = vPenilaian;
 })(window.Portal);

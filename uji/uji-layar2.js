@@ -292,7 +292,7 @@ async function lebarBerlebih(pg) {
   await plab.fill('#f_login', ptgLab[1]); await plab.fill('#f_sandi', ptgLab[2]); await plab.click('#masuk');
   await plab.waitForSelector('#f_lama');
   await plab.fill('#f_lama', ptgLab[2]); await plab.fill('#f_baru', 'petugas12345'); await plab.fill('#f_baru2', 'petugas12345'); await plab.click('#ok');
-  await plab.waitForSelector('.aksi-cepat a:has-text("Pindai absen")');
+  await plab.waitForSelector('.aksi-cepat a:has-text("Pindai absen")', { timeout: 20000 }).catch(async e => { await plab.screenshot({ path: '/tmp/gagal.png' }); console.log('URL', plab.url(), (await plab.textContent('body')).slice(0, 600)); throw e; });
   cek('T4 petugas lab masuk, ganti sandi, aksi cepat Pindai', true);
   await plab.click('.aksi-cepat a:has-text("Pindai absen")');
   await plab.waitForSelector('#pd_manual');
@@ -337,6 +337,12 @@ async function lebarBerlebih(pg) {
   await pc.waitForSelector('#nr_h [data-o]', { timeout: 15000 }).catch(() => {});
   cek('U2 penilaian kinerja relawan dengan skor', (await pc.locator('#nr_h [data-o]').count()) >= 1);
 
+  await pc.goto(URL + '#/upah/tarif');
+  await pc.waitForSelector('.kisi-tarif, .kartu.kosong', { timeout: 20000 }).catch(() => {});
+  cek('U3 layar tarif divisi × jabatan tampil', (await pc.locator('.kisi-tarif').count()) === 1);
+  await pc.goto(URL + '#/upah/rekap');
+  await pc.waitForSelector('#ur_h .alur', { timeout: 20000 }).catch(() => {});
+  cek('U4 rekap menampilkan alur pengesahan', (await pc.locator('#ur_h .alur li').count()) >= 3);
   console.log('W. Halaman publik tanpa akun');
   const pub = await halaman('pub', { width: 360, height: 760 }, true);
   await pub.goto(URL + '#/info');
