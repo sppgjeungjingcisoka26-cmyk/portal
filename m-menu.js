@@ -315,12 +315,22 @@
     P.api('menuHariIni').then(function (r) {
       var m = r.menu;
       if (!m) { w.innerHTML = P.kosong('Belum ada menu disetujui untuk hari ini', 'Menu tampil di sini setelah disetujui Kepala SPPG.'); return; }
-      w.innerHTML = A.kepalaHal('Menu ' + A.namaHari(r.tanggal) + ', ' + P.tglIndo(r.tanggal), m.porsi ? m.porsi.kecil + ' porsi kecil · ' + m.porsi.besar + ' porsi besar' : '', '<button class="btn" onclick="window.print()">Cetak</button>') +
+      w.innerHTML = A.kepalaHal('Menu ' + A.namaHari(r.tanggal) + ', ' + P.tglIndo(r.tanggal), m.porsi ? m.porsi.kecil + ' porsi kecil · ' + m.porsi.besar + ' porsi besar' : '',
+        '<div class="baris">' + (P.bolehUbah('DOKUMEN') ? '<button class="btn" id="hi_bauo">BA uji organoleptik</button>' : '') + '<button class="btn" onclick="window.print()">Cetak</button></div>') +
         (m.resep || Object.keys(m.isi).map(function (k) { return { komponen: k, nama: m.isi[k].nama, bahan: [] }; })).map(function (x) {
           return '<div class="kartu" style="margin-bottom:12px"><div class="baris antara"><b>' + esc(x.nama) + '</b>' + A.lencana(namaKomp(x.komponen)) + '</div>' +
             (x.bahan.length ? A.tabel(['Bahan', 'Per porsi kecil/besar', 'Total masak'], x.bahan.map(function (b) { return [esc(b.nama), b.gram_kecil + ' / ' + b.gram_besar + ' g', '<b>' + A.angka(b.total_kg, 2) + ' kg</b>']; }), { rapat: 1 }) : '') +
             (x.cara ? '<p class="kecil" style="white-space:pre-wrap">' + esc(x.cara) + '</p>' : '') + '</div>';
         }).join('') + (r.besok ? '<div class="kartu"><b>Besok:</b> ' + esc(Object.keys(r.besok.isi).map(function (k) { return r.besok.isi[k].nama; }).join(', ')) + '</div>' : '');
+      var ba = $('#hi_bauo'); if (ba) ba.onclick = function () {
+        P.lembar({ judul: 'BA uji organoleptik', isi: '<p class="kecil mute">Ditandatangani Ahli Gizi, Pengawas Gizi, dan Kepala SPPG (atur orangnya di Pengaturan › Pejabat penanda tangan).</p><label class="f"><span>Hasil uji (rupa, aroma, rasa, tekstur)</span><textarea id="ba_i">Rupa, aroma, rasa, dan tekstur baik.</textarea></label>',
+          tombol: [{ label: 'Buat', kelas: 'utama', klik: function (l, b) {
+            P.sibuk(b, true);
+            P.api('dokumenBuat', { jenis: 'BA_ORGANOLEPTIK', tanggal: r.tanggal, isi: $('#ba_i', l.root).value, data: { menu: Object.keys(m.isi).map(function (k) { return m.isi[k].nama; }).join(', '),
+              porsi_kecil: m.porsi ? m.porsi.kecil : '', porsi_besar: m.porsi ? m.porsi.besar : '', porsi_total: m.porsi ? m.porsi.kecil + m.porsi.besar : '' } })
+              .then(function () { l.tutup(); P.toast('BA uji organoleptik dibuat. Buka Dokumen untuk menandatangani.'); }, function (e) { P.sibuk(b, false); P.galat(e); });
+          } }] });
+      };
     }, function (e) { P.gagalMuat(w, e, function () { vHariIni(w); }); });
   }
 

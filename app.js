@@ -1,7 +1,7 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '2026.12.20-2';
+  var VERSI = '2026.12.20-3';
   var API = (window.PORTAL_CONFIG || {}).API_URL || '';
   var S = { token: null, sesi: null, status: null };
   var app = document.getElementById('app');
@@ -23,7 +23,15 @@
   }
   function hpTampil(h) { h = String(h || ''); return h.indexOf('62') === 0 ? '0' + h.slice(2) : h; }
 
-  function api(aksi, data) {
+  var BACA = /^(status|sesi|beranda|daftar|publik|infoSaya|shiftSaya|ttdSaya|kesehatan|profilSaya|aturanKolom|pengaturanBaca|peranDaftar|kalenderMenu|menuHariIni|kebutuhanBahan|papanKehadiran|rekapKehadiran|upahRekap|indeksLayanan|penerimaanSaya|orangPilihan|pejabatDaftar|labStatus|.*(Data|Daftar|Lihat))$/;
+  function api(aksi, data, ulang) {
+    return api1(aksi, data).catch(function (e) {
+      // Sinyal lemah: permintaan baca diulang sekali secara otomatis.
+      if (e && e.kode === 'JARINGAN' && !ulang && BACA.test(aksi)) return new Promise(function (ok) { setTimeout(ok, 1200); }).then(function () { return api(aksi, data, true); });
+      throw e;
+    });
+  }
+  function api1(aksi, data) {
     return fetch(API, {
       method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ aksi: aksi, token: S.token, data: data || {}, versi: VERSI })
@@ -571,6 +579,7 @@
         } });
         if (bolehUbah('PENGATURAN')) tombol.push({ label: 'Atur peran', klik: function (l) { l.tutup(); aturPeran(r, x, segar); } });
       }
+      (window.Portal.DETAIL_ORANG || []).forEach(function (f) { (f(x, jenis, segar) || []).forEach(function (t) { tombol.push(t); }); });
     }
     lembar({ judul: 'Rincian', isi: isi, tombol: tombol });
   }
@@ -662,7 +671,7 @@
     var ubah = bolehUbah('PENGATURAN');
     var tabs = [['profil', 'Profil SPPG'], ['divisi', 'Divisi'], ['jabatan', 'Jabatan'], ['shift', 'Shift']];
     var ext = window.Portal.PENGATURAN || {};
-    Object.keys(ext).forEach(function (k) { tabs.push([k, ext[k][0]]); });
+    Object.keys(ext).forEach(function (k) { if (!ext[k][2] || ext[k][2]()) tabs.push([k, ext[k][0]]); });
     tabs = tabs.concat([['peran', 'Peran & hak akses'], ['isian', 'Isian data diri'], ['wa', 'WhatsApp'], ['sistem', 'Sistem']]);
     sub = tabs.some(function (t) { return t[0] === sub; }) ? sub : 'profil';
     main.innerHTML = tabHtml(tabs, sub, 'pengaturan') + '<div id="wadah"></div>';
@@ -867,7 +876,7 @@
     lembar: lembar, konfirmasi: konfirmasi, ikon: ikon, IKON: IKON, fInput: fInput, tabHtml: tabHtml, pasangTab: pasangTab, kosong: kosong, gagalMuat: gagalMuat,
     inputKolom: inputKolom, bacaKolom: bacaKolom, vGenerik: vGenerik, labelPilihan: labelPilihan, namaRef: namaRef, lencanaStatus: lencanaStatus,
     hak: hak, bolehUbah: bolehUbah, jalur: jalur, RUTE: RUTE, PUBLIK: PUBLIK, logoHtml: logoHtml, terapkanMerk: terapkanMerk, vMasuk: function (x) { vMasuk(x); },
-    simpan: simpan, app: app, BERANDA: [], SAYA: [], PENGATURAN: {}, ORANG: {}, AKSI: {}
+    simpan: simpan, app: app, BERANDA: [], SAYA: [], PENGATURAN: {}, ORANG: {}, AKSI: {}, DETAIL_ORANG: []
   };
   document.addEventListener('DOMContentLoaded', mulai);
 })();

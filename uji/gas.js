@@ -77,7 +77,11 @@ function buatDunia(opsi) {
   const ctx = {
     console: { log: (...a) => log.push(a.join(' ')), error: (...a) => log.push('ERR ' + a.map(x => x && x.stack || x).join(' ')) },
     Logger: { log: (s) => log.push(String(s)) },
-    SpreadsheetApp: { getActiveSpreadsheet: () => (opsi.mandiri ? null : ss), openById: () => ss, create: (n) => { ss.nama = n; dibuat.push('SS:' + n); return ss; } },
+    SpreadsheetApp: { getActiveSpreadsheet: () => (opsi.mandiri ? null : ss), openById: (id) => {
+      if (opsi.lain && opsi.lain[id]) { const L = opsi.lain[id]; return { getSheets: () => Object.keys(L).map(n => ({ getName: () => n, getDataRange: () => ({ getValues: () => L[n] }) })) }; }
+      if (opsi.lain && /^TOLAK/.test(id)) throw new Error('Access denied');
+      return ss;
+    }, create: (n) => { ss.nama = n; dibuat.push('SS:' + n); return ss; } },
     PropertiesService: { getScriptProperties: () => ({
       getProperty: k => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = String(v); }, deleteProperty: k => { delete props[k]; },
       getProperties: () => Object.assign({}, props) }) },

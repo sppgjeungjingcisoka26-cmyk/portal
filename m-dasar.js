@@ -209,10 +209,40 @@
       } }] });
   }
 
+  // ---------- kartu absen (cetak & di HP): QR tetap milik relawan ----------
+  function kartuHtml(k, sppg, idQr) {
+    sppg = sppg || {};
+    return '<div class="kartu-qr"><div class="kq-kiri"><div class="kq-atas">' + P.logoHtml({ nama: sppg.nama, logo: sppg.logo_url }) + '<div><b>' + esc(sppg.nama || '') + '</b>' + (sppg.id_sppg ? '<small>ID ' + esc(sppg.id_sppg) + '</small>' : '') + '</div></div>' +
+      (k.foto ? '<img class="kq-foto" src="' + esc(k.foto) + '" alt="">' : '') +
+      '<div class="kq-nama">' + esc(k.nama) + '</div><div class="kq-ket">' + esc([k.divisi, k.jabatan].filter(Boolean).join(' · ')) + '</div><div class="kq-jenis">KARTU ABSEN RELAWAN' + (k.kartu_ke > 1 ? ' · ' + k.kartu_ke : '') + '</div></div>' +
+      '<div class="kq-qr" id="' + idQr + '"></div></div>';
+  }
+  function isiQrKartu(daftar, root) {
+    return daftar.reduce(function (p, k, i) { return p.then(function () { return qrSvg(k.kode, 180).then(function (s) { var e = (root || document).querySelector('#kq' + i); if (e) e.innerHTML = s; }); }); }, Promise.resolve());
+  }
+
+  // ---------- Beranda: aksi cepat sesuai hak ----------
+  P.BERANDA.push(function () {
+    var s = P.S.sesi || {}, h = function (k) { return (s.hak || {})[k] || {}; }, ubah = function (k) { return /UBAH|SETUJU/.test(h(k).tingkat || ''); };
+    var a = [];
+    if (s.petugas) a.push(['#/kehadiran/pindai', 'kehadiran', 'Pindai absen']);
+    if (s.relawan) a.push(['#/kehadiran/kartusaya', 'kehadiran', 'Kartu absen saya']);
+    if (s.pic) a.push(['#/penerima/penerimaan', 'penerima', 'Konfirmasi penerimaan']);
+    if (h('MENU').cakupan === 'SEMUA' && h('MENU').tingkat) a.push(['#/menu/kalender', 'menu', ubah('MENU') ? 'Rencana menu' : 'Menu minggu ini']);
+    if (h('MENU').tingkat && /CHEF|AHLI_GIZI|ADMIN/.test((s.peran || []).map(function (p) { return p.kode; }).join())) a.push(['#/menu/hariini', 'menu', 'Menu & resep hari ini']);
+    if (ubah('JADWAL') && h('JADWAL').cakupan !== 'DIRI') a.push(['#/jadwal/minggu', 'jadwal', 'Jadwal minggu ini']);
+    if (h('KEHADIRAN').cakupan && h('KEHADIRAN').cakupan !== 'DIRI') a.push(['#/kehadiran/papan', 'kehadiran', 'Papan kehadiran']);
+    if (ubah('DOKUMEN')) a.push(['#/dokumen/harian', 'dokumen', 'BAST & surat jalan']);
+    if (h('UPAH').cakupan === 'SEMUA' && h('UPAH').tingkat) a.push(['#/upah/rekap', 'upah', 'Rekap upah']);
+    if (ubah('GUDANG')) a.push(['#/gudang/catat', 'gudang', 'Catat barang']);
+    if (!a.length) return '';
+    return '<div class="aksi-cepat">' + a.slice(0, 6).map(function (x) { return '<a href="' + x[0] + '">' + P.ikon(x[1]) + '<span>' + esc(x[2]) + '</span></a>'; }).join('') + '</div>';
+  });
+
   P.alat = {
     tglLokal: tglLokal, geser: geser, senin: senin, namaHari: namaHari, HARI: HARI, rp: rp, angka: angka, muatSkrip: muatSkrip, muatJson: muatJson,
     bacaBerkas: bacaBerkas, unduhBase64: unduhBase64, unduhBlob: unduhBlob, unduhBerkas: unduhBerkas, bacaExcel: bacaExcel, tulisExcel: tulisExcel, xlsx: xlsx,
     qrSvg: qrSvg, tabel: tabel, kepalaHal: kepalaHal, pilihTanggal: pilihTanggal, pilihSelect: pilihSelect, lencana: lencana, lencanaHadir: lencanaHadir,
-    STATUS_HADIR: STATUS_HADIR, pilihPeriode: pilihPeriode, tombolTambahPeriode: tombolTambahPeriode
+    STATUS_HADIR: STATUS_HADIR, pilihPeriode: pilihPeriode, tombolTambahPeriode: tombolTambahPeriode, kartuHtml: kartuHtml, isiQrKartu: isiQrKartu
   };
 })(window.Portal);

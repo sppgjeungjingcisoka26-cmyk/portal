@@ -136,7 +136,8 @@
   function vKehadiran(main, sub) {
     var s = sesi(), h = P.hak('KEHADIRAN'), kelola = h.cakupan !== 'DIRI' && P.bolehUbah('KEHADIRAN');
     var tabs = [];
-    if (s.relawan) tabs.push(['qr', 'QR Saya'], ['saya', 'Jadwal & izin']);
+    if (s.relawan) tabs.push(['kartusaya', 'Kartu absen'], ['saya', 'Jadwal & izin']);
+    if (sub === 'qr') sub = 'kartusaya';
     if (s.petugas) tabs.push(['pindai', 'Pindai']);
     if (h.cakupan !== 'DIRI') tabs.push(['papan', 'Papan hari ini']);
     if (kelola) tabs.push(['pengajuan', 'Pengajuan']);
@@ -149,7 +150,7 @@
     main.innerHTML = P.tabHtml(tabs, sub, 'kehadiran') + '<div id="wadah"></div>';
     P.pasangTab(main);
     var w = $('#wadah');
-    ({ qr: kQr, saya: vShiftSayaW, pindai: kPindai, papan: kPapan, pengajuan: kelola ? kPengajuan : kAjukan, rekap: kRekap, kartu: kKartu })[sub](w);
+    ({ kartusaya: kKartuSaya, qr: kQr, saya: vShiftSayaW, pindai: kPindai, papan: kPapan, pengajuan: kelola ? kPengajuan : kAjukan, rekap: kRekap, kartu: kKartu })[sub](w);
   }
   function vShiftSayaW(w) { vShiftSaya(w); }
 
@@ -179,6 +180,24 @@
       var t = A.tglLokal(), j = r.jadwal.filter(function (x) { return x.tanggal >= t; }).slice(0, 3);
       if ($('#qr_jd')) $('#qr_jd').innerHTML = j.length ? '<div class="kartu" style="margin-top:14px"><b>Shift terdekat</b>' + j.map(function (x) { return '<div class="baris antara kecil" style="margin-top:6px"><span>' + A.namaHari(x.tanggal) + ' ' + jam(x.mulai) + '–' + jam(x.selesai) + '</span>' + A.lencanaHadir(x.status) + '</div>'; }).join('') + '</div>' : '';
     }, function () {});
+  }
+
+  function kKartuSaya(w) {
+    w.innerHTML = '<div class="kerangka" style="height:220px"></div>';
+    P.api('kartuData', { saya: true }).then(function (r) {
+      var k = r.kartu[0];
+      if (!k) { w.innerHTML = P.kosong('Kartu belum tersedia', 'Hubungi Admin.'); return; }
+      w.innerHTML = '<p class="mute kecil" style="text-align:center">Tunjukkan kartu cetak Anda ke petugas absen. Lupa membawa kartu? Tunjukkan kartu di layar ini — QR-nya sama.</p>' +
+        '<div class="kartu-tunggal">' + A.kartuHtml(k, r.sppg, 'kq0') + '</div>' +
+        '<p class="kecil mute" style="text-align:center">Naikkan kecerahan layar supaya mudah dipindai. Kartu hilang? Minta Admin mengganti kartu; kartu lama otomatis tidak berlaku.</p>' +
+        '<div class="kartu" style="margin-top:14px"><b>Tidak ada petugas?</b><p class="kecil mute">Absen lewat aplikasi: harus berada di dapur (lokasi HP aktif) dan swafoto.</p><button class="btn penuh" id="qr_hp">' + P.ikon('lokasi') + ' Absen lewat aplikasi</button></div><div id="qr_jd"></div>';
+      A.isiQrKartu([k], w);
+      $('#qr_hp').onclick = absenHp;
+      P.api('shiftSaya').then(function (sj) {
+        var t = A.tglLokal(), j = sj.jadwal.filter(function (x) { return x.tanggal >= t; }).slice(0, 3);
+        if ($('#qr_jd')) $('#qr_jd').innerHTML = j.length ? '<div class="kartu" style="margin-top:14px"><b>Shift terdekat</b>' + j.map(function (x) { return '<div class="baris antara kecil" style="margin-top:6px"><span>' + A.namaHari(x.tanggal) + ' ' + jam(x.mulai) + '–' + jam(x.selesai) + '</span>' + A.lencanaHadir(x.status) + '</div>'; }).join('') + '</div>' : '';
+      }, function () {});
+    }, function (e) { P.gagalMuat(w, e, function () { kKartuSaya(w); }); });
   }
 
   function idPerangkat() {
@@ -212,27 +231,60 @@
   }
 
   // ---------- Pindai (petugas) ----------
-  var pemindai = null, terakhir = { kode: '', t: 0 }, sibukPindai = false;
-  function berhentiKamera() { if (pemindai) { try { pemindai.stop().catch(function () {}); } catch (e) {} pemindai = null; } }
+  // Kartu cetak dipindai petugas. Tanpa sinyal: pindaian disimpan di HP petugas lalu dikirim otomatis (paling lama 12 jam).
+  var pemindai = null, terakhir = { kode: '', t: 0 }, sibukPindai = false, kunciLayar = null;
+  function berhentiKamera() {
+    if (pemindai) { try { pemindai.stop().catch(function () {}); } catch (e) {} pemindai = null; }
+    if (kunciLayar) { try { kunciLayar.release(); } catch (e) {} kunciLayar = null; }
+  }
+  function waktuLokal() { var d = new Date(); return A.tglLokal(d) + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  function antrean() { try { return JSON.parse(P.simpan.get('antrean_absen') || '[]'); } catch (e) { return []; } }
+  function simpanAntrean(a) { P.simpan.set('antrean_absen', JSON.stringify(a.slice(-300))); }
+  var kirimAntreanJalan = false;
+  function kirimAntrean(selesai) {
+    var a = antrean();
+    if (!a.length || kirimAntreanJalan) return selesai && selesai(0);
+    kirimAntreanJalan = true;
+    var sisa = [], terkirim = 0;
+    a.reduce(function (pr, x) {
+      return pr.then(function () {
+        return P.api('absenPindai', { kode: x.kode, waktu: x.waktu }).then(function () { terkirim++; }, function (e) { if (e.kode === 'JARINGAN') sisa.push(x); });
+      });
+    }, Promise.resolve()).then(function () { simpanAntrean(sisa.concat(antrean().slice(a.length))); kirimAntreanJalan = false; if (selesai) selesai(terkirim); });
+  }
+  window.addEventListener('online', function () { kirimAntrean(function (n) { if (n) P.toast(n + ' absen tertunda terkirim.'); }); });
+
   function kPindai(w) {
-    w.innerHTML = '<div class="pindai"><div id="pd_kamera" class="kamera"></div><div id="pd_h" class="hasil-pindai"><p class="mute">Arahkan kamera ke QR di HP atau kartu relawan.</p></div>' +
-      '<div class="baris" style="margin-top:10px"><button class="btn" id="pd_ganti">Ganti kamera</button><button class="btn" id="pd_manual">Ketik kode</button></div><div id="pd_log" class="daftar" style="margin-top:12px"></div></div>';
+    var hitung = 0;
+    w.innerHTML = '<div class="pindai"><div id="pd_kamera" class="kamera"></div><div id="pd_h" class="hasil-pindai"><p class="mute">Arahkan kamera ke QR kartu relawan.</p></div>' +
+      '<div class="baris antara" style="margin-top:10px"><div class="baris"><button class="btn" id="pd_ganti">Ganti kamera</button><button class="btn" id="pd_manual">Ketik kode</button></div><span class="kecil mute" id="pd_n">0 dipindai</span></div>' +
+      '<div id="pd_ant"></div><div id="pd_log" class="daftar" style="margin-top:12px"></div></div>';
     var kameraDepan = false;
+    function tampilAntrean() {
+      var n = antrean().length, el = $('#pd_ant'); if (!el) return;
+      el.innerHTML = n ? '<div class="pesan info" style="margin-top:10px">' + n + ' pindaian menunggu sinyal. Terkirim otomatis saat internet kembali. <button class="tautan" id="pd_kirim">Kirim sekarang</button></div>' : '';
+      var k = $('#pd_kirim'); if (k) k.onclick = function () { kirimAntrean(function (m) { P.toast(m ? m + ' terkirim.' : 'Belum ada sinyal.', !m); tampilAntrean(); }); };
+    }
     function mulaiKamera() {
       berhentiKamera();
+      try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (l) { kunciLayar = l; }, function () {}); } catch (e) {}
       A.muatSkrip('lib/html5-qrcode.min.js?v=2.3.8').then(function () {
         if (!$('#pd_kamera')) return;
         pemindai = new window.Html5Qrcode('pd_kamera', { verbose: false });
-        return pemindai.start({ facingMode: kameraDepan ? 'user' : 'environment' }, { fps: 10, qrbox: function (lw, lh) { var s = Math.floor(Math.min(lw, lh) * 0.7); return { width: s, height: s }; } }, terbaca, function () {});
+        return pemindai.start({ facingMode: kameraDepan ? 'user' : 'environment' }, { fps: 12, qrbox: function (lw, lh) { var s = Math.floor(Math.min(lw, lh) * 0.72); return { width: s, height: s }; } }, function (k) { terbaca(k); }, function () {});
       }).catch(function (e) {
         if ($('#pd_kamera')) $('#pd_kamera').innerHTML = '<div class="pesan galat">Kamera tidak bisa dibuka. Izinkan akses kamera di peramban, atau pakai Ketik kode.' + (e && e.pesan ? '<br>' + esc(e.pesan) : '') + '</div>';
       });
+    }
+    function catatLog(nama, pesan, lab, warna) {
+      var log = $('#pd_log'); if (log) log.insertAdjacentHTML('afterbegin', '<div class="item"><span class="t"><b>' + esc(nama) + '</b><span>' + esc(pesan) + '</span></span>' + A.lencana(lab, warna) + '</div>');
+      hitung++; var n = $('#pd_n'); if (n) n.textContent = hitung + ' dipindai';
     }
     function terbaca(kode, paksa) {
       var kini = Date.now();
       if (sibukPindai || (kode === terakhir.kode && kini - terakhir.t < 6000 && !paksa)) return;
       terakhir = { kode: kode, t: kini }; sibukPindai = true;
-      var h = $('#pd_h'); h.className = 'hasil-pindai proses'; h.innerHTML = '<b>Memeriksa…</b>';
+      var h = $('#pd_h'), waktu = waktuLokal(); h.className = 'hasil-pindai proses'; h.innerHTML = '<b>Memeriksa…</b>';
       P.api('absenPindai', { kode: kode, paksaPulang: !!paksa }).then(function (r) {
         sibukPindai = false;
         if (r.perluKonfirmasi) {
@@ -242,18 +294,27 @@
           return;
         }
         h.className = 'hasil-pindai ok ' + (r.jenis === 'MASUK' ? 'masuk' : 'pulang');
-        h.innerHTML = '<div class="jam">' + esc(r.waktu) + '</div><b>' + esc(r.nama) + '</b><span class="kecil">' + esc(r.divisi || '') + '</span><p>' + esc(r.pesan) + '</p>';
+        h.innerHTML = (r.foto ? '<img class="foto-pindai" src="' + esc(r.foto) + '" alt="Foto ' + esc(r.nama) + '">' : '') + '<div class="jam">' + esc(r.waktu) + '</div><b>' + esc(r.nama) + '</b><span class="kecil">' + esc(r.divisi || '') + '</span><p>' + esc(r.pesan) + '</p>';
         bunyi(true);
-        var log = $('#pd_log'); if (log) log.insertAdjacentHTML('afterbegin', '<div class="item"><span class="t"><b>' + esc(r.nama) + '</b><span>' + esc(r.pesan) + '</span></span>' + A.lencana(r.jenis === 'MASUK' ? 'Masuk' : 'Pulang', r.jenis === 'MASUK' ? 'hijau' : 'biru') + '</div>');
+        catatLog(r.nama, r.pesan, r.ganda ? 'Sudah' : r.jenis === 'MASUK' ? 'Masuk' : 'Pulang', r.jenis === 'MASUK' ? 'hijau' : 'biru');
       }, function (e) {
-        sibukPindai = false; bunyi(false);
+        sibukPindai = false;
+        if (e.kode === 'JARINGAN' && /^SPPG:ORG-\d+:(K\d+:)?[0-9a-f]{8}$/.test(kode)) {
+          var a = antrean(); a.push({ kode: kode, waktu: waktu }); simpanAntrean(a);
+          bunyi(true);
+          h.className = 'hasil-pindai tanya'; h.innerHTML = '<div class="jam">' + esc(waktu.slice(11)) + '</div><b>Tersimpan di HP</b><p>Tidak ada sinyal. Absen dikirim otomatis saat internet kembali.</p>';
+          catatLog('Kartu ' + kode.split(':')[1], 'menunggu sinyal · ' + waktu.slice(11), 'Tertunda', 'kuning');
+          tampilAntrean(); return;
+        }
+        bunyi(false);
         h.className = 'hasil-pindai gagal'; h.innerHTML = '<b>Ditolak</b><p>' + esc(e.pesan) + '</p>';
       });
     }
     $('#pd_ganti').onclick = function () { kameraDepan = !kameraDepan; mulaiKamera(); };
     $('#pd_manual').onclick = function () {
-      P.lembar({ judul: 'Ketik kode', isi: '<label class="f"><span>Kode di bawah QR kartu</span><input id="pm_k" autocapitalize="characters" placeholder="SPPG:ORG-…"></label>', tombol: [{ label: 'Periksa', kelas: 'utama', klik: function (l) { var k = $('#pm_k', l.root).value.trim(); l.tutup(); if (k) terbaca(k); } }] });
+      P.lembar({ judul: 'Ketik kode', isi: '<label class="f"><span>Kode di bawah QR kartu</span><input id="pm_k" autocapitalize="off" placeholder="SPPG:ORG-…"></label>', tombol: [{ label: 'Periksa', kelas: 'utama', klik: function (l) { var k = $('#pm_k', l.root).value.trim(); l.tutup(); if (k) terbaca(k); } }] });
     };
+    tampilAntrean(); kirimAntrean(function (n) { if (n) P.toast(n + ' absen tertunda terkirim.'); tampilAntrean(); });
     mulaiKamera();
   }
   var ctxAudio = null;
@@ -265,7 +326,7 @@
       o.frequency.value = ok ? 880 : 220; g.gain.value = 0.08; o.connect(g); g.connect(ctxAudio.destination); o.start(); o.stop(ctxAudio.currentTime + (ok ? 0.12 : 0.35));
     } catch (e) {}
   }
-  window.addEventListener('hashchange', function () { if (!/^#\/kehadiran\/pindai/.test(location.hash)) berhentiKamera(); if (!/^#\/kehadiran(\/qr)?$/.test(location.hash) && !/^#\/kehadiran\/qr/.test(location.hash)) berhentiQr(); });
+  window.addEventListener('hashchange', function () { if (!/^#\/kehadiran\/pindai/.test(location.hash)) berhentiKamera(); if (!/^#\/kehadiran\/qr/.test(location.hash)) berhentiQr(); });
 
   // ---------- Papan ----------
   function kPapan(w) {
@@ -368,14 +429,50 @@
   // ---------- Kartu QR (cetak) ----------
   function kKartu(w) {
     w.innerHTML = '<div class="kerangka"></div>';
-    P.api('kartuData').then(function (r) {
-      w.innerHTML = A.kepalaHal('Kartu absen relawan', r.kartu.length + ' kartu. QR kartu tetap (tidak berganti) — simpan baik-baik; bila hilang, kartu lama tetap berlaku sampai relawan dinonaktifkan.', '<button class="btn utama" onclick="window.print()">Cetak</button>') +
-        '<div class="kartu-cetak" id="kk">' + r.kartu.map(function (k, i) {
-          return '<div class="kartu-qr"><div class="kq-atas">' + P.logoHtml(r.sppg ? { nama: r.sppg.nama, logo: r.sppg.logo_url } : {}) + '<b>' + esc(r.sppg ? r.sppg.nama : '') + '</b></div><div class="kq-qr" id="kq' + i + '"></div><b>' + esc(k.nama) + '</b><span>' + esc([k.divisi, k.jabatan].filter(Boolean).join(' · ')) + '</span><small>' + esc(k.kode) + '</small></div>';
-        }).join('') + '</div>';
-      r.kartu.reduce(function (p, k, i) { return p.then(function () { return A.qrSvg(k.kode, 150).then(function (s) { var e = $('#kq' + i); if (e) e.innerHTML = s; }); }); }, Promise.resolve());
+    P.api('kartuData', {}).then(function (r) {
+      var fDiv = '', q = '', pilih = {};
+      w.innerHTML = A.kepalaHal('Kartu absen relawan', 'Ukuran kartu KTP (85,6 × 54 mm). Cetak, gunting, laminasi. QR kartu tetap; bila hilang, ganti kartu dari Orang › Relawan › Rincian.',
+        '<div class="baris"><button class="btn" id="kk_semua">Pilih semua</button><button class="btn utama" id="kk_cetak">Cetak</button></div>') +
+        '<div class="cari no-cetak"><input id="kk_q" type="search" placeholder="Cari nama…">' + '<select id="kk_d"><option value="">Semua divisi</option>' + r.divisi.map(function (d) { return '<option value="' + esc(d.id) + '">' + esc(d.nama) + '</option>'; }).join('') + '</select></div>' +
+        '<p class="kecil mute no-cetak" id="kk_n"></p><div class="kartu-cetak" id="kk"></div>';
+      function gambar() {
+        var d = r.kartu.filter(function (k) { return (!fDiv || k.divisi_id === fDiv) && (!q || String(k.nama).toLowerCase().indexOf(q) >= 0); });
+        var n = Object.keys(pilih).length;
+        $('#kk_n').textContent = d.length + ' kartu' + (n ? ' · ' + n + ' dipilih (hanya yang dipilih dicetak)' : ' · tanpa pilihan, semua yang tampil dicetak');
+        $('#kk').innerHTML = d.map(function (k, i) { return '<label class="kartu-pilih' + (n && !pilih[k.orang_id] ? ' tak-cetak' : '') + '"><input type="checkbox" class="no-cetak" data-o="' + esc(k.orang_id) + '"' + (pilih[k.orang_id] ? ' checked' : '') + '>' + A.kartuHtml(k, r.sppg, 'kq' + i) + '</label>'; }).join('');
+        $$('[data-o]', w).forEach(function (c) { c.onchange = function () { if (c.checked) pilih[c.dataset.o] = 1; else delete pilih[c.dataset.o]; gambar(); }; });
+        A.isiQrKartu(d, w);
+      }
+      $('#kk_q').oninput = function () { q = this.value.toLowerCase(); gambar(); };
+      $('#kk_d').onchange = function () { fDiv = this.value; gambar(); };
+      $('#kk_semua').onclick = function () { var semua = $$('[data-o]', w).every(function (c) { return c.checked; }); pilih = {}; if (!semua) $$('[data-o]', w).forEach(function (c) { pilih[c.dataset.o] = 1; }); gambar(); };
+      $('#kk_cetak').onclick = function () { document.body.classList.add('cetak-kartu'); setTimeout(function () { window.print(); document.body.classList.remove('cetak-kartu'); }, 300); };
+      gambar();
     }, function (e) { P.gagalMuat(w, e, function () { kKartu(w); }); });
   }
+  // Rincian relawan: kartu, ganti kartu, atur ulang HP absen
+  P.DETAIL_ORANG.push(function (x, jenis, segar) {
+    if (jenis !== 'RELAWAN' || P.hak('ORANG').cakupan !== 'SEMUA') return [];
+    return [
+      { label: 'Kartu absen', klik: function (l) {
+        l.tutup();
+        P.api('kartuData', { orang_id: x.orang_id }).then(function (r) {
+          var k = r.kartu[0]; if (!k) return P.toast('Relawan belum aktif.', true);
+          var lb = P.lembar({ judul: 'Kartu absen', isi: '<div class="kartu-tunggal">' + A.kartuHtml(k, r.sppg, 'kq0') + '</div>', tombol: [
+            { label: 'Ganti kartu (hilang)', kelas: 'bahaya', klik: function (l2) {
+              P.konfirmasi('Ganti kartu ' + k.nama + '?', 'Kartu lama langsung tidak berlaku. Cetak kartu baru setelah ini.', 'Ganti', true).then(function (ya) {
+                if (!ya) return; P.api('kartuGanti', { orang_id: x.orang_id }).then(function () { l2.tutup(); P.toast('Kartu baru dibuat. Cetak sekarang.'); }, P.galat);
+              });
+            } },
+            { label: 'Cetak', kelas: 'utama', klik: function () { document.body.classList.add('cetak-kartu'); setTimeout(function () { window.print(); document.body.classList.remove('cetak-kartu'); }, 300); } }] });
+          A.isiQrKartu([k], lb.root);
+        }, P.galat);
+      } },
+      { label: 'Atur ulang HP absen', klik: function (l) {
+        P.api('perangkatReset', { orang_id: x.orang_id }).then(function () { l.tutup(); P.toast('HP absen diatur ulang. HP berikutnya yang dipakai absen akan terdaftar.'); }, P.galat);
+      } }
+    ];
+  });
 
   // ================= UPAH =================
   function vUpah(main, sub) {
@@ -411,6 +508,7 @@
     if (r.bolehKunci && p.status === 'TERBUKA') tombol += '<button class="btn utama" data-a="KUNCI">Kunci rekap</button>';
     if (r.bolehSetuju && p.status === 'DIKUNCI') tombol += '<button class="btn utama" data-a="SETUJU">Setujui</button>';
     if (P.S.sesi.admin && p.status === 'DIKUNCI') tombol += '<button class="btn" data-a="BUKA">Buka kembali</button>';
+    if (!diri && p.status !== 'TERBUKA' && P.bolehUbah('DOKUMEN')) tombol += '<button class="btn" id="ur_sah">Lembar pengesahan</button>';
     var rel = r.baris.filter(function (x) { return x.jenis === 'RELAWAN'; }), pic = r.baris.filter(function (x) { return x.jenis === 'PIC'; });
     h.innerHTML = '<div class="kartu"><div class="baris antara"><div><b>' + esc(p.nama) + '</b> ' + A.lencana(st[0], st[1]) + '<div class="kecil mute">' + P.tglIndo(p.mulai) + ' – ' + P.tglIndo(p.selesai) +
       (p.status === 'TERBUKA' ? ' · angka masih bisa berubah sampai dikunci' : ' · angka terkunci') + '</div></div><div class="angka" style="font-size:22px">' + A.rp(r.total) + '</div></div>' +
@@ -428,6 +526,13 @@
       });
     }; });
     $$('[data-r]', h).forEach(function (b) { b.onclick = function () { slip(p, rel[Number(b.dataset.r)]); }; });
+    var sah = $('#ur_sah', h); if (sah) sah.onclick = function () {
+      var tr = rel.reduce(function (s2, x) { return s2 + x.total; }, 0), tp = pic.reduce(function (s2, x) { return s2 + x.total; }, 0);
+      P.sibuk(sah, true);
+      P.api('dokumenBuat', { jenis: 'PENGESAHAN_UPAH', tanggal: A.tglLokal(), perihal: 'Pengesahan ' + p.nama, data: { periode: p.nama, periode_tanggal: P.tglIndo(p.mulai) + ' – ' + P.tglIndo(p.selesai),
+        jumlah_relawan: rel.length, total_relawan: A.rp(tr), jumlah_pic: pic.length, total_pic: A.rp(tp), total: A.rp(r.total) } })
+        .then(function () { P.sibuk(sah, false); P.toast('Lembar pengesahan dibuat. Ditandatangani Akuntan, Pengawas Keuangan, dan Kepala SPPG di Dokumen.'); location.hash = '#/dokumen/semua'; }, function (e) { P.sibuk(sah, false); P.galat(e); });
+    };
     $$('[data-pc]', h).forEach(function (b) { b.onclick = function () { slip(p, pic[Number(b.dataset.pc)]); }; });
     var x = $('#ur_x'); if (x) x.onclick = function () {
       A.tulisExcel('Rekap upah ' + p.nama + '.xlsx', [
@@ -501,7 +606,7 @@
   P.BERANDA.push(function (b) {
     var h = '';
     if (b.shiftHariIni) {
-      h += '<div class="kartu sorot" style="margin-bottom:14px"><div class="baris antara"><h2 style="margin:0">Shift Anda</h2><a class="btn utama" href="#/kehadiran/qr">Tampilkan QR absen</a></div>' +
+      h += '<div class="kartu sorot" style="margin-bottom:14px"><div class="baris antara"><h2 style="margin:0">Shift Anda</h2><a class="btn utama" href="#/kehadiran/kartusaya">Tampilkan kartu absen</a></div>' +
         (b.shiftHariIni.length ? b.shiftHariIni.map(function (j) { return '<div class="baris antara" style="margin-top:8px"><span>' + A.namaHari(j.tanggal) + ' · ' + esc(j.shift || '') + ' ' + jam(j.mulai) + '–' + jam(j.selesai) + '</span>' + A.lencanaHadir(j.status) + '</div>'; }).join('') : '<p class="mute">Tidak ada shift hari ini dan besok.</p>') + '</div>';
     }
     if (b.hadirHariIni && Object.keys(b.hadirHariIni).length) {

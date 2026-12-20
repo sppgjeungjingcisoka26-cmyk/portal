@@ -19,7 +19,7 @@ bagian('A. Penyiapan sederhana dan peran tambahan');
 let r = A('peranDaftar');
 cek('A1 peran Petugas Absen tersedia', r.data.peran.some(p => p.kode === 'PETUGAS_ABSEN'));
 r = A('daftar', { entitas: 'TEMPLATE_DOKUMEN' });
-cek('A2 enam template dokumen bawaan', r.ok && r.data.baris.length === 6, r.data && r.data.baris.map(x => x.nama));
+cek('A2 sembilan template dokumen bawaan', r.ok && r.data.baris.length === 9, r.data && r.data.baris.map(x => x.nama));
 
 bagian('B. Bank Menu dan gizi');
 const awal = JSON.parse(fs.readFileSync(__dirname + '/../data/awal-menu.json', 'utf8'));
@@ -64,7 +64,7 @@ r = A('menuTetapkan', { tanggal: '2026-12-21', paket_id: paketA });
 cek('B16 ubah menu yang sudah disetujui wajib alasan', !r.ok && r.kode === 'ISIAN', r);
 
 bagian('C. Penerima manfaat, porsi, BNBA');
-const sd = A('simpan', { entitas: 'INSTANSI', data: { nama: 'SDN Uji 1', jenis: 'SATDIK', jenjang: 'SD_MI', acuan_kecil: '100', acuan_besar: '150', jam_terima: '09:30', provinsi: 'Banten', kabupaten: 'Kabupaten Tangerang' } }).data;
+const sd = A('simpan', { entitas: 'INSTANSI', data: { nama: 'SDN Uji 1', jenis: 'SATDIK', jenjang: 'SD_MI', acuan_kecil: '100', acuan_besar: '150', jam_terima: '09:30', kepala_nama: 'Pak Kepsek', provinsi: 'Banten', kabupaten: 'Kabupaten Tangerang' } }).data;
 const pos = A('simpan', { entitas: 'INSTANSI', data: { nama: 'Posyandu Melati', jenis: 'POSYANDU', jenjang: 'POSYANDU', acuan_kecil: '30', acuan_besar: '20' } }).data;
 r = A('porsiData', { dari: '2026-12-21', sampai: '2026-12-27' });
 cek('C1 porsi harian dari acuan', r.ok && r.data.hari[0].kecil === 130 && r.data.hari[0].besar === 170, r.data && r.data.hari[0]);
@@ -156,6 +156,9 @@ cek('F3 petugas memindai: masuk tercatat (terlambat 60 menit)', r.ok && r.data.j
 W.maju(2 * 60000);
 r = P('absenPindai', { kode: q.data.kode }, TP);
 cek('F4 QR lama (> 1 menit) ditolak', !r.ok && /kedaluwarsa/.test(r.pesan), r);
+r = P('absenPindai', { kode: A('kartuData', { orang_id: udin.orang_id }).data.kartu[0].kode }, TP);
+cek('F4b pindai ulang dalam 2 menit dianggap sama (tidak jadi pulang)', r.ok && r.data.ganda && r.data.jenis === 'MASUK', r);
+W.maju(5 * 60000);
 q = P('qrSaya', {}, udin.token);
 r = P('absenPindai', { kode: q.data.kode }, TP);
 cek('F5 pulang terlalu awal minta konfirmasi', r.ok && r.data.perluKonfirmasi, r);
@@ -255,7 +258,7 @@ let dd = A('dokumenDaftar', { jenis: 'BAST' }).data;
 const bastSd = dd.baris.find(x => x.instansi === 'SDN Uji 1');
 cek('J4 nomor surat otomatis', /^\d{3}\/BAST\/SPPG\/XII\/2026$/.test(bastSd.nomor), bastSd);
 let v = A('dokumenLihat', { id: bastSd.id }).data;
-cek('J5 isi dari porsi & menu, penanda tangan: Kepala (nama profil) + PIC', /250 porsi/.test(v.dokumen.isi) && v.pihak.length === 2 && v.pihak[1].nama === 'Bu Guru', v);
+cek('J5 isi dari porsi & menu; penanda tangan menurut jabatan: Aslap + PIC + Kepala sekolah', /250 porsi/.test(v.dokumen.isi) && v.pihak.length === 3 && v.pihak[1].nama === 'Bu Guru' && v.pihak[2].nama === 'Pak Kepsek' && v.pihak[2].jabatan === 'Kepala SDN Uji 1' && !v.pihak[2].digital, v.pihak);
 r = A('dokumenPihak', { dokumen_id: bastSd.id, id: v.pihak[0].id, orang_id: 'ORG-0001', jabatan: 'Kepala SPPG' });
 cek('J6 penanda tangan bisa diganti (fleksibel)', r.ok, r);
 r = P('dokumenDaftar', {}, TPIC);
@@ -266,13 +269,15 @@ cek('J8 tanda tangan tanpa sandi benar ditolak', !r.ok, r);
 r = P('dokumenTandaTangan', { pihak_id: pihakPic.id, sandi: 'picbaru12' }, TPIC);
 cek('J9 PIC menandatangani dengan tanda tangan tersimpan', r.ok && !r.data.selesai, r);
 r = A('dokumenTandaTangan', { pihak_id: A('dokumenLihat', { id: bastSd.id }).data.pihak[0].id, sandi: 'rahasia123', gambar: ttd, simpanTtd: true });
-cek('J10 Kepala/Admin menandatangani → dokumen selesai', r.ok && r.data.selesai, r);
+cek('J10 Admin menandatangani → masih menunggu kepala sekolah', r.ok && !r.data.selesai, r);
+r = A('dokumenTtdBasah', { pihak_id: A('dokumenLihat', { id: bastSd.id }).data.pihak[2].id, berkas: { mime: 'image/jpeg', data: 'AAAA' } });
+cek('J10b kepala sekolah tanpa akun: tanda tangan basah dicatat → dokumen selesai', r.ok && r.data.selesai, r);
 v = A('dokumenLihat', { id: bastSd.id }).data;
-cek('J11 gambar tanda tangan tertempel + waktu', v.pihak.every(p => p.status === 'SUDAH' && /^data:image\/png/.test(p.gambar) && p.waktu), v.pihak);
+cek('J11 tanda tangan digital tertempel; basah ditandai + pindaian', v.pihak.slice(0, 2).every(p => p.status === 'SUDAH' && /^data:image\/png/.test(p.gambar) && p.waktu) && v.pihak[2].cara === 'BASAH' && /^BRK-/.test(v.pihak[2].berkas_id), v.pihak);
 r = A('dokumenPdf', { id: bastSd.id });
 cek('J12 unduh PDF', r.ok && r.data.nama.endsWith('.pdf') && Buffer.from(r.data.data, 'base64').toString().startsWith('%PDF'), r);
 r = P('verifikasi', { kode: v.dokumen.kode });
-cek('J13 verifikasi publik keaslian dokumen', r.ok && r.data.asli && r.data.status === 'SELESAI' && r.data.penanda.length === 2, r);
+cek('J13 verifikasi publik keaslian dokumen', r.ok && r.data.asli && r.data.status === 'SELESAI' && r.data.penanda.length === 3, r);
 r = A('suratSimpan', { perihal: 'Undangan rapat', tujuan: 'Kepala Desa', isi: 'Mengundang …', pihak: [{ sebagai: 'Ahli Gizi', orang_id: 'ORG-0001' }, { sebagai: 'Mengetahui', orang_id: pic.orang_id }],
   berkas: [{ nama: 'lampiran.pdf', mime: 'application/pdf', data: 'JVBERi0xLjQ=' }] });
 cek('J14 surat keluar dengan penanda tangan pilihan + lampiran', r.ok, r);
@@ -324,6 +329,118 @@ cek('L2 impor relawan + divisi/jabatan baru', r.ok && wawan && wawan.divisi === 
 r = A('imporInstansi', { baris: [{ nama: 'MI Nurul Huda', alamat: 'Jl. Masjid' }, { nama: 'Posyandu Mawar 2' }] });
 const ins = A('daftar', { entitas: 'INSTANSI' }).data.baris;
 cek('L3 impor instansi: jenis & jenjang dikenali dari nama', ins.find(x => x.nama === 'MI Nurul Huda').jenjang === 'SD_MI' && ins.find(x => x.nama === 'Posyandu Mawar 2').jenis === 'POSYANDU', ins);
+
+bagian('N. Pejabat penanda tangan, kartu, akun massal, lab, pindah data lama');
+r = A('pejabatDaftar');
+cek('N1 enam jabatan penanda tangan bawaan + kode khusus', r.ok && ['KEPALA_SPPG', 'ASLAP', 'AHLI_GIZI', 'AKUNTAN', 'PENGAWAS_KEUANGAN', 'PENGAWAS_GIZI'].every(k => r.data.pejabat.some(p => p.kode === k)) && r.data.khusus.some(k => k.kode === 'KEPALA_SEKOLAH'), r.data);
+const pjb = A('daftar', { entitas: 'PEJABAT' }).data.baris;
+A('simpan', { entitas: 'PEJABAT', data: { id: pjb.find(x => x.kode === 'AHLI_GIZI').id, orang_id: sari.orang_id } });
+A('simpan', { entitas: 'PEJABAT', data: { id: pjb.find(x => x.kode === 'PENGAWAS_GIZI').id, nama: 'Ibu Pengawas BGN', asal: 'BGN' } });
+r = A('dokumenBuat', { jenis: 'BA_ORGANOLEPTIK', tanggal: '2026-12-22', data: { menu: 'Nasi, ayam', porsi_total: 250 }, isi: 'Rupa baik, rasa baik' });
+v = A('dokumenLihat', { id: r.data.id }).data;
+cek('N2 BA organoleptik: Ahli Gizi (orang berakun) + Pengawas Gizi (nama manual) + Kepala SPPG', v.pihak.length === 3 && v.pihak[0].nama === 'Sari' && v.pihak[0].digital && v.pihak[1].nama === 'Ibu Pengawas BGN' && !v.pihak[1].digital && /Pengawas Gizi/.test(v.pihak[1].jabatan), v.pihak);
+r = A('dokumenPihak', { dokumen_id: v.dokumen.id, kode: 'PIC', sebagai: 'Mengetahui' });
+cek('N3 tambah kolom dari kode jabatan', r.ok, r);
+r = A('dokumenPihak', { dokumen_id: v.dokumen.id, nama: 'Bapak Camat', jabatan: 'Camat Cisoka', sebagai: 'Mengetahui' });
+cek('N4 tambah kolom nama manual (tanpa akun)', r.ok && A('dokumenLihat', { id: v.dokumen.id }).data.pihak.length === 5, r);
+r = A('dokumenBuat', { jenis: 'SURAT_KELUAR', perihal: 'Uji', isi: 'Isi', pihak: [{ sebagai: 'Hormat kami', kode: 'KEPALA_SPPG' }, { sebagai: 'Mengetahui', kode: 'PENGAWAS_GIZI' }, { sebagai: 'Saksi', orang_id: rel[2].orang_id, jabatan: 'Relawan' }] });
+v = A('dokumenLihat', { id: r.data.id }).data;
+cek('N5 surat: penanda tangan campuran kode jabatan + orang', v.pihak.map(p => p.sebagai).join() === 'Hormat kami,Mengetahui,Saksi' && v.pihak[1].nama === 'Ibu Pengawas BGN' && v.pihak[2].nama === 'Tono', v.pihak);
+const tpl = A('daftar', { entitas: 'TEMPLATE_DOKUMEN' }).data.baris;
+cek('N6 template pengesahan upah: Akuntan, Pengawas Keuangan, Kepala SPPG', tpl.find(t => t.jenis === 'PENGESAHAN_UPAH').penanda_tangan === 'Dibuat oleh:AKUNTAN|Diperiksa:PENGAWAS_KEUANGAN|Disetujui:KEPALA_SPPG');
+// kartu cetak: ganti kartu, kartu lama tidak berlaku
+const k1 = A('kartuData', { orang_id: rina.orang_id }).data.kartu[0].kode;
+r = A('kartuGanti', { orang_id: rina.orang_id });
+cek('N7 ganti kartu: kode baru berbentuk K2', r.ok && /^SPPG:ORG-\d+:K2:[0-9a-f]{8}$/.test(r.data.kode), r);
+r = P('absenPindai', { kode: k1 }, TP);
+cek('N8 kartu lama ditolak setelah diganti', !r.ok && /sudah diganti/.test(r.pesan), r);
+r = P('kartuData', { saya: true }, rina.token);
+cek('N9 relawan bisa melihat kartunya sendiri (QR sama dengan kartu cetak)', r.ok && r.data.kartu.length === 1 && /:K2:/.test(r.data.kartu[0].kode), r);
+r = P('kartuData', {}, rina.token);
+cek('N10 relawan tidak bisa melihat kartu orang lain', !r.ok, r);
+// pindaian tertunda (tanpa sinyal)
+const kTono = A('kartuData', { orang_id: rel[2].orang_id }).data.kartu[0].kode;
+const kini = W.jalan('jamKini_()');
+r = P('absenPindai', { kode: kTono, waktu: kini.slice(0, 11) + '99:99' }, TP);
+cek('N11 waktu tertunda tidak wajar ditolak', !r.ok, r);
+const tunda = W.jalan("Utilities.formatDate(new Date(new Date().getTime() - 3*3600000), 'Asia/Jakarta', 'yyyy-MM-dd HH:mm')");
+r = P('absenPindai', { kode: kTono, waktu: tunda }, TP);
+cek('N12 pindaian tertunda (tanpa sinyal) tercatat dengan waktu pindai', (r.ok && r.data.tertunda) || /Belum waktunya/.test(r.pesan || ''), r);
+r = P('absenPindai', { kode: kTono, waktu: tunda }, TP);
+cek('N13 antrean terkirim dua kali tidak menggandakan', !r.ok || r.data.ganda, r);
+// akun massal
+const baruO = A('orangSimpan', { jenis: 'RELAWAN', orang: { nama: 'Yuni Baru', hp: '085711112222' }, detail: { divisi_id: divOlah.id } }).data;
+A('orangSimpan', { jenis: 'RELAWAN', orang: { nama: 'Zaki Tanpa HP' }, detail: { divisi_id: divOlah.id } });
+r = A('akunMassal', { jenis: 'RELAWAN', pratinjau: true });
+cek('N14 pratinjau akun massal: yang belum punya akun', r.ok && r.data.dibuat.some(x => x.nama === 'Yuni Baru') && r.data.dilewati.some(x => x.nama === 'Zaki Tanpa HP'), r.data);
+r = A('akunMassal', { jenis: 'RELAWAN' });
+cek('N15 akun massal dibuat dengan sandi sementara', r.ok && r.data.dibuat.length >= 1 && r.data.dibuat.every(x => /^[a-z]{4}\d{4}$/.test(x.sandi)), r.data);
+r = A('akunMassal', { jenis: 'RELAWAN' });
+cek('N16 diulang tidak membuat akun ganda', r.data.dibuat.length === 0, r.data);
+// lab
+r = A('labIsi', {});
+cek('N17 Lab: 6 relawan + petugas + 2 PIC + 2 instansi + jadwal 7 hari + akun', r.ok && r.data.akun.length === 9 && r.data.relawan === 6 && r.data.jadwal === 42, r);
+const labAkun = r.data.akun;
+r = A('labIsi', {});
+cek('N18 Lab tidak bisa diisi dua kali', !r.ok, r);
+const lr = labAkun.find(a => a.jenis === 'RELAWAN');
+let tl = P('masuk', { login: lr.login, sandi: lr.sandi });
+cek('N19 akun lab bisa masuk (wajib ganti sandi)', tl.ok && tl.data.sesi.akun.harusGanti, tl);
+const lp = labAkun.find(a => a.jenis === 'STAF');
+let tlp = P('masuk', { login: lp.login, sandi: lp.sandi }).data.token;
+P('gantiSandi', { lama: lp.sandi, baru: 'petugaslab1' }, tlp); tlp = P('masuk', { login: lp.login, sandi: 'petugaslab1' }).data.token;
+const kLab = A('kartuData', {}).data.kartu.find(k => k.nama === '[UJI] Relawan 1').kode;
+r = P('absenPindai', { kode: kLab }, tlp);
+cek('N20 petugas lab memindai kartu relawan lab → masuk tercatat', r.ok && r.data.jenis === 'MASUK', r);
+r = P('labIsi', {}, TP);
+cek('N21 Lab hanya untuk Admin', !r.ok, r);
+r = A('labHapus', {});
+cek('N22 hapus data lab', r.ok && r.data.dihapus > 50, r);
+tl = P('masuk', { login: lr.login, sandi: lr.sandi });
+cek('N23 akun lab tidak bisa masuk lagi', !tl.ok, tl);
+cek('N24 relawan lab hilang dari daftar', !A('orangDaftar', { jenis: 'RELAWAN' }).data.baris.some(x => /^\[UJI\]/.test(x.nama)));
+// pindah data portal lama (data contoh, bentuk sheet sama dengan portal lama)
+const LAMA = {
+  '01_DATA_RELAWAN': [['ID_RELAWAN', 'NAMA_RELAWAN', 'DIVISI', 'STATUS', 'NOMOR_REKENING', 'NO_HP', 'TANGGAL_LAHIR', 'JENIS_KELAMIN', 'NIK', 'ROLE_BARU', 'DESA_KELURAHAN'],
+    ['R001', 'SITI AMINAH', 'Pemorsian', 'AKTIF', '1234567890.0', '85712340001.0', '17/08/1995', 'PEREMPUAN', '3603010101950001', 'RELAWAN', 'jeungjing'],
+    ['R002', 'budi santoso', 'Pengolahan ', 'AKTIF', '', 85712340002, '1990-01-02', 'LAKI - LAKI', '3603010101900002', 'KOORDINATOR_OPERASIONAL', ''],
+    ['R003', 'Asep Lapangan', 'Asisten Lapangan', 'AKTIF', '', '085712340003', '', 'Laki-laki', '', 'RELAWAN', '']],
+  '02_DATA_DIVISI': [['NAMA_DIVISI'], ['Pemorsian'], ['Pengolahan'], ['Asisten Lapangan']],
+  '35_SHIFT_DIVISI_DETAIL': [['ID_PERIODE', 'NAMA_DIVISI', 'NOMOR_SHIFT', 'JAM_MASUK', 'JAM_PULANG'], ['PRD001', 'Pemorsian', 1, '02:00', '09:00'], ['PRD002', 'Pemorsian', 1, '03:00', '11:00'], ['PRD002', 'Pengolahan', 1, '11:00:00 PM', '6:00:00 AM']],
+  '31_MASTER_TARIF': [['ID_PERIODE', 'ID_RELAWAN', 'DIVISI', 'JABATAN', 'TARIF_HARIAN'], ['PRD002', 'R001', 'Pemorsian', 'RELAWAN', 125000], ['PRD002', 'R002', 'Pengolahan', 'KOORDINATOR', 150000], ['PRD002', 'R003', 'Asisten Lapangan', 'ASISTEN', 200000]],
+  '14_PERIODE_KERJA': [['ID_PERIODE', 'TANGGAL_MULAI'], ['PRD002', '2026-10-26']],
+  '48_MASTER_STAF': [['NAMA', 'JABATAN', 'NOMOR_HP', 'STATUS'], ['Mahmud Kepala', 'KEPALA_SPPG', '081300000099', 'AKTIF']],
+  '16_MASTER_LOKASI_SPPG': [['LATITUDE', 'LONGITUDE', 'RADIUS_TOLERANSI_METER', 'STATUS_AKTIF'], [-6.31, 106.45, 150, 'AKTIF']],
+  'MASTER_INSTANSI': [['ID_INSTANSI', 'NAMA_INSTANSI', 'JENIS_INSTANSI', 'NPSN', 'DESA_KELURAHAN', 'KECAMATAN', 'ACUAN_PORSI_KECIL', 'ACUAN_PORSI_BESAR', 'ACUAN_BALITA', 'ACUAN_BUMIL', 'ACUAN_BUSUI', 'STATUS'],
+    ['I1', 'SDN JEUNGJING I', 'SEKOLAH', '20604320', 'Jeungjing', 'Cisoka', 160, 179, '', '', '', 'AKTIF'],
+    ['I2', 'POSYANDU MAWAR', 'POSYANDU', '', 'jeungjing', 'Cisoka', '', '', 57, 6, 17, 'AKTIF'],
+    ['I3', 'PAUD LAMA', 'SEKOLAH', '', '', '', 10, 0, '', '', '', 'NONAKTIF']],
+  'MASTER_PIC': [['ID_PIC', 'NAMA_PIC', 'JABATAN', 'NOMOR_HP', 'STATUS'], ['P1', 'DEWI GURU', 'Guru', '081300000101', 'AKTIF'], ['P2', 'Hendra Kepsek', 'Kepsek', '081300000102', 'AKTIF'], ['P3', 'Kader Ani', '', '081300000103', 'AKTIF']],
+  'PIC_INSTANSI': [['ID_INSTANSI', 'ID_PIC', 'TANGGAL_MULAI', 'TANGGAL_AKHIR'], ['I1', 'P1', '2026-09-01', ''], ['I1', 'P2', '2026-09-01', ''], ['I2', 'P3', '2026-09-01', ''], ['I2', 'P1', '2026-08-01', '2026-08-30']]
+};
+r = A('imporLama', { lembar: LAMA, pratinjau: true });
+cek('N25 pratinjau pindah data lama', r.ok && r.data.relawan.baru === 3 && r.data.instansi.baru === 3 && r.data.pic.baru === 3 && r.data.staf.baru === 1, r.data);
+cek('N26 pratinjau tidak menulis apa pun', !A('orangDaftar', { jenis: 'RELAWAN' }).data.baris.some(x => x.nama === 'Siti Aminah'));
+r = A('imporLama', { lembar: LAMA, buatAkun: true });
+cek('N27 pindah data lama berhasil + akun dibuat', r.ok && r.data.akun.dibuat.length === 7, r.data);
+const relL = A('orangDaftar', { jenis: 'RELAWAN' }).data.baris;
+const siti = relL.find(x => x.nama === 'Siti Aminah'), budi = relL.find(x => x.nama === 'Budi Santoso');
+cek('N28 nama dirapikan, HP 08…, divisi & jabatan tarif', siti && budi && siti.hp === '6285712340001' && siti.divisi === 'Pemorsian' && siti.jabatan === 'Relawan' && budi.jabatan === 'Koordinator' && budi.divisi === 'Pengolahan', [siti, budi]);
+cek('N29 koordinator lama → peran Koordinator', budi.akun && budi.akun.peran.join().includes('Koordinator'), budi.akun);
+const shL = A('daftar', { entitas: 'SHIFT' }).data.baris;
+cek('N30 shift dari periode terakhir (jam AM/PM dibaca benar)', shL.some(x => x.nama === 'Pemorsian 03:00–11:00') && shL.some(x => x.jam_mulai === '23:00' && x.jam_selesai === '06:00') && !shL.some(x => x.jam_mulai === '02:00'), shL.map(x => x.nama));
+const insL = A('daftar', { entitas: 'INSTANSI' }).data.baris;
+const sdn = insL.find(x => x.nama === 'SDN JEUNGJING I'), posL = insL.find(x => x.nama === 'POSYANDU MAWAR');
+cek('N31 instansi: jenjang, acuan Posyandu (balita kecil; bumil+busui besar), kepala sekolah dari PIC Kepsek', sdn.jenjang === 'SD_MI' && sdn.kepala_nama === 'Hendra Kepsek' && posL.acuan_kecil === '57' && posL.acuan_besar === '23' && posL.desa === 'Jeungjing', [sdn, posL]);
+const picL = A('orangDaftar', { jenis: 'PIC' }).data.baris;
+cek('N32 PIC: penugasan yang sudah berakhir tidak ikut; satu UTAMA per instansi', picL.filter(x => x.instansi === 'SDN JEUNGJING I').length === 2 && picL.filter(x => x.instansi === 'POSYANDU MAWAR').length === 1 && picL.filter(x => x.instansi === 'SDN JEUNGJING I' && x.peran_pic !== 'CADANGAN').length === 1, picL.map(x => x.nama + '@' + x.instansi + ':' + x.peran_pic));
+const pjL = A('pejabatDaftar').data.pejabat;
+cek('N33 Kepala SPPG & Asisten Lapangan terisi sebagai pejabat penanda tangan', pjL.find(x => x.kode === 'KEPALA_SPPG').nama === 'Mahmud Kepala' && pjL.find(x => x.kode === 'ASLAP').nama === 'Asep Lapangan', pjL);
+cek('N34 lokasi dapur dipindah', A('pengaturanBaca').data.profil.lat === '-6.31');
+r = A('imporLama', { lembar: LAMA, buatAkun: true });
+cek('N35 diulang tidak menggandakan', r.data.relawan.baru === 0 && r.data.instansi.baru === 0 && r.data.pic.baru === 0 && r.data.akun.dibuat.length === 0, r.data);
+r = P('imporLama', { lembar: LAMA }, TP);
+cek('N36 pindah data hanya untuk Admin', !r.ok, r);
 
 bagian('M. Kesehatan');
 const nilaiSel = [].concat(...W.ss.sheets.map(s => s.data)).flat();
