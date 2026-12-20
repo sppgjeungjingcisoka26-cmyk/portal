@@ -536,6 +536,37 @@ cek('Q11 relawan melihat surat sudah dibuat', r.ok && r.data[0].status === 'DIBU
 r = SR('relawanTeladan', {});
 cek('Q12 relawan teladan per divisi', r.ok && Array.isArray(r.data.daftar), r);
 
+bagian('R. Siklus menu, kartu kerja hidangan, tugas harian, libur instansi');
+const paketB = A('paketSimpan', { paket: { nama: 'Paket Selasa B', hari_pola: '2' }, isi: { KARBO: H('R003'), HEWANI: H('R036') } }).data.id;
+r = A('siklusSimpan', { nama: 'Siklus uji 2 hari', mulai: '2027-01-04', paket: [paketA, paketB] });
+cek('R1 siklus menu disimpan', r.ok, r);
+const sk = r.data.id;
+A('hariOperasionalSimpan', { dari: '2027-01-06', status: 'LIBUR', keterangan: 'Libur uji' });
+r = A('siklusTerapkan', { id: sk, dari: '2027-01-04', sampai: '2027-01-08', pratinjau: true });
+cek('R2 pratinjau: 4 hari operasional, libur dilewati, urutan A-B-A-B', r.ok && r.data.diisi === 4 && r.data.hari.map(x => x.ke).join() === '1,2,1,2' && !r.data.hari.some(x => x.tanggal === '2027-01-06'), r.data);
+r = A('siklusTerapkan', { id: sk, dari: '2027-01-04', sampai: '2027-01-08' });
+r = A('siklusTerapkan', { id: sk, dari: '2027-01-04', sampai: '2027-01-08' });
+cek('R3 diterapkan; diulang tidak menimpa menu yang ada', r.ok && r.data.diisi === 0 && r.data.dilewati === 4, r.data);
+r = A('kartuKerja', { hidangan_id: H('R036'), langkah: [
+  { hari: 'H-1', jam: '19:00', divisi_id: divOlah.id, tugas: 'Cuci dan potong ayam, rendam bumbu', takaran: 10, satuan: 'kg' },
+  { hari: 'H', jam: '05:30', divisi_id: divDist.id, tugas: 'Porsikan lauk', kritis: 'Suhu inti ≥ 75 °C' }], evaluasi: 'Ayam kurang empuk, ungkep lebih lama.' });
+cek('R4 kartu kerja hidangan disimpan (2 langkah + evaluasi)', r.ok && r.data.langkah.length === 2 && /empuk/.test(r.data.hidangan.evaluasi), r);
+r = SR('tugasHarian', { tanggal: '2027-01-04' });
+const tg = r.ok && r.data.tugas.find(x => x.hari === 'H-1');
+cek('R5 tugas H-1 muncul sehari sebelumnya untuk divisi Pengolahan, takaran × porsi', tg && tg.untuk === '2027-01-05' && /kg/.test(tg.jumlah) && tg.evaluasi, r.data);
+cek('R6 relawan hanya melihat tugas divisinya', r.ok && r.data.tugas.every(x => !x.divisi_id || x.divisi_id === divOlah.id), r.data.tugas);
+r = SR('tugasTandai', { tanggal: '2027-01-04', kunci: tg.kunci });
+cek('R7 relawan menandai tugas selesai', r.ok && r.data.selesai, r);
+cek('R8 tanda selesai tercatat dengan nama', SR('tugasHarian', { tanggal: '2027-01-04' }).data.tugas.find(x => x.kunci === tg.kunci).selesai.oleh === 'Sari');
+const tgDist = A('tugasHarian', { tanggal: '2027-01-05' }).data.tugas.find(x => x.divisi_id === divDist.id);
+r = SR('tugasTandai', { tanggal: '2027-01-05', kunci: tgDist && tgDist.kunci });
+cek('R9 tidak bisa menandai tugas divisi lain', !r.ok, r);
+r = P('liburInstansi', { simpan: { instansi_id: sd.id, dari: '2027-01-07', sampai: '2027-01-08', alasan: 'Libur semester' } }, TPIC);
+cek('R10 PIC mengisi libur sekolah', r.ok, r);
+cek('R11 porsi sekolah 0 pada hari liburnya', W.jalan("porsiTanggal_('2027-01-07').per['" + sd.id + "'].besar") === 0 && W.jalan("porsiTanggal_('2027-01-05').per['" + sd.id + "'].besar") === 150);
+r = P('liburInstansi', { simpan: { instansi_id: pos.id, dari: '2027-01-07', sampai: '2027-01-07', alasan: 'x' } }, TPIC);
+cek('R12 PIC tidak bisa mengisi libur instansi lain', !r.ok, r);
+
 bagian('M. Kesehatan');
 const nilaiSel = [].concat(...W.ss.sheets.map(s => s.data)).flat();
 cek('M1 tidak ada rumus tersimpan', !nilaiSel.some(v => typeof v === 'string' && v[0] === '='));

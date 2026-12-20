@@ -1865,6 +1865,19 @@ skema_('REKAP_TERKUNCI', { awalan: 'RKP', kolom: [
   { k: 'hari', t: 'n' }, { k: 'total', t: 'n' }, { k: 'rincian', t: 'tp', maks: 48000 },
   { k: 'penyesuaian', t: 'tp', maks: 4000 }, { k: 'kode', t: 't' }
 ], unik: [['periode_id', 'orang_id', 'jenis']] });
+skema_('SIKLUS_MENU', { awalan: 'SKL', kolom: [
+  { k: 'id' }, { k: 'nama', t: 't', w: 1 }, { k: 'mulai', t: 'd', w: 1 }, { k: 'paket', t: 'tp', maks: 4000 }, { k: 'status', t: 'p', p: ['AKTIF', 'NONAKTIF'], bawaan: 'AKTIF' }
+], unik: [['nama']] });
+skema_('TUGAS_HIDANGAN', { awalan: 'TGH', kolom: [
+  { k: 'id' }, { k: 'hidangan_id', t: 't', w: 1 }, { k: 'urutan', t: 'n' }, { k: 'divisi_id', t: 't' }, { k: 'hari', t: 'p', p: ['H-2', 'H-1', 'H'], bawaan: 'H' },
+  { k: 'jam', t: 'j' }, { k: 'tugas', t: 't', w: 1 }, { k: 'takaran', t: 'n' }, { k: 'satuan', t: 't' }, { k: 'kritis', t: 't' }
+]});
+skema_('TUGAS_SELESAI', { awalan: 'TGS', kolom: [
+  { k: 'id' }, { k: 'tanggal', t: 'd', w: 1 }, { k: 'kunci', t: 't', w: 1 }, { k: 'oleh', t: 't' }, { k: 'waktu', t: 't' }, { k: 'catatan', t: 't' }
+], unik: [['tanggal', 'kunci']] });
+skema_('LIBUR_INSTANSI', { awalan: 'LBI', kolom: [
+  { k: 'id' }, { k: 'instansi_id', t: 't', w: 1 }, { k: 'dari', t: 'd', w: 1 }, { k: 'sampai', t: 'd', w: 1 }, { k: 'alasan', t: 't', w: 1 }
+]});
 skema_('PERMINTAAN_SURAT', { awalan: 'PMS', kolom: [
   { k: 'id' }, { k: 'orang_id', t: 't', w: 1 }, { k: 'jenis', t: 'p', p: ['PAKLARING', 'SK_AKTIF', 'SERTIFIKAT_RELAWAN'], w: 1 },
   { k: 'keperluan', t: 't' }, { k: 'status', t: 'p', p: ['BARU', 'DIBUAT', 'DITOLAK'], bawaan: 'BARU' }, { k: 'dokumen_id', t: 't' }, { k: 'catatan', t: 't' }
@@ -1997,11 +2010,12 @@ function porsiTanggal_(t) {
   var ubah = {};
   baca_('PORSI_HARIAN', function (x) { return x.tanggal === t; }).forEach(function (x) { ubah[x.instansi_id] = x; });
   var hasil = { kecil: 0, besar: 0, per: {} };
+  var libur = {}; try { baca_('LIBUR_INSTANSI', function (x) { return x.dari <= t && x.sampai >= t; }).forEach(function (x) { libur[x.instansi_id] = x.alasan; }); } catch (e) {}
   baca_('INSTANSI', function (x) { return x.status === 'AKTIF'; }).forEach(function (ins) {
-    var u = ubah[ins.id];
-    var k = buka ? (u ? angka_(u.porsi_kecil) : angka_(ins.acuan_kecil)) : 0;
-    var b = buka ? (u ? angka_(u.porsi_besar) : angka_(ins.acuan_besar)) : 0;
-    hasil.per[ins.id] = { kecil: k, besar: b, keterangan: u ? u.keterangan : (buka ? '' : 'Bukan hari operasional'), diubah: !!u };
+    var u = ubah[ins.id], li = !u && libur[ins.id] !== undefined;
+    var k = buka && !li ? (u ? angka_(u.porsi_kecil) : angka_(ins.acuan_kecil)) : 0;
+    var b = buka && !li ? (u ? angka_(u.porsi_besar) : angka_(ins.acuan_besar)) : 0;
+    hasil.per[ins.id] = { kecil: k, besar: b, keterangan: u ? u.keterangan : li ? 'Libur instansi: ' + libur[ins.id] : (buka ? '' : 'Bukan hari operasional'), diubah: !!u };
     hasil.kecil += k; hasil.besar += b;
   });
   hasil.total = hasil.kecil + hasil.besar;
@@ -3548,6 +3562,131 @@ function aSuratBuatRelawan(d, ctx) {
   });
 }
 
+// ---------- 13.9b SIKLUS MENU, KARTU KERJA HIDANGAN, TUGAS HARIAN, LIBUR INSTANSI ----------
+function bolehMenuUbah_(ctx) { return TINGKAT[ctx.hak.MENU.tingkat] >= 2 && ctx.hak.MENU.cakupan === 'SEMUA'; }
+function chef_(ctx) { return ctx.admin || bolehMenuUbah_(ctx) || ctx.peran.some(function (p) { return p.kode === 'CHEF'; }); }
+
+function aSiklusDaftar(d, ctx) {
+  var pk = peta_('PAKET');
+  return { siklus: baca_('SIKLUS_MENU').map(function (x) { var ids = JSON.parse(x.paket || '[]'); return { id: x.id, nama: x.nama, mulai: x.mulai, status: x.status, paket: ids, namaPaket: ids.map(function (i) { return (pk[i] || {}).nama || '?'; }) }; }),
+    paket: baca_('PAKET', function (x) { return x.status === 'AKTIF'; }).map(function (x) { return { id: x.id, nama: x.nama, hari_pola: x.hari_pola }; }), boleh: bolehMenuUbah_(ctx) };
+}
+function aSiklusSimpan(d, ctx) {
+  if (!bolehMenuUbah_(ctx)) throw galat_('AKSES', 'Hanya Ahli Gizi / pengelola menu.');
+  var ids = (d.paket || []).filter(function (i) { return cari_('PAKET', i); });
+  if (ids.length < 2) throw galat_('ISIAN', 'Siklus minimal 2 hari menu.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.mulai || '')) throw galat_('ISIAN', 'Isi tanggal hari ke-1 siklus.');
+  return denganKunci_(function () {
+    var data = { nama: String(d.nama || 'Siklus ' + ids.length + ' hari').slice(0, 80), mulai: d.mulai, paket: JSON.stringify(ids), status: d.status || 'AKTIF' };
+    return d.id ? ubah_('SIKLUS_MENU', d.id, data, ctx) : tambah_('SIKLUS_MENU', data, ctx);
+  });
+}
+/** Memutar siklus ke kalender: hari operasional saja (libur dilewati, urutan tidak bergeser), hari yang sudah punya menu tidak diubah. */
+function aSiklusTerapkan(d, ctx) {
+  if (!bolehMenuUbah_(ctx)) throw galat_('AKSES', 'Hanya Ahli Gizi / pengelola menu.');
+  var sk = cari_('SIKLUS_MENU', d.id); if (!sk) throw galat_('TIDAK_ADA', 'Siklus tidak ditemukan.');
+  var ids = JSON.parse(sk.paket || '[]'), dari = d.dari, sampai = d.sampai;
+  if (!dari || !sampai || sampai < dari) throw galat_('ISIAN', 'Pilih rentang tanggal.');
+  if (rentang_(dari, sampai).length > 200) throw galat_('ISIAN', 'Rentang paling panjang 200 hari.');
+  var ke = 0, t = sk.mulai, hasil = { diisi: 0, dilewati: 0, hari: [] };
+  if (dari < sk.mulai) dari = sk.mulai;
+  while (t < dari) { if (hariOperasional_(t).buka) ke++; t = geserTgl_(t, 1); }
+  var tulis = function () {
+    rentang_(dari, sampai).forEach(function (tg) {
+      if (!hariOperasional_(tg).buka) return;
+      var pid = ids[ke % ids.length]; ke++;
+      var ada = baca_('MENU_HARIAN', function (x) { return x.tanggal === tg; })[0];
+      if (ada) { hasil.dilewati++; return; }
+      hasil.hari.push({ tanggal: tg, paket: (cari_('PAKET', pid) || {}).nama, ke: ((ke - 1) % ids.length) + 1 });
+      if (!d.pratinjau) { aMenuTetapkan({ tanggal: tg, paket_id: pid }, ctx); }
+      hasil.diisi++;
+    });
+  };
+  if (d.pratinjau) tulis(); else denganKunci_(tulis);
+  return hasil;
+}
+
+/** Kartu kerja hidangan (ditulis Juru Utama Masak sekali, ikut berputar bersama menu). */
+function aKartuKerja(d, ctx) {
+  var h = cari_('HIDANGAN', d.hidangan_id); if (!h) throw galat_('TIDAK_ADA', 'Hidangan tidak ditemukan.');
+  if (d.langkah !== undefined) {
+    if (!chef_(ctx)) throw galat_('AKSES', 'Hanya Juru Utama Masak / pengelola menu.');
+    denganKunci_(function () {
+      baca_('TUGAS_HIDANGAN', function (x) { return x.hidangan_id === h.id; }).forEach(function (x) { hapusLunak_('TUGAS_HIDANGAN', x.id, ctx); });
+      (d.langkah || []).slice(0, 30).forEach(function (l, i) {
+        if (!String(l.tugas || '').trim()) return;
+        tambah_('TUGAS_HIDANGAN', { hidangan_id: h.id, urutan: String(i + 1), divisi_id: l.divisi_id || '', hari: ['H-2', 'H-1', 'H'].indexOf(l.hari) >= 0 ? l.hari : 'H', jam: l.jam || '',
+          tugas: String(l.tugas).slice(0, 200), takaran: l.takaran ? String(angka_(l.takaran)) : '', satuan: String(l.satuan || '').slice(0, 20), kritis: String(l.kritis || '').slice(0, 120) }, ctx);
+      });
+      if (d.evaluasi !== undefined) ubah_('HIDANGAN', h.id, { catatan: String(d.evaluasi || '').slice(0, 1500) }, ctx, true);
+    });
+  }
+  h = cari_('HIDANGAN', h.id) || h;
+  return { hidangan: { id: h.id, nama: h.nama, evaluasi: h.catatan || '' }, langkah: baca_('TUGAS_HIDANGAN', function (x) { return x.hidangan_id === h.id; }).sort(function (a, b) { return angka_(a.urutan) - angka_(b.urutan); })
+    .map(function (x) { return { divisi_id: x.divisi_id, hari: x.hari, jam: x.jam, tugas: x.tugas, takaran: x.takaran, satuan: x.satuan, kritis: x.kritis }; }),
+    divisi: pilihanRef_('DIVISI'), boleh: chef_(ctx) };
+}
+
+/** Tugas harian per divisi pada tanggal t: dari kartu kerja hidangan menu hari t (H), t+1 (H-1), t+2 (H-2). Takaran dikali porsi. */
+function tugasPada_(t) {
+  var hasil = [], div = peta_('DIVISI'), selesai = {};
+  baca_('TUGAS_SELESAI', function (x) { return x.tanggal === t; }).forEach(function (x) { selesai[x.kunci] = x; });
+  [['H', 0], ['H-1', 1], ['H-2', 2]].forEach(function (g) {
+    var tm = geserTgl_(t, g[1]);
+    var m = baca_('MENU_HARIAN', function (x) { return x.tanggal === tm && x.status !== 'DITOLAK'; })[0]; if (!m) return;
+    var porsi = porsiTanggal_(tm).total; if (!porsi) return;
+    baca_('PAKET_ISI', function (x) { return x.paket_id === m.paket_id; }).forEach(function (pi) {
+      var hd = cari_('HIDANGAN', pi.hidangan_id) || {};
+      baca_('TUGAS_HIDANGAN', function (x) { return x.hidangan_id === pi.hidangan_id && x.hari === g[0]; }).forEach(function (x) {
+        var kunci = tm + '|' + x.id, sl = selesai[kunci];
+        hasil.push({ kunci: kunci, jam: x.jam, divisi_id: x.divisi_id, divisi: (div[x.divisi_id] || {}).nama || 'Semua divisi', hidangan: hd.nama, untuk: tm, hari: g[0],
+          tugas: x.tugas, jumlah: x.takaran ? Math.round(angka_(x.takaran) * porsi / 100 * 10) / 10 + ' ' + (x.satuan || '') : '', kritis: x.kritis, evaluasi: hd.catatan || '',
+          selesai: sl ? { oleh: namaOrang_((cari_('AKUN', sl.oleh) || {}).orang_id), waktu: String(sl.waktu).slice(11, 16) } : null, porsi: porsi });
+      });
+    });
+  });
+  return hasil.sort(function (a, b) { return String(a.jam || '99').localeCompare(String(b.jam || '99')) || a.divisi.localeCompare(b.divisi); });
+}
+function aTugasHarian(d, ctx) {
+  var t = d.tanggal || hariIni_(), semua = tugasPada_(t);
+  var divSaya = ctx.relawan ? ctx.relawan.divisi_id : null;
+  var lihatSemua = ctx.admin || chef_(ctx) || (ctx.hak.KEHADIRAN.cakupan === 'SEMUA' && TINGKAT[ctx.hak.KEHADIRAN.tingkat] >= 1);
+  if (!lihatSemua) semua = semua.filter(function (x) { return !x.divisi_id || x.divisi_id === divSaya; });
+  return { tanggal: t, tugas: semua, divisiSaya: divSaya };
+}
+function aTugasTandai(d, ctx) {
+  var t = d.tanggal || hariIni_(), x = tugasPada_(t).filter(function (y) { return y.kunci === d.kunci; })[0];
+  if (!x) throw galat_('TIDAK_ADA', 'Tugas tidak ditemukan.');
+  var boleh = ctx.admin || chef_(ctx) || (ctx.relawan && (!x.divisi_id || ctx.relawan.divisi_id === x.divisi_id));
+  if (!boleh) throw galat_('AKSES', 'Tugas ini untuk divisi lain.');
+  return denganKunci_(function () {
+    var ada = baca_('TUGAS_SELESAI', function (y) { return y.tanggal === t && y.kunci === d.kunci; })[0];
+    if (d.batal) { if (ada) hapusLunak_('TUGAS_SELESAI', ada.id, ctx); return { selesai: false }; }
+    if (!ada) tambah_('TUGAS_SELESAI', { tanggal: t, kunci: d.kunci, oleh: ctx.akun.id, waktu: sekarang_(), catatan: String(d.catatan || '').slice(0, 200) }, ctx);
+    return { selesai: true };
+  });
+}
+
+/** Kalender libur instansi (diisi PIC untuk instansinya, atau pengelola). Porsi hari itu otomatis 0. */
+function aLiburInstansi(d, ctx) {
+  var semua = ctx.hak.PENERIMA.cakupan === 'SEMUA', ids = semua ? null : ctx.instansiIds;
+  if (d.simpan || d.hapus) {
+    if (TINGKAT[ctx.hak.PENERIMA.tingkat] < 2) throw galat_('AKSES', 'Anda tidak punya izin untuk ini.');
+    return denganKunci_(function () {
+      if (d.hapus) { var x = cari_('LIBUR_INSTANSI', d.hapus); if (!x || (ids && ids.indexOf(x.instansi_id) < 0)) throw galat_('AKSES', 'Bukan instansi Anda.'); return hapusLunak_('LIBUR_INSTANSI', x.id, ctx); }
+      var s0 = d.simpan;
+      if (ids && ids.indexOf(s0.instansi_id) < 0) throw galat_('AKSES', 'Bukan instansi Anda.');
+      if (!s0.dari || !s0.sampai || s0.sampai < s0.dari) throw galat_('ISIAN', 'Isi tanggal mulai dan selesai libur.');
+      if (!String(s0.alasan || '').trim()) throw galat_('ISIAN', 'Tulis alasannya, mis. libur semester.');
+      return tambah_('LIBUR_INSTANSI', { instansi_id: s0.instansi_id, dari: s0.dari, sampai: s0.sampai, alasan: String(s0.alasan).slice(0, 100) }, ctx);
+    });
+  }
+  var ins = peta_('INSTANSI');
+  return { libur: baca_('LIBUR_INSTANSI', function (x) { return (!ids || ids.indexOf(x.instansi_id) >= 0) && x.sampai >= geserTgl_(hariIni_(), -30); })
+      .map(function (x) { return { id: x.id, instansi_id: x.instansi_id, instansi: (ins[x.instansi_id] || {}).nama || '', dari: x.dari, sampai: x.sampai, alasan: x.alasan }; }).sort(function (a, b) { return a.dari < b.dari ? -1 : 1; }),
+    instansi: Object.keys(ins).filter(function (i) { return ins[i].status === 'AKTIF' && (!ids || ids.indexOf(i) >= 0); }).map(function (i) { return { id: i, nama: ins[i].nama }; }) };
+}
+
 // ---------- 13.9 PENILAIAN ----------
 var ASPEK = ['kerja_sama', 'kebersihan', 'kecekatan', 'kepatuhan'];
 
@@ -4286,7 +4425,10 @@ function publik_() {
   for (var i = 0; i < 7; i++) { var tt = geserTgl_(senin, i), m = menuPadaTanggal_(tt, false); if (m) menu.push({ tanggal: tt, hari: HARI_ID[hariKe_(tt)], isi: m.isi, kecil: m.kecil, besar: m.besar }); }
   var staf = baca_('STAF', function (s) { return s.status === 'AKTIF'; }).map(function (s) { return { nama: namaOrang_(s.orang_id), jabatan: s.jabatan_staf }; });
   return { sppg: { nama: p.nama, alamat: [p.alamat, p.desa, p.kecamatan, p.kabupaten, p.provinsi].filter(Boolean).join(', '), telepon: p.telepon, email: p.email, logo: p.logo_url, kepala: p.kepala_nama, yayasan: p.yayasan },
-    menu: menu, staf: staf, pengumuman: pengumumanUntuk_(['PUBLIK']), instansi: baca_('INSTANSI', function (x) { return x.status === 'AKTIF'; }).length, porsiHariIni: porsiTanggal_(t).total };
+    menu: menu, staf: staf, pengumuman: pengumumanUntuk_(['PUBLIK']), instansi: baca_('INSTANSI', function (x) { return x.status === 'AKTIF'; }).length, porsiHariIni: porsiTanggal_(t).total,
+    porsiBulanIni: rentang_(t.slice(0, 8) + '01', t).reduce(function (a, x) { return a + porsiTanggal_(x).total; }, 0),
+    relawanAktif: baca_('RELAWAN', function (r) { return r.status === 'AKTIF'; }).length,
+    teladan: (function () { try { var x = aRelawanTeladan({}); return { nama: x.nama, daftar: x.daftar.map(function (y) { return { panggilan: y.panggilan, divisi: y.divisi }; }) }; } catch (e) { return null; } })() };
 }
 
 // ---------- 13.16 Daftar aksi tambahan ----------
@@ -4327,6 +4469,8 @@ function publik_() {
   A('tarifKisi', 'UPAH', 'LIHAT', aTarifKisi); A('tarifSimpan', 'UPAH', 'UBAH', aTarifSimpan); A('tarifHapus', 'UPAH', 'UBAH', aTarifHapus); A('insentifJuknis', 'UPAH', 'UBAH', aInsentifJuknis);
   A('raporRelawan', null, null, aRaporRelawan); A('raporDokumen', 'DOKUMEN', 'UBAH', aRaporDokumen); A('relawanTeladan', null, null, aRelawanTeladan);
   A('suratMinta', null, null, aSuratMinta); A('suratSaya', null, null, aSuratSaya); A('suratDaftarRelawan', 'DOKUMEN', 'UBAH', aSuratDaftarRelawan); A('suratBuatRelawan', 'DOKUMEN', 'UBAH', aSuratBuatRelawan);
+  A('siklusDaftar', 'MENU', 'LIHAT', aSiklusDaftar); A('siklusSimpan', 'MENU', 'UBAH', aSiklusSimpan); A('siklusTerapkan', 'MENU', 'UBAH', aSiklusTerapkan);
+  A('kartuKerja', null, null, aKartuKerja); A('tugasHarian', null, null, aTugasHarian); A('tugasTandai', null, null, aTugasTandai); A('liburInstansi', 'PENERIMA', 'LIHAT', aLiburInstansi);
   // Tulis massal: baris baru ditulis sekaligus di akhir.
   ['akunMassal', 'imporLama', 'imporOrang', 'imporInstansi', 'imporMenuAwal', 'labIsi', 'penerimaImpor'].forEach(function (n) { if (AKSI[n]) AKSI[n].massal = 1; });
 })();

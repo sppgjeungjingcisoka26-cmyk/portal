@@ -359,3 +359,16 @@ code{background:var(--lembut);padding:1px 5px;border-radius:5px;font-size:13px}
 .teladan-daftar img,.tl-inisial{width:60px;height:60px;border-radius:50%;object-fit:cover;border:3px solid var(--aksen);display:grid;place-items:center;font-weight:800;background:var(--kartu);color:var(--utama)}
 .teladan-daftar b{font-size:14px}.teladan-daftar span{font-size:12px;color:var(--mute)}
 .teladan-daftar i{position:absolute;top:44px;right:18px;font-style:normal;font-size:11px;font-weight:800;background:var(--aksen);color:#fff;border-radius:99px;padding:1px 6px}
+
+/* Dapur: siklus, kartu kerja, tugas */
+.siklus-urut{columns:2;column-gap:24px;margin:10px 0 0;padding-left:22px;font-size:14px}
+.siklus-edit{padding-left:22px}.siklus-edit li{margin-bottom:4px}.siklus-edit li{display:list-item}
+.siklus-edit li span{display:inline-block;min-width:60%}.siklus-edit .tombol-ikon{display:inline-grid;width:34px;height:34px;margin-left:4px;vertical-align:middle}
+.kk-langkah{margin-bottom:10px;padding:12px}.kk-langkah select,.kk-langkah input{min-height:40px}
+.tugas{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--garis);cursor:pointer}
+.tugas:first-of-type{margin-top:8px}
+.tugas input{width:24px;min-height:24px;flex:none;margin-top:2px;accent-color:var(--hijau)}
+.tugas b{display:block}.tugas small{display:block;color:var(--mute);font-size:13px}
+.tugas small.kritis{color:var(--kuning);font-weight:600}.tugas small.evaluasi{color:var(--utama)}.tugas small.oleh{color:var(--hijau);font-weight:600}
+.tugas.ok b{text-decoration:line-through;color:var(--mute)}
+.teks-bagi{white-space:pre-wrap;font:14px/1.5 var(--huruf);background:var(--lembut);border-radius:12px;padding:12px;max-height:360px;overflow:auto}

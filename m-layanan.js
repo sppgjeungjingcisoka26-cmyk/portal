@@ -6,12 +6,14 @@
   // ================= PENERIMA MANFAAT =================
   function vPenerima(main, sub) {
     var h = P.hak('PENERIMA'), pic = h.cakupan === 'INSTANSI';
-    var tabs = pic ? [['penerimaan', 'Konfirmasi penerimaan'], ['bnba', 'Data penerima'], ['porsi', 'Porsi']] :
-      [['instansi', 'Instansi'], ['porsi', 'Porsi harian'], ['bnba', 'Pendataan BNBA'], ['penerimaan', 'Penerimaan']];
+    var tabs = pic ? [['penerimaan', 'Konfirmasi penerimaan'], ['bnba', 'Data penerima'], ['porsi', 'Porsi'], ['libur', 'Libur & kegiatan'], ['ortu', 'Menu untuk orang tua']] :
+      [['instansi', 'Instansi'], ['porsi', 'Porsi harian'], ['bnba', 'Pendataan BNBA'], ['penerimaan', 'Penerimaan'], ['libur', 'Libur instansi']];
     sub = tabs.some(function (t) { return t[0] === sub; }) ? sub : tabs[0][0];
     main.innerHTML = P.tabHtml(tabs, sub, 'penerima') + '<div id="wadah"></div>';
     P.pasangTab(main);
     var w = $('#wadah');
+    if (sub === 'libur') return A.vLiburInstansi(w);
+    if (sub === 'ortu') return A.vMenuOrtu(w);
     ({ instansi: pInstansi, porsi: pPorsi, bnba: pBnba, penerimaan: pic ? pPenerimaanPic : pPenerimaanSemua })[sub](w);
   }
 
@@ -579,7 +581,8 @@
     bingkaiPublik('<div class="kerangka"></div>');
     P.api('publik').then(function (r) {
       var s = r.sppg, t = A.tglLokal();
-      $('.publik-isi').innerHTML = '<section class="kartu pahlawan"><h1>' + esc(s.nama) + '</h1><p>' + esc(s.alamat || '') + '</p><div class="angka4"><div><div class="angka">' + (r.porsiHariIni || 0).toLocaleString('id-ID') + '</div><span class="mute">porsi hari ini</span></div><div><div class="angka">' + r.instansi + '</div><span class="mute">sekolah & Posyandu</span></div></div></section>' +
+      $('.publik-isi').innerHTML = '<section class="kartu pahlawan"><h1>' + esc(s.nama) + '</h1><p>' + esc(s.alamat || '') + '</p><div class="angka4"><div><div class="angka">' + (r.porsiHariIni || 0).toLocaleString('id-ID') + '</div><span class="mute">porsi hari ini</span></div><div><div class="angka">' + r.instansi + '</div><span class="mute">sekolah & Posyandu</span></div>' + (r.porsiBulanIni ? '<div><div class="angka">' + r.porsiBulanIni.toLocaleString('id-ID') + '</div><span class="mute">porsi bulan ini</span></div>' : '') + (r.relawanAktif ? '<div><div class="angka">' + r.relawanAktif + '</div><span class="mute">relawan</span></div>' : '') + '</div></section>' +
+        (r.teladan && r.teladan.daftar.length ? '<h2>Relawan teladan · ' + esc(r.teladan.nama) + '</h2><div class="kartu teladan"><div class="teladan-daftar">' + r.teladan.daftar.map(function (x) { return '<div><span class="tl-inisial">' + P.inisial(x.panggilan) + '</span><b>' + esc(x.panggilan) + '</b><span>' + esc(x.divisi) + '</span></div>'; }).join('') + '</div></div>' : '') +
         (r.pengumuman.length ? '<h2>Pengumuman</h2>' + r.pengumuman.map(function (x) { return '<div class="kartu" style="margin-bottom:10px"><b>' + esc(x.judul) + '</b><p style="white-space:pre-wrap;margin:6px 0 0">' + esc(x.isi) + '</p></div>'; }).join('') : '') +
         '<h2>Menu minggu ini</h2>' + (r.menu.length ? '<div class="grid">' + r.menu.map(function (m) {
           return '<div class="kartu' + (m.tanggal === t ? ' sorot' : '') + '"><b>' + esc(m.hari) + '</b> <span class="kecil mute">' + P.tglIndo(m.tanggal) + '</span><ul class="polos">' + Object.keys(m.isi).map(function (k) { return '<li>' + esc(m.isi[k].nama) + '</li>'; }).join('') + '</ul><span class="kecil mute">± ' + A.angka(m.besar.energi, 0) + ' kkal · protein ' + A.angka(m.besar.protein) + ' g (porsi besar)</span></div>';

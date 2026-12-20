@@ -343,6 +343,13 @@ async function lebarBerlebih(pg) {
   await pc.goto(URL + '#/upah/rekap');
   await pc.waitForSelector('#ur_h .alur', { timeout: 20000 }).catch(() => {});
   cek('U4 rekap menampilkan alur pengesahan', (await pc.locator('#ur_h .alur li').count()) >= 3);
+  for (const [rute, sel, n] of [['#/menu/siklus', '.kepala-hal', 'U5 layar siklus menu'], ['#/menu/kerja', '#kk_d .item', 'U6 daftar kartu kerja hidangan'], ['#/penerima/libur', '.kepala-hal', 'U7 libur instansi'], ['#/dokumen/permintaan', '.kepala-hal', 'U8 permintaan surat relawan']]) {
+    await pc.goto(URL + '#/beranda'); await pc.goto(URL + rute);
+    cek(n + ' tampil', await pc.waitForSelector(sel, { timeout: 20000 }).then(() => true, () => false));
+  }
+  await pc.goto(URL + '#/menu/kerja'); await pc.waitForSelector('#kk_d .item'); await pc.click('#kk_d .item >> nth=0');
+  cek('U9 editor kartu kerja terbuka', await pc.waitForSelector('.kk-langkah', { timeout: 20000 }).then(() => true, () => false));
+  await pc.goto(URL + '#/beranda');
   console.log('W. Halaman publik tanpa akun');
   const pub = await halaman('pub', { width: 360, height: 760 }, true);
   await pub.goto(URL + '#/info');

@@ -13,11 +13,13 @@
   function vMenu(main, sub) {
     var h = P.hak('MENU');
     if (h.cakupan === 'DIRI') return vMenuSaya(main);
-    var tabs = [['kalender', 'Kalender'], ['bank', 'Bank Menu'], ['paket', 'Paket'], ['bahan', 'Bahan'], ['belanja', 'Kebutuhan & belanja'], ['hariini', 'Hari ini'], ['aturan', 'Target & pola']];
+    var tabs = [['kalender', 'Kalender'], ['siklus', 'Siklus'], ['kerja', 'Kartu kerja'], ['bank', 'Bank Menu'], ['paket', 'Paket'], ['bahan', 'Bahan'], ['belanja', 'Kebutuhan & belanja'], ['hariini', 'Hari ini'], ['aturan', 'Target & pola']];
     sub = tabs.some(function (t) { return t[0] === sub; }) ? sub : 'kalender';
     main.innerHTML = P.tabHtml(tabs, sub, 'menu') + '<div id="wadah"></div>';
     P.pasangTab(main);
     var w = $('#wadah');
+    if (sub === 'siklus') return A.vSiklus(w);
+    if (sub === 'kerja') return A.vKartuKerjaDaftar(w);
     ({ kalender: vKalender, bank: vBank, paket: vPaket, bahan: vBahan, belanja: vBelanja, hariini: vHariIni, aturan: vAturan })[sub](w);
   }
 
