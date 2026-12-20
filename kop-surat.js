@@ -73,19 +73,120 @@
   'use strict';
   var esc = P.esc, $ = P.$, $$ = P.$$, A = P.alat, K = P.kop;
 
-  /** Dokumen Word (.doc) satu berkas: HTML + gambar tertanam (MHTML), sehingga kop tidak hilang atau bergeser. */
-  A.unduhWord = function (nama, html) {
-    var gambar = [], i = 0;
-    html = html.replace(/src="data:image\/(png|jpeg|gif);base64,([A-Za-z0-9+\/=]+)"/g, function (m, jenis, data) { i++; gambar.push({ jenis: jenis, data: data, lok: 'file:///C:/sppg/gambar' + i + '.' + (jenis === 'jpeg' ? 'jpg' : jenis) }); return 'src="' + gambar[gambar.length - 1].lok + '"'; });
-    html = html.replace('<html>', '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">')
-      .replace('</style>', '@page WordSection1{size:21cm 29.7cm;margin:1.5cm 1.8cm 1.5cm 1.8cm}div.WordSection1{page:WordSection1}</style>')
-      .replace(/<body[^>]*>/, function (b) { return b + '<div class="WordSection1">'; }).replace('</body>', '</div></body>');
-    var b64 = function (t) { return btoa(unescape(encodeURIComponent(t))).replace(/.{76}/g, '$&\r\n'); };
-    var batas = '----=_SPPG_' + Date.now(), bag = ['MIME-Version: 1.0', 'Content-Type: multipart/related; boundary="' + batas + '"; type="text/html"', '',
-      '--' + batas, 'Content-Type: text/html; charset="utf-8"', 'Content-Transfer-Encoding: base64', 'Content-Location: file:///C:/sppg/dokumen.htm', '', b64(html)];
-    gambar.forEach(function (g) { bag.push('--' + batas, 'Content-Type: image/' + g.jenis, 'Content-Transfer-Encoding: base64', 'Content-Location: ' + g.lok, '', g.data.replace(/.{76}/g, '$&\r\n')); });
-    bag.push('--' + batas + '--', '');
-    A.unduhBlob(nama, new Blob([bag.join('\r\n')], { type: 'application/msword' }));
+  // ---------- Word (.docx asli: paragraf, tabel, gambar) — tanpa pustaka luar ----------
+  var CRC = (function () { var t = []; for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(d) { var c = 0xFFFFFFFF; for (var i = 0; i < d.length; i++) c = CRC[(c ^ d[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  /** ZIP tanpa kompresi (cukup untuk .docx). berkas = [{nama, data: Uint8Array}] */
+  function zip(berkas) {
+    var enc = new TextEncoder(), bag = [], pusat = [], ofs = 0;
+    var u16 = function (v) { return [v & 255, (v >>> 8) & 255]; }, u32 = function (v) { return [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255]; };
+    berkas.forEach(function (f) {
+      var nm = enc.encode(f.nama), c = crc32(f.data), n = f.data.length;
+      var lokal = [].concat([0x50, 0x4b, 3, 4], u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(c), u32(n), u32(n), u16(nm.length), u16(0));
+      bag.push(new Uint8Array(lokal), nm, f.data);
+      pusat.push(new Uint8Array([].concat([0x50, 0x4b, 1, 2], u16(20), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(c), u32(n), u32(n), u16(nm.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(ofs))), nm);
+      ofs += lokal.length + nm.length + n;
+    });
+    var besarPusat = pusat.reduce(function (s, x) { return s + x.length; }, 0);
+    bag = bag.concat(pusat, [new Uint8Array([].concat([0x50, 0x4b, 5, 6], u16(0), u16(0), u16(berkas.length), u16(berkas.length), u32(besarPusat), u32(ofs), u16(0)))]);
+    return new Blob(bag, { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+  }
+  function ukuranGambar(src) { return new Promise(function (ok) { var i = new Image(); i.onload = function () { ok({ w: i.naturalWidth || 1, h: i.naturalHeight || 1 }); }; i.onerror = function () { ok({ w: 1, h: 1 }); }; i.src = src; }); }
+  function b64ke(data) { var s = atob(data), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+
+  /** Membuat .docx dari bahan server (identitas, setelan kop, isi, penanda tangan). */
+  A.unduhDocx = function (m) {
+    var s = K.kopRapikan(m.setelan), p = m.profil || {}, d = m.dokumen || {}, gambar = [], tunggu = [];
+    var x = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    var hex = function (c) { return String(c || '#000000').replace('#', '').toUpperCase(); };
+    var huruf = s.huruf;
+    var run = function (t, o) {
+      o = o || {};
+      return '<w:r><w:rPr><w:rFonts w:ascii="' + huruf + '" w:hAnsi="' + huruf + '" w:cs="' + huruf + '"/>' + (o.b ? '<w:b/>' : '') + (o.i ? '<w:i/>' : '') + (o.u ? '<w:u w:val="single"/>' : '') +
+        (o.warna ? '<w:color w:val="' + hex(o.warna) + '"/>' : '') + (o.spasi ? '<w:spacing w:val="' + o.spasi + '"/>' : '') + '<w:sz w:val="' + Math.round((o.pt || 11) * 2) + '"/></w:rPr><w:t xml:space="preserve">' + x(t) + '</w:t></w:r>';
+    };
+    var para = function (isi, o) {
+      o = o || {};
+      return '<w:p><w:pPr><w:spacing w:before="' + (o.sebelum || 0) + '" w:after="' + (o.sesudah || 0) + '" w:line="' + (o.baris || 240) + '" w:lineRule="auto"/>' + (o.rata ? '<w:jc w:val="' + o.rata + '"/>' : '') + (o.bdr || '') + '</w:pPr>' + isi + '</w:p>';
+    };
+    // gambar: id diisi setelah ukuran asli terbaca
+    var gbr = function (src, lebarMm, tinggiMm) {
+      if (!src || !/^data:image\/(png|jpeg);base64,/.test(src)) return '';
+      var g = { id: gambar.length + 1, src: src, jenis: /jpeg/.test(src) ? 'jpeg' : 'png', lebar: lebarMm, tinggi: tinggiMm };
+      gambar.push(g); tunggu.push(ukuranGambar(src).then(function (u) { g.u = u; }));
+      return '{{GBR' + g.id + '}}';
+    };
+    var tblTanpaGaris = '<w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders>';
+    var twip = function (mm) { return Math.round(mm * 56.7); }, lebarIsi = 174;
+    var sel = function (lebarMm, isi, o) { o = o || {}; return '<w:tc><w:tcPr><w:tcW w:w="' + twip(lebarMm) + '" w:type="dxa"/><w:vAlign w:val="' + (o.vAlign || 'center') + '"/></w:tcPr>' + (isi || '<w:p/>') + '</w:tc>'; };
+    // ----- kop -----
+    var kop = '';
+    if (s.aktif) {
+      var kiri = [], kanan = [];
+      if (s.logoBgn && m.logoBgn) kiri.push(gbr(m.logoBgn, s.ukuranLogo, s.ukuranLogo));
+      if (s.logoSppg && p.logo_url) (s.posisi === 'kiri-kanan' ? kanan : kiri).push(gbr(p.logo_url, s.ukuranLogo, s.ukuranLogo));
+      if (s.logoYayasan && p.logo_yayasan_url) (s.posisi === 'kiri-kanan' ? kanan : kiri).push(gbr(p.logo_yayasan_url, s.ukuranLogo, s.ukuranLogo));
+      var rata = s.posisi === 'kiri' ? 'left' : 'center';
+      var kontak = [p.telepon ? 'Telp. ' + String(p.telepon).replace(/^62/, '0') : '', p.email ? 'Email: ' + p.email : ''].filter(Boolean).join(' · ');
+      var teks = para(run('BADAN GIZI NASIONAL', { b: 1, pt: s.ukuranJudul, warna: s.warna, spasi: 10 }), { rata: rata }) +
+        (s.inggris ? para(run('NATIONAL NUTRITION AGENCY', { i: 1, pt: Math.max(7, Math.round(s.ukuranJudul * 0.55 * 10) / 10), warna: s.warna, spasi: 20 }), { rata: rata }) : '') +
+        para(run(String(p.nama || '').toUpperCase(), { b: 1, pt: s.ukuranNama, warna: s.warna }), { rata: rata, sebelum: 40 }) +
+        (p.yayasan ? para(run(p.yayasan, { b: 1, pt: s.ukuranYayasan, warna: s.warnaTeks }), { rata: rata }) : '') +
+        para(run(K.kopAlamat(p), { pt: s.ukuranAlamat, warna: s.warnaTeks }), { rata: rata, sebelum: 30 }) +
+        (kontak ? para(run(kontak, { pt: s.ukuranAlamat, warna: s.warnaTeks }), { rata: rata }) : '');
+      var logoP = function (arr, r) { return arr.length ? para(arr.join('<w:r><w:t xml:space="preserve">  </w:t></w:r>'), { rata: r }) : '<w:p/>'; };
+      var baris;
+      if (s.posisi === 'tengah') baris = '<w:tr>' + sel(lebarIsi, logoP(kiri.concat(kanan), 'center')) + '</w:tr><w:tr>' + sel(lebarIsi, teks) + '</w:tr>';
+      else if (s.posisi === 'kiri') { var lk = kiri.length ? kiri.length * (s.ukuranLogo + 3) + 2 : 0; baris = '<w:tr>' + (lk ? sel(lk, logoP(kiri, 'left')) : '') + sel(lebarIsi - lk, teks) + '</w:tr>'; }
+      else { var ll = s.ukuranLogo + 4, lr = kanan.length > 1 ? s.ukuranLogo * 2 + 6 : ll; baris = '<w:tr>' + sel(ll, logoP(kiri, 'left')) + sel(lebarIsi - ll - lr, teks) + sel(lr, logoP(kanan, 'right')) + '</w:tr>'; }
+      kop = '<w:tbl><w:tblPr><w:tblW w:w="' + twip(lebarIsi) + '" w:type="dxa"/><w:tblLayout w:type="fixed"/>' + tblTanpaGaris + '<w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar></w:tblPr>' + baris + '</w:tbl>';
+      var jenisGaris = { 'tebal-tipis': 'thickThinSmallGap', ganda: 'double', tunggal: 'single' }[s.garis];
+      kop += para('', { sesudah: twip(s.jarakBawah), bdr: jenisGaris ? '<w:pBdr><w:bottom w:val="' + jenisGaris + '" w:sz="' + Math.min(96, Math.round(s.tebalGaris * (s.garis === 'tebal-tipis' ? 16 : 8))) + '" w:space="1" w:color="' + hex(s.warna) + '"/></w:pBdr>' : '' });
+    } else {
+      kop = para(run(p.nama, { b: 1, pt: 14 }), { rata: 'center' }) + para(run(K.kopAlamat(p), { pt: 9 }), { rata: 'center', sesudah: 200 });
+    }
+    // ----- isi -----
+    var isi = para(run(d.judul, { b: 1, pt: 13 }), { rata: 'center', sebelum: 120 }) + (d.nomor ? para(run('Nomor: ' + d.nomor, { pt: 11 }), { rata: 'center', sesudah: 200 }) : '') +
+      (d.tujuan ? para(run('Kepada Yth. ' + d.tujuan, { pt: 11 }), { sesudah: 120 }) : '') + (d.perihal && d.jenis === 'SURAT_KELUAR' ? para(run('Perihal: ' + d.perihal, { pt: 11 }), { sesudah: 120 }) : '') +
+      String(d.isi || '').split('\n').map(function (l) { return para(run(l, { pt: 11 }), { sesudah: 60, baris: 300, rata: 'both' }); }).join('') +
+      para(run((m.kota ? m.kota.trim() + ', ' : '') + (d.tanggal_panjang || ''), { pt: 11 }), { rata: 'right', sebelum: 240, sesudah: 120 });
+    var ph = m.pihak || [];
+    if (ph.length) {
+      var lb = lebarIsi / ph.length;
+      isi += '<w:tbl><w:tblPr><w:tblW w:w="' + twip(lebarIsi) + '" w:type="dxa"/><w:tblLayout w:type="fixed"/>' + tblTanpaGaris + '</w:tblPr><w:tr>' + ph.map(function (q) {
+        return sel(lb, para(run(q.sebagai, { pt: 10.5 }), { rata: 'center' }) + para(q.gambar ? gbr(q.gambar, 0, 20) : run(' ', { pt: 30 }), { rata: 'center', sebelum: 60, sesudah: 60 }) +
+          para(run(q.nama || '……………………', { b: 1, u: 1, pt: 11 }), { rata: 'center' }) + (q.jabatan ? para(run(q.jabatan, { pt: 9.5 }), { rata: 'center' }) : '') +
+          (q.waktu ? para(run((q.cara === 'BASAH' ? 'Tanda tangan basah, dicatat ' : 'Ditandatangani digital ') + q.waktu, { pt: 8, warna: '#555555' }), { rata: 'center' }) : ''), { vAlign: 'top' });
+      }).join('') + '</w:tr></w:tbl>';
+    }
+    isi += para(run('Kode verifikasi: ' + (d.kode || '-') + ' · Status: ' + (d.status || ''), { pt: 8, warna: '#555555' }), { sebelum: 360 });
+    return Promise.all(tunggu).then(function () {
+      var xml = kop + isi;
+      gambar.forEach(function (g) {
+        var lebar = g.lebar, tinggi = g.tinggi;
+        if (!lebar) lebar = tinggi * g.u.w / g.u.h; else if (!tinggi) tinggi = lebar * g.u.h / g.u.w;
+        else { var r = Math.min(lebar / g.u.w, tinggi / g.u.h); lebar = g.u.w * r; tinggi = g.u.h * r; }
+        if (lebar > 60) { tinggi = tinggi * 60 / lebar; lebar = 60; }
+        var cx = Math.round(lebar * 36000), cy = Math.round(tinggi * 36000);
+        xml = xml.replace('{{GBR' + g.id + '}}', '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="' + cx + '" cy="' + cy + '"/><wp:docPr id="' + g.id + '" name="Gambar ' + g.id + '"/>' +
+          '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
+          '<pic:nvPicPr><pic:cNvPr id="' + g.id + '" name="g' + g.id + '"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdG' + g.id + '"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>' +
+          '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>');
+      });
+      var dok = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>' +
+        xml + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="850" w:right="1020" w:bottom="850" w:left="1020" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>';
+      var enc = new TextEncoder();
+      var berkas = [
+        { nama: '[Content_Types].xml', data: enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>') },
+        { nama: '_rels/.rels', data: enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>') },
+        { nama: 'word/document.xml', data: enc.encode(dok) },
+        { nama: 'word/_rels/document.xml.rels', data: enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+          gambar.map(function (g) { return '<Relationship Id="rIdG' + g.id + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/g' + g.id + '.' + g.jenis + '"/>'; }).join('') + '</Relationships>') }
+      ].concat(gambar.map(function (g) { return { nama: 'word/media/g' + g.id + '.' + g.jenis, data: b64ke(g.src.split(',')[1]) }; }));
+      var blob = zip(berkas);
+      if (A.unduhBlob) A.unduhBlob(m.nama || 'Dokumen.docx', blob);
+      return blob;
+    });
   };
 
   /** Kop sebagai PNG resolusi tinggi (300 dpi, lebar isi A4 17,4 cm). */
@@ -158,7 +259,7 @@
       $('#kp_cetak', w).onclick = function () { cetakKop(K.kopSurat(r.profil, s, r.logoBgn)); };
       // Contoh memakai kop yang TERSIMPAN (bukan yang sedang diatur) agar sama dengan dokumen sebenarnya.
       $('#kp_pdf', w).onclick = function () { var b = this; P.sibuk(b, true); P.api('kopContoh', { jenis: 'pdf' }).then(function (f) { P.sibuk(b, false); A.unduhBase64(f.nama, 'application/pdf', f.data); }, function (e) { P.sibuk(b, false); P.galat(e); }); };
-      $('#kp_word', w).onclick = function () { var b = this; P.sibuk(b, true); P.api('kopContoh', { jenis: 'word' }).then(function (f) { P.sibuk(b, false); A.unduhWord(f.nama, f.html); }, function (e) { P.sibuk(b, false); P.galat(e); }); };
+      $('#kp_word', w).onclick = function () { var b = this; P.sibuk(b, true); P.api('kopContoh', { jenis: 'word' }).then(function (f) { return A.unduhDocx(f); }).then(function () { P.sibuk(b, false); }, function (e) { P.sibuk(b, false); P.galat(e); }); };
       var sb = $('#kp_s', w); if (sb) sb.onclick = function () { baca(); P.sibuk(sb, true); P.api('kopSimpan', { setelan: s }).then(function () { P.sibuk(sb, false); P.toast('Kop surat tersimpan dan dipakai di semua dokumen.'); }, function (e) { P.sibuk(sb, false); P.galat(e); }); };
       var rb = $('#kp_r', w); if (rb) rb.onclick = function () {
         P.konfirmasi('Reset kop surat?', 'Tampilan kembali ke desain standar. Identitas SPPG tidak berubah.', 'Reset').then(function (ya) { if (ya) P.api('kopSimpan', { reset: true }).then(function () { P.toast('Kop kembali ke desain standar.'); vKop(w); }, P.galat); });

@@ -612,7 +612,7 @@ cek('U6 relawan tidak bisa mengubah kop', !r.ok, r);
 r = KP('pengaturanSimpan', { profil: { nama: 'Diubah Kepala' } });
 cek('U7 identitas kelembagaan hanya diubah administrator', !r.ok, r);
 r = A('dokumenWord', { id: idPak });
-cek('U8 ekspor Word memuat kop + gambar tertanam', r.ok && /\.doc$/.test(r.data.nama) && /kop-surat/.test(r.data.html) && /data:image\/png;base64/.test(r.data.html), r.data && r.data.nama);
+cek('U8 bahan Word: identitas + setelan + logo BGN dari sumber yang sama', r.ok && /\.docx$/.test(r.data.nama) && r.data.profil.nama === 'SPPG Uji Kop Dua' && /^data:image\/png/.test(r.data.logoBgn) && r.data.setelan.posisi, r.data && r.data.nama);
 r = A('dokumenPdf', { id: idPak });
 cek('U9 ekspor PDF berjalan dengan kop', r.ok && r.data.nama.endsWith('.pdf'), r);
 A('kopSimpan', { setelan: { aktif: false } });
@@ -628,7 +628,7 @@ cek('U12 kop di layar identik dengan kop di PDF/Word (satu rancangan)', sama);
 r = A('kopContoh', { jenis: 'pdf' });
 cek('U13 contoh PDF kop tanpa membuat dokumen', r.ok && /\.pdf$/.test(r.data.nama), r);
 r = A('kopContoh', { jenis: 'word' });
-cek('U14 contoh Word memuat kop', r.ok && /kop-surat/.test(r.data.html), r);
+cek('U14 contoh Word: bahan lengkap', r.ok && r.data.dokumen.judul && r.data.pihak.length === 1, r);
 
 bagian('M. Kesehatan');
 const nilaiSel = [].concat(...W.ss.sheets.map(s => s.data)).flat();

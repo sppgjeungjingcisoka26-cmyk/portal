@@ -24,7 +24,7 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '2026.12.21-5';
+var VERSI = '2026.12.21-6';
 var VERSI_SKEMA = 5;
 var ZONA_BAWAAN = 'Asia/Jakarta';
 
@@ -4384,14 +4384,24 @@ function aKopContoh(d, ctx) {
       tanggal_panjang: tglPanjang_(hariIni_()), kode: 'CONTOH', status: 'CONTOH' },
     pihak: [{ sebagai: 'Kepala ' + (p.nama || 'SPPG'), nama: p.kepala_nama || '', jabatan: 'Kepala SPPG' }] };
   var html = htmlDokumen_(v);
-  if (d.jenis === 'word') return { nama: 'Contoh kop surat.doc', html: html };
+  if (d.jenis === 'word') return modelWord_(v, 'Contoh kop surat.docx');
   var blob = Utilities.newBlob(html, 'text/html', 'contoh.html').getAs('application/pdf');
   return { nama: 'Contoh kop surat.pdf', data: Utilities.base64Encode(blob.getBytes()) };
 }
 
+/** Bahan dokumen Word (.docx) — disusun di peramban dari data yang sama dengan PDF, sehingga kop tidak bergeser. */
+function modelWord_(v, nama) {
+  var p = profilSppg_();
+  return { nama: nama, setelan: setelanKop_(), logoBgn: LOGO_BGN,
+    profil: { nama: p.nama || '', yayasan: p.yayasan || '', alamat: p.alamat || '', desa: p.desa || '', kecamatan: p.kecamatan || '', kabupaten: p.kabupaten || '', provinsi: p.provinsi || '',
+      kode_pos: p.kode_pos || '', telepon: p.telepon || '', email: p.email || '', logo_url: p.logo_url || '', logo_yayasan_url: p.logo_yayasan_url || '' },
+    kota: (v.sppg.alamat || '').split(',').slice(-2, -1)[0] || '',
+    dokumen: { judul: v.dokumen.judul, nomor: v.dokumen.nomor, tujuan: v.dokumen.tujuan, perihal: v.dokumen.perihal, jenis: v.dokumen.jenis, isi: v.dokumen.isi, tanggal_panjang: v.dokumen.tanggal_panjang, kode: v.dokumen.kode, status: v.dokumen.status },
+    pihak: v.pihak.map(function (x) { return { sebagai: x.sebagai, nama: x.nama, jabatan: x.jabatan, gambar: x.gambar || '', waktu: x.waktu || '', cara: x.cara || '' }; }) };
+}
 function aDokumenWord(d, ctx) {
   var v = aDokumenLihat(d, ctx);
-  return { nama: (v.dokumen.judul || 'Dokumen').replace(/[^\w\- ]+/g, '').slice(0, 60) + ' ' + String(v.dokumen.nomor || '').replace(/\//g, '-') + '.doc', html: htmlDokumen_(v) };
+  return modelWord_(v, (v.dokumen.judul || 'Dokumen').replace(/[^\w\- ]+/g, '').slice(0, 60) + ' ' + String(v.dokumen.nomor || '').replace(/\//g, '-') + '.docx');
 }
 
 function htmlDokumen_(v) {
