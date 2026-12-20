@@ -192,7 +192,7 @@
   }
   function logoHtml(sppg) {
     sppg = sppg || {};
-    return '<div class="logo-bulat">' + (sppg.logo ? '<img src="' + esc(sppg.logo) + '" alt="">' : inisial(sppg.nama || 'SP')) + '</div>';
+    return '<div class="logo-bulat' + (sppg.logo ? ' ada-logo' : '') + '">' + (sppg.logo ? '<img src="' + esc(sppg.logo) + '" alt="">' : inisial(sppg.nama || 'SP')) + '</div>';
   }
 
   // ---------- mulai ----------
@@ -784,7 +784,7 @@
         }).join('') + '</div>' + (ubah ? '<div class="baris" style="margin-top:14px;justify-content:flex-end"><button class="btn utama" id="ps">Simpan pengaturan</button></div>' : '');
       var inLogo = $('#p_logo_url', w);
       if (inLogo && ubah) {
-        inLogo.insertAdjacentHTML('afterend', '<div class="baris" style="margin-top:8px"><span class="logo-bulat" id="lg_pv" style="margin:0;width:56px;height:56px">' + (p.profil.logo_url ? '<img src="' + esc(p.profil.logo_url) + '" alt="">' : '') + '</span><label class="btn kecil">Unggah logo<input type="file" accept="image/*" id="lg_f" hidden></label></div>');
+        inLogo.insertAdjacentHTML('afterend', '<div class="baris" style="margin-top:8px"><span class="logo-bulat ada-logo" id="lg_pv" style="margin:0;width:56px;height:56px">' + (p.profil.logo_url ? '<img src="' + esc(p.profil.logo_url) + '" alt="">' : '') + '</span><label class="btn kecil">Unggah logo<input type="file" accept="image/*" id="lg_f" hidden></label></div>');
         $('#lg_f', w).onchange = function () {
           var f = this.files[0]; if (!f) return;
           window.Portal.alat.gambarKeDataUrl(f, { maksSisi: 320, maksPanjang: 58000, jenis: 'logo' }).then(function (u) {
