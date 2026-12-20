@@ -43,7 +43,7 @@ cek('B4 nama SPPG di sesi', r.data.sesi.sppg.nama === 'SPPG Uji Satu');
 r = P('sesi', {}, 'token-palsu');
 cek('B5 token palsu ditolak', !r.ok && r.kode === 'SESI', r);
 r = P('beranda', {}, TA);
-cek('B6 beranda admin: ringkasan + penyiapan', r.ok && r.data.ringkas.divisi === 3 && r.data.ringkas.shift === 2 && r.data.penyiapan.length === 7, r);
+cek('B6 beranda admin: ringkasan + penyiapan', r.ok && r.data.ringkas.divisi === 3 && r.data.ringkas.shift === 2 && r.data.penyiapan.length === 9, r);
 
 bagian('C. Data induk dari layar (bukan kode)');
 r = P('simpan', { entitas: 'DIVISI', data: { nama: 'Cuci Ompreng', urutan: '4' } }, TA);
@@ -251,7 +251,7 @@ cek('L1 salinan kedua disiapkan dengan nama lain', r.ok && W2.panggil('status').
 const gs = fs.readFileSync(__dirname + '/../server/Code.gs', 'utf8');
 const js = fs.readFileSync(fs.existsSync(__dirname + '/../situs/app.js') ? __dirname + '/../situs/app.js' : __dirname + '/../app.js', 'utf8');
 cek('L2 tidak ada nama SPPG tertulis di kode', !/jeungjing/i.test(gs + js));
-cek('L3 tidak ada ID spreadsheet tertulis di kode', !/[A-Za-z0-9_-]{40,}/.test(gs.replace(/abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/, '')));
+cek('L3 tidak ada ID spreadsheet tertulis di kode', !/[A-Za-z0-9_-]{40,}/.test(gs.replace(/abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/g, '')));
 
 bagian('M. Pasang mandiri: spreadsheet dan folder Drive dibuat sendiri');
 const W3 = buatDunia({ mandiri: true });

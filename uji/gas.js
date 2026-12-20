@@ -63,10 +63,12 @@ function buatDunia(opsi) {
   const props = {};
   const dibuat = [];
   const folder = {};
+  const fileSim = {};
   let nf = 0;
   function folderBaru(nama, induk) {
     const id = 'F' + (++nf);
-    const f = { id, nama, induk, berkas: [], getId: () => id, getUrl: () => 'https://drive.google.com/drive/folders/' + id,
+    const f = { id, nama, induk, berkas: [], getId: () => id,
+      createFile: blob => { const fid = 'FILE' + (++nf); fileSim[fid] = blob; f.berkas.push({ n: blob.nama, t: Date.now() }); return { getId: () => fid }; }, getUrl: () => 'https://drive.google.com/drive/folders/' + id,
       createFolder: n => folderBaru(n, f), getFiles: () => { let i = 0; return { hasNext: () => i < f.berkas.length, next: () => { const b = f.berkas[i++]; return { getDateCreated: () => b.t, setTrashed() {} }; } }; } };
     folder[id] = f; dibuat.push('FOLDER:' + nama + (induk ? '<' + induk.nama : ''));
     return f;
@@ -88,6 +90,10 @@ function buatDunia(opsi) {
       DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
       computeDigest: (alg, s) => Array.from(crypto.createHash('sha256').update(String(s), 'utf8').digest()).map(b => (b > 127 ? b - 256 : b)),
       getUuid: () => crypto.randomUUID(),
+      computeHmacSha256Signature: (isi, kunci) => Array.from(crypto.createHmac('sha256', kunci).update(String(isi)).digest()).map(b => (b > 127 ? b - 256 : b)),
+      base64Decode: s => Array.from(Buffer.from(s, 'base64')),
+      base64Encode: b => Buffer.from(b.map ? b.map(x => (x < 0 ? x + 256 : x)) : b).toString('base64'),
+      newBlob: (data, mime, nama) => { const blob = { data, mime, nama, getBytes: () => (typeof data === 'string' ? Array.from(Buffer.from(data)) : data), getAs: m => ({ getBytes: () => Array.from(Buffer.from('%PDF-uji ' + String(typeof data === 'string' ? data.length : data.length))), mime: m }) }; return blob; },
       formatDate: (d, tz, f) => {
         const t = new Date(d.getTime() + 7 * 3600000);
         const p = n => String(n).padStart(2, '0');
@@ -101,7 +107,7 @@ function buatDunia(opsi) {
     DriveApp: {
       createFolder: n => folderBaru(n, null),
       getFolderById: id => { const f = folder[id]; if (!f) throw new Error('tidak ada'); return f; },
-      getFileById: id => ({ moveTo: f => { dibuat.push('PINDAH:' + id + '>' + f.nama); }, makeCopy: (n, f) => { f.berkas.push({ n, t: Date.now() }); } })
+      getFileById: id => ({ getBlob: () => fileSim[id], moveTo: f => { dibuat.push('PINDAH:' + id + '>' + f.nama); }, makeCopy: (n, f) => { f.berkas.push({ n, t: Date.now() }); } })
     }
   };
   // Waktu yang bisa dimajukan untuk uji kedaluwarsa
@@ -120,7 +126,7 @@ function buatDunia(opsi) {
     catch (e) { if (e && e.kode) return { ok: false, kode: e.kode, pesan: e.message }; throw e; }
   }
   function doPost(body) { return JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(body) } }).isi); }
-  return { ctx, ss, props, dibuat, folder, cache, log, terkirim, panggil, doPost, maju: ms => { jam += ms; }, jalan: s => vm.runInContext(s, ctx) };
+  return { ctx, ss, props, dibuat, folder, fileSim, cache, log, terkirim, panggil, doPost, maju: ms => { jam += ms; }, jalan: s => vm.runInContext(s, ctx) };
 }
 
 module.exports = { buatDunia };

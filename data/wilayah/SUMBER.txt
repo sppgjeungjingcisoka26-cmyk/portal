@@ -1,0 +1,1 @@
+Data wilayah: paket npm idn-area-data 4.0.1 (github.com/fityannugroho/idn-area-data), lisensi Open Database License (ODbL). Dipecah per provinsi untuk Portal SPPG.
