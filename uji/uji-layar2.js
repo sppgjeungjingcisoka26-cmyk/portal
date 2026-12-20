@@ -314,11 +314,11 @@ async function lebarBerlebih(pg) {
   await pc.waitForSelector('#lab_h'); await pc.click('#lab_h'); await pc.click('.kk >> text=Hapus');
   await pc.waitForSelector('#lab_i');
   cek('T8 hapus data uji dari layar', !A('orangDaftar', { jenis: 'RELAWAN' }).baris.some(x => /^\[UJI\]/.test(x.nama)));
-  const fPortal = '/home/claude/lama/portal.xlsx', fSip = '/home/claude/lama/sipandu.xlsx';
+  const fPortal = '/home/claude/lama/pindahan.xlsx', fSip = '/home/claude/lama/pindahan.xlsx';
   if (fs.existsSync(fPortal) && fs.existsSync(fSip)) {
     await pc.goto(URL + '#/orang/impor');
     await pc.waitForSelector('#pl_f', { state: 'attached' });
-    await pc.setInputFiles('#pl_f', [fPortal, fSip]);
+    await pc.setInputFiles('#pl_f', [fPortal]);
     await pc.click('#pl_ok');
     await pc.waitForSelector('#pl_go', { timeout: 60000 });
     const pr = await pc.textContent('#pl_h');

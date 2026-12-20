@@ -775,7 +775,7 @@
       '<p class="kecil mute">Relawan (divisi, jabatan, tarif, shift), staf (Kepala SPPG, pengawas), instansi sekolah & Posyandu, PIC dan penugasannya, serta lokasi dapur. Aman diulang: data yang sama diperbarui, tidak digandakan. Tidak mengubah portal lama.</p>' +
       '<h3>Cara 1 · Tautan spreadsheet</h3><label class="f"><span>Tautan "DATABASE PORTAL SPPG" lama</span><input id="pl_p" placeholder="https://docs.google.com/spreadsheets/d/…"></label>' +
       '<label class="f"><span>Tautan "DATABASE SIPANDU (BARU)"</span><input id="pl_s" placeholder="https://docs.google.com/spreadsheets/d/…"><small>Akun Google pemasang portal baru harus bisa membuka kedua spreadsheet.</small></label>' +
-      '<h3>Cara 2 · Unggah Excel</h3><p class="kecil mute">Di Google Sheets: File › Download › Microsoft Excel (.xlsx), untuk kedua spreadsheet. Pilih keduanya di sini.</p><input type="file" id="pl_f" accept=".xlsx" multiple>' +
+      '<h3>Cara 2 · Unggah Excel</h3><p class="kecil mute">Pilih berkas pindahan yang sudah disiapkan, atau unduh kedua spreadsheet lama (File › Download › Microsoft Excel) lalu pilih keduanya.</p><input type="file" id="pl_f" accept=".xlsx" multiple>' +
       '<label class="f centang" style="margin-top:12px"><input type="checkbox" id="pl_a" checked><span>Buatkan akun untuk semua (relawan, staf, PIC) setelah pindah</span></label>' +
       '<button class="btn utama penuh" id="pl_ok">Periksa dulu</button><div id="pl_h" style="margin-top:12px"></div></div>';
   }
