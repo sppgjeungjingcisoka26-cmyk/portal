@@ -316,3 +316,30 @@ code{background:var(--lembut);padding:1px 5px;border-radius:5px;font-size:13px}
 .sapa-foto{flex:none;width:58px;height:58px;border-radius:18px;object-fit:cover;background:rgba(255,255,255,.16);display:grid;place-items:center;font-weight:800;font-size:20px;border:2px solid rgba(255,255,255,.35)}
 .rekap-kepala>.baris .btn{flex:1 1 auto}
 @media (min-width:700px){.rekap-kepala>.baris .btn{flex:0 0 auto}}
+
+/* Kartu identitas dua sisi */
+.kartu-pasang{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:8px;break-inside:avoid}
+.kartu-qr.kid-depan,.kartu-qr.kid-belakang{display:flex;flex-direction:column;gap:6px;padding:10px 12px 0}
+.kartu-qr.kid-depan::before,.kartu-qr.kid-belakang::before{background:var(--div)}
+.kid-pita{position:absolute;right:0;top:0;width:96px;height:96px;border-radius:0 0 0 100%;background:radial-gradient(circle at 100% 0,color-mix(in srgb,var(--div) 20%,transparent),transparent 70%)}
+.kid-isi{display:flex;gap:10px;align-items:center;flex:1}
+.kid-foto{width:64px;height:78px;border-radius:10px;object-fit:cover;flex:none;border:2px solid color-mix(in srgb,var(--div) 35%,#fff)}
+.kid-inisial{display:grid;place-items:center;background:color-mix(in srgb,var(--div) 12%,#fff);color:var(--div);font-weight:800;font-size:22px}
+.kid-teks{min-width:0}
+.kid-depan .kq-nama{margin:0;font-size:15.5px}
+.kid-jab{font-size:12px;font-weight:700;color:var(--div);margin-top:2px}
+.kid-div{font-size:11px;color:#555}
+.kid-no{font:600 10px ui-monospace,Menlo,monospace;color:#777;margin-top:4px;letter-spacing:.04em}
+.kid-bawah{display:flex;justify-content:space-between;align-items:center;margin:0 -12px;padding:5px 12px;background:var(--div);color:#fff;font-size:9.5px;font-weight:700;letter-spacing:.06em}
+.kid-belakang{flex-direction:row!important;align-items:center;padding-bottom:10px!important}
+.kid-belakang .kq-qr{width:104px;height:104px;flex:none}
+.kid-aturan{font-size:9.5px;line-height:1.35;color:#333}.kid-aturan b{font-size:10.5px;display:block;margin-bottom:2px}
+.kid-aturan ol{margin:2px 0 4px;padding-left:14px}.kid-aturan small{display:block;font-size:8.5px;color:#666}
+.kartu-tunggal .kartu-pasang{width:100%;max-width:640px}
+@media print{
+  .kartu-pasang{grid-template-columns:85.6mm 85.6mm!important;gap:0 4mm!important;margin-bottom:4mm}
+  .kartu-cetak{grid-template-columns:1fr!important}
+  .kid-belakang .kq-qr{width:28mm!important;height:28mm!important}
+}
+.kartu-cetak{grid-template-columns:repeat(auto-fill,minmax(min(100%,620px),1fr))}
+.kartu-pilih{max-width:640px}

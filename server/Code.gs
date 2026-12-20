@@ -2938,11 +2938,12 @@ function aKartuData(d, ctx) {
   if (ctx.hak.ORANG.cakupan !== 'SEMUA' && !(ctx.relawan && d.saya)) throw galat_('AKSES', 'Hanya pengelola.');
   var orang = peta_('ORANG'), divisi = peta_('DIVISI'), jab = peta_('JABATAN'), p = profilSppg_();
   var ids = d.saya ? [ctx.akun.orang_id] : (d.orang_ids || (d.orang_id ? [d.orang_id] : null));
-  return { sppg: { nama: p.nama, logo_url: p.logo_url, id_sppg: p.nomor, warna: p.warna },
+  return { sppg: { nama: p.nama, logo_url: p.logo_url, id_sppg: p.nomor, warna: p.warna, telepon: p.telepon || '', yayasan: p.yayasan || '', alamat: [p.desa, p.kecamatan, p.kabupaten].filter(Boolean).join(', ') },
     kartu: baca_('RELAWAN', function (r) { return (r.status === 'AKTIF' || d.saya) && (!ids || ids.indexOf(r.orang_id) >= 0) && (!d.divisi_id || r.divisi_id === d.divisi_id); }).map(function (r) {
       var o = orang[r.orang_id] || {};
       return { orang_id: r.orang_id, nama: o.nama, panggilan: o.panggilan, foto: o.foto_url, divisi: (divisi[r.divisi_id] || {}).nama, divisi_id: r.divisi_id, jabatan: (jab[r.jabatan_id] || {}).nama || '',
-        id: r.id, kode: kodeKartu_(r.orang_id), kartu_ke: angka_(r.kartu_ke) || 1 };
+        id: r.id, kode: kodeKartu_(r.orang_id), kartu_ke: angka_(r.kartu_ke) || 1,
+        nomor: 'REL-' + String(r.orang_id).replace(/\D/g, '').slice(-4), sejak: r.tgl_mulai || '', berlaku: r.tgl_selesai || '' };
     }).sort(function (a, b) { return String(a.divisi).localeCompare(String(b.divisi)) || String(a.nama).localeCompare(String(b.nama)); }),
     divisi: pilihanRef_('DIVISI') };
 }

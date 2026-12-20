@@ -142,7 +142,7 @@
     if (h.cakupan !== 'DIRI') tabs.push(['papan', 'Papan hari ini']);
     if (kelola) tabs.push(['pengajuan', 'Pengajuan']);
     if (h.cakupan !== 'DIRI') tabs.push(['rekap', 'Rekap']);
-    if (kelola && h.cakupan === 'SEMUA') tabs.push(['kartu', 'Kartu QR']);
+    if (kelola && h.cakupan === 'SEMUA') tabs.push(['kartu', 'Kartu identitas']);
     if (s.relawan && !tabs.some(function (t) { return t[0] === 'pengajuan'; })) tabs.push(['pengajuan', 'Ajukan']);
     if (!tabs.length) tabs.push(['papan', 'Papan']);
     sub = tabs.some(function (t) { return t[0] === sub; }) ? sub : tabs[0][0];
@@ -431,7 +431,7 @@
     w.innerHTML = '<div class="kerangka"></div>';
     P.api('kartuData', {}).then(function (r) {
       var fDiv = '', q = '', pilih = {};
-      w.innerHTML = A.kepalaHal('Kartu absen relawan', 'Ukuran kartu KTP (85,6 × 54 mm). Cetak, gunting, laminasi. QR kartu tetap; bila hilang, ganti kartu dari Orang › Relawan › Rincian.',
+      w.innerHTML = A.kepalaHal('Kartu identitas relawan', 'Dua sisi ukuran KTP (85,6 × 54 mm): depan foto dan identitas, belakang QR absen. Cetak, gunting, lipat atau tempel punggung ke punggung, lalu laminasi. Bila hilang, ganti kartu dari Orang › Relawan › Rincian; QR lama otomatis tidak berlaku.',
         '<div class="baris"><button class="btn" id="kk_semua">Pilih semua</button><button class="btn utama" id="kk_cetak">Cetak</button></div>') +
         '<div class="cari no-cetak"><input id="kk_q" type="search" placeholder="Cari nama…">' + '<select id="kk_d"><option value="">Semua divisi</option>' + r.divisi.map(function (d) { return '<option value="' + esc(d.id) + '">' + esc(d.nama) + '</option>'; }).join('') + '</select></div>' +
         '<p class="kecil mute no-cetak" id="kk_n"></p><div class="kartu-cetak" id="kk"></div>';

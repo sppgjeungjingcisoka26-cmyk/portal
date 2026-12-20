@@ -195,7 +195,7 @@ async function lebarBerlebih(pg) {
   cek('K9 koreksi kehadiran dari papan', true);
   await pc.goto(URL + '#/kehadiran/kartu');
   await pc.waitForSelector('.kartu-qr svg');
-  cek('K10 kartu QR siap cetak untuk relawan aktif (ukuran KTP)', (await pc.locator('.kartu-qr').count()) === 2);
+  cek('K10 kartu identitas dua sisi siap cetak untuk relawan aktif (ukuran KTP)', (await pc.locator('.kid-depan').count()) === 2 && (await pc.locator('.kid-belakang .kq-qr svg').count()) === 2);
   await pc.screenshot({ path: ss('27-kartu-cetak-komputer.png') });
   await pc.evaluate(() => document.body.classList.add('cetak-kartu')); await pc.emulateMedia({ media: 'print' });
   const lebarKartu = await pc.evaluate(() => document.querySelector('.kartu-qr').getBoundingClientRect().width);

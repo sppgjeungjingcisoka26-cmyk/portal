@@ -210,12 +210,24 @@
   }
 
   // ---------- kartu absen (cetak & di HP): QR tetap milik relawan ----------
+  var WARNA_DIVISI = ['#1e40af', '#15803d', '#b45309', '#7c3aed', '#be123c', '#0e7490', '#4d7c0f', '#c2410c'];
+  var WARNA_TETAP = { persiapan: '#15803d', pengolahan: '#c2410c', pemorsian: '#1e40af', pencucian: '#0e7490', 'cuci ompreng': '#0e7490', distribusi: '#7c3aed', driver: '#7c3aed', 'asisten driver': '#7c3aed',
+    kebersihan: '#4d7c0f', keamanan: '#334155', 'asisten lapangan': '#0b1f4d', admin: '#4338ca', gudang: '#a16207', 'petugas logistik': '#a16207' };
+  function warnaDivisi(n) { var t = WARNA_TETAP[String(n || '').toLowerCase()]; if (t) return t; var h = 0; String(n || '').split('').forEach(function (c) { h = (h * 31 + c.charCodeAt(0)) % 997; }); return WARNA_DIVISI[h % WARNA_DIVISI.length]; }
+  /** Kartu identitas dua sisi (ukuran KTP): depan = foto & identitas, belakang = QR absen & aturan. */
   function kartuHtml(k, sppg, idQr) {
     sppg = sppg || {};
-    return '<div class="kartu-qr"><div class="kq-kiri"><div class="kq-atas">' + P.logoHtml({ nama: sppg.nama, logo: sppg.logo_url }) + '<div><b>' + esc(sppg.nama || '') + '</b>' + (sppg.id_sppg ? '<small>ID ' + esc(sppg.id_sppg) + '</small>' : '') + '</div></div>' +
-      (k.foto ? '<img class="kq-foto" src="' + esc(k.foto) + '" alt="">' : '') +
-      '<div class="kq-nama">' + esc(k.nama) + '</div><div class="kq-ket">' + esc([k.divisi, k.jabatan].filter(Boolean).join(' · ')) + '</div><div class="kq-jenis">KARTU ABSEN RELAWAN' + (k.kartu_ke > 1 ? ' · ' + k.kartu_ke : '') + '</div></div>' +
-      '<div class="kq-qr" id="' + idQr + '"></div></div>';
+    var w = warnaDivisi(k.divisi), tglP = function (t) { return t ? P.tglIndo(t) : ''; };
+    var depan = '<div class="kartu-qr kid-depan" style="--div:' + w + '"><div class="kid-pita"></div>' +
+      '<div class="kq-atas">' + P.logoHtml({ nama: sppg.nama, logo: sppg.logo_url }) + '<div><b>' + esc(sppg.nama || '') + '</b><small>' + esc(sppg.yayasan || (sppg.id_sppg ? 'ID ' + sppg.id_sppg : 'Satuan Pelayanan Pemenuhan Gizi')) + '</small></div></div>' +
+      '<div class="kid-isi">' + (k.foto ? '<img class="kid-foto" src="' + esc(k.foto) + '" alt="">' : '<div class="kid-foto kid-inisial">' + P.inisial(k.panggilan || k.nama) + '</div>') +
+      '<div class="kid-teks"><div class="kq-nama">' + esc(k.nama) + '</div><div class="kid-jab">' + esc(k.jabatan || 'Relawan') + '</div><div class="kid-div">' + esc(k.divisi || '') + '</div>' +
+      '<div class="kid-no">' + esc(k.nomor || '') + (k.kartu_ke > 1 ? ' · kartu ' + k.kartu_ke : '') + '</div></div></div>' +
+      '<div class="kid-bawah"><span>RELAWAN</span><span>' + (k.berlaku ? 'Berlaku s.d. ' + esc(tglP(k.berlaku)) : k.sejak ? 'Sejak ' + esc(tglP(k.sejak)) : 'Berlaku selama aktif') + '</span></div></div>';
+    var belakang = '<div class="kartu-qr kid-belakang" style="--div:' + w + '"><div class="kq-qr" id="' + idQr + '"></div>' +
+      '<div class="kid-aturan"><b>Kartu absen ' + esc(sppg.nama || '') + '</b><ol><li>Tunjukkan QR ini ke petugas saat masuk dan pulang.</li><li>Pakai APD dan jaga kebersihan dapur.</li><li>Jaga kerahasiaan data penerima manfaat.</li></ol>' +
+      '<small>Bila menemukan kartu ini, hubungi ' + esc(sppg.telepon ? P.hpTampil(sppg.telepon) : 'SPPG') + (sppg.alamat ? ' · ' + esc(sppg.alamat) : '') + '</small></div></div>';
+    return '<div class="kartu-pasang">' + depan + belakang + '</div>';
   }
   function isiQrKartu(daftar, root) {
     return daftar.reduce(function (p, k, i) { return p.then(function () { return qrSvg(k.kode, 180).then(function (s) { var e = (root || document).querySelector('#kq' + i); if (e) e.innerHTML = s; }); }); }, Promise.resolve());
