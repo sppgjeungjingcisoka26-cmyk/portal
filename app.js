@@ -1,7 +1,7 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '2026.12.20-1';
+  var VERSI = '2026.12.20-2';
   var API = (window.PORTAL_CONFIG || {}).API_URL || '';
   var S = { token: null, sesi: null, status: null };
   var app = document.getElementById('app');
@@ -139,6 +139,8 @@
     api('status').then(function (st) {
       S.status = st; terapkanMerk(st);
       if (!st.disiapkan) return vPenyiapan();
+      var pub = halamanPublik();
+      if (pub) return pub();
       S.token = simpan.get('token');
       if (!S.token) return vMasuk();
       return api('sesi').then(function (s) { setSesi(s); }, function () { vMasuk(); });
@@ -151,85 +153,43 @@
   function setSesi(s) {
     S.sesi = s; terapkanMerk(s.sppg);
     if (s.akun.harusGanti) return vGantiWajib();
-    if (!location.hash) location.hash = '#/beranda'; else jalur();
+    if (!location.hash || halamanPublik()) location.hash = '#/beranda'; else jalur();
   }
 
   function keluarLokal() { S.token = null; S.sesi = null; simpan.del('token'); vMasuk(); }
 
   // ---------- penyiapan awal ----------
-  var DIVISI_SARAN = ['Persiapan', 'Pengolahan', 'Pemorsian', 'Distribusi', 'Cuci Ompreng', 'Keamanan', 'Kebersihan', 'Gudang'];
+  var DIVISI_CONTOH = ['Persiapan', 'Pengolahan', 'Pemorsian', 'Distribusi', 'Cuci Ompreng', 'Kebersihan'];
+  /** Penyiapan awal satu layar: kode, nama SPPG, akun Admin. Sisanya diisi nanti dari Beranda. */
   function vPenyiapan() {
-    var d = { langkah: 1, profil: {}, admin: {}, divisi: DIVISI_SARAN.slice(0, 6), shift: [{ nama: 'Pagi', jam_mulai: '07:00', jam_selesai: '15:00' }] };
-    function gambar() {
-      var L = d.langkah, h = '';
-      h += '<div class="langkah">' + [1, 2, 3, 4].map(function (i) { return '<i class="' + (i <= L ? 'on' : '') + '"></i>'; }).join('') + '</div>';
-      if (L === 1) {
-        h += '<h1>Penyiapan Awal</h1><p class="mute">Langkah 1 dari 4 · Profil SPPG. Semua bisa diubah lagi di Pengaturan.</p>' +
-          fInput('kode', 'Kode penyiapan', d.kode, { wajib: 1, ket: 'Kode 6 huruf yang tertulis di Execution log setelah menjalankan pasangPortal.' }) +
-          fInput('nama', 'Nama SPPG', d.profil.nama, { wajib: 1, ket: 'Tulis lengkap, mis. SPPG Desa Sukamaju' }) +
-          fInput('kabupaten', 'Kabupaten/kota', d.profil.kabupaten) +
-          fInput('alamat', 'Alamat dapur', d.profil.alamat, { t: 'tp' }) +
-          fInput('kepala_nama', 'Nama Kepala SPPG', d.profil.kepala_nama);
-      } else if (L === 2) {
-        h += '<h1>Akun Admin</h1><p class="mute">Langkah 2 dari 4 · Akun pertama yang mengelola portal.</p>' +
-          fInput('a_nama', 'Nama lengkap', d.admin.nama, { wajib: 1 }) +
-          fInput('a_hp', 'Nomor HP (dipakai untuk masuk)', hpTampil(d.admin.hp), { wajib: 1, t: 'hp' }) +
-          fInput('a_jabatan', 'Jabatan', d.admin.jabatan, { ket: 'Contoh: Admin SPPG' }) +
-          fInput('a_sandi', 'Kata sandi', '', { wajib: 1, t: 'sandi', ket: 'Minimal 8 karakter, berisi huruf dan angka.' }) +
-          fInput('a_sandi2', 'Ulangi kata sandi', '', { wajib: 1, t: 'sandi' });
-      } else if (L === 3) {
-        h += '<h1>Divisi</h1><p class="mute">Langkah 3 dari 4 · Hapus yang tidak ada, tambahkan yang belum ada.</p>' +
-          '<div class="chip-daftar">' + d.divisi.map(function (n, i) { return '<span class="chip">' + esc(n) + '<button data-hapus-div="' + i + '" aria-label="Hapus ' + esc(n) + '">×</button></span>'; }).join('') + '</div>' +
-          '<div class="baris"><input id="div_baru" placeholder="Nama divisi lain" style="flex:1"><button class="btn" id="div_tambah">Tambah</button></div>' +
-          '<p class="kecil mute" style="margin-top:10px">Saran: ' + DIVISI_SARAN.filter(function (x) { return d.divisi.indexOf(x) < 0; }).map(function (x) { return '<button class="tautan" data-saran="' + esc(x) + '">+ ' + esc(x) + '</button>'; }).join(' ') + '</p>';
-      } else {
-        h += '<h1>Shift</h1><p class="mute">Langkah 4 dari 4 · Jam kerja. Shift yang melewati tengah malam (mis. 23:00–06:00) dicatat pada hari selesai; bisa diubah nanti.</p>' +
-          d.shift.map(function (s, i) {
-            return '<div class="kartu" style="margin-bottom:10px"><div class="baris antara"><b>Shift ' + (i + 1) + '</b><button class="tautan" data-hapus-shift="' + i + '">Hapus</button></div>' +
-              '<label class="f"><span>Nama</span><input data-s="' + i + '" data-k="nama" value="' + esc(s.nama) + '"></label>' +
-              '<div class="baris"><label class="f" style="flex:1"><span>Mulai</span><input type="time" data-s="' + i + '" data-k="jam_mulai" value="' + esc(s.jam_mulai) + '"></label>' +
-              '<label class="f" style="flex:1"><span>Selesai</span><input type="time" data-s="' + i + '" data-k="jam_selesai" value="' + esc(s.jam_selesai) + '"></label></div></div>';
-          }).join('') + '<button class="btn" id="shift_tambah">' + ikon('tambah') + ' Tambah shift</button>';
-      }
-      h += '<div id="psn"></div><div class="baris antara" style="margin-top:18px">' +
-        (L > 1 ? '<button class="btn" id="kembali">Kembali</button>' : '<span></span>') +
-        '<button class="btn utama" id="lanjut">' + (L < 4 ? 'Lanjut' : 'Selesai dan simpan') + '</button></div>';
-      app.innerHTML = '<div class="layar-tengah"><div class="panel-masuk lebar">' + h + '</div></div>';
-      pasang();
-    }
-    function ambil() {
-      var v = function (id) { var e = document.getElementById('f_' + id); return e ? e.value.trim() : ''; };
-      if (d.langkah === 1) { d.kode = v('kode'); d.profil = { nama: v('nama'), kabupaten: v('kabupaten'), alamat: v('alamat'), kepala_nama: v('kepala_nama') }; }
-      if (d.langkah === 2) { d.admin = { nama: v('a_nama'), hp: v('a_hp'), jabatan: v('a_jabatan'), sandi: v('a_sandi'), sandi2: v('a_sandi2') }; }
-      if (d.langkah === 4) $$('[data-s]').forEach(function (e) { d.shift[Number(e.dataset.s)][e.dataset.k] = e.value; });
-    }
-    function salah(p) { $('#psn').innerHTML = '<div class="pesan galat" role="alert">' + esc(p) + '</div>'; }
-    function pasang() {
-      var k = $('#kembali'); if (k) k.onclick = function () { ambil(); d.langkah--; gambar(); };
-      $('#lanjut').onclick = function () {
-        ambil();
-        if (d.langkah === 1) { if (!d.kode || !d.profil.nama) return salah('Isi kode penyiapan dan nama SPPG.'); }
-        if (d.langkah === 2) {
-          if (!d.admin.nama || !d.admin.hp) return salah('Isi nama dan nomor HP.');
-          if ((d.admin.sandi || '').length < 8 || !/\d/.test(d.admin.sandi) || !/[a-z]/i.test(d.admin.sandi)) return salah('Kata sandi minimal 8 karakter, berisi huruf dan angka.');
-          if (d.admin.sandi !== d.admin.sandi2) return salah('Kedua kata sandi tidak sama.');
-        }
-        if (d.langkah === 3 && !d.divisi.length) return salah('Isi paling sedikit satu divisi.');
-        if (d.langkah < 4) { d.langkah++; return gambar(); }
-        var b = $('#lanjut'); sibuk(b, true);
-        api('siapkan', { kode: d.kode, profil: d.profil, admin: d.admin, divisi: d.divisi, shift: d.shift }).then(function (r) {
-          toast('Portal siap. Silakan masuk.');
-          S.status.disiapkan = true; S.status.nama = d.profil.nama;
-          vMasuk(hpTampil(r.login));
-        }, function (e) { sibuk(b, false); salah(e.pesan); if (e.kode === 'KODE') { d.langkah = 1; gambar(); salah(e.pesan); } });
-      };
-      $$('[data-hapus-div]').forEach(function (b) { b.onclick = function () { d.divisi.splice(Number(b.dataset.hapusDiv), 1); gambar(); }; });
-      $$('[data-saran]').forEach(function (b) { b.onclick = function () { d.divisi.push(b.dataset.saran); gambar(); }; });
-      var tb = $('#div_tambah'); if (tb) tb.onclick = function () { var x = $('#div_baru').value.trim(); if (x && d.divisi.indexOf(x) < 0) { d.divisi.push(x); gambar(); } };
-      var st = $('#shift_tambah'); if (st) st.onclick = function () { ambil(); d.shift.push({ nama: '', jam_mulai: '', jam_selesai: '' }); gambar(); };
-      $$('[data-hapus-shift]').forEach(function (b) { b.onclick = function () { ambil(); d.shift.splice(Number(b.dataset.hapusShift), 1); gambar(); }; });
-    }
-    gambar();
+    app.innerHTML = '<div class="layar-tengah"><form class="panel-masuk lebar" id="fp" novalidate>' +
+      '<h1>Penyiapan Awal</h1><p class="mute">Cukup tiga hal. Alamat, ID SPPG, divisi, shift, dan lainnya diisi nanti dari Beranda.</p><div id="psn"></div>' +
+      fInput('kode', 'Kode penyiapan', '', { wajib: 1, ket: 'Kode 6 huruf di Execution log setelah menjalankan pasangPortal.' }) +
+      fInput('nama', 'Nama SPPG', '', { wajib: 1, ket: 'Contoh: SPPG Desa Sukamaju' }) +
+      '<h2 style="margin-top:8px">Akun Admin</h2>' +
+      fInput('a_nama', 'Nama lengkap', '', { wajib: 1 }) +
+      fInput('a_hp', 'Nomor HP (dipakai untuk masuk)', '', { wajib: 1, t: 'hp' }) +
+      fInput('a_sandi', 'Kata sandi', '', { wajib: 1, t: 'sandi', ket: 'Minimal 8 karakter, berisi huruf dan angka.' }) +
+      fInput('a_sandi2', 'Ulangi kata sandi', '', { wajib: 1, t: 'sandi' }) +
+      '<label class="f centang"><input type="checkbox" id="contoh" checked><span>Isi divisi dan shift contoh (bisa diubah nanti)</span></label>' +
+      '<button class="btn utama penuh" id="ok">Selesai dan simpan</button></form></div>';
+    $('#fp').onsubmit = function (e) {
+      e.preventDefault();
+      var v = function (id) { return $('#f_' + id).value.trim(); };
+      var salah = function (p) { $('#psn').innerHTML = '<div class="pesan galat" role="alert">' + esc(p) + '</div>'; window.scrollTo(0, 0); };
+      if (!v('kode') || !v('nama')) return salah('Isi kode penyiapan dan nama SPPG.');
+      if (!v('a_nama') || !v('a_hp')) return salah('Isi nama dan nomor HP Admin.');
+      var sandi = $('#f_a_sandi').value;
+      if (sandi.length < 8 || !/\d/.test(sandi) || !/[a-z]/i.test(sandi)) return salah('Kata sandi minimal 8 karakter, berisi huruf dan angka.');
+      if (sandi !== $('#f_a_sandi2').value) return salah('Kedua kata sandi tidak sama.');
+      var contoh = $('#contoh').checked, b = $('#ok'); sibuk(b, true);
+      api('siapkan', { kode: v('kode'), profil: { nama: v('nama') }, admin: { nama: v('a_nama'), hp: v('a_hp'), sandi: sandi },
+        divisi: contoh ? DIVISI_CONTOH : [], shift: contoh ? [{ nama: 'Pagi', jam_mulai: '07:00', jam_selesai: '15:00' }] : [] }).then(function (r) {
+        toast('Portal siap. Silakan masuk.');
+        S.status.disiapkan = true; S.status.nama = v('nama');
+        vMasuk(hpTampil(r.login));
+      }, function (er) { sibuk(b, false); salah(er.pesan); });
+    };
   }
 
   /** Isian sederhana untuk layar masuk dan penyiapan. */
@@ -313,10 +273,17 @@
     beranda: vBeranda, menu: segera, jadwal: segera, kehadiran: segera, upah: segera, orang: vOrang, penerima: vPenerima,
     dokumen: segera, gudang: segera, penilaian: segera, informasi: segera, pengaturan: vPengaturan, saya: vSaya
   };
+  /** Halaman tanpa masuk: #/daftar/<token>, #/cek/<kode>, #/info, #/adu */
+  var PUBLIK = {};
+  function halamanPublik() {
+    var bag = location.hash.replace(/^#\/?/, '').split('/');
+    var f = PUBLIK[bag[0]];
+    return f ? function () { f(bag.slice(1).join('/')); } : null;
+  }
   var SEGERA = {
     menu: ['Perencanaan Menu', 'Tahap 2', 'Bank Menu, paket Senin–Jumat, gizi porsi kecil dan besar, kebutuhan bahan, dan daftar belanja.'],
     jadwal: ['Jadwal', 'Tahap 4', 'Periode, kalender operasional, pola shift per divisi, pembuatan jadwal otomatis, dan libur giliran.'],
-    kehadiran: ['Kehadiran', 'Tahap 4', 'Absen dengan QR dapur yang berganti tiap 30 detik, papan hari ini, izin, koreksi, dan rekap.'],
+    kehadiran: ['Kehadiran', 'Tahap 4', 'Petugas memindai QR relawan, papan hari ini, izin, koreksi, dan rekap.'],
     upah: ['Upah & Insentif', 'Tahap 5', 'Tarif bertanggal berlaku, standar pita PM, insentif PIC, kunci periode, dan slip.'],
     dokumen: ['Dokumen & Surat', 'Tahap 6', 'BAST, surat jalan, surat keluar-masuk, PKS relawan dan PIC, nomor otomatis, dan arsip.'],
     gudang: ['Gudang', 'Tahap 6', 'Stok, terima barang, bon bahan, opname, retur, dan pemasok.'],
@@ -401,6 +368,12 @@
         h += '<a class="kartu" href="#/saya" style="display:block;text-decoration:none;color:inherit;margin-bottom:14px"><div class="baris antara"><b>Lengkapi data diri Anda</b><span class="lencana kuning">' + kl.terisi + ' dari ' + kl.total + '</span></div>' +
           '<div class="batang" style="margin:10px 0 6px"><i style="width:' + kl.persen + '%"></i></div><span class="kecil mute">Belum diisi: ' + esc(kl.kurang.slice(0, 4).join(', ')) + (kl.kurang.length > 4 ? ', …' : '') + '</span></a>';
       }
+      if (b.tindakan && b.tindakan.length) {
+        h += '<div class="kartu sorot" style="margin-bottom:14px"><h2 style="margin-top:0">Perlu tindakan</h2>' + b.tindakan.map(function (x) {
+          return '<a class="cek" href="' + esc(x.ke) + '"><span class="lencana kuning">' + x.jumlah + '</span><span>' + esc(x.label) + '</span></a>';
+        }).join('') + '</div>';
+      }
+      (window.Portal.BERANDA || []).forEach(function (f) { h += f(b) || ''; });
       if (b.ringkas) {
         var R = b.ringkas;
         h += '<div class="angka4" style="margin-bottom:14px">' + [['Relawan aktif', R.relawanAktif, '#/orang/relawan'], ['Divisi', R.divisi, '#/pengaturan/divisi'], ['Shift', R.shift, '#/pengaturan/shift'], ['Instansi aktif', R.instansi, '#/penerima/instansi']].map(function (x) {
@@ -408,7 +381,7 @@
         }).join('') + '</div>';
         if (b.ajuanMenunggu) h += '<a class="kartu" href="#/orang/ajuan" style="display:block;text-decoration:none;color:inherit;margin-bottom:14px"><div class="baris antara"><b>Perlu tindakan: ajuan perubahan data</b><span class="lencana kuning">' + b.ajuanMenunggu + ' menunggu</span></div></a>';
         var belum = b.penyiapan.filter(function (x) { return !x.selesai; }).length;
-        var tujuan = { profil: '#/pengaturan/profil', divisi: '#/pengaturan/divisi', jabatan: '#/pengaturan/jabatan', shift: '#/pengaturan/shift', relawan: '#/orang/relawan', instansi: '#/penerima/instansi', wa: '#/pengaturan/wa' };
+        var tujuan = { profil: '#/pengaturan/profil', divisi: '#/pengaturan/divisi', jabatan: '#/pengaturan/jabatan', shift: '#/pengaturan/shift', relawan: '#/orang/relawan', instansi: '#/penerima/instansi', wa: '#/pengaturan/wa', tarif: '#/upah/tarif', menu: '#/menu/bank' };
         if (belum) {
           h += '<div class="kartu" style="margin-bottom:14px"><div class="baris antara"><h2 style="margin:0">Penyiapan portal</h2><span class="lencana">' + (b.penyiapan.length - belum) + ' dari ' + b.penyiapan.length + '</span></div>' +
             b.penyiapan.map(function (x) { return '<a class="cek" href="' + tujuan[x.k] + '" style="text-decoration:none;color:inherit"><span class="bul ' + (x.selesai ? 'ya' : '') + '">' + (x.selesai ? '✓' : '') + '</span><span>' + esc(x.label) + '</span></a>'; }).join('') + '</div>';
@@ -427,6 +400,7 @@
         }).join('') + '</div>';
       }
       main.innerHTML = h;
+      $$('[data-aksi]', main).forEach(function (x) { var f = window.Portal.AKSI && window.Portal.AKSI[x.dataset.aksi]; if (f) x.onclick = function (ev) { ev.preventDefault(); f(x); }; });
     }, function (e) { gagalMuat(main, e, function () { vBeranda(main); }); });
   }
 
@@ -441,6 +415,11 @@
     var id = (opsi.awalan || 'k_') + def.k, v = nilai == null ? '' : String(nilai), dis = opsi.kunci ? ' disabled' : '';
     if (!v && def.bawaan) v = def.bawaan;
     var el;
+    if (WILAYAH.indexOf(def.k) >= 0) {
+      el = '<select id="' + id + '" data-wil="' + def.k + '" data-grup="' + (opsi.awalan || 'k_') + '"' + dis + '><option value="' + esc(v) + '">' + esc(v || 'Pilih ' + def.l.toLowerCase()) + '</option></select>';
+      return '<label class="f"><span class="' + (def.w ? 'wajib' : '') + '">' + esc(def.l) + (opsi.catatan ? ' <span class="kunci-ikon">' + esc(opsi.catatan) + '</span>' : '') + '</span>' + el + '</label>';
+    }
+    if (def.k === 'kode_wilayah') return '<input type="hidden" id="' + id + '" value="' + esc(v) + '">';
     if (def.t === 'p') el = '<select id="' + id + '"' + dis + '>' + def.p.map(function (p, i) { return '<option value="' + esc(p) + '"' + (p === v ? ' selected' : '') + '>' + esc(def.pl ? def.pl[i] : (p || '-')) + '</option>'; }).join('') + '</select>';
     else if (def.t === 'r') el = '<select id="' + id + '"' + dis + '><option value="">-</option>' + ((refs && refs[def.ref]) || []).map(function (o) { return '<option value="' + esc(o.id) + '"' + (o.id === v ? ' selected' : '') + '>' + esc(o.nama) + '</option>'; }).join('') + '</select>';
     else if (def.t === 'b') el = '<select id="' + id + '"' + dis + '><option value="">Tidak</option><option value="YA"' + (v === 'YA' ? ' selected' : '') + '>Ya</option></select>';
@@ -453,6 +432,7 @@
     }
     return '<label class="f"><span class="' + (def.w ? 'wajib' : '') + '">' + esc(def.l) + (opsi.catatan ? ' <span class="kunci-ikon">' + esc(opsi.catatan) + '</span>' : '') + '</span>' + el + (opsi.ket ? '<small>' + esc(opsi.ket) + '</small>' : '') + '</label>';
   }
+  var WILAYAH = ['provinsi', 'kabupaten', 'kecamatan', 'desa'];
   function bacaKolom(root, kolom, awalan) {
     var o = {};
     kolom.forEach(function (d) { var e = $('#' + (awalan || 'k_') + d.k, root); if (e && !e.disabled) o[d.k] = e.value.trim(); });
@@ -466,17 +446,20 @@
   }
 
   /** Daftar + formulir umum untuk Divisi, Jabatan, Shift, Instansi. */
-  function vGenerik(wadah, entitas, ket) {
+  function vGenerik(wadah, entitas, ket, opsiG) {
+    opsiG = opsiG || {};
     wadah.innerHTML = '<div class="kerangka"></div><div class="kerangka"></div>';
     api('daftar', { entitas: entitas }).then(function (r) {
       var def = r.def, q = '';
       function gambar() {
         var baris = r.baris.filter(function (b) { return !q || JSON.stringify(b).toLowerCase().indexOf(q) >= 0; });
-        var sub = def.tampil.filter(function (k) { return k !== 'nama' && k !== 'status'; });
+        var kunciJudul = def.tampil.indexOf('nama') >= 0 ? 'nama' : def.tampil.indexOf('judul') >= 0 ? 'judul' : def.tampil[0];
+        var sub = def.tampil.filter(function (k) { return k !== kunciJudul && k !== 'status'; });
+        var nilaiTampil = function (b, k) { var d = def.kolom.filter(function (x) { return x.k === k; })[0]; if (!d || !b[k]) return ''; return d.t === 'r' ? namaRef(r.refs, d.ref, b[k]) : d.t === 'n' && /nominal|harga/.test(k) ? 'Rp' + Number(b[k]).toLocaleString('id-ID') : d.t === 'd' ? tglIndo(b[k]) : labelPilihan(d, b[k]); };
         $('#gd', wadah).innerHTML = baris.length ? baris.map(function (b) {
+          b = Object.assign({}, b, { nama: nilaiTampil(b, kunciJudul) || b.nama });
           var info = sub.map(function (k) {
-            var d = def.kolom.filter(function (x) { return x.k === k; })[0]; if (!d || !b[k]) return '';
-            return d.t === 'r' ? namaRef(r.refs, d.ref, b[k]) : labelPilihan(d, b[k]);
+            return nilaiTampil(b, k);
           }).filter(Boolean).join(' · ');
           return '<button class="item" data-id="' + esc(b.id) + '"><span class="inisial">' + inisial(b.nama) + '</span><span class="t"><b>' + esc(b.nama) + '</b><span>' + esc(info || '—') + '</span></span>' + lencanaStatus(b.status) + '</button>';
         }).join('') : kosong(q ? 'Tidak ada yang cocok' : 'Belum ada ' + def.judul.toLowerCase(), q ? 'Coba kata lain.' : (r.bolehUbah ? 'Tambahkan yang pertama.' : ''));
@@ -486,18 +469,18 @@
         if (!r.bolehUbah && !baris) return;
         var l = lembar({
           judul: (baris ? 'Ubah ' : 'Tambah ') + def.judul.toLowerCase(),
-          isi: def.kolom.map(function (d) { return inputKolom(d, baris ? baris[d.k] : '', r.refs, { kunci: !r.bolehUbah }); }).join(''),
+          isi: (opsiG.petunjuk ? '<p class="kecil mute">' + esc(opsiG.petunjuk) + '</p>' : '') + def.kolom.map(function (d) { return inputKolom(d, baris ? baris[d.k] : (opsiG.awal || {})[d.k], r.refs, { kunci: !r.bolehUbah }); }).join(''),
           tombol: (r.bolehUbah ? [
             baris ? { label: 'Hapus', kelas: 'bahaya', klik: function (lb) {
-              konfirmasi('Hapus ' + def.judul.toLowerCase() + '?', 'Data "' + baris.nama + '" disembunyikan dari daftar. Bila masih dipakai, ubah statusnya menjadi Nonaktif.', 'Hapus', true).then(function (ya) {
+              konfirmasi('Hapus ' + def.judul.toLowerCase() + '?', 'Data "' + (baris.nama || baris.judul || 'ini') + '" disembunyikan dari daftar. Bila masih dipakai, ubah statusnya menjadi Nonaktif.', 'Hapus', true).then(function (ya) {
                 if (!ya) return;
-                api('hapus', { entitas: entitas, id: baris.id }).then(function () { lb.tutup(); toast('Dihapus.'); vGenerik(wadah, entitas, ket); }, galat);
+                api('hapus', { entitas: entitas, id: baris.id }).then(function () { lb.tutup(); toast('Dihapus.'); vGenerik(wadah, entitas, ket, opsiG); }, galat);
               });
             } } : null,
             { label: 'Simpan', kelas: 'utama', klik: function (lb, btn) {
               var data = bacaKolom(lb.root, def.kolom); if (baris) data.id = baris.id;
               sibuk(btn, true);
-              api('simpan', { entitas: entitas, data: data }).then(function () { lb.tutup(); toast('Tersimpan.'); vGenerik(wadah, entitas, ket); }, function (e) { sibuk(btn, false); galat(e); });
+              api('simpan', { entitas: entitas, data: data }).then(function () { lb.tutup(); toast('Tersimpan.'); vGenerik(wadah, entitas, ket, opsiG); }, function (e) { sibuk(btn, false); galat(e); });
             } }
           ] : [{ label: 'Tutup', klik: function (lb) { lb.tutup(); } }]).filter(Boolean)
         });
@@ -508,7 +491,7 @@
       var gt = $('#gt', wadah); if (gt) gt.onclick = function () { form(null); };
       var gq = $('#gq', wadah); if (gq) gq.oninput = function () { q = gq.value.toLowerCase(); gambar(); };
       gambar();
-    }, function (e) { gagalMuat(wadah, e, function () { vGenerik(wadah, entitas, ket); }); });
+    }, function (e) { gagalMuat(wadah, e, function () { vGenerik(wadah, entitas, ket, opsiG); }); });
   }
 
   // ---------- orang ----------
@@ -517,12 +500,15 @@
     var kelola = hak('ORANG').cakupan === 'SEMUA';
     var tabs = [['relawan', 'Relawan'], ['staf', 'Staf'], ['pic', 'PIC']];
     if (kelola && bolehUbah('ORANG')) tabs.push(['ajuan', 'Ajuan data']);
+    var ext = window.Portal.ORANG || {};
+    if (kelola) Object.keys(ext).forEach(function (k) { if (!ext[k][2] || ext[k][2]()) tabs.push([k, ext[k][0]]); });
     if (!kelola) tabs = [['relawan', 'Relawan divisi']];
     sub = tabs.some(function (t) { return t[0] === sub; }) ? sub : 'relawan';
     main.innerHTML = tabHtml(tabs, sub, 'orang') + '<div id="wadah"></div>';
     pasangTab(main);
     var w = $('#wadah');
     if (sub === 'ajuan') return vAjuan(w);
+    if (ext[sub]) return ext[sub][1](w);
     vDaftarOrang(w, sub.toUpperCase());
   }
 
@@ -674,11 +660,15 @@
   // ---------- pengaturan ----------
   function vPengaturan(main, sub) {
     var ubah = bolehUbah('PENGATURAN');
-    var tabs = [['profil', 'Profil SPPG'], ['divisi', 'Divisi'], ['jabatan', 'Jabatan'], ['shift', 'Shift'], ['peran', 'Peran & hak akses'], ['isian', 'Isian data diri'], ['wa', 'WhatsApp'], ['sistem', 'Sistem']];
+    var tabs = [['profil', 'Profil SPPG'], ['divisi', 'Divisi'], ['jabatan', 'Jabatan'], ['shift', 'Shift']];
+    var ext = window.Portal.PENGATURAN || {};
+    Object.keys(ext).forEach(function (k) { tabs.push([k, ext[k][0]]); });
+    tabs = tabs.concat([['peran', 'Peran & hak akses'], ['isian', 'Isian data diri'], ['wa', 'WhatsApp'], ['sistem', 'Sistem']]);
     sub = tabs.some(function (t) { return t[0] === sub; }) ? sub : 'profil';
     main.innerHTML = tabHtml(tabs, sub, 'pengaturan') + '<div id="wadah"></div>';
     pasangTab(main);
     var w = $('#wadah');
+    if (ext[sub]) return ext[sub][1](w, ubah);
     if (sub === 'divisi') return vGenerik(w, 'DIVISI', 'Nama divisi bebas. Divisi "selalu masuk" tidak ikut libur giliran.');
     if (sub === 'jabatan') return vGenerik(w, 'JABATAN', 'Jabatan menentukan tarif di tahap Upah. Kosongkan divisi bila berlaku untuk semua divisi.');
     if (sub === 'shift') return vGenerik(w, 'SHIFT', 'Shift yang melewati tengah malam dicatat sesuai aturan hari yang dipilih.');
@@ -834,7 +824,7 @@
       h += '<div class="kartu" style="margin-top:14px"><h2>Tampilan</h2>' +
         pilihSederhana('tema', 'Tema', [['', 'Mengikuti HP'], ['terang', 'Terang'], ['gelap', 'Gelap']]) +
         pilihSederhana('huruf', 'Ukuran huruf', [['', 'Biasa'], ['besar', 'Besar']]) +
-        pilihSederhana('gerak', 'Animasi', [['', 'Normal'], ['kurangi', 'Kurangi']]) + '</div>' +
+        pilihSederhana('gerak', 'Animasi', [['', 'Normal'], ['kurangi', 'Kurangi']]) + '</div><div id="saya_ext"></div>' +
         '<div style="margin-top:14px"><button class="btn bahaya penuh" id="s_keluar">' + ikon('keluar') + ' Keluar</button></div>';
       main.innerHTML = h;
       var asal = {}; p.kolom.forEach(function (k) { asal[k.k] = k; });
@@ -858,6 +848,7 @@
       };
       $$('[data-pref]', main).forEach(function (s) { s.onchange = function () { if (s.value) simpan.set(s.dataset.pref, s.value); else simpan.del(s.dataset.pref); terapkanPreferensi(); }; });
       $('#s_keluar').onclick = function () { api('keluar').catch(function () {}); keluarLokal(); };
+      (window.Portal.SAYA || []).forEach(function (f) { f(main); });
     }, function (e) { gagalMuat(main, e, function () { vSaya(main); }); });
   }
   function pilihSederhana(k, label, opsi) {
@@ -865,6 +856,18 @@
     return '<label class="f"><span>' + esc(label) + '</span><select data-pref="' + k + '">' + opsi.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === v ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>';
   }
 
-  window.addEventListener('hashchange', jalur);
-  mulai();
+  window.addEventListener('hashchange', function () {
+    if (!S.sesi) { var pub = halamanPublik(); if (pub && S.status) return pub(); if (S.status && S.status.disiapkan) return S.token ? mulai() : vMasuk(); return; }
+    jalur();
+  });
+
+  // ---------- untuk berkas modul ----------
+  window.Portal = {
+    S: S, VERSI: VERSI, api: api, esc: esc, $: $, $$: $$, inisial: inisial, tglIndo: tglIndo, hpTampil: hpTampil, toast: toast, galat: galat, sibuk: sibuk,
+    lembar: lembar, konfirmasi: konfirmasi, ikon: ikon, IKON: IKON, fInput: fInput, tabHtml: tabHtml, pasangTab: pasangTab, kosong: kosong, gagalMuat: gagalMuat,
+    inputKolom: inputKolom, bacaKolom: bacaKolom, vGenerik: vGenerik, labelPilihan: labelPilihan, namaRef: namaRef, lencanaStatus: lencanaStatus,
+    hak: hak, bolehUbah: bolehUbah, jalur: jalur, RUTE: RUTE, PUBLIK: PUBLIK, logoHtml: logoHtml, terapkanMerk: terapkanMerk, vMasuk: function (x) { vMasuk(x); },
+    simpan: simpan, app: app, BERANDA: [], SAYA: [], PENGATURAN: {}, ORANG: {}, AKSI: {}
+  };
+  document.addEventListener('DOMContentLoaded', mulai);
 })();

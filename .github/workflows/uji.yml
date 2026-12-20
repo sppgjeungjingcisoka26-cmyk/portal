@@ -1,4 +1,4 @@
-name: Uji server
+name: Uji
 on: [push, pull_request]
 jobs:
   uji:
@@ -8,7 +8,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Uji Code.gs di tiruan Apps Script
+      - name: Uji fondasi Code.gs di tiruan Apps Script
         run: node uji/uji-server.js
+      - name: Uji modul kerja (menu, porsi, BNBA, jadwal, absensi, upah, dokumen)
+        run: node uji/uji-modul.js
       - name: Periksa sintaks tampilan
-        run: node -e "new Function(require('fs').readFileSync('app.js','utf8'))"
+        run: for f in app.js m-*.js; do node -e "new Function(require('fs').readFileSync('$f','utf8'))" || exit 1; done

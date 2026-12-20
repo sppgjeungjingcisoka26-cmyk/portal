@@ -508,7 +508,7 @@ function rapikanNilai_(def, v) {
       if (!cari_(def.ref, v)) throw galat_('ISIAN', label + ' tidak ditemukan.');
       return v;
     default:
-      if (v.length > 2000) throw galat_('ISIAN', label + ' terlalu panjang.');
+      if (v.length > (def.maks || 2000)) throw galat_('ISIAN', label + ' terlalu panjang.');
       return v;
   }
 }
@@ -788,7 +788,7 @@ function aSiapkan(d) {
     setelSandi_(akun, a.sandi, false, ctx);
     var peranAdmin = baca_('PERAN', function (x) { return x.kode === 'ADMIN'; })[0];
     tambah_('AKUN_PERAN', { akun_id: akun.id, peran_id: peranAdmin.id }, ctx);
-    if (a.jabatan) tambah_('STAF', { orang_id: orang.id, jabatan_staf: a.jabatan, status: 'AKTIF' }, ctx);
+    tambah_('STAF', { orang_id: orang.id, jabatan_staf: a.jabatan || 'Admin SPPG', status: 'AKTIF' }, ctx);
 
     props.deleteProperty('KODE_PENYIAPAN');
     audit_({ akun: akun }, 'PENYIAPAN_AWAL', 'PROFIL_SPPG', '', { nama: p.nama });
@@ -948,7 +948,7 @@ function aBeranda(d, ctx) {
     hasil.shiftHariIni = baca_('JADWAL', function (j) { return j.orang_id === ctx.akun.orang_id && j.tanggal >= hasil.tanggal && j.tanggal <= geserTgl_(hasil.tanggal, 1); })
       .sort(function (a, b) { return a.mulai < b.mulai ? -1 : 1; }).slice(0, 2).map(function (j) { return { tanggal: j.tanggal, shift: (sh[j.shift_id] || {}).nama, mulai: j.mulai, selesai: j.selesai, status: j.status }; });
   }
-  if (h.cakupan === 'SEMUA') {
+  if (TINGKAT[ctx.hak.KEHADIRAN.tingkat] >= 1 && ctx.hak.KEHADIRAN.cakupan === 'SEMUA') {
     var papan = aPapanKehadiran({ tanggal: hasil.tanggal }, ctx);
     hasil.hadirHariIni = papan.ringkas;
   }
@@ -1593,7 +1593,7 @@ skema_('HARGA_BAHAN', { awalan: 'HRG', modul: 'UPAH', kolom: [
 skema_('HIDANGAN', { awalan: 'HDG', kolom: [
   { k: 'id' }, { k: 'kode', l: 'Kode', t: 't' }, { k: 'nama', l: 'Nama hidangan', t: 't', w: 1 },
   { k: 'komponen', l: 'Komponen', t: 'p', p: KOMPONEN.map(function (x) { return x.k; }), pl: KOMPONEN.map(function (x) { return x.nama; }), w: 1 },
-  { k: 'cara', l: 'Cara olah singkat', t: 'tp' }, P_CEK, { k: 'catatan', l: 'Catatan', t: 'tp' }, STATUS_AKTIF
+  { k: 'cara', l: 'Cara olah singkat', t: 'tp', maks: 6000 }, P_CEK, { k: 'catatan', l: 'Catatan', t: 'tp' }, STATUS_AKTIF
 ], unik: [['nama']] });
 skema_('HIDANGAN_BAHAN', { awalan: 'HDB', kolom: [
   { k: 'id' }, { k: 'hidangan_id', t: 'r', ref: 'HIDANGAN', w: 1 }, { k: 'bahan_id', t: 'r', ref: 'BAHAN', w: 1 },
@@ -1692,7 +1692,7 @@ skema_('TARIF_INSENTIF', { awalan: 'TIN', modul: 'UPAH', judul: 'Insentif PIC pe
 ], unik: [['nama']], tampil: ['nama', 'jenis', 'nominal'] });
 skema_('REKAP_TERKUNCI', { awalan: 'RKP', kolom: [
   { k: 'id' }, { k: 'periode_id', t: 't', w: 1 }, { k: 'orang_id', t: 't', w: 1 }, { k: 'jenis', t: 't' },
-  { k: 'hari', t: 'n' }, { k: 'total', t: 'n' }, { k: 'rincian', t: 'tp' }
+  { k: 'hari', t: 'n' }, { k: 'total', t: 'n' }, { k: 'rincian', t: 'tp', maks: 48000 }
 ], unik: [['periode_id', 'orang_id', 'jenis']] });
 skema_('PENILAIAN_RELAWAN', { awalan: 'NLR', kolom: [
   { k: 'id' }, { k: 'orang_id', t: 't', w: 1 }, { k: 'periode_id', t: 't', w: 1 },
@@ -1715,13 +1715,13 @@ skema_('TEMPLATE_DOKUMEN', { awalan: 'TPL', modul: 'DOKUMEN', judul: 'Template d
   { k: 'id' }, { k: 'jenis', l: 'Jenis', t: 'p', p: ['BAST', 'SURAT_JALAN', 'SURAT_KELUAR', 'PERNYATAAN_RELAWAN', 'PKS_RELAWAN', 'PKS_PIC', 'LAINNYA'],
     pl: ['Berita acara serah terima', 'Surat jalan', 'Surat keluar', 'Surat pernyataan relawan', 'PKS relawan', 'PKS PIC/instansi', 'Lainnya'], w: 1 },
   { k: 'nama', l: 'Nama template', t: 't', w: 1 }, { k: 'kode', l: 'Kode nomor (mis. BAST)', t: 't', w: 1 },
-  { k: 'judul', l: 'Judul dokumen', t: 't', w: 1 }, { k: 'isi', l: 'Isi (boleh memakai {{nama}}, {{sppg}}, dll.)', t: 'tp' },
+  { k: 'judul', l: 'Judul dokumen', t: 't', w: 1 }, { k: 'isi', l: 'Isi (boleh memakai {{nama}}, {{sppg}}, dll.)', t: 'tp', maks: 30000 },
   { k: 'penanda_tangan', l: 'Kolom tanda tangan (pisahkan dengan |)', t: 't' }, STATUS_AKTIF
 ], unik: [['nama']], tampil: ['nama', 'jenis', 'kode', 'status'] });
 skema_('DOKUMEN', { awalan: 'DOK', kolom: [
   { k: 'id' }, { k: 'template_id', t: 't' }, { k: 'jenis', t: 't', w: 1 }, { k: 'nomor', t: 't' }, { k: 'tanggal', t: 'd', w: 1 },
   { k: 'judul', t: 't' }, { k: 'perihal', t: 't' }, { k: 'tujuan', t: 't' }, { k: 'instansi_id', t: 't' }, { k: 'orang_id', t: 't' },
-  { k: 'isi', t: 'tp' }, { k: 'data', t: 'tp' }, { k: 'lampiran', t: 'tp' },
+  { k: 'isi', t: 'tp', maks: 30000 }, { k: 'data', t: 'tp', maks: 20000 }, { k: 'lampiran', t: 'tp', maks: 5000 },
   { k: 'status', t: 'p', p: ['DRAF', 'MENUNGGU_TTD', 'SELESAI', 'BATAL'], bawaan: 'DRAF' },
   { k: 'arah', t: 'p', p: ['KELUAR', 'MASUK'], bawaan: 'KELUAR' }, { k: 'disposisi_peran', t: 't' },
   { k: 'kode_verifikasi', t: 't' }, { k: 'revisi', t: 'n' }
@@ -1729,10 +1729,10 @@ skema_('DOKUMEN', { awalan: 'DOK', kolom: [
 skema_('DOKUMEN_PIHAK', { awalan: 'DPH', kolom: [
   { k: 'id' }, { k: 'dokumen_id', t: 't', w: 1 }, { k: 'urutan', t: 'n' }, { k: 'sebagai', t: 't', w: 1 },
   { k: 'orang_id', t: 't' }, { k: 'nama', t: 't' }, { k: 'jabatan', t: 't' },
-  { k: 'status', t: 'p', p: ['MENUNGGU', 'SUDAH'], bawaan: 'MENUNGGU' }, { k: 'waktu', t: 't' }, { k: 'gambar', t: 'tp' }
+  { k: 'status', t: 'p', p: ['MENUNGGU', 'SUDAH'], bawaan: 'MENUNGGU' }, { k: 'waktu', t: 't' }, { k: 'gambar', t: 'tp', maks: 48000 }
 ]});
 skema_('TTD_ORANG', { awalan: 'TTD', kolom: [
-  { k: 'id' }, { k: 'orang_id', t: 't', w: 1 }, { k: 'gambar', t: 'tp', w: 1 }
+  { k: 'id' }, { k: 'orang_id', t: 't', w: 1 }, { k: 'gambar', t: 'tp', w: 1, maks: 48000 }
 ], unik: [['orang_id']] });
 skema_('BERKAS', { awalan: 'BRK', kolom: [
   { k: 'id' }, { k: 'drive_id', t: 't' }, { k: 'nama', t: 't' }, { k: 'mime', t: 't' }, { k: 'ukuran', t: 'n' },
@@ -3304,6 +3304,22 @@ function aDokumenPihak(d, ctx) {
   });
 }
 
+/** Semua orang aktif (staf, relawan, PIC, pemilik akun) untuk dipilih sebagai penanda tangan. */
+function aOrangPilihan(d, ctx) {
+  var ket = {};
+  var div = peta_('DIVISI'), ins = peta_('INSTANSI');
+  baca_('STAF', function (x) { return x.status === 'AKTIF'; }).forEach(function (x) { ket[x.orang_id] = x.jabatan_staf || 'Staf'; });
+  baca_('PIC_INSTANSI', function (x) { return x.status === 'AKTIF'; }).forEach(function (x) { if (!ket[x.orang_id]) ket[x.orang_id] = 'PIC ' + ((ins[x.instansi_id] || {}).nama || ''); });
+  baca_('RELAWAN', function (x) { return x.status === 'AKTIF' || x.status === 'MENDAFTAR'; }).forEach(function (x) { if (!ket[x.orang_id]) ket[x.orang_id] = 'Relawan ' + ((div[x.divisi_id] || {}).nama || ''); });
+  baca_('AKUN', function (x) { return x.status === 'AKTIF'; }).forEach(function (a) {
+    if (ket[a.orang_id]) return;
+    var pr = baca_('AKUN_PERAN', function (y) { return y.akun_id === a.id; }).map(function (y) { return (cari_('PERAN', y.peran_id) || {}).nama; }).filter(Boolean);
+    ket[a.orang_id] = pr.join(', ') || 'Pengguna';
+  });
+  return Object.keys(ket).map(function (id) { return { id: id, nama: namaOrang_(id), ket: ket[id] }; }).filter(function (x) { return x.nama; })
+    .sort(function (a, b) { return a.nama.localeCompare(b.nama); });
+}
+
 function aTtdSaya(d, ctx) {
   if (d.gambar !== undefined) {
     if (!/^data:image\/png;base64,/.test(d.gambar) || d.gambar.length > 45000) throw galat_('ISIAN', 'Gambar tanda tangan tidak valid atau terlalu besar.');
@@ -3550,7 +3566,7 @@ function aPublik() {
   A('stokData', 'GUDANG', 'LIHAT', aStokData); A('mutasiSimpan', 'GUDANG', 'UBAH', aMutasiSimpan); A('hargaSimpan', null, null, aHargaSimpan);
   A('berkasUnggah', null, null, aBerkasUnggah); A('berkasUnduh', null, null, aBerkasUnduh);
   A('dokumenBuat', null, null, aDokumenBuat); A('dokumenHarian', 'DOKUMEN', 'UBAH', aDokumenHarian); A('dokumenDaftar', null, null, aDokumenDaftar);
-  A('dokumenLihat', null, null, aDokumenLihat); A('dokumenPihak', 'DOKUMEN', 'UBAH', aDokumenPihak); A('dokumenTandaTangan', null, null, aDokumenTandaTangan);
+  A('dokumenLihat', null, null, aDokumenLihat); A('dokumenPihak', 'DOKUMEN', 'UBAH', aDokumenPihak); A('orangPilihan', 'DOKUMEN', 'UBAH', aOrangPilihan); A('dokumenTandaTangan', null, null, aDokumenTandaTangan);
   A('dokumenPdf', null, null, aDokumenPdf); A('dokumenBatal', 'DOKUMEN', 'UBAH', aDokumenBatal); A('suratSimpan', 'DOKUMEN', 'UBAH', aSuratSimpan);
   A('ttdSaya', null, null, aTtdSaya);
   A('daftarInfo', null, null, aDaftarInfo, true); A('daftarKode', null, null, aDaftarKode, true); A('daftarKirim', null, null, aDaftarKirim, true);

@@ -1,0 +1,4 @@
+Pustaka pihak ketiga yang disimpan di situs ini (tanpa perubahan):
+- qrcode.js — qrcode-generator 1.4.4 (Kazuhiko Arase), lisensi MIT.
+- html5-qrcode.min.js — html5-qrcode 2.3.8 (Minhaz), lisensi Apache 2.0.
+- xlsx.mini.min.js — SheetJS Community Edition 0.18.5, lisensi Apache 2.0.

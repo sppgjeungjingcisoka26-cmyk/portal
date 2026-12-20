@@ -5,10 +5,10 @@ const fs = require('fs');
 const path = require('path');
 const { buatDunia } = require('./gas');
 
-function mulaiServer(port) {
-  const W = buatDunia();
+function mulaiServer(port, opsi) {
+  const W = buatDunia(opsi || {});
   const akar = fs.existsSync(path.join(__dirname, '..', 'situs')) ? path.join(__dirname, '..', 'situs') : path.join(__dirname, '..');
-  const tipe = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json' };
+  const tipe = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', '.svg': 'image/svg+xml' };
   const srv = http.createServer((req, res) => {
     if (req.method === 'POST' && req.url === '/api') {
       let b = '';
