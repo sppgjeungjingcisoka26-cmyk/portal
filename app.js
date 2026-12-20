@@ -1,7 +1,7 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '2026.12.21-1';
+  var VERSI = '2026.12.21-2';
   var API = (window.PORTAL_CONFIG || {}).API_URL || '';
   var S = { token: null, sesi: null, status: null };
   var app = document.getElementById('app');
@@ -188,6 +188,7 @@
     var w = String(sppg.warna || '');
     if (/^#[0-9a-f]{6}$/i.test(w)) document.documentElement.style.setProperty('--utama', w);
     if (sppg.nama) document.title = sppg.nama + ' · Portal';
+    if (sppg.logo) { var ic = document.querySelector('link[rel=icon]') || document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'icon' })); if (ic.href !== sppg.logo) ic.href = sppg.logo; }
   }
   function logoHtml(sppg) {
     sppg = sppg || {};
@@ -781,6 +782,16 @@
         '<div class="kartu" style="margin-top:14px"><h2>Aturan kerja</h2>' + ['JENDELA_BUKA_MENIT', 'TOLERANSI_TERLAMBAT_MENIT', 'SESI_HARI'].map(function (k) {
           return '<label class="f"><span>' + esc(p.nilai[k].keterangan) + '</span><input id="n_' + k + '" inputmode="numeric" value="' + esc(p.nilai[k].nilai) + '"' + (ubah ? '' : ' disabled') + '></label>';
         }).join('') + '</div>' + (ubah ? '<div class="baris" style="margin-top:14px;justify-content:flex-end"><button class="btn utama" id="ps">Simpan pengaturan</button></div>' : '');
+      var inLogo = $('#p_logo_url', w);
+      if (inLogo && ubah) {
+        inLogo.insertAdjacentHTML('afterend', '<div class="baris" style="margin-top:8px"><span class="logo-bulat" id="lg_pv" style="margin:0;width:56px;height:56px">' + (p.profil.logo_url ? '<img src="' + esc(p.profil.logo_url) + '" alt="">' : '') + '</span><label class="btn kecil">Unggah logo<input type="file" accept="image/*" id="lg_f" hidden></label></div>');
+        $('#lg_f', w).onchange = function () {
+          var f = this.files[0]; if (!f) return;
+          window.Portal.alat.gambarKeDataUrl(f, { maksSisi: 320, maksPanjang: 58000, jenis: 'logo' }).then(function (u) {
+            inLogo.value = u; $('#lg_pv', w).innerHTML = '<img src="' + u + '" alt="">'; toast('Logo siap. Ketuk Simpan pengaturan.');
+          }, function (e) { toast(e.message || 'Gambar tidak bisa dibaca.', true); });
+        };
+      }
       var lok = $('#lok');
       if (lok) lok.onclick = function () {
         if (!navigator.geolocation) return toast('Perangkat ini tidak bisa membaca lokasi.', true);

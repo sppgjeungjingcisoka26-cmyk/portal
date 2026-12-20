@@ -581,6 +581,18 @@ cek('S4 Kepala menyetujui setelah ditinjau', r.ok && r.data.diputus === 5, r);
 r = SR('menuTinjau', { dari: '2027-01-11', sampai: '2027-01-15' });
 cek('S5 relawan tidak bisa meninjau', !r.ok, r);
 
+bagian('T. Logo SPPG dan tanda tangan dipasang Admin');
+const pngKecil = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+r = A('pengaturanSimpan', { profil: { logo_url: pngKecil } });
+cek('T1 logo dari unggahan gambar disimpan', r.ok && A('status', {}).data.logo === pngKecil, r);
+r = A('pengaturanSimpan', { profil: { logo_url: 'javascript:alert(1)' } });
+cek('T2 tautan logo selain https/gambar ditolak', !r.ok, r);
+r = A('ttdOrang', { orang_id: kepala.orang_id, gambar: pngKecil });
+cek('T3 Admin memasang tanda tangan Kepala', r.ok, r);
+cek('T4 tanda tangan Kepala dipakai di slip yang ia setujui', SR('slipLihat', { rekap_id: rkSari.id }).data.pengesahan[1].gambar === pngKecil);
+r = KP('ttdOrang', { orang_id: sari.orang_id, gambar: pngKecil });
+cek('T5 selain Admin tidak bisa memasang tanda tangan orang lain', !r.ok && r.kode === 'AKSES', r);
+
 bagian('M. Kesehatan');
 const nilaiSel = [].concat(...W.ss.sheets.map(s => s.data)).flat();
 cek('M1 tidak ada rumus tersimpan', !nilaiSel.some(v => typeof v === 'string' && v[0] === '='));

@@ -124,5 +124,28 @@
     }, function (e) { P.gagalMuat(w, e, function () { A.dPermintaan(w, lihatDok); }); });
   };
 
+  // ---------- Admin: pasang gambar tanda tangan orang (dari kertas yang difoto) ----------
+  P.DETAIL_ORANG.push(function (x) {
+    if (!P.S.sesi.admin) return [];
+    return [{ label: 'Tanda tangan', klik: function (l0) {
+      l0.tutup();
+      var l = P.lembar({ judul: 'Tanda tangan · ' + (x.nama || ''), isi: '<div class="kerangka"></div>' });
+      P.api('ttdOrang', { orang_id: x.orang_id }).then(function (t) {
+        var baru = '';
+        l.bd.innerHTML = '<p class="kecil mute">Foto tanda tangan (boleh dengan cap) di kertas putih. Latar putih dibuang otomatis. Gambar ini hanya tertempel saat orangnya sendiri menandatangani dengan akun dan kata sandinya.</p>' +
+          '<div class="ttd-simpan" id="to_pv">' + (t.ada ? '<img src="' + esc(t.gambar) + '" alt="Tanda tangan">' : '<span class="mute">Belum ada</span>') + '</div>' +
+          '<label class="btn">Pilih foto tanda tangan<input type="file" accept="image/*" id="to_f" hidden></label> <button class="btn utama" id="to_s" disabled>Simpan</button>';
+        $('#to_f', l.bd).onchange = function () {
+          var f = this.files[0]; if (!f) return;
+          A.gambarKeDataUrl(f, { jenis: 'ttd', maksSisi: 420, maksPanjang: 44000 }).then(function (u) { baru = u; $('#to_pv', l.bd).innerHTML = '<img src="' + u + '" alt="Pratinjau">'; $('#to_s', l.bd).disabled = false; }, function (e) { P.toast(e.message, true); });
+        };
+        $('#to_s', l.bd).onclick = function () {
+          var b = this; P.sibuk(b, true);
+          P.api('ttdOrang', { orang_id: x.orang_id, gambar: baru }).then(function () { l.tutup(); P.toast('Tanda tangan tersimpan.'); }, function (e) { P.sibuk(b, false); P.galat(e); });
+        };
+      }, function (e) { l.bd.innerHTML = '<div class="pesan galat">' + esc(e.pesan) + '</div>'; });
+    } }];
+  });
+
   A.bukaRapor = bukaRapor;
 })(window.Portal);

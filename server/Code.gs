@@ -24,7 +24,7 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '2026.12.21-1';
+var VERSI = '2026.12.21-2';
 var VERSI_SKEMA = 4;
 var ZONA_BAWAAN = 'Asia/Jakarta';
 
@@ -58,7 +58,7 @@ var SKEMA = {
     { k: 'desa', l: 'Desa/kelurahan', t: 't' }, { k: 'kecamatan', l: 'Kecamatan', t: 't' },
     { k: 'kabupaten', l: 'Kabupaten/kota', t: 't' }, { k: 'provinsi', l: 'Provinsi', t: 't' },
     { k: 'kode_wilayah', l: 'Kode wilayah', t: 't' }, { k: 'telepon', l: 'Telepon', t: 'hp' }, { k: 'email', l: 'Email', t: 'e' },
-    { k: 'kepala_nama', l: 'Nama Kepala SPPG', t: 't' }, { k: 'logo_url', l: 'Tautan logo', t: 'u' },
+    { k: 'kepala_nama', l: 'Nama Kepala SPPG', t: 't' }, { k: 'logo_url', l: 'Logo SPPG (unggah gambar atau tautan https)', t: 'u', gambar: 1, maks: 60000 },
     { k: 'warna', l: 'Warna utama', t: 't' }, { k: 'lat', l: 'Lintang dapur', t: 'n' },
     { k: 'lng', l: 'Bujur dapur', t: 'n' }, { k: 'radius_m', l: 'Radius absen (meter)', t: 'n' },
     { k: 'zona', l: 'Zona waktu', t: 't' }
@@ -630,6 +630,7 @@ function rapikanNilai_(def, v) {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) throw galat_('ISIAN', label + ' tidak valid.');
       return v.toLowerCase();
     case 'u':
+      if (def.gambar && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]+$/.test(v)) return v;
       if (!/^https:\/\//.test(v)) throw galat_('ISIAN', label + ' harus diawali https://');
       return v;
     case 'b':
@@ -4213,6 +4214,20 @@ function aOrangPilihan(d, ctx) {
     .sort(function (a, b) { return a.nama.localeCompare(b.nama); });
 }
 
+/** Admin memasang/melihat gambar tanda tangan orang lain (mis. dari kertas yang dipindai). Penandatanganan tetap oleh orangnya sendiri dengan kata sandinya. */
+function aTtdOrang(d, ctx) {
+  if (!ctx.admin) throw galat_('AKSES', 'Hanya Admin.');
+  var o = cari_('ORANG', d.orang_id); if (!o) throw galat_('TIDAK_ADA', 'Orang tidak ditemukan.');
+  var ada = baca_('TTD_ORANG', function (x) { return x.orang_id === o.id; })[0];
+  if (d.gambar === undefined) return { ada: !!ada, gambar: ada ? ada.gambar : '' };
+  if (!/^data:image\/png;base64,/.test(d.gambar) || d.gambar.length > 45000) throw galat_('ISIAN', 'Gambar tanda tangan harus PNG dan tidak terlalu besar.');
+  return denganKunci_(function () {
+    if (ada) ubah_('TTD_ORANG', ada.id, { gambar: d.gambar }, ctx, true); else tambah_('TTD_ORANG', { orang_id: o.id, gambar: d.gambar }, ctx);
+    audit_(ctx, 'TTD_DIPASANG_ADMIN', 'TTD_ORANG', o.id, '');
+    return { ada: true };
+  });
+}
+
 function aTtdSaya(d, ctx) {
   if (d.gambar !== undefined) {
     if (!/^data:image\/png;base64,/.test(d.gambar) || d.gambar.length > 45000) throw galat_('ISIAN', 'Gambar tanda tangan tidak valid atau terlalu besar.');
@@ -4488,7 +4503,7 @@ function publik_() {
   A('upahPenyesuaian', 'UPAH', 'UBAH', aUpahPenyesuaian); A('slipLihat', null, null, aSlipLihat); A('slipSaya', null, null, aSlipSaya);
   A('koreksiAjukan', null, null, aKoreksiAjukan); A('koreksiJawab', 'UPAH', 'UBAH', aKoreksiJawab);
   A('tarifKisi', 'UPAH', 'LIHAT', aTarifKisi); A('tarifSimpan', 'UPAH', 'UBAH', aTarifSimpan); A('tarifHapus', 'UPAH', 'UBAH', aTarifHapus); A('insentifJuknis', 'UPAH', 'UBAH', aInsentifJuknis);
-  A('raporRelawan', null, null, aRaporRelawan); A('raporDokumen', 'DOKUMEN', 'UBAH', aRaporDokumen); A('relawanTeladan', null, null, aRelawanTeladan);
+  A('ttdOrang', null, null, aTtdOrang); A('raporRelawan', null, null, aRaporRelawan); A('raporDokumen', 'DOKUMEN', 'UBAH', aRaporDokumen); A('relawanTeladan', null, null, aRelawanTeladan);
   A('suratMinta', null, null, aSuratMinta); A('suratSaya', null, null, aSuratSaya); A('suratDaftarRelawan', 'DOKUMEN', 'UBAH', aSuratDaftarRelawan); A('suratBuatRelawan', 'DOKUMEN', 'UBAH', aSuratBuatRelawan);
   A('menuTinjau', 'MENU', 'LIHAT', aMenuTinjau); A('siklusDaftar', 'MENU', 'LIHAT', aSiklusDaftar); A('siklusSimpan', 'MENU', 'UBAH', aSiklusSimpan); A('siklusTerapkan', 'MENU', 'UBAH', aSiklusTerapkan);
   A('kartuKerja', null, null, aKartuKerja); A('tugasHarian', null, null, aTugasHarian); A('tugasTandai', null, null, aTugasTandai); A('liburInstansi', 'PENERIMA', 'LIHAT', aLiburInstansi);

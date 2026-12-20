@@ -251,7 +251,53 @@
     return '<div class="aksi-cepat">' + a.slice(0, 6).map(function (x) { return '<a href="' + x[0] + '">' + P.ikon(x[1]) + '<span>' + esc(x[2]) + '</span></a>'; }).join('') + '</div>';
   });
 
+  /** Membaca berkas gambar menjadi data URL kecil. jenis 'ttd': latar putih dibuat transparan dan dipotong rapat (PNG);
+   *  'logo': persegi maksSisi (PNG bila muat, selain itu JPEG). Berkas yang sudah cukup kecil dipakai apa adanya. */
+  function gambarKeDataUrl(f, o) {
+    o = o || {};
+    return new Promise(function (ok, gagal) {
+      var r = new FileReader();
+      r.onerror = function () { gagal(new Error('Berkas tidak bisa dibaca.')); };
+      r.onload = function () {
+        var asli = String(r.result);
+        if ((o.jenis === 'ttd' ? /^data:image\/png;/ : /^data:image\/(png|jpeg|webp);/).test(asli) && asli.length <= o.maksPanjang) return ok(asli);
+        var img = new Image();
+        img.onerror = function () { gagal(new Error('Gambar tidak bisa dibaca.')); };
+        img.onload = function () {
+          var w = img.naturalWidth, h = img.naturalHeight, c = document.createElement('canvas'), x = c.getContext('2d');
+          if (o.jenis === 'ttd') {
+            c.width = w; c.height = h; x.drawImage(img, 0, 0);
+            var d = x.getImageData(0, 0, w, h), a = d.data, x0 = w, y0 = h, x1 = 0, y1 = 0;
+            for (var i = 0; i < a.length; i += 4) {
+              var l = (a[i] + a[i + 1] + a[i + 2]) / 3, al = Math.max(0, Math.min(1, (235 - l) / 120));
+              a[i + 3] = Math.round(al * 255);
+              if (al > 0.1) { var px = (i / 4) % w, py = Math.floor(i / 4 / w); if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py; }
+            }
+            if (x1 <= x0) return gagal(new Error('Tanda tangan tidak terlihat. Pakai foto di kertas putih.'));
+            x.putImageData(d, 0, 0);
+            var cw = x1 - x0 + 20, ch = y1 - y0 + 20, lebar = Math.min(o.maksSisi || 420, cw), hasil;
+            for (var k = 0; k < 6; k++) {
+              var c2 = document.createElement('canvas'); c2.width = lebar; c2.height = Math.round(ch * lebar / cw);
+              c2.getContext('2d').drawImage(c, x0 - 10, y0 - 10, cw, ch, 0, 0, c2.width, c2.height);
+              hasil = c2.toDataURL('image/png'); if (hasil.length <= o.maksPanjang) return ok(hasil);
+              lebar = Math.round(lebar * 0.8);
+            }
+            return gagal(new Error('Gambar terlalu besar. Potong lebih rapat lalu coba lagi.'));
+          }
+          var sisi = Math.min(o.maksSisi || 320, Math.max(w, h)), s2 = sisi / Math.max(w, h);
+          c.width = Math.round(w * s2); c.height = Math.round(h * s2); x.drawImage(img, 0, 0, c.width, c.height);
+          var png = c.toDataURL('image/png'); if (png.length <= o.maksPanjang) return ok(png);
+          for (var q = 0.9; q > 0.4; q -= 0.1) { var j = c.toDataURL('image/jpeg', q); if (j.length <= o.maksPanjang) return ok(j); }
+          gagal(new Error('Gambar terlalu besar.'));
+        };
+        img.src = asli;
+      };
+      r.readAsDataURL(f);
+    });
+  }
+
   P.alat = {
+    gambarKeDataUrl: gambarKeDataUrl,
     tglLokal: tglLokal, geser: geser, senin: senin, namaHari: namaHari, HARI: HARI, rp: rp, angka: angka, muatSkrip: muatSkrip, muatJson: muatJson,
     bacaBerkas: bacaBerkas, unduhBase64: unduhBase64, unduhBlob: unduhBlob, unduhBerkas: unduhBerkas, bacaExcel: bacaExcel, tulisExcel: tulisExcel, xlsx: xlsx,
     qrSvg: qrSvg, tabel: tabel, kepalaHal: kepalaHal, pilihTanggal: pilihTanggal, pilihSelect: pilihSelect, lencana: lencana, lencanaHadir: lencanaHadir,
