@@ -3,5 +3,5 @@
  * Nama SPPG, divisi, relawan, dan semua data lain diatur dari aplikasi, bukan di sini.
  */
 window.PORTAL_CONFIG = {
-  API_URL: 'TEMPEL_ALAMAT_WEB_APP_DI_SINI'
+  API_URL: 'https://script.google.com/macros/s/AKfycbyMkRU_YBwGAYTAzasCil2EZ1Lt8CG0R2_Bu0iUcyIFw-6q4cwBI770TkJxdVYiIgFMxg/exec'
 };
