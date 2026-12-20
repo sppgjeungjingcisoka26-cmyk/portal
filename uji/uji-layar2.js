@@ -334,7 +334,7 @@ async function lebarBerlebih(pg) {
   await pc.waitForSelector('#ur_h .kartu');
   cek('U1 rekap upah periode tampil', (await pc.textContent('#ur_h')).includes('Desember 2026'));
   await pc.goto(URL + '#/penilaian');
-  await pc.waitForSelector('#nr_h');
+  await pc.waitForSelector('#nr_h [data-o]', { timeout: 15000 }).catch(() => {});
   cek('U2 penilaian kinerja relawan dengan skor', (await pc.locator('#nr_h [data-o]').count()) >= 1);
 
   console.log('W. Halaman publik tanpa akun');

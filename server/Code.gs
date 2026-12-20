@@ -24,7 +24,7 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '2026.12.20-3';
+var VERSI = '2026.12.21-1';
 var VERSI_SKEMA = 3;
 var ZONA_BAWAAN = 'Asia/Jakarta';
 
@@ -226,6 +226,7 @@ var PENGATURAN_BAWAAN = {
 
 var AKSI = {
   status:          { publik: 1, fn: aStatus },
+  awal:            { publik: 1, fn: aAwal },
   siapkan:         { publik: 1, fn: aSiapkan },
   masuk:           { publik: 1, fn: aMasuk },
   lupaMinta:       { publik: 1, fn: aLupaMinta },
@@ -278,15 +279,20 @@ function doPost(e) {
 /** Dipakai doPost dan uji: { aksi, token, data } → data jawaban. */
 function jalankan_(masuk) {
   _memo = {};
+  try { return jalankan1_(masuk); } finally { lepasCacheKotor_(); }
+}
+
+function jalankan1_(masuk) {
   var def = AKSI[masuk.aksi];
   if (!def) throw galat_('AKSI', 'Permintaan tidak dikenal. Muat ulang aplikasi.');
   pastikanSkema_();
-  var ctx = { akun: null, data: masuk.data || {} };
+  var ctx = { akun: null, data: masuk.data || {}, token: def.publik ? masuk.token : null };
   if (!def.publik) {
     ctx = sesiDariToken_(masuk.token);
     ctx.data = masuk.data || {};
     if (def.modul) butuh_(ctx, def.modul, def.tingkat);
   }
+  if (def.massal) return massal_(function () { return def.fn(ctx.data, ctx); });
   return def.fn(ctx.data, ctx);
 }
 
@@ -403,7 +409,8 @@ function pastikanSkema_(paksa) {
     var awal = ss.getSheetByName('Sheet1') || ss.getSheetByName('Lembar1');
     if (awal && ss.getSheets().length > 1 && awal.getLastRow() === 0) ss.deleteSheet(awal);
     props.setProperty('VERSI_SKEMA', String(VERSI_SKEMA));
-    _memo = { __db: ss };
+    _memo = { __db: ss, __kotor: _memo.__kotor };
+    kosongkanCache();
     if (sudahDisiapkan_()) { var c0 = { akun: null }; seedPeran_(c0); seedPengaturan_(c0); seedAturanKolom_(c0); seedTemplate_(c0); seedPejabat_(c0); }
   });
 }
@@ -412,21 +419,139 @@ function pastikanSkema_(paksa) {
 function bacaSemua_(nama) {
   var kunci = 'T:' + nama;
   if (_memo[kunci]) return _memo[kunci];
-  var sh = db_().getSheetByName(nama);
-  if (!sh) throw galat_('DB', 'Sheet ' + nama + ' belum ada. Jalankan perbaikan skema di Pengaturan > Sistem.');
-  var nilai = sh.getDataRange().getValues();
-  var kepala = nilai[0].map(String);
-  var baris = [];
-  for (var i = 1; i < nilai.length; i++) {
-    var r = nilai[i];
-    if (r.join('') === '') continue;
-    var o = { _r: i + 1 };
-    for (var j = 0; j < kepala.length; j++) o[kepala[j]] = teks_(r[j]);
-    baris.push(o);
+  var c = ambilCacheTabel_(nama), kepala, baris = [];
+  if (c) {
+    kepala = c.k;
+    for (var a = 0; a < c.v.length; a++) {
+      var o0 = { _r: c.r[a] };
+      for (var b = 0; b < kepala.length; b++) o0[kepala[b]] = c.v[a][b] === undefined ? '' : c.v[a][b];
+      baris.push(o0);
+    }
+  } else {
+    var sh0 = db_().getSheetByName(nama);
+    if (!sh0) throw galat_('DB', 'Sheet ' + nama + ' belum ada. Jalankan perbaikan skema di Pengaturan > Sistem.');
+    var nilai = sh0.getDataRange().getValues();
+    kepala = nilai[0].map(String);
+    var vs = [], rs = [];
+    for (var i = 1; i < nilai.length; i++) {
+      var r = nilai[i];
+      if (r.join('') === '') continue;
+      var o = { _r: i + 1 }, v = [];
+      for (var j = 0; j < kepala.length; j++) { o[kepala[j]] = teks_(r[j]); v.push(o[kepala[j]]); }
+      baris.push(o); vs.push(v); rs.push(i + 1);
+    }
+    simpanCacheTabel_(nama, { k: kepala, v: vs, r: rs });
   }
-  _memo[kunci] = { kepala: kepala, baris: baris, sh: sh };
-  return _memo[kunci];
+  var t = { kepala: kepala, baris: baris };
+  // Akses .sh berarti akan menulis: tabel ditandai agar cache-nya diganti setelah permintaan selesai.
+  Object.defineProperty(t, 'sh', { enumerable: false, get: function () {
+    _memo.__kotor = _memo.__kotor || {}; _memo.__kotor[nama] = 1;
+    if (!_memo['S:' + nama]) {
+      var x = db_().getSheetByName(nama);
+      if (!x) throw galat_('DB', 'Sheet ' + nama + ' belum ada.');
+      _memo['S:' + nama] = x;
+    }
+    return _memo['S:' + nama];
+  } });
+  _memo[kunci] = t;
+  return t;
 }
+
+// ---------- Cache tabel lintas permintaan ----------
+// Setiap tabel punya "generasi" di CacheService. Data disimpan per generasi; menulis ke tabel
+// mengganti generasinya setelah permintaan selesai, sehingga salinan lama tidak terpakai lagi.
+var CACHE_TABEL_DETIK = 600, CACHE_POTONG = 60000, CACHE_MAKS_POTONG = 16;
+var TANPA_CACHE = { AUDIT: 1, SCAN_DITOLAK: 1 };
+
+function genSemua_() {
+  if (_memo.__gen) return _memo.__gen;
+  var g = {};
+  try { g = CacheService.getScriptCache().getAll(Object.keys(SKEMA).map(function (n) { return 'G:' + n; })) || {}; } catch (e) { g = {}; }
+  _memo.__gen = g;
+  return g;
+}
+
+function ambilCacheTabel_(nama) {
+  if (TANPA_CACHE[nama] || _memo.__tanpaCache) return null;
+  try {
+    var gen = genSemua_()['G:' + nama];
+    if (!gen) return null;
+    var cache = CacheService.getScriptCache(), awal = 'D:' + VERSI_SKEMA + ':' + nama + ':' + gen;
+    var n = Number(cache.get(awal) || 0);
+    if (!n) return null;
+    var ks = []; for (var i = 0; i < n; i++) ks.push(awal + ':' + i);
+    var bag = cache.getAll(ks), teks = '';
+    for (var j = 0; j < n; j++) { if (bag[ks[j]] == null) return null; teks += bag[ks[j]]; }
+    return JSON.parse(teks);
+  } catch (e) { return null; }
+}
+
+function simpanCacheTabel_(nama, isi) {
+  if (TANPA_CACHE[nama] || _memo.__tanpaCache) return;
+  try {
+    var cache = CacheService.getScriptCache(), g = genSemua_(), gen = g['G:' + nama];
+    if (!gen) { gen = String(new Date().getTime()) + Math.floor(Math.random() * 1000); cache.put('G:' + nama, gen, 21600); g['G:' + nama] = gen; }
+    var teks = JSON.stringify(isi), n = Math.ceil(teks.length / CACHE_POTONG);
+    if (n > CACHE_MAKS_POTONG) return;
+    var awal = 'D:' + VERSI_SKEMA + ':' + nama + ':' + gen, obj = {};
+    for (var i = 0; i < n; i++) obj[awal + ':' + i] = teks.slice(i * CACHE_POTONG, (i + 1) * CACHE_POTONG);
+    cache.putAll(obj, CACHE_TABEL_DETIK);
+    cache.put(awal, String(n), CACHE_TABEL_DETIK);
+  } catch (e) {}
+}
+
+/** Menjalankan fn dengan tulis massal: baris baru semua tabel ditulis sekaligus di akhir. */
+function massal_(fn) {
+  if (_memo.__antre) return fn();
+  _memo.__antre = {};
+  try { return fn(); } finally { tulisAntre_(); }
+}
+
+function tulisAntre_() {
+  var a = _memo.__antre; _memo.__antre = null;
+  if (!a) return;
+  Object.keys(a).forEach(function (nama) {
+    var q = a[nama]; if (!q.baris.length) return;
+    var sh = nama === 'AUDIT' ? kepalaSaja_(nama).sh : bacaSemua_(nama).sh;
+    var rg = sh.getRange(q.mulai, 1, q.baris.length, q.lebar);
+    rg.setNumberFormat('@');
+    rg.setValues(q.baris);
+  });
+}
+
+/** Hanya baris judul (untuk tabel catatan yang terus bertambah, mis. AUDIT): tidak membaca seluruh isi. */
+function kepalaSaja_(nama) {
+  var k = 'K:' + nama;
+  if (_memo[k]) return _memo[k];
+  var sh = db_().getSheetByName(nama);
+  if (!sh) throw galat_('DB', 'Sheet ' + nama + ' belum ada.');
+  var kepala = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 1)).getValues()[0].map(String);
+  _memo[k] = { kepala: kepala, sh: sh };
+  return _memo[k];
+}
+
+/** Dipanggil setelah permintaan/tugas selesai: tabel yang ditulis mendapat generasi baru. */
+function lepasCacheKotor_() {
+  var k = _memo.__kotor;
+  if (!k) return;
+  _memo.__kotor = null;
+  try {
+    var obj = {}, gen = String(new Date().getTime()) + Math.floor(Math.random() * 1000);
+    Object.keys(k).forEach(function (n) { obj['G:' + n] = gen; });
+    if (Object.keys(obj).length) CacheService.getScriptCache().putAll(obj, 21600);
+  } catch (e) {}
+}
+
+/** Mengosongkan seluruh cache tabel (mis. setelah sheet diubah langsung). Bisa dijalankan dari editor. */
+function kosongkanCache() {
+  _memo.__kotor = {};
+  Object.keys(SKEMA).forEach(function (n) { _memo.__kotor[n] = 1; });
+  lepasCacheKotor_();
+  return true;
+}
+
+/** Pemicu saat spreadsheet diubah langsung oleh orang. */
+function saatSheetDiubah() { kosongkanCache(); }
 
 /** Baris yang belum dihapus. */
 function baca_(nama, saring) {
@@ -595,11 +720,22 @@ function tulisBaris_(nama, obj, nomorBaris) {
   var t = bacaSemua_(nama);
   var kepala = t.kepala;
   var baris = kepala.map(function (k) { return obj[k] === undefined ? '' : String(obj[k]); });
-  var sh = t.sh;
-  var r = nomorBaris || (sh.getLastRow() + 1);
-  var rg = sh.getRange(r, 1, 1, kepala.length);
-  rg.setNumberFormat('@');
-  rg.setValues([baris]);
+  var sh = t.sh, r;
+  var antre = _memo.__antre;
+  if (!nomorBaris && antre) {
+    // Mode massal: baris baru dikumpulkan lalu ditulis sekali di akhir (jauh lebih cepat).
+    var q = antre[nama] = antre[nama] || { mulai: sh.getLastRow() + 1, baris: [], lebar: kepala.length };
+    r = q.mulai + q.baris.length;
+    q.baris.push(baris);
+  } else if (nomorBaris && antre && antre[nama] && nomorBaris >= antre[nama].mulai && nomorBaris < antre[nama].mulai + antre[nama].baris.length) {
+    r = nomorBaris;
+    antre[nama].baris[nomorBaris - antre[nama].mulai] = baris;
+  } else {
+    r = nomorBaris || (sh.getLastRow() + 1);
+    var rg = sh.getRange(r, 1, 1, kepala.length);
+    rg.setNumberFormat('@');
+    rg.setValues([baris]);
+  }
   var salinan = { _r: r };
   kepala.forEach(function (k, i) { salinan[k] = baris[i]; });
   if (nomorBaris) {
@@ -610,12 +746,15 @@ function tulisBaris_(nama, obj, nomorBaris) {
 
 function audit_(ctx, aksi, entitas, id, rincian) {
   try {
-    var t = bacaSemua_('AUDIT');
+    var t = kepalaSaja_('AUDIT');
     var obj = { id: 'AUD-' + new Date().getTime() + '-' + Math.floor(Math.random() * 1000), waktu: sekarang_(),
       akun_id: idAkun_(ctx), aksi: aksi, entitas: entitas, entitas_id: id || '',
       rincian: typeof rincian === 'string' ? rincian : JSON.stringify(rincian).slice(0, 4000) };
     var baris = t.kepala.map(function (k) { return obj[k] === undefined ? '' : String(obj[k]); });
-    t.sh.appendRow(baris);
+    if (_memo.__antre) {
+      var q = _memo.__antre.AUDIT = _memo.__antre.AUDIT || { mulai: t.sh.getLastRow() + 1, baris: [], lebar: t.kepala.length };
+      q.baris.push(baris);
+    } else t.sh.appendRow(baris);
   } catch (e) { console.error('audit gagal', e); }
 }
 
@@ -634,7 +773,11 @@ function denganKunci_(fn) {
   var kunci = LockService.getScriptLock();
   if (!kunci.tryLock(20000)) throw galat_('SIBUK', 'Portal sedang sibuk. Coba lagi beberapa detik lagi.');
   _kedalamanKunci = 1;
-  try { return fn(); } finally { _kedalamanKunci = 0; kunci.releaseLock(); }
+  // Di dalam kunci: baca ulang generasi cache dan buang salinan tabel per permintaan,
+  // supaya tulisan permintaan lain yang baru selesai pasti terlihat.
+  lepasCacheKotor_();
+  Object.keys(_memo).forEach(function (k) { if (k.indexOf('T:') === 0 || k === '__gen') delete _memo[k]; });
+  try { return fn(); } finally { try { tulisAntre_(); } finally { try { lepasCacheKotor_(); } catch (e) {} _kedalamanKunci = 0; kunci.releaseLock(); } }
 }
 
 // =====================================================================
@@ -761,7 +904,7 @@ function sudahDisiapkan_() {
 
 function aSiapkan(d) {
   return denganKunci_(function () {
-    _memo = { __db: _memo.__db };
+    _memo = { __db: _memo.__db, __kotor: _memo.__kotor };
     if (sudahDisiapkan_()) throw galat_('SUDAH', 'Portal sudah disiapkan. Silakan masuk.');
     var props = PropertiesService.getScriptProperties();
     var kode = props.getProperty('KODE_PENYIAPAN');
@@ -907,6 +1050,20 @@ function keluarkanSemuaSesi_(akunId, ctx, kecualiHash) {
 }
 
 function aSesi(d, ctx) { return ringkasSesi_(ctx); }
+
+/** Satu permintaan saat aplikasi dibuka: status portal, sesi, dan beranda sekaligus. */
+function aAwal(d, ctx) {
+  var r = { status: aStatus() };
+  if (!r.status.disiapkan || !ctx.token) return r;
+  try {
+    var c = sesiDariToken_(ctx.token);
+    r.sesi = ringkasSesi_(c);
+    if (c.akun.harus_ganti !== 'YA' && c.hak.BERANDA && TINGKAT[c.hak.BERANDA.tingkat] >= TINGKAT.LIHAT) {
+      try { r.beranda = aBeranda({}, c); } catch (e) { r.beranda = null; }
+    }
+  } catch (e) { r.sesiGalat = e.kode || 'SESI'; r.pesan = e.message; }
+  return r;
+}
 
 function ringkasSesi_(ctx) {
   var p = profilSppg_();
@@ -2648,7 +2805,7 @@ function statusDariScan_(j, scans, koreksi, kini) {
 
 function tolakAbsen_(orangId, cara, alasan) {
   try {
-    var t = bacaSemua_('SCAN_DITOLAK');
+    var t = kepalaSaja_('SCAN_DITOLAK');
     var o = { id: 'SDT-' + new Date().getTime(), orang_id: orangId, waktu: jamKini_(), cara: cara, alasan: alasan };
     t.sh.appendRow(t.kepala.map(function (k) { return o[k] || ''; }));
   } catch (e) {}
@@ -3752,6 +3909,8 @@ function publik_() {
   A('labIsi', null, null, aLabIsi); A('labHapus', null, null, aLabHapus); A('labStatus', null, null, aLabStatus);
   A('infoSaya', null, null, aInfoSaya); A('pengaduanKirim', null, null, aPengaduanKirim, true); A('pengaduanDaftar', 'INFORMASI', 'LIHAT', aPengaduanDaftar);
   A('pengaduanTanggapi', 'INFORMASI', 'UBAH', aPengaduanTanggapi); A('publik', null, null, aPublik, true); A('verifikasi', null, null, aVerifikasi, true);
+  // Tulis massal: baris baru ditulis sekaligus di akhir.
+  ['akunMassal', 'imporLama', 'imporOrang', 'imporInstansi', 'imporMenuAwal', 'labIsi', 'penerimaImpor'].forEach(function (n) { if (AKSI[n]) AKSI[n].massal = 1; });
 })();
 
 

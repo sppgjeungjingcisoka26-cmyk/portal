@@ -1,7 +1,7 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '2026.12.20-3';
+  var VERSI = '2026.12.21-1';
   var API = (window.PORTAL_CONFIG || {}).API_URL || '';
   var S = { token: null, sesi: null, status: null };
   var app = document.getElementById('app');
@@ -23,11 +23,66 @@
   }
   function hpTampil(h) { h = String(h || ''); return h.indexOf('62') === 0 ? '0' + h.slice(2) : h; }
 
-  var BACA = /^(status|sesi|beranda|daftar|publik|infoSaya|shiftSaya|ttdSaya|kesehatan|profilSaya|aturanKolom|pengaturanBaca|peranDaftar|kalenderMenu|menuHariIni|kebutuhanBahan|papanKehadiran|rekapKehadiran|upahRekap|indeksLayanan|penerimaanSaya|orangPilihan|pejabatDaftar|labStatus|.*(Data|Daftar|Lihat))$/;
-  function api(aksi, data, ulang) {
+  var BACA = /^(status|awal|sesi|beranda|daftar|publik|infoSaya|shiftSaya|ttdSaya|kesehatan|profilSaya|aturanKolom|pengaturanBaca|peranDaftar|kalenderMenu|menuHariIni|kebutuhanBahan|papanKehadiran|rekapKehadiran|upahRekap|indeksLayanan|penerimaanSaya|orangPilihan|pejabatDaftar|labStatus|.*(Data|Daftar|Lihat|Saya))$/;
+  // Data yang selalu harus segar dari server (tidak disimpan di HP).
+  var TANPA_SIMPAN = /^(kesehatan|labStatus|kartuData|ttdSaya)$/;
+
+  // ---------- simpanan cepat di HP ----------
+  // Layar langsung diisi dari data terakhir, lalu diperbarui diam-diam dari server.
+  var SEGAR_MS = 20000, MAKS_SIMPAN = 1800000;
+  var C = (function () { try { return JSON.parse(localStorage.getItem('sppg.cache') || '{}') || {}; } catch (e) { return {}; } })();
+  var tSimpanC;
+  function simpanC() {
+    clearTimeout(tSimpanC);
+    tSimpanC = setTimeout(function () {
+      try {
+        var k = Object.keys(C).sort(function (a, b) { return C[b].t - C[a].t; }), teks;
+        while (true) { teks = JSON.stringify(C); if (teks.length < MAKS_SIMPAN || !k.length) break; delete C[k.pop()]; }
+        localStorage.setItem('sppg.cache', teks);
+      } catch (e) { try { localStorage.removeItem('sppg.cache'); } catch (x) {} }
+    }, 400);
+  }
+  function kunciC(aksi, data) { return aksi + '|' + JSON.stringify(data || {}); }
+  function salin(v) { return v == null ? v : JSON.parse(JSON.stringify(v)); }
+  function isiC(aksi, data, v) { if (!TANPA_SIMPAN.test(aksi)) { C[kunciC(aksi, data)] = { t: Date.now(), v: v }; simpanC(); } }
+  function kosongkanC(semua) {
+    Object.keys(C).forEach(function (k) { if (semua || !/^(status|awal)\|/.test(k)) delete C[k]; });
+    simpanC();
+  }
+  var tSegar, ruteSaatMinta;
+  /** Data baru dari server berbeda dari yang tampil: gambar ulang layar bila aman (tidak sedang mengisi/memindai). */
+  function segarkanLayar() {
+    clearTimeout(tSegar);
+    tSegar = setTimeout(function () {
+      if (!S.sesi || location.hash !== ruteSaatMinta) return;
+      if ($('.selubung') || $('video') || $('[data-tanpa-segar]')) return;
+      var a = document.activeElement;
+      if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+      var y = window.scrollY;
+      jalur(true);
+      window.scrollTo(0, y);
+    }, 250);
+  }
+
+  function api(aksi, data, ulang, saatBaru) {
+    if (BACA.test(aksi) && !ulang) {
+      var e = TANPA_SIMPAN.test(aksi) ? null : C[kunciC(aksi, data)];
+      if (e && Date.now() - e.t < SEGAR_MS) return Promise.resolve(salin(e.v));
+      var p = apiJaringan(aksi, data).then(function (v) { isiC(aksi, data, v); return v; });
+      if (e) {
+        ruteSaatMinta = location.hash;
+        p.then(function (v) { if (JSON.stringify(v) !== JSON.stringify(e.v)) (saatBaru || segarkanLayar)(v); }, function () {});
+        return Promise.resolve(salin(e.v));
+      }
+      return p;
+    }
+    if (BACA.test(aksi)) return apiJaringan(aksi, data);
+    return api1(aksi, data).then(function (v) { kosongkanC(); return v; });
+  }
+  function apiJaringan(aksi, data, ulang) {
     return api1(aksi, data).catch(function (e) {
       // Sinyal lemah: permintaan baca diulang sekali secara otomatis.
-      if (e && e.kode === 'JARINGAN' && !ulang && BACA.test(aksi)) return new Promise(function (ok) { setTimeout(ok, 1200); }).then(function () { return api(aksi, data, true); });
+      if (e && e.kode === 'JARINGAN' && !ulang) return new Promise(function (ok) { setTimeout(ok, 1200); }).then(function () { return apiJaringan(aksi, data, true); });
       throw e;
     });
   }
@@ -144,14 +199,24 @@
       app.innerHTML = '<div class="layar-tengah"><div class="panel-masuk"><h1>Portal belum tersambung</h1><p>Isi alamat Web App Apps Script di berkas <b>config.js</b>, lalu muat ulang halaman ini.</p></div></div>';
       return;
     }
-    api('status').then(function (st) {
+    S.token = simpan.get('token');
+    var pub = halamanPublik();
+    api('awal', { t: S.token ? S.token.slice(-8) : '' }, false, function (a) {
+      // Data pembuka terbaru dari server (setelah layar tampil dari simpanan).
+      if (S.token && !a.sesi) return keluarLokal();
+      if (a.beranda) isiC('beranda', {}, a.beranda);
+      if (a.sesi && S.sesi) { S.sesi = a.sesi; terapkanMerk(a.sesi.sppg); }
+      ruteSaatMinta = location.hash;
+      segarkanLayar();
+    }).then(function (a) {
+      var st = a.status;
       S.status = st; terapkanMerk(st);
       if (!st.disiapkan) return vPenyiapan();
-      var pub = halamanPublik();
       if (pub) return pub();
-      S.token = simpan.get('token');
       if (!S.token) return vMasuk();
-      return api('sesi').then(function (s) { setSesi(s); }, function () { vMasuk(); });
+      if (!a.sesi) { keluarLokal(); return; }
+      if (a.beranda) isiC('beranda', {}, a.beranda);
+      setSesi(a.sesi);
     }, function (e) {
       app.innerHTML = '<div class="layar-tengah"><div class="panel-masuk"><h1>Tidak dapat terhubung</h1><p>' + esc(e.pesan) + '</p><button class="btn utama penuh" id="ulang">Coba lagi</button></div></div>';
       $('#ulang').onclick = mulai;
@@ -164,7 +229,7 @@
     if (!location.hash || halamanPublik()) location.hash = '#/beranda'; else jalur();
   }
 
-  function keluarLokal() { S.token = null; S.sesi = null; simpan.del('token'); vMasuk(); }
+  function keluarLokal() { S.token = null; S.sesi = null; simpan.del('token'); kosongkanC(true); vMasuk(); }
 
   // ---------- penyiapan awal ----------
   var DIVISI_CONTOH = ['Persiapan', 'Pengolahan', 'Pemorsian', 'Distribusi', 'Cuci Ompreng', 'Kebersihan'];
@@ -227,7 +292,7 @@
       e.preventDefault();
       var b = $('#masuk'); sibuk(b, true);
       api('masuk', { login: $('#f_login').value, sandi: $('#f_sandi').value, perangkat: navigator.userAgent.slice(0, 100) }).then(function (r) {
-        S.token = r.token; simpan.set('token', r.token); setSesi(r.sesi);
+        kosongkanC(true); S.token = r.token; simpan.set('token', r.token); setSesi(r.sesi);
       }, function (er) { sibuk(b, false); $('#psn').innerHTML = '<div class="pesan galat" role="alert">' + esc(er.pesan) + '</div>'; });
     };
     if (!loginAwal) $('#f_login').focus(); else $('#f_sandi').focus();

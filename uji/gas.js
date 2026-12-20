@@ -88,6 +88,8 @@ function buatDunia(opsi) {
     CacheService: { getScriptCache: () => ({
       get: k => { const c = cache[k]; if (!c || c.exp < jam) return null; return c.v; },
       put: (k, v, s) => { cache[k] = { v: String(v), exp: jam + (s || 600) * 1000 }; },
+      getAll: ks => { const o = {}; ks.forEach(k => { const c = cache[k]; if (c && c.exp >= jam) o[k] = c.v; }); return o; },
+      putAll: (o, s) => { Object.keys(o).forEach(k => { cache[k] = { v: String(o[k]), exp: jam + (s || 600) * 1000 }; }); },
       remove: k => { delete cache[k]; } }) },
     LockService: { getScriptLock: () => ({ tryLock: () => true, waitLock: () => {}, releaseLock: () => {} }) },
     Utilities: {
