@@ -567,6 +567,20 @@ cek('R11 porsi sekolah 0 pada hari liburnya', W.jalan("porsiTanggal_('2027-01-07
 r = P('liburInstansi', { simpan: { instansi_id: pos.id, dari: '2027-01-07', sampai: '2027-01-07', alasan: 'x' } }, TPIC);
 cek('R12 PIC tidak bisa mengisi libur instansi lain', !r.ok, r);
 
+bagian('S. Tinjauan Pengawas Gizi sebelum persetujuan menu');
+const pgz = staf('Bu Pengawas Gizi', '081300000044', 'PENGAWAS_GIZI'), PZ = (a, d) => P(a, d, pgz.token);
+A('siklusTerapkan', { id: sk, dari: '2027-01-11', sampai: '2027-01-15' });
+A('menuAjukan', { dari: '2027-01-11', sampai: '2027-01-15' });
+cek('S1 Pengawas Gizi mendapat tindakan tinjauan', PZ('beranda', {}).data.tindakan.some(x => /tinjauan gizi/.test(x.label)));
+r = KP('menuPutus', { dari: '2027-01-11', sampai: '2027-01-15', setuju: true });
+cek('S2 Kepala belum bisa menyetujui sebelum ditinjau', !r.ok && /ditinjau/.test(r.pesan), r);
+r = PZ('menuTinjau', { dari: '2027-01-11', sampai: '2027-01-15', catatan: 'Protein cukup.' });
+cek('S3 Pengawas Gizi meninjau', r.ok && r.data.ditinjau === 5, r);
+r = KP('menuPutus', { dari: '2027-01-11', sampai: '2027-01-15', setuju: true });
+cek('S4 Kepala menyetujui setelah ditinjau', r.ok && r.data.diputus === 5, r);
+r = SR('menuTinjau', { dari: '2027-01-11', sampai: '2027-01-15' });
+cek('S5 relawan tidak bisa meninjau', !r.ok, r);
+
 bagian('M. Kesehatan');
 const nilaiSel = [].concat(...W.ss.sheets.map(s => s.data)).flat();
 cek('M1 tidak ada rumus tersimpan', !nilaiSel.some(v => typeof v === 'string' && v[0] === '='));

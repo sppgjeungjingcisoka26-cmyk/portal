@@ -1788,7 +1788,8 @@ skema_('PAKET_ISI', { awalan: 'PKI', kolom: [
 skema_('MENU_HARIAN', { awalan: 'MNH', kolom: [
   { k: 'id' }, { k: 'tanggal', t: 'd', w: 1 }, { k: 'paket_id', t: 'r', ref: 'PAKET', w: 1 },
   { k: 'status', t: 'p', p: ['DRAF', 'DIAJUKAN', 'DISETUJUI', 'DITOLAK'], bawaan: 'DRAF' },
-  { k: 'catatan', t: 'tp' }, { k: 'diputus_oleh', t: 't' }, { k: 'diputus_pada', t: 't' }
+  { k: 'catatan', t: 'tp' }, { k: 'diputus_oleh', t: 't' }, { k: 'diputus_pada', t: 't' },
+  { k: 'ditinjau_oleh', t: 't' }, { k: 'ditinjau_pada', t: 't' }, { k: 'catatan_gizi', t: 't' }
 ], unik: [['tanggal']] });
 
 skema_('HARI_OPERASIONAL', { awalan: 'HOP', kolom: [
@@ -2430,7 +2431,7 @@ function aKalenderMenu(d, ctx) {
       r.porsi = { kecil: porsi.kecil, besar: porsi.besar };
       if (m) {
         var p = hitungPaket_(K, m.paket_id), pg = paguPada_(t);
-        r.menu = { id: m.id, paket_id: m.paket_id, nama: (K.paket[m.paket_id] || {}).nama, status: m.status, catatan: m.catatan, isi: p.isi, kecil: p.kecil, besar: p.besar, biaya: p.biaya, lengkap: p.lengkap };
+        r.menu = { id: m.id, paket_id: m.paket_id, nama: (K.paket[m.paket_id] || {}).nama, status: m.status, catatan: m.catatan, ditinjau: !!m.ditinjau_oleh, catatan_gizi: m.catatan_gizi || '', isi: p.isi, kecil: p.kecil, besar: p.besar, biaya: p.biaya, lengkap: p.lengkap };
         var pl = pola[String(hariKe_(t))] || {};
         KOMPONEN.forEach(function (k) { if (pl[k.k] && pl[k.k].wajib === 'YA' && !p.isi[k.k]) r.peringatan.push(k.nama + ' belum ada'); });
         ['KECIL', 'BESAR'].forEach(function (ps) {
@@ -2449,6 +2450,7 @@ function aKalenderMenu(d, ctx) {
       } else if (op.buka) r.peringatan.push('Menu belum diisi');
       return r;
     }),
+    bolehTinjau: punyaPeran_(ctx, 'PENGAWAS_GIZI') || ctx.admin, perluTinjau: adaAkunPeran_('PENGAWAS_GIZI'),
     bolehUbah: TINGKAT[ctx.hak.MENU.tingkat] >= 2, bolehSetuju: TINGKAT[ctx.hak.MENU.tingkat] >= 3
   };
 }
@@ -2484,14 +2486,31 @@ function aMenuAjukan(d, ctx) {
   });
 }
 
+/** Pengawas Gizi meninjau menu yang diajukan (gizi, variasi, keamanan) sebelum Kepala SPPG menyetujui. */
+function aMenuTinjau(d, ctx) {
+  if (!punyaPeran_(ctx, 'PENGAWAS_GIZI') && !ctx.admin) throw galat_('AKSES', 'Hanya Pengawas Gizi.');
+  if (d.kembalikan && !String(d.catatan || '').trim()) throw galat_('ISIAN', 'Tulis catatan untuk Ahli Gizi.');
+  return denganKunci_(function () {
+    var n = 0;
+    baca_('MENU_HARIAN', function (x) { return x.tanggal >= d.dari && x.tanggal <= d.sampai && x.status === 'DIAJUKAN' && !x.ditinjau_oleh; }).forEach(function (x) {
+      ubah_('MENU_HARIAN', x.id, d.kembalikan ? { status: 'DITOLAK', catatan: 'Pengawas Gizi: ' + d.catatan, catatan_gizi: d.catatan } : { ditinjau_oleh: ctx.akun.id, ditinjau_pada: sekarang_(), catatan_gizi: d.catatan || '' }, ctx, true); n++;
+    });
+    if (!n) throw galat_('ISIAN', 'Tidak ada menu yang menunggu tinjauan pada rentang ini.');
+    return { ditinjau: n };
+  });
+}
+
 function aMenuPutus(d, ctx) {
   return denganKunci_(function () {
     var n = 0;
+    var perlu = d.setuju && adaAkunPeran_('PENGAWAS_GIZI'), belum = 0;
     baca_('MENU_HARIAN', function (x) { return x.tanggal >= d.dari && x.tanggal <= d.sampai && x.status === 'DIAJUKAN'; }).forEach(function (x) {
+      if (perlu && !x.ditinjau_oleh) { belum++; return; }
       ubah_('MENU_HARIAN', x.id, { status: d.setuju ? 'DISETUJUI' : 'DITOLAK', diputus_oleh: ctx.akun.id, diputus_pada: sekarang_(), catatan: d.catatan || x.catatan }, ctx, true); n++;
     });
+    if (!n && belum) throw galat_('ISIAN', belum + ' hari menu belum ditinjau Pengawas Gizi.');
     audit_(ctx, d.setuju ? 'MENU_SETUJU' : 'MENU_TOLAK', 'MENU_HARIAN', '', { dari: d.dari, sampai: d.sampai, jumlah: n });
-    return { diputus: n };
+    return { diputus: n, belumDitinjau: belum };
   });
 }
 
@@ -4362,7 +4381,9 @@ function perluTindakan_(ctx) {
     var izin = cakupanOrang_(ctx, 'KEHADIRAN');
     tambahA(baca_('PENGAJUAN', function (x) { return x.status === 'MENUNGGU' && (!izin || izin.indexOf(x.orang_id) >= 0); }).length, 'pengajuan izin/tukar shift', '#/kehadiran/pengajuan');
   }
-  if (TINGKAT[ctx.hak.MENU.tingkat] >= 3) tambahA(baca_('MENU_HARIAN', function (x) { return x.status === 'DIAJUKAN'; }).length, 'hari menu menunggu persetujuan', '#/menu/kalender');
+  var pgz = adaAkunPeran_('PENGAWAS_GIZI');
+  if (TINGKAT[ctx.hak.MENU.tingkat] >= 3) tambahA(baca_('MENU_HARIAN', function (x) { return x.status === 'DIAJUKAN' && (!pgz || x.ditinjau_oleh); }).length, 'hari menu menunggu persetujuan', '#/menu/kalender');
+  if (kode.indexOf('PENGAWAS_GIZI') >= 0) tambahA(baca_('MENU_HARIAN', function (x) { return x.status === 'DIAJUKAN' && !x.ditinjau_oleh; }).length, 'hari menu menunggu tinjauan gizi', '#/menu/kalender');
   if (TINGKAT[ctx.hak.UPAH.tingkat] >= 3) tambahA(baca_('PERIODE', function (x) { return x.status === 'DIPERIKSA' || (x.status === 'DIKUNCI' && !adaAkunPeran_('PENGAWAS_KEUANGAN')); }).length, 'rekap upah menunggu persetujuan', '#/upah/rekap');
   if (kode.indexOf('PENGAWAS_KEUANGAN') >= 0) tambahA(baca_('PERIODE', function (x) { return x.status === 'DIKUNCI'; }).length, 'rekap upah menunggu pemeriksaan', '#/upah/rekap');
   if (ctx.hak.UPAH.cakupan === 'SEMUA' && TINGKAT[ctx.hak.UPAH.tingkat] === 2) {
@@ -4469,7 +4490,7 @@ function publik_() {
   A('tarifKisi', 'UPAH', 'LIHAT', aTarifKisi); A('tarifSimpan', 'UPAH', 'UBAH', aTarifSimpan); A('tarifHapus', 'UPAH', 'UBAH', aTarifHapus); A('insentifJuknis', 'UPAH', 'UBAH', aInsentifJuknis);
   A('raporRelawan', null, null, aRaporRelawan); A('raporDokumen', 'DOKUMEN', 'UBAH', aRaporDokumen); A('relawanTeladan', null, null, aRelawanTeladan);
   A('suratMinta', null, null, aSuratMinta); A('suratSaya', null, null, aSuratSaya); A('suratDaftarRelawan', 'DOKUMEN', 'UBAH', aSuratDaftarRelawan); A('suratBuatRelawan', 'DOKUMEN', 'UBAH', aSuratBuatRelawan);
-  A('siklusDaftar', 'MENU', 'LIHAT', aSiklusDaftar); A('siklusSimpan', 'MENU', 'UBAH', aSiklusSimpan); A('siklusTerapkan', 'MENU', 'UBAH', aSiklusTerapkan);
+  A('menuTinjau', 'MENU', 'LIHAT', aMenuTinjau); A('siklusDaftar', 'MENU', 'LIHAT', aSiklusDaftar); A('siklusSimpan', 'MENU', 'UBAH', aSiklusSimpan); A('siklusTerapkan', 'MENU', 'UBAH', aSiklusTerapkan);
   A('kartuKerja', null, null, aKartuKerja); A('tugasHarian', null, null, aTugasHarian); A('tugasTandai', null, null, aTugasTandai); A('liburInstansi', 'PENERIMA', 'LIHAT', aLiburInstansi);
   // Tulis massal: baris baru ditulis sekaligus di akhir.
   ['akunMassal', 'imporLama', 'imporOrang', 'imporInstansi', 'imporMenuAwal', 'labIsi', 'penerimaImpor'].forEach(function (n) { if (AKSI[n]) AKSI[n].massal = 1; });

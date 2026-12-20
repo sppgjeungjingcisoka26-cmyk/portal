@@ -50,13 +50,21 @@
       w.innerHTML = '<div class="kepala-hal"><div class="baris" style="gap:6px"><button class="btn kecil" id="km_kiri" aria-label="Minggu sebelumnya">‹</button><b>' + P.tglIndo(dari) + ' – ' + P.tglIndo(sampai) + '</b><button class="btn kecil" id="km_kanan" aria-label="Minggu berikutnya">›</button></div>' +
         '<div class="baris">' + (k.bolehUbah && kosongBuka.length && md.paket.length ? '<button class="btn" id="km_auto">Isi otomatis (' + kosongBuka.length + ')</button>' : '') +
         (k.bolehUbah && adaDraf ? '<button class="btn utama" id="km_ajukan">Ajukan minggu ini</button>' : '') +
+        (k.bolehTinjau && k.hari.some(function (h) { return h.menu && h.menu.status === 'DIAJUKAN' && !h.menu.ditinjau; }) ? '<button class="btn" id="km_tk">Kembalikan ke Ahli Gizi</button><button class="btn utama" id="km_tinjau">Tandai sudah ditinjau</button>' : '') +
         (k.bolehSetuju && adaAjuan ? '<button class="btn" id="km_tolak">Kembalikan</button><button class="btn utama" id="km_setuju">Setujui</button>' : '') + '</div></div>' +
+        (k.perluTinjau && adaAjuan ? '<p class="kecil mute">Alur menu: Ahli Gizi mengajukan → Pengawas Gizi meninjau → Kepala SPPG menyetujui.</p>' : '') +
         (md.hidangan.length ? '' : '<div class="pesan info">Bank Menu masih kosong. Buka tab <b>Bank Menu</b> lalu ketuk <b>Impor data awal</b>.</div>') +
         '<div class="grid">' + (hari.length ? hari.map(function (h) { return kartuHari(h, k); }).join('') : P.kosong('Tidak ada hari operasional', 'Atur hari operasional di Jadwal.')) + '</div>';
       $('#km_kiri').onclick = function () { mingguMenu = A.geser(mingguMenu, -7); vKalender(w); };
       $('#km_kanan').onclick = function () { mingguMenu = A.geser(mingguMenu, 7); vKalender(w); };
       $$('[data-hari]', w).forEach(function (b) { b.onclick = function () { pilihMenuHari(k.hari.filter(function (h) { return h.tanggal === b.dataset.hari; })[0], md, function () { vKalender(w); }); }; });
       var aj = $('#km_ajukan'); if (aj) aj.onclick = function () { P.sibuk(aj, true); P.api('menuAjukan', { dari: dari, sampai: sampai }).then(function (r) { P.toast(r.diajukan + ' hari diajukan ke Kepala SPPG.'); vKalender(w); }, function (e) { P.sibuk(aj, false); P.galat(e); }); };
+      var tj = $('#km_tinjau'); if (tj) tj.onclick = function () { P.sibuk(tj, true); P.api('menuTinjau', { dari: dari, sampai: sampai }).then(function (r) { P.toast(r.ditinjau + ' hari ditinjau, diteruskan ke Kepala SPPG.'); vKalender(w); }, function (e) { P.sibuk(tj, false); P.galat(e); }); };
+      var tk = $('#km_tk'); if (tk) tk.onclick = function () {
+        P.lembar({ judul: 'Kembalikan ke Ahli Gizi', isi: '<label class="f"><span class="wajib">Catatan gizi</span><textarea id="tk_c" placeholder="Mis. protein Selasa di bawah target, ganti lauk."></textarea></label>', tombol: [{ label: 'Batal', klik: function (l) { l.tutup(); } }, { label: 'Kembalikan', kelas: 'utama', klik: function (l, b) {
+          P.sibuk(b, true); P.api('menuTinjau', { dari: dari, sampai: sampai, kembalikan: true, catatan: $('#tk_c', l.root).value }).then(function () { l.tutup(); P.toast('Menu dikembalikan dengan catatan.'); vKalender(w); }, function (e) { P.sibuk(b, false); P.galat(e); });
+        } }] });
+      };
       var st = $('#km_setuju'); if (st) st.onclick = function () { P.sibuk(st, true); P.api('menuPutus', { dari: dari, sampai: sampai, setuju: true }).then(function (r) { P.toast(r.diputus + ' hari disetujui.'); vKalender(w); }, function (e) { P.sibuk(st, false); P.galat(e); }); };
       var tl = $('#km_tolak'); if (tl) tl.onclick = function () {
         P.lembar({ judul: 'Kembalikan menu', isi: '<label class="f"><span class="wajib">Catatan untuk Ahli Gizi</span><textarea id="kt_c"></textarea></label>', tombol: [{ label: 'Kembalikan', kelas: 'utama', klik: function (l, b) {
