@@ -474,8 +474,13 @@ function genSemua_() {
 function ambilCacheTabel_(nama) {
   if (TANPA_CACHE[nama] || _memo.__tanpaCache) return null;
   try {
-    var gen = genSemua_()['G:' + nama];
-    if (!gen) return null;
+    var g0 = genSemua_(), gen = g0['G:' + nama];
+    if (!gen) {
+      // Generasi dibuat SEBELUM sheet dibaca, sehingga tulisan yang selesai sesudahnya pasti menggantinya.
+      gen = Utilities.getUuid().replace(/-/g, '').slice(0, 16);
+      CacheService.getScriptCache().put('G:' + nama, gen, 21600); g0['G:' + nama] = gen;
+      return null;
+    }
     var cache = CacheService.getScriptCache(), awal = 'D:' + VERSI_SKEMA + ':' + nama + ':' + gen;
     var n = Number(cache.get(awal) || 0);
     if (!n) return null;
@@ -490,7 +495,7 @@ function simpanCacheTabel_(nama, isi) {
   if (TANPA_CACHE[nama] || _memo.__tanpaCache) return;
   try {
     var cache = CacheService.getScriptCache(), g = genSemua_(), gen = g['G:' + nama];
-    if (!gen) { gen = String(new Date().getTime()) + Math.floor(Math.random() * 1000); cache.put('G:' + nama, gen, 21600); g['G:' + nama] = gen; }
+    if (!gen) return;
     var teks = JSON.stringify(isi), n = Math.ceil(teks.length / CACHE_POTONG);
     if (n > CACHE_MAKS_POTONG) return;
     var awal = 'D:' + VERSI_SKEMA + ':' + nama + ':' + gen, obj = {};
@@ -536,7 +541,7 @@ function lepasCacheKotor_() {
   if (!k) return;
   _memo.__kotor = null;
   try {
-    var obj = {}, gen = String(new Date().getTime()) + Math.floor(Math.random() * 1000);
+    var obj = {}, gen = Utilities.getUuid().replace(/-/g, '').slice(0, 16);
     Object.keys(k).forEach(function (n) { obj['G:' + n] = gen; });
     if (Object.keys(obj).length) CacheService.getScriptCache().putAll(obj, 21600);
   } catch (e) {}
