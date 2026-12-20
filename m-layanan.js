@@ -209,18 +209,19 @@
   }
 
   // ================= DOKUMEN =================
-  var JENIS_DOK = { BAST: 'BAST', SURAT_JALAN: 'Surat jalan', SURAT_KELUAR: 'Surat keluar', SURAT_MASUK: 'Surat masuk', PERNYATAAN_RELAWAN: 'Pernyataan relawan', PKS_RELAWAN: 'PKS relawan', PKS_PIC: 'PKS PIC',
+  var JENIS_DOK = { BAST: 'BAST', SURAT_JALAN: 'Surat jalan', SURAT_KELUAR: 'Surat keluar', SURAT_MASUK: 'Surat masuk', PERNYATAAN_RELAWAN: 'Pernyataan relawan', PKS_RELAWAN: 'PKS relawan', PKS_PIC: 'PKS PIC', PAKLARING: 'Paklaring', SK_AKTIF: 'Surat keterangan aktif', SERTIFIKAT_RELAWAN: 'Sertifikat relawan', RAPOR_RELAWAN: 'Rapor relawan',
     BA_ORGANOLEPTIK: 'BA organoleptik', BA_TERIMA_BAHAN: 'BA penerimaan bahan', PENGESAHAN_UPAH: 'Pengesahan upah', LAINNYA: 'Lainnya' };
   var STATUS_DOK = { DRAF: ['Draf', ''], MENUNGGU_TTD: ['Menunggu tanda tangan', 'kuning'], SELESAI: ['Selesai', 'hijau'], BATAL: ['Batal', 'merah'] };
   function vDokumen(main, sub) {
     var ubah = P.bolehUbah('DOKUMEN');
     var tabs = [['ttd', 'Perlu tanda tangan'], ['semua', 'Semua dokumen']];
-    if (ubah) tabs.push(['harian', 'BAST & surat jalan'], ['buat', 'Buat surat'], ['masuk', 'Surat masuk'], ['template', 'Template']);
+    if (ubah) tabs.push(['harian', 'BAST & surat jalan'], ['buat', 'Buat surat'], ['permintaan', 'Permintaan relawan'], ['masuk', 'Surat masuk'], ['template', 'Template']);
     sub = tabs.some(function (t) { return t[0] === sub; }) ? sub : 'ttd';
     main.innerHTML = P.tabHtml(tabs, sub, 'dokumen') + '<div id="wadah"></div>';
     P.pasangTab(main);
     var w = $('#wadah');
     if (sub === 'template') return dTemplate(w);
+    if (sub === 'permintaan') return P.alat.dPermintaan(w, lihatDok);
     ({ ttd: dTtd, semua: dSemua, harian: dHarian, buat: dBuat, masuk: dMasuk })[sub](w);
   }
   function dTemplate(w) {
@@ -418,6 +419,7 @@
           (p.berkas_id ? '<button class="tautan kecil" data-bk="' + esc(p.berkas_id) + '">Lihat pindaian</button>' : '') + '</div>';
       }).join('') + '</div>' : '') + '<p class="kecil mute">Kode verifikasi: ' + esc(d.kode) + '</p></div>';
   }
+  P.alat.lihatDok = function (id, segar) { lihatDok(id, segar); };
   function lihatDok(id, segar) {
     P.api('dokumenLihat', { id: id }).then(function (v) {
       var d = v.dokumen, saya = v.pihak.filter(function (p) { return p.saya && p.status === 'MENUNGGU'; })[0];

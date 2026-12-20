@@ -398,7 +398,10 @@
     var s = S.sesi;
     var menu = s.menu.map(function (m) { return { r: m.k.toLowerCase(), nama: m.nama }; });
     var samping = menu.map(function (m) { return '<a href="#/' + m.r + '" class="' + (m.r === aktif ? 'aktif' : '') + '">' + ikon(m.r) + esc(m.nama) + '</a>'; }).join('');
-    var utama = menu.slice(0, 4);
+    // Bilah bawah sesuai peran: yang paling sering dipakai lebih dulu.
+    var urut = s.admin ? null : s.relawan ? ['beranda', 'kehadiran', 'jadwal', 'upah'] : s.pic ? ['beranda', 'penerima', 'menu', 'upah'] : null;
+    var utama = urut ? urut.map(function (k) { return menu.filter(function (m) { return m.r === k; })[0]; }).filter(Boolean) : [];
+    menu.forEach(function (m) { if (utama.length < 4 && utama.indexOf(m) < 0) utama.push(m); });
     var bawah = utama.map(function (m) { return '<a href="#/' + m.r + '" class="' + (m.r === aktif ? 'aktif' : '') + '">' + ikon(m.r) + '<span>' + esc(m.nama.split(' ')[0]) + '</span></a>'; }).join('') +
       '<button id="lainnya" class="' + (utama.some(function (m) { return m.r === aktif; }) ? '' : 'aktif') + '">' + ikon('lainnya') + '<span>Lainnya</span></button>';
     var judul = aktif === 'saya' ? 'Profil Saya' : namaModul(aktif.toUpperCase());
@@ -914,7 +917,7 @@
       h += '<div class="kartu" style="margin-top:14px"><h2>Tampilan</h2>' +
         pilihSederhana('tema', 'Tema', [['', 'Mengikuti HP'], ['terang', 'Terang'], ['gelap', 'Gelap']]) +
         pilihSederhana('huruf', 'Ukuran huruf', [['', 'Biasa'], ['besar', 'Besar']]) +
-        pilihSederhana('gerak', 'Animasi', [['', 'Normal'], ['kurangi', 'Kurangi']]) + '</div><div id="saya_ext"></div>' +
+        pilihSederhana('gerak', 'Animasi', [['', 'Normal'], ['kurangi', 'Kurangi']]) + '</div><div id="saya_rapor"></div><div id="saya_ext"></div>' +
         '<div style="margin-top:14px"><button class="btn bahaya penuh" id="s_keluar">' + ikon('keluar') + ' Keluar</button></div>';
       main.innerHTML = h;
       var asal = {}; p.kolom.forEach(function (k) { asal[k.k] = k; });

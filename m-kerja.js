@@ -501,12 +501,13 @@
         $('#nr_h').innerHTML = '<p class="kecil mute">Skor 0–100: kehadiran 30, nilai Koordinator 30, ketepatan waktu 20, disiplin (alfa/lupa pulang) 10, dasar 10. Nilai 1–5 per aspek.</p>' +
           '<div class="daftar">' + (r.baris.length ? r.baris.map(function (x) {
             return '<div class="kartu" data-o="' + esc(x.orang_id) + '"><div class="baris antara"><div><b>' + esc(x.nama) + '</b><div class="kecil mute">' + esc(x.divisi) + ' · hadir ' + x.hadirPersen + '% · tepat ' + x.tepatPersen + '%' + (x.alfa ? ' · alfa ' + x.alfa : '') + '</div></div>' +
-              '<div style="text-align:right"><div class="angka" style="font-size:22px">' + x.skor + '</div>' + A.lencana(x.kategori, WARNA[x.kategori]) + '</div></div>' +
+              '<div style="text-align:right"><div class="angka" style="font-size:22px">' + x.skor + '</div>' + A.lencana(x.kategori, WARNA[x.kategori]) + '<div><button class="tautan kecil" data-rapor="' + esc(x.orang_id) + '" style="min-height:0;padding:4px 0">Rapor</button></div></div></div>' +
               (r.bolehNilai ? '<div class="nilai-aspek">' + ASPEK.map(function (a) {
                 return '<label><span class="kecil">' + a[1] + '</span><select data-a="' + a[0] + '"><option value="">-</option>' + [1, 2, 3, 4, 5].map(function (n) { return '<option' + (String(x.nilai[a[0]]) === String(n) ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></label>';
               }).join('') + '</div><input data-a="catatan" class="mini" placeholder="Catatan (opsional)" value="' + esc(x.nilai.catatan) + '">' : (x.nilai.catatan ? '<p class="kecil">' + esc(x.nilai.catatan) + '</p>' : '')) + '</div>';
           }).join('') : P.kosong('Belum ada data', 'Kehadiran pada periode ini belum ada.')) + '</div>' +
           (r.bolehNilai && r.baris.length ? '<div class="baris" style="justify-content:flex-end;margin-top:12px"><button class="btn utama" id="nr_s">Simpan nilai</button></div>' : '');
+        $$('[data-rapor]', $('#nr_h')).forEach(function (b) { b.onclick = function () { A.bukaRapor(b.dataset.rapor); }; });
         var s = $('#nr_s'); if (s) s.onclick = function () {
           var nilai = $$('#nr_h [data-o]').map(function (k) { var o = { orang_id: k.dataset.o }; $$('[data-a]', k).forEach(function (e) { o[e.dataset.a] = e.value; }); return o; });
           P.sibuk(s, true); P.api('penilaianSimpan', { periode_id: pid, nilai: nilai }).then(function () { P.toast('Nilai tersimpan.'); nRelawan(w); }, function (e) { P.sibuk(s, false); P.galat(e); });

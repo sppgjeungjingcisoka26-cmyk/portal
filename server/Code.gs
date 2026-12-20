@@ -1865,6 +1865,10 @@ skema_('REKAP_TERKUNCI', { awalan: 'RKP', kolom: [
   { k: 'hari', t: 'n' }, { k: 'total', t: 'n' }, { k: 'rincian', t: 'tp', maks: 48000 },
   { k: 'penyesuaian', t: 'tp', maks: 4000 }, { k: 'kode', t: 't' }
 ], unik: [['periode_id', 'orang_id', 'jenis']] });
+skema_('PERMINTAAN_SURAT', { awalan: 'PMS', kolom: [
+  { k: 'id' }, { k: 'orang_id', t: 't', w: 1 }, { k: 'jenis', t: 'p', p: ['PAKLARING', 'SK_AKTIF', 'SERTIFIKAT_RELAWAN'], w: 1 },
+  { k: 'keperluan', t: 't' }, { k: 'status', t: 'p', p: ['BARU', 'DIBUAT', 'DITOLAK'], bawaan: 'BARU' }, { k: 'dokumen_id', t: 't' }, { k: 'catatan', t: 't' }
+]});
 skema_('KOREKSI_UPAH', { awalan: 'KRU', kolom: [
   { k: 'id' }, { k: 'periode_id', t: 't', w: 1 }, { k: 'rekap_id', t: 't' }, { k: 'orang_id', t: 't', w: 1 },
   { k: 'pesan', t: 'tp', w: 1 }, { k: 'status', t: 'p', p: ['BARU', 'SELESAI', 'DITOLAK'], bawaan: 'BARU' }, { k: 'jawaban', t: 'tp' }
@@ -1887,7 +1891,7 @@ skema_('MUTASI_STOK', { awalan: 'MTS', kolom: [
 ]});
 
 skema_('TEMPLATE_DOKUMEN', { awalan: 'TPL', modul: 'DOKUMEN', judul: 'Template dokumen', kolom: [
-  { k: 'id' }, { k: 'jenis', l: 'Jenis', t: 'p', p: ['BAST', 'SURAT_JALAN', 'SURAT_KELUAR', 'PERNYATAAN_RELAWAN', 'PKS_RELAWAN', 'PKS_PIC', 'BA_ORGANOLEPTIK', 'BA_TERIMA_BAHAN', 'PENGESAHAN_UPAH', 'LAINNYA'],
+  { k: 'id' }, { k: 'jenis', l: 'Jenis', t: 'p', p: ['BAST', 'SURAT_JALAN', 'SURAT_KELUAR', 'PERNYATAAN_RELAWAN', 'PKS_RELAWAN', 'PKS_PIC', 'BA_ORGANOLEPTIK', 'BA_TERIMA_BAHAN', 'PENGESAHAN_UPAH', 'PAKLARING', 'SK_AKTIF', 'SERTIFIKAT_RELAWAN', 'RAPOR_RELAWAN', 'LAINNYA'],
     pl: ['Berita acara serah terima', 'Surat jalan', 'Surat keluar', 'Surat pernyataan relawan', 'PKS relawan', 'PKS PIC/instansi', 'BA uji organoleptik', 'BA penerimaan bahan', 'Pengesahan rekap upah', 'Lainnya'], w: 1 },
   { k: 'nama', l: 'Nama template', t: 't', w: 1 }, { k: 'kode', l: 'Kode nomor (mis. BAST)', t: 't', w: 1 },
   { k: 'judul', l: 'Judul dokumen', t: 't', w: 1 }, { k: 'isi', l: 'Isi (boleh memakai {{nama}}, {{sppg}}, dll.)', t: 'tp', maks: 30000 },
@@ -3397,6 +3401,153 @@ function aInsentifJuknis(d, ctx) {
   });
 }
 
+// ---------- 13.9a RAPOR KINERJA, RELAWAN TELADAN, SURAT RELAWAN ----------
+function kategoriSkor_(n) { return n >= 85 ? 'Sangat baik' : n >= 70 ? 'Baik' : n >= 55 ? 'Cukup' : 'Perlu pembinaan'; }
+/** Skor 0–100: kehadiran 30, ketepatan 20, disiplin 10, koordinator 30, tugas/ceklis 10 (nilai dasar 5 sampai ceklis aktif). */
+function skorDariRekap_(o, nilaiKoord) {
+  var wajib = o.jadwal - o.LIBUR_GILIRAN - o.IZIN - o.SAKIT - o.CUTI;
+  var hadirN = o.HADIR + o.TERLAMBAT;
+  var hadir = wajib > 0 ? Math.min(1, hadirN / wajib) : 1, tepat = hadirN ? o.HADIR / hadirN : 1;
+  var disiplin = Math.max(0, 1 - (o.ALFA + (o.LUPA_PULANG || 0)) * 0.25);
+  var nk = nilaiKoord === null || nilaiKoord === undefined ? null : nilaiKoord / 5;
+  var skor = Math.round(hadir * 30 + (nk === null ? hadir : nk) * 30 + tepat * 20 + disiplin * 10 + 5);
+  return { skor: skor, kategori: kategoriSkor_(skor), hadirPersen: Math.round(hadir * 100), tepatPersen: Math.round(tepat * 100), hadir: hadirN, wajib: wajib,
+    alfa: o.ALFA, lupaPulang: o.LUPA_PULANG || 0, terlambat: o.TERLAMBAT, koordinator: nilaiKoord === null || nilaiKoord === undefined ? null : Math.round(nilaiKoord * 10) / 10,
+    komponen: { kehadiran: Math.round(hadir * 30), ketepatan: Math.round(tepat * 20), disiplin: Math.round(disiplin * 10), koordinator: Math.round((nk === null ? hadir : nk) * 30), tugas: 5 } };
+}
+/** Rata-rata nilai koordinator (1–5) dari periode penilaian yang bersinggungan dengan rentang. */
+function nilaiKoordinator_(oid, dari, sampai) {
+  var per = peta_('PERIODE', function (p) { return p.mulai <= sampai && p.selesai >= dari; });
+  var n = baca_('PENILAIAN_RELAWAN', function (x) { return x.orang_id === oid && per[x.periode_id]; });
+  var v = [], cat = [];
+  n.forEach(function (x) { ASPEK.forEach(function (a) { if (x[a]) v.push(angka_(x[a])); }); if (x.catatan) cat.push(x.catatan); });
+  return { nilai: v.length ? v.reduce(function (s, y) { return s + y; }, 0) / v.length : null, catatan: cat.join(' · ') };
+}
+function bulanRentang_(ym) { var a = ym + '-01', d = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0).getDate(); return [a, ym + '-' + (d < 10 ? '0' : '') + d]; }
+function bulanSebelum_(ym, n) { var y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)) - n; while (m < 1) { m += 12; y--; } return y + '-' + (m < 10 ? '0' : '') + m; }
+function skorRelawan_(oid, dari, sampai) {
+  var r = rekapHadir_(dari, sampai > hariIni_() ? hariIni_() : sampai, [oid])[oid];
+  if (!r || !r.jadwal) return null;
+  var k = nilaiKoordinator_(oid, dari, sampai);
+  var x = skorDariRekap_(r, k.nilai); x.catatan = k.catatan; return x;
+}
+function bolehLihatOrang_(ctx, oid, modul) {
+  if (oid === ctx.akun.orang_id) return true;
+  var izin = cakupanOrang_(ctx, modul || 'PENILAIAN');
+  return ctx.hak[modul || 'PENILAIAN'].cakupan !== 'DIRI' && ctx.hak[modul || 'PENILAIAN'].cakupan !== 'INSTANSI' && (!izin || izin.indexOf(oid) >= 0);
+}
+
+/** Rapor bulanan 6 bulan terakhir + triwulan berjalan untuk satu relawan. */
+function aRaporRelawan(d, ctx) {
+  var oid = d.orang_id || ctx.akun.orang_id;
+  if (!bolehLihatOrang_(ctx, oid)) throw galat_('AKSES', 'Anda tidak punya izin untuk ini.');
+  var kini = hariIni_().slice(0, 7), bulan = [];
+  for (var i = 0; i < 6; i++) {
+    var ym = bulanSebelum_(kini, i), rg = bulanRentang_(ym), x = skorRelawan_(oid, rg[0], rg[1]);
+    if (x) { x.bulan = ym; x.nama = BULAN_ID[Number(ym.slice(5, 7)) - 1] + ' ' + ym.slice(0, 4); bulan.push(x); }
+  }
+  bulan.forEach(function (b, j) { var lalu = bulan[j + 1]; b.tren = lalu ? b.skor - lalu.skor : null; });
+  var q = Math.floor((Number(kini.slice(5, 7)) - 1) / 3), qDari = kini.slice(0, 4) + '-' + ('0' + (q * 3 + 1)).slice(-2) + '-01';
+  var tri = skorRelawan_(oid, qDari, bulanRentang_(kini.slice(0, 4) + '-' + ('0' + (q * 3 + 3)).slice(-2))[1]);
+  var rel = baca_('RELAWAN', function (r) { return r.orang_id === oid; })[0] || {};
+  return { orang_id: oid, nama: namaOrang_(oid), divisi: (cari_('DIVISI', rel.divisi_id) || {}).nama || '', jabatan: (cari_('JABATAN', rel.jabatan_id) || {}).nama || '',
+    bulan: bulan, triwulan: tri ? Object.assign(tri, { nama: 'Triwulan ' + (q + 1) + ' ' + kini.slice(0, 4), dari: qDari }) : null,
+    bolehDokumen: TINGKAT[ctx.hak.DOKUMEN.tingkat] >= 2 && ctx.hak.PENILAIAN.cakupan === 'SEMUA' };
+}
+
+/** Membuat dokumen rapor triwulan bertanda tangan (Koordinator divisi + Kepala SPPG). */
+function aRaporDokumen(d, ctx) {
+  if (TINGKAT[ctx.hak.DOKUMEN.tingkat] < 2 || ctx.hak.PENILAIAN.cakupan !== 'SEMUA') throw galat_('AKSES', 'Hanya pengelola.');
+  var r = aRaporRelawan({ orang_id: d.orang_id }, ctx), t = r.triwulan;
+  if (!t) throw galat_('ISIAN', 'Belum ada data kehadiran triwulan ini.');
+  var rel = baca_('RELAWAN', function (x) { return x.orang_id === d.orang_id; })[0] || {};
+  var koord = baca_('RELAWAN', function (x) { return x.divisi_id === rel.divisi_id && x.status === 'AKTIF' && /koordinator/i.test((cari_('JABATAN', x.jabatan_id) || {}).nama || ''); })[0];
+  return denganKunci_(function () {
+    var dok = buatDokumen_({ jenis: 'RAPOR_RELAWAN', orang_id: d.orang_id, perihal: 'Rapor ' + t.nama + ' · ' + r.nama, data: { periode: t.nama, skor: t.skor, kategori: t.kategori, hadir_persen: t.hadirPersen, tepat_persen: t.tepatPersen,
+      alfa: t.alfa, lupa_pulang: t.lupaPulang, koordinator: t.koordinator === null ? 'belum dinilai' : t.koordinator + ' dari 5', catatan: t.catatan || '-' },
+      pihak: [koord && koord.orang_id !== d.orang_id ? { sebagai: 'Koordinator divisi', orang_id: koord.orang_id } : { sebagai: 'Koordinator divisi', nama: '' }, { sebagai: 'Kepala SPPG', kode: 'KEPALA_SPPG' }].filter(function (x) { return x.orang_id || x.kode; }) }, ctx);
+    return { id: dok.id };
+  });
+}
+
+/** Relawan teladan per divisi untuk satu bulan (skor tertinggi, minimal 8 hari hadir). Disimpan 6 jam. */
+function relawanTeladan_(ym) {
+  var c = CacheService.getScriptCache(), k = 'teladan:' + ym, ada = c.get(k);
+  if (ada) return JSON.parse(ada);
+  var rg = bulanRentang_(ym), per = rekapHadir_(rg[0], rg[1] > hariIni_() ? hariIni_() : rg[1], null);
+  var rel = {}; baca_('RELAWAN', function (r) { return r.status === 'AKTIF'; }).forEach(function (r) { rel[r.orang_id] = r; });
+  var terbaik = {};
+  Object.keys(per).forEach(function (oid) {
+    var r = rel[oid]; if (!r) return;
+    var o = per[oid]; if (o.HADIR + o.TERLAMBAT < 8) return;
+    var x = skorDariRekap_(o, nilaiKoordinator_(oid, rg[0], rg[1]).nilai);
+    var t = terbaik[r.divisi_id];
+    if (!t || x.skor > t.skor || (x.skor === t.skor && o.HADIR > t.hadirTepat)) terbaik[r.divisi_id] = { orang_id: oid, skor: x.skor, hadirTepat: o.HADIR };
+  });
+  var hasil = Object.keys(terbaik).map(function (dv) { var o = cari_('ORANG', terbaik[dv].orang_id) || {}; return { divisi: (cari_('DIVISI', dv) || {}).nama || '', nama: o.nama || '', panggilan: String(o.panggilan || o.nama || '').split(' ')[0], foto: o.foto_url || '', skor: terbaik[dv].skor }; })
+    .sort(function (a, b) { return a.divisi.localeCompare(b.divisi); });
+  try { c.put(k, JSON.stringify(hasil), 21600); } catch (e) {}
+  return hasil;
+}
+function aRelawanTeladan(d) { var ym = d.bulan || bulanSebelum_(hariIni_().slice(0, 7), hariIni_().slice(8) < '10' ? 1 : 0); return { bulan: ym, nama: BULAN_ID[Number(ym.slice(5, 7)) - 1] + ' ' + ym.slice(0, 4), daftar: relawanTeladan_(ym) }; }
+
+/** Relawan dengan skor < 55 dua bulan berturut-turut (untuk pembinaan). Disimpan 6 jam. */
+function perluPembinaan_() {
+  var c = CacheService.getScriptCache(), ym = hariIni_().slice(0, 7), k = 'bina:' + ym, ada = c.get(k);
+  if (ada) return JSON.parse(ada);
+  var b1 = bulanSebelum_(ym, 1), b2 = bulanSebelum_(ym, 2), r1 = bulanRentang_(b1), r2 = bulanRentang_(b2);
+  var p1 = rekapHadir_(r1[0], r1[1], null), p2 = rekapHadir_(r2[0], r2[1], null), hasil = [];
+  Object.keys(p1).forEach(function (oid) {
+    if (!p2[oid] || !p1[oid].jadwal || !p2[oid].jadwal) return;
+    var s1 = skorDariRekap_(p1[oid], nilaiKoordinator_(oid, r1[0], r1[1]).nilai).skor, s2 = skorDariRekap_(p2[oid], nilaiKoordinator_(oid, r2[0], r2[1]).nilai).skor;
+    if (s1 < 55 && s2 < 55) hasil.push({ orang_id: oid, nama: namaOrang_(oid), skor: [s2, s1] });
+  });
+  try { c.put(k, JSON.stringify(hasil), 21600); } catch (e) {}
+  return hasil;
+}
+
+// Surat relawan: diminta sendiri, dibuat pengelola, ditandatangani Kepala SPPG.
+var SURAT_RELAWAN = { PAKLARING: 'Surat keterangan kerja (paklaring)', SK_AKTIF: 'Surat keterangan aktif', SERTIFIKAT_RELAWAN: 'Sertifikat penghargaan' };
+function aSuratMinta(d, ctx) {
+  if (!ctx.relawan) throw galat_('AKSES', 'Hanya untuk relawan.');
+  if (!SURAT_RELAWAN[d.jenis]) throw galat_('ISIAN', 'Pilih jenis surat.');
+  if (d.jenis === 'SK_AKTIF' && String(d.keperluan || '').trim().length < 3) throw galat_('ISIAN', 'Tulis keperluan surat, mis. pengajuan beasiswa.');
+  return denganKunci_(function () {
+    if (baca_('PERMINTAAN_SURAT', function (x) { return x.orang_id === ctx.akun.orang_id && x.jenis === d.jenis && x.status === 'BARU'; }).length) throw galat_('GANDA', 'Permintaan yang sama masih diproses.');
+    return tambah_('PERMINTAAN_SURAT', { orang_id: ctx.akun.orang_id, jenis: d.jenis, keperluan: String(d.keperluan || '').slice(0, 200), status: 'BARU' }, ctx);
+  });
+}
+function aSuratSaya(d, ctx) {
+  return baca_('PERMINTAAN_SURAT', function (x) { return x.orang_id === ctx.akun.orang_id; }).map(function (x) {
+    var dok = x.dokumen_id ? cari_('DOKUMEN', x.dokumen_id) : null;
+    return { id: x.id, jenis: x.jenis, nama: SURAT_RELAWAN[x.jenis], keperluan: x.keperluan, status: x.status, catatan: x.catatan, waktu: x.dibuat_pada, dokumen_id: x.dokumen_id, dokStatus: dok ? dok.status : '', nomor: dok ? dok.nomor : '' };
+  }).reverse();
+}
+function aSuratDaftarRelawan(d, ctx) {
+  if (TINGKAT[ctx.hak.DOKUMEN.tingkat] < 2) throw galat_('AKSES', 'Hanya pengelola.');
+  return baca_('PERMINTAAN_SURAT').map(function (x) { return { id: x.id, orang_id: x.orang_id, nama: namaOrang_(x.orang_id), jenis: x.jenis, label: SURAT_RELAWAN[x.jenis], keperluan: x.keperluan, status: x.status, dokumen_id: x.dokumen_id, waktu: x.dibuat_pada }; }).reverse();
+}
+/** Membuat surat dari data relawan: masa kerja, hari hadir, keterangan kinerja dari rapor 3 bulan terakhir. */
+function aSuratBuatRelawan(d, ctx) {
+  if (TINGKAT[ctx.hak.DOKUMEN.tingkat] < 2) throw galat_('AKSES', 'Hanya pengelola.');
+  var pm = d.id ? cari_('PERMINTAAN_SURAT', d.id) : null;
+  var oid = pm ? pm.orang_id : d.orang_id, jenis = pm ? pm.jenis : d.jenis;
+  if (!oid || !SURAT_RELAWAN[jenis]) throw galat_('ISIAN', 'Pilih relawan dan jenis surat.');
+  if (d.tolak && pm) return denganKunci_(function () { return ubah_('PERMINTAAN_SURAT', pm.id, { status: 'DITOLAK', catatan: String(d.catatan || '').slice(0, 200) }, ctx); });
+  var rel = baca_('RELAWAN', function (x) { return x.orang_id === oid; })[0] || {};
+  var semua = baca_('JADWAL', function (j) { return j.orang_id === oid; }).sort(function (a, b) { return a.tanggal < b.tanggal ? -1 : 1; });
+  var mulai = rel.tgl_mulai || (semua[0] || {}).tanggal || hariIni_(), selesai = rel.status === 'BERHENTI' && rel.tgl_selesai ? rel.tgl_selesai : hariIni_();
+  var rk = rekapHadir_(mulai, selesai > hariIni_() ? hariIni_() : selesai, [oid])[oid], hariHadir = rk ? rk.HADIR + rk.TERLAMBAT : 0;
+  var x = skorRelawan_(oid, geserTgl_(hariIni_(), -90), hariIni_());
+  var kinerja = !x ? 'telah melaksanakan tugasnya dengan baik' : x.skor >= 85 ? 'menunjukkan kinerja yang sangat baik, disiplin, dan bertanggung jawab' : x.skor >= 70 ? 'menunjukkan kinerja yang baik dan bertanggung jawab' : 'telah melaksanakan tugas yang diberikan';
+  return denganKunci_(function () {
+    var dok = buatDokumen_({ jenis: jenis, orang_id: oid, perihal: SURAT_RELAWAN[jenis] + ' · ' + namaOrang_(oid),
+      data: { mulai: tglPanjang_(mulai), selesai: tglPanjang_(selesai), hari_hadir: hariHadir, kinerja: kinerja, keperluan: (pm && pm.keperluan) || d.keperluan || 'administrasi' } }, ctx);
+    if (pm) ubah_('PERMINTAAN_SURAT', pm.id, { status: 'DIBUAT', dokumen_id: dok.id }, ctx);
+    return { id: dok.id };
+  });
+}
+
 // ---------- 13.9 PENILAIAN ----------
 var ASPEK = ['kerja_sama', 'kebersihan', 'kecekatan', 'kepatuhan'];
 
@@ -3581,6 +3732,18 @@ function aBerkasUnduh(d, ctx) {
 
 // ---------- 13.13 DOKUMEN, SURAT, PKS, TANDA TANGAN ----------
 var TEMPLATE_BAWAAN = [
+  { jenis: 'PAKLARING', nama: 'Surat Keterangan Kerja (Paklaring)', kode: 'SKK', judul: 'SURAT KETERANGAN KERJA',
+    isi: 'Yang bertanda tangan di bawah ini, {{kepala}}, Kepala {{sppg}}, menerangkan bahwa:\n\nNama: {{nama}}\nNIK: {{nik}}\nAlamat: {{alamat}}\n\nbenar telah bekerja sebagai {{jabatan}} pada divisi {{divisi}} di {{sppg}} sejak {{mulai}} sampai dengan {{selesai}}, dengan {{hari_hadir}} hari hadir. Selama bekerja yang bersangkutan {{kinerja}}.\n\nKami mengucapkan terima kasih atas pengabdiannya dalam Program Makan Bergizi Gratis. Surat keterangan ini dibuat untuk dipergunakan sebagaimana mestinya.',
+    ttd: 'Kepala SPPG:KEPALA_SPPG' },
+  { jenis: 'SK_AKTIF', nama: 'Surat Keterangan Aktif Relawan', kode: 'SKA', judul: 'SURAT KETERANGAN AKTIF',
+    isi: 'Yang bertanda tangan di bawah ini, {{kepala}}, Kepala {{sppg}}, menerangkan bahwa:\n\nNama: {{nama}}\nNIK: {{nik}}\nAlamat: {{alamat}}\n\nsampai saat ini masih aktif sebagai {{jabatan}} pada divisi {{divisi}} di {{sppg}} sejak {{mulai}}.\n\nSurat keterangan ini dibuat untuk keperluan {{keperluan}}.',
+    ttd: 'Kepala SPPG:KEPALA_SPPG' },
+  { jenis: 'SERTIFIKAT_RELAWAN', nama: 'Sertifikat Penghargaan Relawan', kode: 'SRT', judul: 'SERTIFIKAT PENGHARGAAN',
+    isi: 'Diberikan kepada\n\n{{nama}}\n\natas pengabdiannya sebagai {{jabatan}} divisi {{divisi}} di {{sppg}} sejak {{mulai}} dengan {{hari_hadir}} hari hadir dalam Program Makan Bergizi Gratis.\n\nTerima kasih atas kerja keras, kebersamaan, dan kepedulian Anda bagi gizi anak-anak dan keluarga di wilayah kami.',
+    ttd: 'Kepala SPPG:KEPALA_SPPG' },
+  { jenis: 'RAPOR_RELAWAN', nama: 'Rapor Kinerja Relawan', kode: 'RPR', judul: 'RAPOR KINERJA RELAWAN',
+    isi: 'Nama: {{nama}}\nDivisi / jabatan: {{divisi}} / {{jabatan}}\nPeriode: {{periode}}\n\nKehadiran: {{hadir_persen}}% dari hari wajib (bobot 30)\nKetepatan waktu: {{tepat_persen}}% (bobot 20)\nDisiplin: {{alfa}} alfa, {{lupa_pulang}} lupa absen pulang (bobot 10)\nPenilaian koordinator: {{koordinator}} (bobot 30)\nTugas dan ceklis: nilai dasar (bobot 10)\n\nSKOR: {{skor}} dari 100, kategori {{kategori}}\n\nCatatan: {{catatan}}',
+    ttd: 'Koordinator divisi:|Kepala SPPG:KEPALA_SPPG' },
   { jenis: 'BAST', nama: 'Berita Acara Serah Terima Makanan', kode: 'BAST', judul: 'BERITA ACARA SERAH TERIMA MAKANAN BERGIZI',
     isi: 'Pada hari ini {{hari}}, tanggal {{tanggal_panjang}}, telah diserahterimakan makanan bergizi dari {{sppg}} kepada {{instansi}} dengan rincian:\n\nPorsi kecil: {{porsi_kecil}}\nPorsi besar: {{porsi_besar}}\nJumlah: {{porsi_total}} porsi\n\nMenu: {{menu}}\n\nMakanan diterima dalam keadaan baik dan lengkap.',
     ttd: 'Yang menyerahkan:ASLAP|Yang menerima:PIC|Mengetahui:KEPALA_SEKOLAH' },
@@ -4069,6 +4232,8 @@ function perluTindakan_(ctx) {
   }
   tambahA(baca_('DOKUMEN_PIHAK', function (p) { return p.orang_id === ctx.akun.orang_id && p.status === 'MENUNGGU' && (cari_('DOKUMEN', p.dokumen_id) || {}).status === 'MENUNGGU_TTD'; }).length, 'dokumen menunggu tanda tangan Anda', '#/dokumen/ttd');
   if (ctx.admin) tambahA(baca_('PENGADUAN', function (x) { return x.status === 'BARU'; }).length, 'pengaduan publik baru', '#/informasi/pengaduan');
+  if (TINGKAT[ctx.hak.DOKUMEN.tingkat] >= 2) tambahA(baca_('PERMINTAAN_SURAT', function (x) { return x.status === 'BARU'; }).length, 'permintaan surat dari relawan', '#/dokumen/permintaan');
+  if (ctx.admin || TINGKAT[ctx.hak.PENILAIAN.tingkat] >= 3) { try { tambahA(perluPembinaan_().length, 'relawan perlu pembinaan (skor < 55 dua bulan)', '#/penilaian/relawan'); } catch (e) {} }
   if (kode.indexOf('PIC') >= 0) {
     var t = hariIni_(), p = porsiTanggal_(t);
     tambahA(ctx.instansiIds.filter(function (i) { return (p.per[i] || {}).kecil + (p.per[i] || {}).besar > 0 && !baca_('PENERIMAAN', function (x) { return x.instansi_id === i && x.tanggal === t; }).length; }).length, 'penerimaan hari ini belum dikonfirmasi', '#/penerima/penerimaan');
@@ -4160,6 +4325,8 @@ function publik_() {
   A('upahPenyesuaian', 'UPAH', 'UBAH', aUpahPenyesuaian); A('slipLihat', null, null, aSlipLihat); A('slipSaya', null, null, aSlipSaya);
   A('koreksiAjukan', null, null, aKoreksiAjukan); A('koreksiJawab', 'UPAH', 'UBAH', aKoreksiJawab);
   A('tarifKisi', 'UPAH', 'LIHAT', aTarifKisi); A('tarifSimpan', 'UPAH', 'UBAH', aTarifSimpan); A('tarifHapus', 'UPAH', 'UBAH', aTarifHapus); A('insentifJuknis', 'UPAH', 'UBAH', aInsentifJuknis);
+  A('raporRelawan', null, null, aRaporRelawan); A('raporDokumen', 'DOKUMEN', 'UBAH', aRaporDokumen); A('relawanTeladan', null, null, aRelawanTeladan);
+  A('suratMinta', null, null, aSuratMinta); A('suratSaya', null, null, aSuratSaya); A('suratDaftarRelawan', 'DOKUMEN', 'UBAH', aSuratDaftarRelawan); A('suratBuatRelawan', 'DOKUMEN', 'UBAH', aSuratBuatRelawan);
   // Tulis massal: baris baru ditulis sekaligus di akhir.
   ['akunMassal', 'imporLama', 'imporOrang', 'imporInstansi', 'imporMenuAwal', 'labIsi', 'penerimaImpor'].forEach(function (n) { if (AKSI[n]) AKSI[n].massal = 1; });
 })();
