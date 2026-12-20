@@ -24,7 +24,7 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '2026.12.21-4';
+var VERSI = '2026.12.21-5';
 var VERSI_SKEMA = 5;
 var ZONA_BAWAAN = 'Asia/Jakarta';
 
@@ -4375,6 +4375,20 @@ function aKopSimpan(d, ctx) {
     return { setelan: s };
   });
 }
+/** Contoh dokumen A4 dengan kop yang tersimpan (tanpa membuat dokumen/nomor), untuk menguji PDF dan Word. */
+function aKopContoh(d, ctx) {
+  var p = profilSppg_();
+  var v = { kop: kopHtml_(), sppg: { nama: p.nama, alamat: kopAlamat_(p), telepon: p.telepon, logo: p.logo_url, id_sppg: p.nomor },
+    dokumen: { judul: 'CONTOH SURAT PEMBERITAHUAN', nomor: '000/CONTOH/' + hariIni_().slice(0, 4), tujuan: 'Bapak/Ibu Kepala Sekolah', perihal: 'Contoh kop surat', jenis: 'SURAT_KELUAR',
+      isi: 'Dengan hormat,\n\nIni contoh surat untuk memeriksa kop surat ' + (p.nama || '') + ' saat dicetak, diunduh sebagai PDF, dan dibuka di Microsoft Word. Dokumen ini tidak tersimpan dan tidak memakai nomor surat.\n\nDemikian, atas perhatiannya kami ucapkan terima kasih.',
+      tanggal_panjang: tglPanjang_(hariIni_()), kode: 'CONTOH', status: 'CONTOH' },
+    pihak: [{ sebagai: 'Kepala ' + (p.nama || 'SPPG'), nama: p.kepala_nama || '', jabatan: 'Kepala SPPG' }] };
+  var html = htmlDokumen_(v);
+  if (d.jenis === 'word') return { nama: 'Contoh kop surat.doc', html: html };
+  var blob = Utilities.newBlob(html, 'text/html', 'contoh.html').getAs('application/pdf');
+  return { nama: 'Contoh kop surat.pdf', data: Utilities.base64Encode(blob.getBytes()) };
+}
+
 function aDokumenWord(d, ctx) {
   var v = aDokumenLihat(d, ctx);
   return { nama: (v.dokumen.judul || 'Dokumen').replace(/[^\w\- ]+/g, '').slice(0, 60) + ' ' + String(v.dokumen.nomor || '').replace(/\//g, '-') + '.doc', html: htmlDokumen_(v) };
@@ -4600,7 +4614,7 @@ function publik_() {
   A('upahPenyesuaian', 'UPAH', 'UBAH', aUpahPenyesuaian); A('slipLihat', null, null, aSlipLihat); A('slipSaya', null, null, aSlipSaya);
   A('koreksiAjukan', null, null, aKoreksiAjukan); A('koreksiJawab', 'UPAH', 'UBAH', aKoreksiJawab);
   A('tarifKisi', 'UPAH', 'LIHAT', aTarifKisi); A('tarifSimpan', 'UPAH', 'UBAH', aTarifSimpan); A('tarifHapus', 'UPAH', 'UBAH', aTarifHapus); A('insentifJuknis', 'UPAH', 'UBAH', aInsentifJuknis);
-  A('kopData', null, null, aKopData); A('kopSimpan', 'PENGATURAN', 'UBAH', aKopSimpan); A('dokumenWord', null, null, aDokumenWord);
+  A('kopData', null, null, aKopData); A('kopContoh', 'PENGATURAN', 'LIHAT', aKopContoh); A('kopSimpan', 'PENGATURAN', 'UBAH', aKopSimpan); A('dokumenWord', null, null, aDokumenWord);
   A('ttdOrang', null, null, aTtdOrang); A('raporRelawan', null, null, aRaporRelawan); A('raporDokumen', 'DOKUMEN', 'UBAH', aRaporDokumen); A('relawanTeladan', null, null, aRelawanTeladan);
   A('suratMinta', null, null, aSuratMinta); A('suratSaya', null, null, aSuratSaya); A('suratDaftarRelawan', 'DOKUMEN', 'UBAH', aSuratDaftarRelawan); A('suratBuatRelawan', 'DOKUMEN', 'UBAH', aSuratBuatRelawan);
   A('menuTinjau', 'MENU', 'LIHAT', aMenuTinjau); A('siklusDaftar', 'MENU', 'LIHAT', aSiklusDaftar); A('siklusSimpan', 'MENU', 'UBAH', aSiklusSimpan); A('siklusTerapkan', 'MENU', 'UBAH', aSiklusTerapkan);

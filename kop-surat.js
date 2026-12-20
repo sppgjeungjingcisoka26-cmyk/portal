@@ -138,7 +138,7 @@
           pilih('garis', 'Garis pembatas', [['tebal-tipis', 'Tebal + tipis'], ['ganda', 'Ganda'], ['tunggal', 'Tunggal'], ['tidak', 'Tanpa garis']]) + rentang('tebalGaris', 'Tebal garis', 0.5, 3, 0.25, 'pt') +
           '<h3>Jarak</h3>' + rentang('jarakAtas', 'Jarak atas', 0, 15, 1, 'mm') + rentang('jarakBawah', 'Jarak ke isi surat', 0, 15, 1, 'mm') +
           (ubah ? '<div class="baris" style="margin-top:12px"><button class="btn utama" id="kp_s">Simpan & gunakan</button><button class="btn" id="kp_r">Reset ke desain standar</button></div>' : '') +
-        '</div><div class="kop-pratinjau"><div class="baris" style="margin-bottom:8px"><button class="btn kecil" id="kp_png">Unduh PNG (300 dpi)</button><button class="btn kecil" id="kp_cetak">Cetak kop</button></div>' +
+        '</div><div class="kop-pratinjau"><div class="baris" style="margin-bottom:8px"><button class="btn kecil" id="kp_png">Unduh PNG (300 dpi)</button><button class="btn kecil" id="kp_cetak">Cetak kop</button><button class="btn kecil" id="kp_pdf">Contoh PDF</button><button class="btn kecil" id="kp_word">Contoh Word</button></div>' +
           '<div class="a4-bingkai" id="kp_pv"></div><p class="kecil mute">Pratinjau kertas A4 dengan data yang tersimpan sekarang. Yang dicetak, PDF, dan Word memakai kop yang sama.</p></div></div>';
       function baca() {
         $$('[data-k]', w).forEach(function (e) { s[e.dataset.k] = e.type === 'checkbox' ? e.checked : e.type === 'range' ? Number(e.value) : e.value; });
@@ -156,6 +156,9 @@
       gambar(); window.addEventListener('resize', function g() { if (!document.body.contains(w)) return window.removeEventListener('resize', g); gambar(); });
       $('#kp_png', w).onclick = function () { var b = this; P.sibuk(b, true); kopPng(K.kopSurat(r.profil, s, r.logoBgn)).then(function (blob) { P.sibuk(b, false); A.unduhBlob('Kop surat ' + (r.profil.nama || 'SPPG') + '.png', blob); }, function (e) { P.sibuk(b, false); P.toast(e.message, true); }); };
       $('#kp_cetak', w).onclick = function () { cetakKop(K.kopSurat(r.profil, s, r.logoBgn)); };
+      // Contoh memakai kop yang TERSIMPAN (bukan yang sedang diatur) agar sama dengan dokumen sebenarnya.
+      $('#kp_pdf', w).onclick = function () { var b = this; P.sibuk(b, true); P.api('kopContoh', { jenis: 'pdf' }).then(function (f) { P.sibuk(b, false); A.unduhBase64(f.nama, 'application/pdf', f.data); }, function (e) { P.sibuk(b, false); P.galat(e); }); };
+      $('#kp_word', w).onclick = function () { var b = this; P.sibuk(b, true); P.api('kopContoh', { jenis: 'word' }).then(function (f) { P.sibuk(b, false); A.unduhWord(f.nama, f.html); }, function (e) { P.sibuk(b, false); P.galat(e); }); };
       var sb = $('#kp_s', w); if (sb) sb.onclick = function () { baca(); P.sibuk(sb, true); P.api('kopSimpan', { setelan: s }).then(function () { P.sibuk(sb, false); P.toast('Kop surat tersimpan dan dipakai di semua dokumen.'); }, function (e) { P.sibuk(sb, false); P.galat(e); }); };
       var rb = $('#kp_r', w); if (rb) rb.onclick = function () {
         P.konfirmasi('Reset kop surat?', 'Tampilan kembali ke desain standar. Identitas SPPG tidak berubah.', 'Reset').then(function (ya) { if (ya) P.api('kopSimpan', { reset: true }).then(function () { P.toast('Kop kembali ke desain standar.'); vKop(w); }, P.galat); });

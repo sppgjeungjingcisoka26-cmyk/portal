@@ -625,6 +625,11 @@ const sama = [{}, { posisi: 'tengah', garis: 'tunggal', inggris: false }, { posi
   KC.kopSurat(prof, st, lg) === W.jalan('kopSurat_(' + JSON.stringify(prof) + ', ' + JSON.stringify(st) + ', LOGO_BGN)'));
 cek('U12 kop di layar identik dengan kop di PDF/Word (satu rancangan)', sama);
 
+r = A('kopContoh', { jenis: 'pdf' });
+cek('U13 contoh PDF kop tanpa membuat dokumen', r.ok && /\.pdf$/.test(r.data.nama), r);
+r = A('kopContoh', { jenis: 'word' });
+cek('U14 contoh Word memuat kop', r.ok && /kop-surat/.test(r.data.html), r);
+
 bagian('M. Kesehatan');
 const nilaiSel = [].concat(...W.ss.sheets.map(s => s.data)).flat();
 cek('M1 tidak ada rumus tersimpan', !nilaiSel.some(v => typeof v === 'string' && v[0] === '='));
