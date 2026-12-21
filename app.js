@@ -95,6 +95,7 @@
     }).then(function (r) { return r.json(); }, function () {
       throw { kode: 'JARINGAN', pesan: 'Tidak dapat terhubung ke server. Periksa internet Anda lalu coba lagi.' };
     }).then(function (j) {
+      if (j.versi) S.versiServer = j.versi;
       if (!j.ok) {
         if (j.kode === 'SESI' && aksi !== 'masuk') { keluarLokal(); toast(j.pesan, true); }
         throw j;
