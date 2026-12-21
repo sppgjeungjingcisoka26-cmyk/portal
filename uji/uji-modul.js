@@ -630,6 +630,28 @@ cek('U13 contoh PDF kop tanpa membuat dokumen', r.ok && /\.pdf$/.test(r.data.nam
 r = A('kopContoh', { jenis: 'word' });
 cek('U14 contoh Word: bahan lengkap', r.ok && r.data.dokumen.judul && r.data.pihak.length === 1, r);
 
+bagian('V. Hari libur dengan pengecualian (mis. Keamanan tetap masuk)');
+A('jadwalBuat', { dari: '2027-01-18', sampai: '2027-01-19' });
+const jd = (t) => A('jadwalDaftar', { dari: t, sampai: t }).data.baris;
+cek('V1 jadwal awal dibuat untuk semua relawan aktif', jd('2027-01-18').filter(x => x.status === 'TERJADWAL').length >= 4, jd('2027-01-18').map(x => x.nama + ':' + x.status));
+r = A('hariOperasionalSimpan', { dari: '2027-01-18', sampai: '2027-01-19', status: 'LIBUR', keterangan: 'Libur Natal', tetap_divisi: [divDist.id], tetap_orang: [sari.orang_id] });
+const j18 = jd('2027-01-18'), st = n => (j18.find(x => x.nama === n) || {}).status;
+cek('V2 yang lain libur (jadwal batal, keterangan Libur Natal); divisi Distribusi dan Sari tetap masuk', st('Rina') === 'BATAL' && st('Tono') === 'BATAL' && st('Udin') === 'TERJADWAL' && st('Sari') === 'TERJADWAL' && /Libur Natal/.test(j18.find(x => x.nama === 'Rina').catatan), j18.map(x => x.nama + ':' + x.status));
+A('hariOperasionalSimpan', { dari: '2027-01-20', status: 'LIBUR', keterangan: 'Libur Natal', tetap_divisi: [divDist.id] });
+const j20 = jd('2027-01-20');
+cek('V3 hari libur baru: hanya yang tetap masuk dibuatkan jadwal', j20.length === 1 && j20[0].nama === 'Udin', j20.map(x => x.nama));
+A('jadwalBuat', { dari: '2027-01-20', sampai: '2027-01-20' });
+cek('V4 buat jadwal ulang di hari libur tidak menambah yang libur', jd('2027-01-20').length === 1);
+A('hariOperasionalSimpan', { dari: '2027-01-18', status: 'BAWAAN' });
+cek('V5 libur dibatalkan → jadwal yang batal karena libur dipulihkan', jd('2027-01-18').every(x => x.status === 'TERJADWAL'), jd('2027-01-18').map(x => x.nama + ':' + x.status));
+const kiniV = W.jalan('hariIni_()');
+A('hariOperasionalSimpan', { dari: kiniV, status: 'LIBUR', keterangan: 'Libur Natal', tetap_divisi: [divDist.id] });
+cek('V6 Beranda relawan yang libur menampilkan "Libur Natal"', SR('beranda', {}).data.liburHariIni === 'Libur Natal');
+cek('V7 Beranda relawan yang tetap masuk tidak ditandai libur', !P('beranda', {}, udin.token).data.liburHariIni);
+A('hariOperasionalSimpan', { dari: kiniV, status: 'BAWAAN' });
+r = SR('hariOperasionalSimpan', { dari: '2027-01-21', status: 'LIBUR' });
+cek('V8 relawan tidak bisa mengatur hari libur', !r.ok, r);
+
 bagian('M. Kesehatan');
 const nilaiSel = [].concat(...W.ss.sheets.map(s => s.data)).flat();
 cek('M1 tidak ada rumus tersimpan', !nilaiSel.some(v => typeof v === 'string' && v[0] === '='));

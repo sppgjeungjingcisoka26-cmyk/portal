@@ -108,16 +108,31 @@
     P.api('jadwalDaftar', { dari: bln, sampai: akhir }).then(function (r) {
       var pertama = (new Date(bln + 'T12:00:00').getDay() || 7) - 1;
       w.innerHTML = '<div class="kepala-hal"><div class="baris" style="gap:6px"><button class="btn kecil" id="jh_k">‹</button><b>' + P.tglIndo(bln).replace(/^1 /, '') + '</b><button class="btn kecil" id="jh_n">›</button></div></div>' +
-        '<p class="kecil mute">Ketuk tanggal untuk menjadikan libur (mis. tanggal merah, libur sekolah) atau operasional. Jadwal di hari libur otomatis dibatalkan.</p>' +
+        '<p class="kecil mute">Ketuk tanggal untuk menjadikan libur (mis. libur Natal) atau operasional. Saat libur, pilih divisi atau orang yang tetap masuk (mis. Keamanan); yang lain otomatis libur dan jadwalnya dibatalkan.</p>' +
         '<div class="kalender">' + ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map(function (x) { return '<b>' + x + '</b>'; }).join('') + new Array(pertama + 1).join('<span></span>') +
-        r.hari.map(function (h) { return '<button data-t="' + h.tanggal + '" class="' + (h.buka ? 'buka' : 'libur') + (h.diatur ? ' diatur' : '') + '" title="' + esc(h.keterangan) + '">' + Number(h.tanggal.slice(8)) + (h.keterangan ? '<i>' + esc(h.keterangan.slice(0, 10)) + '</i>' : '') + '</button>'; }).join('') + '</div>';
+        r.hari.map(function (h) { return '<button data-t="' + h.tanggal + '" class="' + (h.buka ? 'buka' : 'libur') + (h.diatur ? ' diatur' : '') + '" title="' + esc(h.keterangan) + '">' + Number(h.tanggal.slice(8)) + (h.keterangan ? '<i>' + esc(h.keterangan.slice(0, 10)) + '</i>' : '') + ((h.tetapDivisi || []).length || (h.tetapOrang || []).length ? '<i class="tetap">+' + ((h.tetapDivisi || []).map(function (id) { return ((r.divisi || []).filter(function (d0) { return d0.id === id; })[0] || {}).nama || ''; }).concat((h.tetapOrang || []).length ? [(h.tetapOrang || []).length + ' org'] : []).join(', ')) + '</i>' : '') + '</button>'; }).join('') + '</div>';
       $('#jh_k').onclick = function () { jHari.b = A.geser(bln, -1).slice(0, 8) + '01'; jHari(w); };
       $('#jh_n').onclick = function () { jHari.b = A.geser(bln, 32).slice(0, 8) + '01'; jHari(w); };
       $$('[data-t]', w).forEach(function (b) { b.onclick = function () {
         var h = r.hari.filter(function (x) { return x.tanggal === b.dataset.t; })[0];
-        P.lembar({ judul: A.namaHari(h.tanggal) + ', ' + P.tglIndo(h.tanggal), isi: A.pilihSelect('ho_s', 'Status', [['OPERASIONAL', 'Operasional (masak)'], ['LIBUR', 'Libur'], ['BAWAAN', 'Ikuti hari kerja bawaan']], h.diatur ? (h.buka ? 'OPERASIONAL' : 'LIBUR') : 'BAWAAN') +
-          '<label class="f"><span>Keterangan</span><input id="ho_k" value="' + esc(h.keterangan) + '" placeholder="mis. Libur Natal"></label>' + A.pilihTanggal('ho_sd', h.tanggal, 'Sampai tanggal'),
-          tombol: [{ label: 'Simpan', kelas: 'utama', klik: function (l, bt) { P.sibuk(bt, true); P.api('hariOperasionalSimpan', { dari: h.tanggal, sampai: $('#ho_sd', l.root).value, status: $('#ho_s', l.root).value, keterangan: $('#ho_k', l.root).value }).then(function () { l.tutup(); jHari(w); }, function (e) { P.sibuk(bt, false); P.galat(e); }); } }] });
+        var tD = h.tetapDivisi || [], tO = h.tetapOrang || [];
+        var lb = P.lembar({ judul: A.namaHari(h.tanggal) + ', ' + P.tglIndo(h.tanggal), isi: A.pilihSelect('ho_s', 'Status', [['OPERASIONAL', 'Operasional (masak)'], ['LIBUR', 'Libur'], ['BAWAAN', 'Ikuti hari kerja bawaan']], h.diatur ? (h.buka ? 'OPERASIONAL' : 'LIBUR') : 'BAWAAN') +
+          '<label class="f"><span>Keterangan</span><input id="ho_k" value="' + esc(h.keterangan) + '" placeholder="mis. Libur Natal"></label>' + A.pilihTanggal('ho_sd', h.tanggal, 'Sampai tanggal') +
+          '<div id="ho_tetap"><h3 style="margin:12px 0 4px">Tetap masuk saat libur</h3><p class="kecil mute">Yang lain libur dengan keterangan di atas. Yang dipilih di sini tetap dijadwalkan sesuai shift divisinya.</p>' +
+            '<div class="pilih-tetap">' + (r.divisi || []).map(function (d0) { return '<label class="centang-kecil"><input type="checkbox" data-tdiv="' + esc(d0.id) + '"' + (tD.indexOf(d0.id) >= 0 ? ' checked' : '') + '> ' + esc(d0.nama) + '</label>'; }).join('') + '</div>' +
+            '<details style="margin-top:8px"' + (tO.length ? ' open' : '') + '><summary class="kecil"><b>Orang tertentu</b> (selain divisi di atas)</summary><input id="ho_cari" type="search" placeholder="Cari nama…" style="margin:6px 0"><div class="pilih-tetap orang">' +
+            (r.orang || []).slice().sort(function (a, b) { return String(a.nama).localeCompare(String(b.nama)); }).map(function (o) { return '<label class="centang-kecil" data-nama="' + esc(String(o.nama || '').toLowerCase()) + '"><input type="checkbox" data-torg="' + esc(o.id) + '"' + (tO.indexOf(o.id) >= 0 ? ' checked' : '') + '> ' + esc(o.nama) + '</label>'; }).join('') + '</div></details></div>',
+          tombol: [{ label: 'Simpan', kelas: 'utama', klik: function (l, bt) {
+            P.sibuk(bt, true);
+            var st = $('#ho_s', l.root).value;
+            P.api('hariOperasionalSimpan', { dari: h.tanggal, sampai: $('#ho_sd', l.root).value, status: st, keterangan: $('#ho_k', l.root).value,
+              tetap_divisi: st === 'LIBUR' ? $$('[data-tdiv]:checked', l.root).map(function (c) { return c.dataset.tdiv; }) : [],
+              tetap_orang: st === 'LIBUR' ? $$('[data-torg]:checked', l.root).map(function (c) { return c.dataset.torg; }) : [] })
+              .then(function () { l.tutup(); P.toast(st === 'LIBUR' ? 'Hari libur tersimpan. Jadwal yang libur dibatalkan, yang tetap masuk dijadwalkan.' : 'Tersimpan.'); jHari(w); }, function (e) { P.sibuk(bt, false); P.galat(e); });
+          } }] });
+        var atur = function () { $('#ho_tetap', lb.root).hidden = $('#ho_s', lb.root).value !== 'LIBUR'; };
+        $('#ho_s', lb.root).onchange = atur; atur();
+        $('#ho_cari', lb.root).oninput = function () { var q = this.value.toLowerCase(); $$('[data-nama]', lb.root).forEach(function (e) { e.hidden = q && e.dataset.nama.indexOf(q) < 0; }); };
       }; });
     }, function (e) { P.gagalMuat(w, e, function () { jHari(w); }); });
   }
@@ -532,7 +547,8 @@
     var h = '';
     if (b.shiftHariIni) {
       h += '<div class="kartu sorot" style="margin-bottom:14px"><div class="baris antara"><h2 style="margin:0">Shift Anda</h2><a class="btn utama" href="#/kehadiran/kartusaya">Tampilkan kartu absen</a></div>' +
-        (b.shiftHariIni.length ? b.shiftHariIni.map(function (j) { return '<div class="baris antara" style="margin-top:8px"><span>' + A.namaHari(j.tanggal) + ' · ' + esc(j.shift || '') + ' ' + jam(j.mulai) + '–' + jam(j.selesai) + '</span>' + A.lencanaHadir(j.status) + '</div>'; }).join('') : '<p class="mute">Tidak ada shift hari ini dan besok.</p>') + '</div>';
+        (b.liburHariIni ? '<p class="libur-hari">Hari ini libur: <b>' + esc(b.liburHariIni) + '</b></p>' : '') +
+        (b.shiftHariIni.length ? b.shiftHariIni.map(function (j) { return '<div class="baris antara" style="margin-top:8px"><span>' + A.namaHari(j.tanggal) + ' · ' + esc(j.shift || '') + ' ' + jam(j.mulai) + '–' + jam(j.selesai) + '</span>' + A.lencanaHadir(j.status) + '</div>'; }).join('') : (b.liburHariIni ? '' : '<p class="mute">Tidak ada shift hari ini dan besok.</p>')) + '</div>';
     }
     if (b.hadirHariIni && Object.keys(b.hadirHariIni).length) {
       var R = b.hadirHariIni;

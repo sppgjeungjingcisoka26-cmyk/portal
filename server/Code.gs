@@ -24,8 +24,8 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '2026.12.21-6';
-var VERSI_SKEMA = 5;
+var VERSI = '2026.12.21-7';
+var VERSI_SKEMA = 6;
 var ZONA_BAWAAN = 'Asia/Jakarta';
 
 var META = ['sppg_id', 'dibuat_pada', 'dibuat_oleh', 'diubah_pada', 'diubah_oleh', 'dihapus'];
@@ -1115,7 +1115,10 @@ function aBeranda(d, ctx) {
   if (ctx.relawan) {
     var sh = peta_('SHIFT');
     hasil.shiftHariIni = baca_('JADWAL', function (j) { return j.orang_id === ctx.akun.orang_id && j.tanggal >= hasil.tanggal && j.tanggal <= geserTgl_(hasil.tanggal, 1); })
+      .filter(function (j) { return j.status !== 'BATAL'; })
       .sort(function (a, b) { return a.mulai < b.mulai ? -1 : 1; }).slice(0, 2).map(function (j) { return { tanggal: j.tanggal, shift: (sh[j.shift_id] || {}).nama, mulai: j.mulai, selesai: j.selesai, status: j.status }; });
+    var hoH = hariOperasional_(hasil.tanggal);
+    if (!hoH.buka && !tetapMasukLibur_(hoH, ctx.relawan)) hasil.liburHariIni = hoH.keterangan || 'Hari libur';
   }
   if (TINGKAT[ctx.hak.KEHADIRAN.tingkat] >= 1 && ctx.hak.KEHADIRAN.cakupan === 'SEMUA') {
     var papan = aPapanKehadiran({ tanggal: hasil.tanggal }, ctx);
@@ -1796,7 +1799,8 @@ skema_('MENU_HARIAN', { awalan: 'MNH', kolom: [
 ], unik: [['tanggal']] });
 
 skema_('HARI_OPERASIONAL', { awalan: 'HOP', kolom: [
-  { k: 'id' }, { k: 'tanggal', t: 'd', w: 1 }, { k: 'status', t: 'p', p: ['OPERASIONAL', 'LIBUR'], w: 1 }, { k: 'keterangan', t: 't' }
+  { k: 'id' }, { k: 'tanggal', t: 'd', w: 1 }, { k: 'status', t: 'p', p: ['OPERASIONAL', 'LIBUR'], w: 1 }, { k: 'keterangan', t: 't' },
+  { k: 'tetap_divisi', t: 't' }, { k: 'tetap_orang', t: 'tp', maks: 4000 }
 ], unik: [['tanggal']] });
 skema_('PORSI_HARIAN', { awalan: 'PRS', kolom: [
   { k: 'id' }, { k: 'instansi_id', t: 'r', ref: 'INSTANSI', w: 1 }, { k: 'tanggal', t: 'd', w: 1 },
@@ -2002,9 +2006,10 @@ function namaOrang_(id) { var o = cari_('ORANG', id); return o ? o.nama : ''; }
 /** Hari operasional: baris HARI_OPERASIONAL bila ada, selain itu HARI_KERJA di Pengaturan. */
 function hariOperasional_(t) {
   var b = baca_('HARI_OPERASIONAL', function (x) { return x.tanggal === t; })[0];
-  if (b) return { buka: b.status === 'OPERASIONAL', keterangan: b.keterangan, diatur: true };
+  var daftar = function (v) { return String(v || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); };
+  if (b) return { buka: b.status === 'OPERASIONAL', keterangan: b.keterangan, diatur: true, tetapDivisi: b.status === 'LIBUR' ? daftar(b.tetap_divisi) : [], tetapOrang: b.status === 'LIBUR' ? daftar(b.tetap_orang) : [] };
   var hk = String(nilaiPengaturan_('HARI_KERJA') || '1,2,3,4,5').split(',');
-  return { buka: hk.indexOf(String(hariKe_(t))) >= 0, keterangan: '', diatur: false };
+  return { buka: hk.indexOf(String(hariKe_(t))) >= 0, keterangan: '', diatur: false, tetapDivisi: [], tetapOrang: [] };
 }
 
 // ---------- 13.2 PENERIMA MANFAAT: porsi harian ----------
@@ -2672,9 +2677,11 @@ function aJadwalBuat(d, ctx) {
     var cuti = baca_('PENGAJUAN', function (p) { return p.status === 'DISETUJUI' && p.jenis !== 'TUKAR' && p.sampai >= d.dari && p.dari <= d.sampai; });
     var h = { dibuat: 0, sudahAda: 0, tanpaShift: [], perHari: [] };
     hari.forEach(function (t) {
-      if (!hariOperasional_(t).buka) return;
+      var ho = hariOperasional_(t);
+      if (!ho.buka && !ho.tetapDivisi.length && !ho.tetapOrang.length) return;
       var n = 0;
       rel.forEach(function (r) {
+        if (!ho.buka && !tetapMasukLibur_(ho, r)) return;
         var sid = shiftRelawan_(r, divisi);
         if (!sid || !shift[sid]) { if (h.tanpaShift.indexOf(r.orang_id) < 0) h.tanpaShift.push(r.orang_id); return; }
         if (ada[r.orang_id + '|' + t]) { h.sudahAda++; return; }
@@ -2708,7 +2715,7 @@ function aJadwalDaftar(d, ctx) {
   baris.sort(function (a, b) { return a.tanggal.localeCompare(b.tanggal) || a.divisi.localeCompare(b.divisi) || a.nama.localeCompare(b.nama); });
   return {
     baris: baris,
-    hari: hari.map(function (t) { var o = hariOperasional_(t); return { tanggal: t, buka: o.buka, keterangan: o.keterangan, diatur: o.diatur }; }),
+    hari: hari.map(function (t) { var o = hariOperasional_(t); return { tanggal: t, buka: o.buka, keterangan: o.keterangan, diatur: o.diatur, tetapDivisi: o.tetapDivisi, tetapOrang: o.tetapOrang }; }),
     divisi: baca_('DIVISI', function (x) { return x.status === 'AKTIF'; }).map(function (x) { return { id: x.id, nama: x.nama, kuota_libur: angka_(x.kuota_libur), tetap_masuk: x.tetap_masuk === 'YA' }; }),
     shift: baca_('SHIFT', function (x) { return x.status === 'AKTIF'; }).map(function (x) { return { id: x.id, nama: x.nama, jam: x.jam_mulai + '–' + x.jam_selesai }; }),
     orang: izin ? [] : baca_('RELAWAN', function (r) { return r.status === 'AKTIF'; }).map(function (r) { return { id: r.orang_id, nama: (orang[r.orang_id] || {}).nama, divisi_id: r.divisi_id }; }),
@@ -2736,16 +2743,34 @@ function aJadwalUbah(d, ctx) {
   });
 }
 
+/** Pada hari libur, apakah relawan ini tetap masuk (divisinya atau dirinya dikecualikan)? */
+function tetapMasukLibur_(ho, r) { return ho.tetapDivisi.indexOf(r.divisi_id) >= 0 || ho.tetapOrang.indexOf(r.orang_id) >= 0; }
+
 function aHariOperasionalSimpan(d, ctx) {
   if (ctx.hak.JADWAL.cakupan !== 'SEMUA' || TINGKAT[ctx.hak.JADWAL.tingkat] < 2) throw galat_('AKSES', 'Hanya pengelola.');
   return denganKunci_(function () {
     rentang_(d.dari, d.sampai || d.dari).forEach(function (t) {
       var ada = baca_('HARI_OPERASIONAL', function (x) { return x.tanggal === t; })[0];
-      if (d.status === 'BAWAAN') { if (ada) hapusLunak_('HARI_OPERASIONAL', ada.id, ctx); return; }
-      var data = { status: d.status === 'LIBUR' ? 'LIBUR' : 'OPERASIONAL', keterangan: d.keterangan || '' };
+      if (d.status === 'BAWAAN') {
+        if (ada) hapusLunak_('HARI_OPERASIONAL', ada.id, ctx);
+        if (hariOperasional_(t).buka) baca_('JADWAL', function (j) { return j.tanggal === t && j.status === 'BATAL' && /^Hari libur/.test(j.catatan || ''); }).forEach(function (j) { ubah_('JADWAL', j.id, { status: 'TERJADWAL', catatan: '' }, ctx, true); });
+        return;
+      }
+      var libur = d.status === 'LIBUR';
+      var td = libur ? (d.tetap_divisi || []).filter(function (x) { return cari_('DIVISI', x); }) : [], to = libur ? (d.tetap_orang || []).filter(function (x) { return cari_('ORANG', x); }) : [];
+      var data = { status: libur ? 'LIBUR' : 'OPERASIONAL', keterangan: d.keterangan || '', tetap_divisi: td.join(','), tetap_orang: to.join(',') };
       if (ada) ubah_('HARI_OPERASIONAL', ada.id, data, ctx); else { data.tanggal = t; tambah_('HARI_OPERASIONAL', data, ctx); }
-      if (data.status === 'LIBUR') baca_('JADWAL', function (j) { return j.tanggal === t && j.status === 'TERJADWAL'; }).forEach(function (j) { ubah_('JADWAL', j.id, { status: 'BATAL', catatan: 'Hari libur: ' + (d.keterangan || '') }, ctx, true); });
+      var rel = {}; baca_('RELAWAN').forEach(function (r) { rel[r.orang_id] = r; });
+      var ho = { tetapDivisi: td, tetapOrang: to };
+      baca_('JADWAL', function (j) { return j.tanggal === t; }).forEach(function (j) {
+        var tetap = libur && tetapMasukLibur_(ho, rel[j.orang_id] || { orang_id: j.orang_id });
+        if (libur && !tetap && j.status === 'TERJADWAL') ubah_('JADWAL', j.id, { status: 'BATAL', catatan: 'Hari libur: ' + (d.keterangan || '') }, ctx, true);
+        // Dibuka lagi atau orangnya tetap masuk: jadwal yang batal karena libur dipulihkan.
+        else if ((!libur || tetap) && j.status === 'BATAL' && /^Hari libur/.test(j.catatan || '')) ubah_('JADWAL', j.id, { status: 'TERJADWAL', catatan: '' }, ctx, true);
+      });
     });
+    // Yang tetap masuk tetapi belum punya jadwal: dibuatkan.
+    if (d.status === 'LIBUR' && ((d.tetap_divisi || []).length || (d.tetap_orang || []).length) && d.buatJadwal !== false) aJadwalBuat({ dari: d.dari, sampai: d.sampai || d.dari }, ctx);
     return true;
   });
 }

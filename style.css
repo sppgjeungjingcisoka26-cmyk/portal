@@ -387,3 +387,6 @@ code{background:var(--lembut);padding:1px 5px;border-radius:5px;font-size:13px}
 .a4-contoh{font:11pt Arial,sans-serif}.a4-contoh i{display:block;height:3.2mm;background:#eceae4;border-radius:2px;margin:0 0 2.6mm}
 .kop-dinamis{margin-bottom:6px}
 @media (max-width:900px){.kop-tata{grid-template-columns:minmax(0,1fr)}.kop-pratinjau{position:static;order:-1}}
+.pilih-tetap{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px}.pilih-tetap.orang{max-height:220px;overflow:auto;flex-direction:column;flex-wrap:nowrap}
+.kalender button i.tetap{color:var(--hijau);font-weight:700}
+.libur-hari{margin:8px 0 0;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--aksen) 14%,var(--kartu))}
