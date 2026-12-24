@@ -8,10 +8,10 @@
   A.vSiklus = function vSiklus(w) {
     w.innerHTML = '<div class="kerangka"></div>';
     P.api('siklusDaftar', {}).then(function (r) {
-      w.innerHTML = A.kepalaHal('Siklus menu', 'Susun urutan paket sekali (mis. 20 hari kerja). Portal memutarnya ke kalender, melewati hari libur, dan tidak menimpa hari yang sudah berisi menu. Setiap hari tetap draf sampai disetujui.',
+      w.innerHTML = A.kepalaHal('Siklus menu', 'Siklus = urutan menu yang diulang-ulang (mis. 11 minggu). Tekan "Isi kalender menu", pilih tanggal mulai dan akhir (mis. 6 Jan – 31 Mar 2027); portal mengisi tab Kalender hari demi hari, melewati hari libur, dan tidak menimpa hari yang sudah berisi menu. Setiap hari tetap draf sampai disetujui.',
         r.boleh ? '<button class="btn utama" id="sk_b">' + P.ikon('tambah') + ' Siklus</button>' : '') +
         (r.siklus.length ? '<div class="daftar">' + r.siklus.map(function (x, i) {
-          return '<div class="kartu"><div class="baris antara"><div><b>' + esc(x.nama) + '</b> ' + A.lencana(x.paket.length + ' hari', 'biru') + '<div class="kecil mute">Hari ke-1: ' + P.tglIndo(x.mulai) + '</div></div>' +
+          return '<div class="kartu"><div class="baris antara"><div><b>' + esc(x.nama) + '</b> ' + A.lencana(x.paket.length + ' hari', 'biru') + '<div class="kecil mute">Hari ke-1 jatuh pada ' + P.tglIndo(x.mulai) + ' · ' + x.paket.length + ' hari layanan lalu berulang</div></div>' +
             (r.boleh ? '<span class="baris" style="gap:6px"><button class="btn kecil" data-ubah="' + i + '">Ubah</button><button class="btn kecil utama" data-terap="' + i + '">Terapkan ke kalender</button></span>' : '') + '</div>' +
             '<ol class="siklus-urut">' + x.namaPaket.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ol></div>';
         }).join('') + '</div>' : P.kosong('Belum ada siklus', 'Buat paket menu dulu, lalu susun urutannya di sini.'));
@@ -40,7 +40,7 @@
     }
     function terapkan(x) {
       var dari = A.senin(A.geser(A.tglLokal(), 7)), sampai = A.geser(dari, 27);
-      var l = P.lembar({ judul: 'Terapkan ' + x.nama, isi: '<div class="baris">' + A.pilihTanggal('st_d', dari, 'Dari') + A.pilihTanggal('st_s', sampai, 'Sampai') + '<button class="btn" id="st_p" style="align-self:flex-end">Pratinjau</button></div><div id="st_h"></div>',
+      var l = P.lembar({ judul: 'Isi kalender menu', isi: '<p class="kecil mute" style="margin-top:0">Pilih rentang tanggal di kalender menu yang akan diisi dari siklus "' + esc(x.nama) + '". Hasilnya bisa dilihat dan diubah di tab Kalender.</p><div class="baris">' + A.pilihTanggal('st_d', dari, 'Dari') + A.pilihTanggal('st_s', sampai, 'Sampai') + '<button class="btn" id="st_p" style="align-self:flex-end">Pratinjau</button></div><div id="st_h"></div>',
         tombol: [{ label: 'Batal', klik: function (k) { k.tutup(); } }, { label: 'Terapkan', kelas: 'utama', klik: function (k, bt) {
           P.sibuk(bt, true);
           P.api('siklusTerapkan', { id: x.id, dari: $('#st_d', k.root).value, sampai: $('#st_s', k.root).value }).then(function (h) { k.tutup(); P.toast(h.diisi + ' hari diisi sebagai draf, ' + h.dilewati + ' hari sudah punya menu.'); location.hash = '#/menu/kalender'; }, function (e) { P.sibuk(bt, false); P.galat(e); });

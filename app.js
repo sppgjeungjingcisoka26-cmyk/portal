@@ -1,7 +1,7 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '2026.12.24-5';
+  var VERSI = '2026.12.24-6';
   var API = (window.PORTAL_CONFIG || {}).API_URL || '';
   var S = { token: null, sesi: null, status: null };
   var app = document.getElementById('app');
@@ -453,7 +453,7 @@
     var bawah = utama.map(function (m) { return '<a href="#/' + m.r + '" class="' + (m.r === aktif ? 'aktif' : '') + '">' + ikon(m.r) + '<span>' + esc(m.nama.split(' ')[0]) + '</span></a>'; }).join('') +
       '<button id="lainnya" class="' + (utama.some(function (m) { return m.r === aktif; }) ? '' : 'aktif') + '">' + ikon('lainnya') + '<span>Lainnya</span></button>';
     var judul = aktif === 'saya' ? 'Profil Saya' : namaModul(aktif.toUpperCase());
-    app.innerHTML = '<div class="app"><nav class="samping" aria-label="Menu utama"><div class="merk">' + logoHtml(s.sppg) + '<div><b>' + esc(s.sppg.nama || 'Portal SPPG') + '</b><small>' + esc(s.sppg.kabupaten || '') + '</small></div></div>' + samping +
+    app.innerHTML = '<div class="app"><nav class="samping" aria-label="Menu utama"><div class="merk">' + logoHtml(s.sppg) + '<div><b>' + esc(s.sppg.nama || 'Portal SPPG') + '</b><small>' + esc(s.sppg.nomor ? 'ID SPPG: ' + s.sppg.nomor : (s.sppg.kabupaten || '')) + '</small></div></div>' + samping +
       '<a href="#/saya" class="' + (aktif === 'saya' ? 'aktif' : '') + '">' + ikon('saya') + 'Profil Saya</a></nav>' +
       '<div class="isi"><header class="atas"><div class="baris" style="flex-wrap:nowrap;gap:10px"><span class="merk-hp">' + logoHtml(s.sppg) + '</span><span class="judul">' + esc(judul) + '</span></div>' +
       '<button class="avatar" id="akunku" aria-label="Akun saya">' + (s.orang.foto ? '<img src="' + esc(s.orang.foto) + '" alt="">' : inisial(s.orang.panggilan || s.orang.nama)) + '</button></header>' +
@@ -504,7 +504,7 @@
         '<p>' + esc(b.sppg || '') + ' · ' + esc(s.peran.map(function (p) { return p.nama; }).slice(0, 2).join(', ')) + '</p></div>' +
         (s.orang.foto ? '<img class="sapa-foto" src="' + esc(s.orang.foto) + '" alt="">' : '<span class="sapa-foto">' + inisial(s.orang.panggilan || s.orang.nama) + '</span>') + '</div>';
       var kl = b.saya && b.saya.kelengkapan;
-      if (kl && kl.total && kl.persen < 100) {
+      if (kl && kl.total && kl.persen < 100 && !s.pemasok) {
         h += '<a class="kartu" href="#/saya" style="display:block;text-decoration:none;color:inherit;margin-bottom:14px"><div class="baris antara"><b>Lengkapi data diri Anda</b><span class="lencana kuning">' + kl.terisi + ' dari ' + kl.total + '</span></div>' +
           '<div class="batang" style="margin:10px 0 6px"><i style="width:' + kl.persen + '%"></i></div><span class="kecil mute">Belum diisi: ' + esc(kl.kurang.slice(0, 4).join(', ')) + (kl.kurang.length > 4 ? ', …' : '') + '</span></a>';
       }
@@ -864,7 +864,7 @@
         sibuk(ps, true);
         api('pengaturanSimpan', { profil: profil, nilai: nilai }).then(function (r) {
           sibuk(ps, false); toast('Pengaturan tersimpan.');
-          S.sesi.sppg.nama = r.profil.nama; S.sesi.sppg.logo = r.profil.logo_url; S.sesi.sppg.warna = r.profil.warna; S.sesi.sppg.kabupaten = r.profil.kabupaten;
+          S.sesi.sppg.nama = r.profil.nama; S.sesi.sppg.logo = r.profil.logo_url; S.sesi.sppg.warna = r.profil.warna; S.sesi.sppg.kabupaten = r.profil.kabupaten; S.sesi.sppg.nomor = r.profil.nomor;
           terapkanMerk(S.sesi.sppg); jalur();
         }, function (e) { sibuk(ps, false); galat(e); });
       };

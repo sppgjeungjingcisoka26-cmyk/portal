@@ -8,6 +8,14 @@
   var MD = null; // cache menuData
   function menuData(segar) { if (MD && !segar) return Promise.resolve(MD); return P.api('menuData').then(function (d) { MD = d; return d; }); }
   function gizi(g) { return g ? A.angka(g.energi, 0) + ' kkal · P ' + A.angka(g.protein) + ' g' : '-'; }
+  /** Kandungan gizi porsi kecil dan porsi besar berdampingan (energi, protein, lemak, karbohidrat, serat). */
+  function tabelGizi(m) {
+    if (!m || !m.kecil || !m.besar) return '';
+    var Z = [['energi', 'Energi', 'kkal', 0], ['protein', 'Protein', 'g', 1], ['lemak', 'Lemak', 'g', 1], ['karbo', 'Karbohidrat', 'g', 1], ['serat', 'Serat', 'g', 1]];
+    return '<table class="gizi-kb"><thead><tr><th>Kandungan gizi</th><th>Porsi kecil</th><th>Porsi besar</th></tr></thead><tbody>' + Z.map(function (z) {
+      return '<tr><td>' + z[1] + '</td><td>' + A.angka(m.kecil[z[0]] || 0, z[3]) + ' ' + z[2] + '</td><td>' + A.angka(m.besar[z[0]] || 0, z[3]) + ' ' + z[2] + '</td></tr>';
+    }).join('') + '</tbody></table>';
+  }
 
   // ================= PERENCANAAN MENU =================
   function vMenu(main, sub) {
@@ -30,7 +38,7 @@
       main.innerHTML = A.kepalaHal('Menu minggu ini', 'Menu yang sudah disetujui.') + '<div class="grid">' + k.hari.filter(function (x) { return x.menu; }).map(function (x) {
         return '<div class="kartu' + (x.tanggal === t ? ' sorot' : '') + '"><b>' + A.namaHari(x.tanggal) + '</b> <span class="mute kecil">' + P.tglIndo(x.tanggal) + '</span>' +
           '<ul class="polos">' + Object.keys(x.menu.isi).map(function (kk) { return '<li>' + esc(x.menu.isi[kk].nama) + '</li>'; }).join('') + '</ul>' +
-          '<span class="kecil mute">Porsi besar: ' + gizi(x.menu.besar) + '</span></div>';
+          tabelGizi(x.menu) + '</div>';
       }).join('') + '</div>' + (k.hari.some(function (x) { return x.menu; }) ? '' : P.kosong('Menu belum tersedia', 'Menu tampil setelah disetujui Kepala SPPG.'));
     }, function (e) { P.gagalMuat(main, e, function () { vMenuSaya(main); }); });
   }
@@ -250,18 +258,35 @@
   }
 
   // ---------- paket ----------
+  var saringPaket = { q: '', h: '' };
   function vPaket(w) {
     w.innerHTML = '<div class="kerangka"></div>';
     menuData(true).then(function (md) {
       w.innerHTML = A.kepalaHal('Paket menu', 'Kombinasi hidangan siap pakai, mis. Paket Senin A. Dipakai di kalender dan isi otomatis.',
         md.bolehUbah ? '<button class="btn utama" id="pk_t">' + P.ikon('tambah') + ' Paket</button>' : '') +
-        '<div class="grid">' + (md.paket.length ? md.paket.map(function (p) {
+        '<div class="cari"><input id="pk_q" type="search" placeholder="Cari nama paket atau hidangan…" value="' + esc(saringPaket.q) + '">' +
+        '<select id="pk_h" aria-label="Hari"><option value="">Semua paket</option>' + ['1', '2', '3', '4', '5', '6'].map(function (x) { return '<option value="' + x + '"' + (saringPaket.h === x ? ' selected' : '') + '>' + A.HARI[x] + '</option>'; }).join('') + '</select></div>' +
+        '<p class="kecil mute" id="pk_n"></p><div class="grid" id="pk_g"></div>';
+      var semua = md.paket;
+      var gambarPaket = function () {
+        var q = saringPaket.q.toLowerCase();
+        var d = semua.filter(function (p) {
+          var teks = (p.nama + ' ' + Object.keys(p.isi).map(function (k) { return p.isi[k].nama; }).join(' ')).toLowerCase();
+          var hariCocok = !saringPaket.h || p.hari_pola === saringPaket.h || (p.hari_pola === '' && new RegExp('\\b' + A.HARI[saringPaket.h], 'i').test(p.nama));
+          return (!q || teks.indexOf(q) >= 0) && hariCocok;
+        });
+        $('#pk_n').textContent = d.length + ' dari ' + semua.length + ' paket';
+        $('#pk_g').innerHTML = (d.length ? d.map(function (p) {
           return '<button class="kartu kiri" data-p="' + esc(p.id) + '"><div class="baris antara"><b>' + esc(p.nama) + '</b>' + (p.hari_pola ? A.lencana(A.HARI[p.hari_pola], 'biru') : '') + '</div>' +
             '<ul class="polos kecil">' + KOMP.filter(function (x) { return p.isi[x[0]]; }).map(function (x) { return '<li>' + esc(p.isi[x[0]].nama) + '</li>'; }).join('') + '</ul>' +
             '<span class="kecil mute">B ' + gizi(p.besar) + ' · ' + A.rp(p.biaya.besar) + '</span></button>';
-        }).join('') : P.kosong('Belum ada paket', 'Paket dibuat otomatis saat Anda memilih menu di kalender, atau tambahkan di sini.')) + '</div>';
+        }).join('') : P.kosong(semua.length ? 'Tidak ada paket yang cocok' : 'Belum ada paket', semua.length ? 'Ubah kata kunci atau pilihan hari.' : 'Paket dibuat otomatis saat Anda memilih menu di kalender, atau tambahkan di sini.'));
+        $$('[data-p]', w).forEach(function (b) { b.onclick = function () { editPaket(md, md.paket.filter(function (p) { return p.id === b.dataset.p; })[0], function () { MD = null; vPaket(w); }); }; });
+      };
+      $('#pk_q').oninput = function () { saringPaket.q = this.value; gambarPaket(); };
+      $('#pk_h').onchange = function () { saringPaket.h = this.value; gambarPaket(); };
+      gambarPaket();
       var t = $('#pk_t'); if (t) t.onclick = function () { editPaket(md, null, function () { MD = null; vPaket(w); }); };
-      $$('[data-p]', w).forEach(function (b) { b.onclick = function () { editPaket(md, md.paket.filter(function (p) { return p.id === b.dataset.p; })[0], function () { MD = null; vPaket(w); }); }; });
     }, function (e) { P.gagalMuat(w, e, function () { vPaket(w); }); });
   }
   function editPaket(md, p, segar) {
@@ -292,9 +317,12 @@
   // ---------- kebutuhan bahan & belanja ----------
   var rentangBelanja = null;
   function vBelanja(w) {
-    if (!rentangBelanja) { var s = A.senin(A.geser(A.tglLokal(), 2)); rentangBelanja = { dari: s, sampai: A.geser(s, 4) }; }
-    w.innerHTML = '<div class="baris">' + A.pilihTanggal('kb_d', rentangBelanja.dari, 'Dari') + A.pilihTanggal('kb_s', rentangBelanja.sampai, 'Sampai') + '<button class="btn utama" id="kb_ok" style="align-self:flex-end">Hitung</button></div><div id="kb_h"><div class="kerangka"></div></div>';
+    if (!rentangBelanja) { var bsk = A.geser(A.tglLokal(), 1); rentangBelanja = { dari: bsk, sampai: bsk }; }
+    w.innerHTML = '<p class="kecil mute" style="margin:0 0 8px">Kebutuhan bahan = takaran per porsi × jumlah porsi kecil dan besar pada hari itu. Pilih <b>satu hari</b> (tanggal "Dari" dan "Sampai" sama) untuk kebutuhan per hari, atau beberapa hari sekaligus untuk belanja gabungan — rincian tiap hari tetap ada di bawah.</p>' +
+      '<div class="baris"><button class="btn" id="kb_1">Besok</button><button class="btn" id="kb_7">Minggu depan</button></div><div class="baris">' + A.pilihTanggal('kb_d', rentangBelanja.dari, 'Dari') + A.pilihTanggal('kb_s', rentangBelanja.sampai, 'Sampai') + '<button class="btn utama" id="kb_ok" style="align-self:flex-end">Hitung</button></div><div id="kb_h"><div class="kerangka"></div></div>';
     $('#kb_ok').onclick = function () { rentangBelanja = { dari: $('#kb_d').value, sampai: $('#kb_s').value }; vBelanja(w); };
+    $('#kb_1').onclick = function () { var b1 = A.geser(A.tglLokal(), 1); rentangBelanja = { dari: b1, sampai: b1 }; vBelanja(w); };
+    $('#kb_7').onclick = function () { var sn = A.geser(A.senin(A.tglLokal()), 7); rentangBelanja = { dari: sn, sampai: A.geser(sn, 4) }; vBelanja(w); };
     var h = $('#kb_h');
     P.api('kebutuhanBahan', rentangBelanja).then(function (k) {
       if (!k.daftar.length) { h.innerHTML = P.kosong('Belum ada kebutuhan', 'Pastikan menu dan porsi pada rentang ini sudah terisi.'); return; }
@@ -347,8 +375,8 @@
   // ---------- target, pagu, pola ----------
   function vAturan(w) {
     w.innerHTML = '<div id="at_pola"><div class="kerangka"></div></div><div id="at_t" style="margin-top:18px"></div><div id="at_p" style="margin-top:18px"></div>';
-    P.vGenerik($('#at_t'), 'TARGET_GIZI', 'Batas minimal per porsi. Kalender memberi peringatan bila menu di bawah target.');
-    P.vGenerik($('#at_p'), 'PAGU', 'Batas biaya bahan per porsi; berlaku mulai tanggal yang diisi.');
+    P.vGenerik($('#at_t'), 'TARGET_GIZI', 'Target gizi = batas MINIMAL kandungan gizi satu porsi (energi, protein, dst.) yang diisi Ahli Gizi sesuai pedoman BGN. Gizi tiap menu memang berbeda; target ini hanya alat cek: kalender memberi tanda bila satu hari menu berada di bawah target. Isi satu baris untuk porsi kecil dan satu untuk porsi besar.');
+    P.vGenerik($('#at_p'), 'PAGU', 'Pagu bahan = batas BIAYA bahan makanan per porsi (Rp), mis. sesuai anggaran BGN untuk porsi kecil dan porsi besar. Dipakai untuk mengecek apakah perkiraan biaya bahan menu masih di bawah anggaran. Berlaku mulai tanggal yang diisi.');
     menuData(true).then(function (md) {
       var pola = {}; md.pola.forEach(function (x) { pola[x.hari + x.komponen] = x; });
       var hari = ['1', '2', '3', '4', '5', '6'];
@@ -572,7 +600,7 @@
   P.BERANDA.push(function (b) {
     if (!b.menu) return '';
     return '<div class="kartu" style="margin-bottom:14px"><div class="baris antara"><h2 style="margin:0">Menu hari ini</h2><span class="kecil mute">' + (b.porsi ? b.porsi.kecil + ' kecil · ' + b.porsi.besar + ' besar' : '') + '</span></div>' +
-      '<p style="margin:8px 0 4px">' + esc(Object.keys(b.menu.isi).map(function (k) { return b.menu.isi[k].nama; }).join(' · ')) + '</p><span class="kecil mute">Porsi besar ' + gizi(b.menu.besar) + ' · porsi kecil ' + A.angka(b.menu.kecil.energi, 0) + ' kkal</span></div>';
+      '<p style="margin:8px 0 4px">' + esc(Object.keys(b.menu.isi).map(function (k) { return b.menu.isi[k].nama; }).join(' · ')) + '</p>' + tabelGizi(b.menu) + '</div>';
   });
 
   P.RUTE.menu = vMenu;

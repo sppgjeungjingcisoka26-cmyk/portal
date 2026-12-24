@@ -6,7 +6,7 @@
   // ================= PENERIMA MANFAAT =================
   function vPenerima(main, sub) {
     var h = P.hak('PENERIMA'), pic = h.cakupan === 'INSTANSI';
-    var tabs = pic ? [['penerimaan', 'Konfirmasi penerimaan'], ['bnba', 'Data penerima'], ['porsi', 'Porsi'], ['libur', 'Libur & kegiatan'], ['ortu', 'Menu untuk orang tua']] :
+    var tabs = pic ? [['penerimaan', 'Konfirmasi penerimaan'], ['bnba', 'Pendataan'], ['porsi', 'Porsi'], ['libur', 'Libur & kegiatan'], ['ortu', 'Menu untuk orang tua']] :
       [['instansi', 'Instansi'], ['porsi', 'Porsi harian'], ['bnba', 'Pendataan BNBA'], ['penerimaan', 'Penerimaan'], ['libur', 'Libur instansi']];
     sub = tabs.some(function (t) { return t[0] === sub; }) ? sub : tabs[0][0];
     main.innerHTML = P.tabHtml(tabs, sub, 'penerima') + '<div id="wadah"></div>';
@@ -67,6 +67,8 @@
   // ---------- BNBA ----------
   var KEPALA_SEKOLAH = ['nama_lengkap', 'tanggal_lahir', 'gender', 'nik', 'type', 'identity_code', 'kategori', 'sub_kategori'];
   var KEPALA_POS = KEPALA_SEKOLAH.concat(['hpht', 'nama_anak', 'type_identity_anak', 'identity_code_anak', 'tanggal_lahir_anak', 'nama_ibu', 'type_identity_ibu', 'identity_code_ibu']);
+  // Sub-kategori resmi (lembar "subcategory" templat BNBA): [kode, kategori, nama]
+  var SUBKAT = {"sekolah": [["ma09-kelas-10", "MA", "Kelas 10"], ["ma09-kelas-11", "MA", "Kelas 11"], ["ma09-kelas-12", "MA", "Kelas 12"], ["mak11-kelas-10", "MAK", "Kelas 10"], ["mak11-kelas-11", "MAK", "Kelas 11"], ["mak11-kelas-12", "MAK", "Kelas 12"], ["mak11-kelas-13", "MAK", "Kelas 13"], ["mi05-kelas-1", "MI", "Kelas 1"], ["mi05-kelas-2", "MI", "Kelas 2"], ["mi05-kelas-3", "MI", "Kelas 3"], ["mi05-kelas-4", "MI", "Kelas 4"], ["mi05-kelas-5", "MI", "Kelas 5"], ["mi05-kelas-6", "MI", "Kelas 6"], ["mts07-kelas-7", "MTS", "Kelas 7"], ["mts07-kelas-8", "MTS", "Kelas 8"], ["mts07-kelas-9", "MTS", "Kelas 9"], ["paud01-siswa", "PAUD", "Pelajar"], ["pes13-santri", "PES", "Santri"], ["PKBM17-siswa", "PKBM", "Pelajar"], ["ra03-siswa", "RA", "Pelajar"], ["sd04-kelas-1", "SD", "Kelas 1"], ["sd04-kelas-2", "SD", "Kelas 2"], ["sd04-kelas-3", "SD", "Kelas 3"], ["sd04-kelas-4", "SD", "Kelas 4"], ["sd04-kelas-5", "SD", "Kelas 5"], ["sd04-kelas-6", "SD", "Kelas 6"], ["sem14-siswa", "SEM", "Pelajar"], ["slb12-siswa", "SLB", "Pelajar"], ["sma08-kelas-10", "SMA", "Kelas 10"], ["sma08-kelas-11", "SMA", "Kelas 11"], ["sma08-kelas-12", "SMA", "Kelas 12"], ["smk10-kelas-10", "SMK", "Kelas 10"], ["smk10-kelas-11", "SMK", "Kelas 11"], ["smk10-kelas-12", "SMK", "Kelas 12"], ["smk10-kelas-13", "SMK", "Kelas 13"], ["smp06-kelas-7", "SMP", "Kelas 7"], ["smp06-kelas-8", "SMP", "Kelas 8"], ["smp06-kelas-9", "SMP", "Kelas 9"], ["tk02-siswa", "TK", "Pelajar"]], "posyandu": [["pos15-ibu-hamil", "POS", "Ibu Hamil"], ["pos15-ibu-menyusui", "POS", "Ibu Menyusui"], ["pos15-balita", "POS", "Balita"]]};
   var KOLOM_POS_EXCEL = { hpht: 11, nama_anak: 12, type_identity_anak: 13, identity_code_anak: 14, tanggal_lahir_anak: 15, nama_ibu: 16, type_identity_ibu: 17, identity_code_ibu: 18 };
   function teksGalat(g) { return esc(typeof g === 'string' ? g : 'Baris ' + g.baris + (g.nama ? ' (' + g.nama + ')' : '') + ': ' + g.pesan); }
   function ddmmyyyy(t) { return /^\d{4}-\d{2}-\d{2}$/.test(t || '') ? t.slice(8, 10) + '/' + t.slice(5, 7) + '/' + t.slice(0, 4) : (t || ''); }
@@ -107,15 +109,17 @@
     var pos = ins.jenis === 'POSYANDU', q = '';
     var semua = P.hak('PENERIMA').cakupan === 'SEMUA';
     w.innerHTML = '<div class="kepala-hal"><div>' + (r.instansi.length > 1 ? '<button class="tautan" id="bi_kembali">‹ Semua instansi</button>' : '') + '<h2 style="margin:4px 0 0">' + esc(ins.nama) + '</h2><p class="mute kecil">' + d.baris.length + ' penerima · ' + ins.kecil + ' porsi kecil · ' + ins.besar + ' porsi besar</p></div>' +
-      '<div class="baris"><a class="btn" href="data/templat-bnba-' + (pos ? 'posyandu' : 'sekolah') + '.xlsx" download>Templat kosong</a>' +
-      (d.bolehUbah ? '<label class="btn">Unggah Excel<input type="file" id="bi_f" accept=".xlsx,.xls" hidden></label><button class="btn" id="bi_t">' + P.ikon('tambah') + ' Tambah</button>' : '') +
-      (semua && P.S.sesi.admin ? '<button class="btn utama" id="bi_x">Unduh format resmi</button>' : '') + (semua && d.bolehUbah ? '<button class="btn" id="bi_a">Jadikan acuan</button>' : '') + '</div></div>' +
+      '<div class="baris">' + (semua ? '<a class="btn" href="data/templat-bnba-' + (pos ? 'posyandu' : 'sekolah') + '.xlsx" download>Templat kosong</a>' : '') +
+      (d.bolehUbah && semua ? '<label class="btn">Unggah Excel<input type="file" id="bi_f" accept=".xlsx,.xls" hidden></label>' : '') +
+      (d.bolehUbah ? '<button class="btn utama" id="bi_t">' + P.ikon('tambah') + ' Tambah penerima</button>' : '') +
+      '<button class="btn" id="bi_x">Unduh Excel</button>' + (semua && d.bolehUbah ? '<button class="btn" id="bi_a">Jadikan acuan</button>' : '') + '</div></div>' +
+      (!semua ? '<p class="kecil mute" style="margin:-4px 0 10px">Isi data setiap penerima di sini. Tombol "Unduh Excel" menghasilkan berkas BNBA format resmi yang sudah terisi untuk ' + esc(ins.nama) + '.</p>' : '') +
       '<div class="cari"><input id="bi_q" type="search" placeholder="Cari nama…"></div><div id="bi_d"></div>';
     function gambar() {
       var b = d.baris.filter(function (x) { return !q || x.nama_lengkap.toLowerCase().indexOf(q) >= 0; });
       $('#bi_d').innerHTML = A.tabel(['Nama', 'Lahir', 'JK', 'Identitas', 'Sub-kategori', 'Porsi', ''], b.map(function (x) {
-        return [esc(x.nama_lengkap), P.tglIndo(x.tanggal_lahir), esc(x.gender), esc((x.type || '').toUpperCase() + ' ' + (x.identity_code || '')), esc(x.sub_kategori), A.lencana(x.porsi === 'KECIL' ? 'Kecil' : 'Besar', x.porsi === 'KECIL' ? 'biru' : '') + (x.menerima === 'YA' ? '' : ' ' + A.lencana('tidak menerima')), d.bolehUbah ? '<button class="tautan" data-p="' + esc(x.id) + '">Ubah</button>' : ''];
-      }), { kosong: 'Belum ada data. Unggah Excel sesuai templat resmi.' });
+        return [esc(x.nama_lengkap), P.tglIndo(x.tanggal_lahir), esc(x.gender), esc((x.type || '').toUpperCase() + ' ' + (x.identity_code || '')), esc(namaSubkat(x.sub_kategori)), A.lencana(x.porsi === 'KECIL' ? 'Kecil' : 'Besar', x.porsi === 'KECIL' ? 'biru' : '') + (x.menerima === 'YA' ? '' : ' ' + A.lencana('tidak menerima')), d.bolehUbah ? '<button class="tautan" data-p="' + esc(x.id) + '">Ubah</button>' : ''];
+      }), { kosong: semua ? 'Belum ada data. Tambah penerima atau unggah Excel sesuai templat resmi.' : 'Belum ada data. Tekan "Tambah penerima" untuk mulai mendata.' });
       $$('[data-p]', w).forEach(function (e) { e.onclick = function () { formPenerima(d, iid, d.baris.filter(function (x) { return x.id === e.dataset.p; })[0], function () { pBnba(w); }); }; });
     }
     var kb = $('#bi_kembali'); if (kb) kb.onclick = function () { pBnba.i = ''; pBnba(w); };
@@ -161,18 +165,64 @@
       P.sibuk(btn, false);
     }).catch(function (er) { P.sibuk(btn, false); P.galat(er); });
   }
+  function namaSubkat(kode) {
+    var x = SUBKAT.sekolah.concat(SUBKAT.posyandu).filter(function (y) { return y[0].toLowerCase() === String(kode || '').toLowerCase(); })[0];
+    return x ? (x[1] === 'POS' ? x[2] : x[1] + ' · ' + x[2]) : (kode || '-');
+  }
+  /** Formulir pendataan ramah: pilihan resmi (kategori, sub-kategori, jenis identitas) tanpa perlu melihat templat. */
   function formPenerima(d, iid, x, segar) {
-    var kolom = d.def.kolom.filter(function (k) { return k.k !== 'instansi_id'; });
-    var ins = d.instansi.filter(function (y) { return y.id === iid; })[0] || {};
-    if (ins.jenis !== 'POSYANDU') kolom = kolom.filter(function (k) { return KEPALA_SEKOLAH.indexOf(k.k) >= 0 || k.k === 'menerima'; });
-    P.lembar({ judul: x ? 'Ubah penerima' : 'Tambah penerima', isi: '<p class="kecil mute">Sub-kategori memakai kode templat resmi, mis. sd04-kelas-1, pos15-balita. Lihat lembar "subcategory" di templat.</p>' +
-      kolom.map(function (k) { return P.inputKolom(k, x ? x[k.k] : '', null, { awalan: 'pn_' }); }).join(''),
-      tombol: [x ? { label: 'Hapus', kelas: 'bahaya', klik: function (l, b) { P.konfirmasi('Hapus penerima?', x.nama_lengkap + ' dihapus dari BNBA.', 'Hapus', true).then(function (ya) { if (!ya) return; P.api('penerimaHapus', { id: x.id }).then(function () { l.tutup(); segar(); }, P.galat); }); } } : null,
-        { label: 'Simpan', kelas: 'utama', klik: function (l, b) {
-          var data = P.bacaKolom(l.root, kolom, 'pn_'); data.instansi_id = iid; if (x) data.id = x.id;
-          Object.keys(data).forEach(function (k) { if (/^••••/.test(data[k])) delete data[k]; });
-          P.sibuk(b, true); P.api('penerimaSimpan', { data: data }).then(function () { l.tutup(); P.toast('Tersimpan.'); segar(); }, function (e) { P.sibuk(b, false); P.galat(e); });
+    var ins = d.instansi.filter(function (y) { return y.id === iid; })[0] || {}, pos = ins.jenis === 'POSYANDU';
+    var daftar = pos ? SUBKAT.posyandu : SUBKAT.sekolah, kat = [];
+    daftar.forEach(function (y) { if (kat.indexOf(y[1]) < 0) kat.push(y[1]); });
+    x = x || {};
+    var katAwal = x.kategori ? String(x.kategori).toUpperCase() : (pos ? 'POS' : '');
+    var opsi = function (arr, nilai, kosong) { return (kosong ? '<option value="">' + esc(kosong) + '</option>' : '') + arr.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(nilai || '').toLowerCase() === String(o[0]).toLowerCase() ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); };
+    var isi = '<label class="f"><span class="wajib">Nama lengkap (huruf kapital)</span><input id="pn_nama" value="' + esc(x.nama_lengkap || '') + '" style="text-transform:uppercase"></label>' +
+      '<div class="baris"><label class="f" style="flex:1"><span class="wajib">Tanggal lahir</span><input type="date" id="pn_lahir" value="' + esc(x.tanggal_lahir || '') + '"></label>' +
+      '<label class="f" style="flex:1"><span class="wajib">Jenis kelamin</span><select id="pn_jk">' + opsi([['L', 'Laki-laki'], ['P', 'Perempuan']], x.gender, 'Pilih') + '</select></label></div>' +
+      (pos ? '' : '<label class="f"><span class="wajib">Jenjang</span><select id="pn_kat">' + opsi(kat.map(function (k) { return [k, k]; }), katAwal, 'Pilih jenjang') + '</select></label>') +
+      '<label class="f"><span class="wajib">' + (pos ? 'Kelompok' : 'Kelas') + '</span><select id="pn_sub"></select></label>' +
+      '<div class="baris"><label class="f" style="flex:1"><span class="wajib">Jenis identitas</span><select id="pn_tipe">' + opsi(pos ? [['nik', 'NIK']] : [['nisn', 'NISN'], ['student-id', 'Nomor induk siswa']], x.type || (pos ? 'nik' : 'nisn')) + '</select></label>' +
+      '<label class="f" style="flex:1"><span class="wajib">Nomor identitas</span><input id="pn_id" inputmode="numeric" value="' + esc(x.identity_code || '') + '"></label></div>' +
+      (pos ? '' : '<label class="f"><span>NIK (bila ada, 16 angka)</span><input id="pn_nik" inputmode="numeric" maxlength="16" placeholder="' + (x.nik ? 'tersimpan' : '') + '"></label>') +
+      (pos ? '<div id="pn_hamil" hidden><label class="f"><span class="wajib">HPHT (hari pertama haid terakhir)</span><input type="date" id="pn_hpht" value="' + esc(x.hpht || '') + '"></label></div>' +
+        '<div id="pn_susui" hidden><label class="f"><span class="wajib">Nama anak</span><input id="pn_nanak" value="' + esc(x.nama_anak || '') + '" style="text-transform:uppercase"></label>' +
+          '<div class="baris"><label class="f" style="flex:1"><span class="wajib">NIK anak</span><input id="pn_nikanak" inputmode="numeric" maxlength="16" value="' + esc(x.identity_code_anak || '') + '"></label>' +
+          '<label class="f" style="flex:1"><span class="wajib">Tanggal lahir anak</span><input type="date" id="pn_lanak" value="' + esc(x.tanggal_lahir_anak || '') + '"></label></div></div>' +
+        '<div id="pn_balita" hidden><label class="f"><span class="wajib">Nama ibu</span><input id="pn_nibu" value="' + esc(x.nama_ibu || '') + '" style="text-transform:uppercase"></label>' +
+          '<label class="f"><span class="wajib">NIK ibu</span><input id="pn_nikibu" inputmode="numeric" maxlength="16" value="' + esc(x.identity_code_ibu || '') + '"></label></div>' : '') +
+      '<label class="f"><span>Menerima makanan</span><select id="pn_terima">' + opsi([['YA', 'Ya'], ['TIDAK', 'Tidak']], x.menerima || 'YA') + '</select></label>';
+    var l = P.lembar({ judul: x.id ? 'Ubah data penerima' : 'Tambah penerima', isi: isi,
+      tombol: [x.id ? { label: 'Hapus', kelas: 'bahaya', klik: function (l2) { P.konfirmasi('Hapus penerima?', x.nama_lengkap + ' dihapus dari data.', 'Hapus', true).then(function (ya) { if (!ya) return; P.api('penerimaHapus', { id: x.id }).then(function () { l2.tutup(); segar(); }, P.galat); }); } } : null,
+        { label: 'Simpan', kelas: 'utama', klik: function (l2, b) {
+          var q = function (id) { var e = $('#' + id, l2.root); return e ? e.value.trim() : ''; };
+          var sub = q('pn_sub'), subObj = daftar.filter(function (y) { return y[0] === sub; })[0];
+          var data = { instansi_id: iid, nama_lengkap: q('pn_nama').toUpperCase(), tanggal_lahir: q('pn_lahir'), gender: q('pn_jk'), type: q('pn_tipe'), identity_code: q('pn_id'),
+            kategori: subObj ? subObj[1] : '', sub_kategori: sub, menerima: q('pn_terima') };
+          if (x.id) data.id = x.id;
+          if (!pos && q('pn_nik')) data.nik = q('pn_nik');
+          if (pos) { data.nik = q('pn_id'); var jenisP = sub.replace(/^pos\d+-/, '');
+            data.hpht = jenisP === 'ibu-hamil' ? q('pn_hpht') : '';
+            data.nama_anak = jenisP === 'ibu-menyusui' ? q('pn_nanak').toUpperCase() : ''; data.type_identity_anak = jenisP === 'ibu-menyusui' ? 'nik' : ''; data.identity_code_anak = jenisP === 'ibu-menyusui' ? q('pn_nikanak') : ''; data.tanggal_lahir_anak = jenisP === 'ibu-menyusui' ? q('pn_lanak') : '';
+            data.nama_ibu = jenisP === 'balita' ? q('pn_nibu').toUpperCase() : ''; data.type_identity_ibu = jenisP === 'balita' ? 'nik' : ''; data.identity_code_ibu = jenisP === 'balita' ? q('pn_nikibu') : ''; }
+          if (!data.nama_lengkap || !data.tanggal_lahir || !data.gender || !sub || !data.identity_code) return P.galat({ pesan: 'Lengkapi isian bertanda bintang.' });
+          P.sibuk(b, true);
+          P.api('penerimaSimpan', { data: data }).then(function () { l2.tutup(); P.toast('Tersimpan.'); segar(); }, function (e) { P.sibuk(b, false); P.galat(e); });
         } }].filter(Boolean) });
+    var r = l.root || document;
+    function isiSub() {
+      var k = pos ? 'POS' : ($('#pn_kat', r) || {}).value || '';
+      $('#pn_sub', r).innerHTML = opsi(daftar.filter(function (y) { return y[1] === k; }).map(function (y) { return [y[0], y[2]]; }), x.sub_kategori, k ? 'Pilih' : 'Pilih jenjang dulu');
+      tampilPos();
+    }
+    function tampilPos() {
+      if (!pos) return;
+      var j = ($('#pn_sub', r).value || '').replace(/^pos\d+-/, '');
+      $('#pn_hamil', r).hidden = j !== 'ibu-hamil'; $('#pn_susui', r).hidden = j !== 'ibu-menyusui'; $('#pn_balita', r).hidden = j !== 'balita';
+    }
+    if ($('#pn_kat', r)) $('#pn_kat', r).onchange = function () { x.sub_kategori = ''; isiSub(); };
+    $('#pn_sub', r).onchange = tampilPos;
+    isiSub();
   }
 
   // ---------- Penerimaan (PIC) ----------

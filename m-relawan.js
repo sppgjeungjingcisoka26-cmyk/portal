@@ -112,7 +112,7 @@
       }; });
       $('#pm_b', w).onclick = function () {
         P.api('orangPilihan', {}).then(function (o) {
-          var orang = (Array.isArray(o) ? o : (o.orang || [])).filter(function (x) { return /^Relawan/.test(x.ket || ''); });
+          var orang = (Array.isArray(o) ? o : (o.orang || [])).filter(function (x) { return x.relawan || /^Relawan/.test(x.ket || ''); });
           P.lembar({ judul: 'Buat surat untuk relawan', isi: '<label class="f"><span class="wajib">Relawan</span><select id="pb_o">' + orang.map(function (x) { return '<option value="' + esc(x.id || x.orang_id) + '">' + esc(x.nama) + '</option>'; }).join('') + '</select></label>' +
             '<label class="f"><span class="wajib">Jenis</span><select id="pb_j">' + SURAT.map(function (x) { return '<option value="' + x[0] + '">' + esc(x[1]) + '</option>'; }).join('') + '</select></label><label class="f"><span>Keperluan</span><input id="pb_k"></label>',
             tombol: [{ label: 'Batal', klik: function (l) { l.tutup(); } }, { label: 'Buat', kelas: 'utama', klik: function (l, bt) {
