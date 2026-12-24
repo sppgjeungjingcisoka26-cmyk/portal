@@ -321,6 +321,27 @@ async function lebarBerlebih(pg) {
   await pc.click('[data-tutup]');
 
   console.log('T. Penanda tangan menurut jabatan, template, lab, tanpa sinyal');
+  // ---- 1.20: alat SIPRES — kesehatan, perintah jarak jauh, pembaruan program, stiker dengan layar angka ----
+  const alatB = A('alatAbsen', { aksi: 'simpan', nama: 'SIPRES-01', lokasi: 'Pos' });
+  const kunciB = A('alatAbsen', { aksi: 'kunci', id: alatB.id });
+  ok(P('rfid', { perangkat: alatB.id, kunci: kunciB.kunci, jenis: 'PING', versi: '1.2', rssi: -58, uptime: 7300, heap: 190000, suhu: 45 }), 'ping');
+  await pc.goto(URL + '#/pengaturan/alat'); await pc.waitForSelector('.kp-alat');
+  cek('A20-1 kesehatan alat tampil (sinyal kuat, lama menyala)', /Kuat/.test(await pc.locator('.kp-sehat').innerText()) && /2 jam/.test(await pc.locator('.kp-sehat').innerText()));
+  cek('A20-2 bagian pembaruan program lewat Wi-Fi ada', await pc.locator('#al_bin').count() === 1 && await pc.locator('#al_umum').count() === 1);
+  await pc.click('[data-perintah]'); await pc.waitForSelector('.kp-perintah');
+  cek('A20-3 perintah perbarui nonaktif bila belum ada program', await pc.locator('.kp-perintah[data-p="PERBARUI"]').isDisabled());
+  await pc.screenshot({ path: ss('120-perintah-alat.png') });
+  await pc.click('.kp-perintah[data-p="BUNYI"]'); await pc.waitForSelector('.kp-alat .lencana.kuning');
+  cek('A20-4 perintah terkirim dan tampil menunggu', /Menunggu: uji bunyi/.test(await pc.locator('.kp-alat').innerText()));
+  await pc.screenshot({ path: ss('120-alat-sipres.png'), fullPage: true });
+  const [unduhU] = await Promise.all([pc.waitForEvent('download'), pc.click('#al_umum')]);
+  const isiU = fs.readFileSync(await unduhU.path(), 'utf8');
+  cek('A20-5 program umum tanpa ID & kunci alat, alamat Portal terisi', /ISI_ID_ALAT/.test(isiU) && /ISI_KUNCI_ALAT/.test(isiU) && !/ISI_ALAMAT_API"/.test(isiU) && /VERSI_PROGRAM = "1.2"/.test(isiU));
+  await pc.click('[data-stiker]'); await pc.waitForSelector('#sk_a');
+  cek('A20-6 pilihan layar angka di stiker bungkus (bawaan: ada)', await pc.locator('#sk_a').inputValue() === 'YA');
+  const [unduhS] = await Promise.all([pc.waitForEvent('download', { timeout: 60000 }), pc.click('.lembar .btn.utama')]);
+  fs.copyFileSync(await unduhS.path(), ss('120-stiker.pdf'));
+  cek('A20-7 PDF stiker dengan jendela layar angka terunduh', fs.statSync(ss('120-stiker.pdf')).size > 50000);
   await pc.goto(URL + '#/pengaturan/pejabat');
   await pc.waitForSelector('#pj_g .item >> nth=5');
   cek('T1 pengaturan penanda tangan: 6 jabatan bawaan', (await pc.locator('#pj_g .item').count()) === 6);

@@ -187,5 +187,43 @@ cek('S1 pemeriksaan alat tercatat', !!W.jalan("baca_('PERANGKAT_ABSEN')[0].mati_
 R({ jenis: 'PING' });
 cek('S2 alat tersambung lagi → tanda mati dihapus', !W.jalan("baca_('PERANGKAT_ABSEN')[0].mati_diberitahu"));
 
+bagian('T. Pembaruan database otomatis & bagian usang');
+cek('T1 riwayat pembaruan struktur tercatat (lembar baru KARTU & PERANGKAT_ABSEN)', /KARTU/.test(W.props.RIWAYAT_SKEMA || '') && W.props.RAPI_PERLU === 'YA', (W.props.RIWAYAT_SKEMA || '').slice(0, 200));
+W.jalan("(function(){var sh=db_().getSheetByName('PROFIL_SPPG');var lc=sh.getLastColumn();pastikanKolom_(sh,lc+1);sh.getRange(1,lc+1).setValue('kolom_lama');tambah_('PENGATURAN',{kunci:'KUNCI_LAMA',nilai:'x'},{akun:null});kosongkanCache();})()");
+r = A('dbAksi', { aksi: 'usang' });
+cek('T2 bagian usang terdeteksi (kolom kosong & pengaturan tanpa pemakai)', r.ok && r.data.kolom.some(k => k.kolom === 'kolom_lama' && !k.terisi) && r.data.pengaturan.indexOf('KUNCI_LAMA') >= 0, r.ok ? r.data : r);
+r = A('dbAksi', { aksi: 'bersihkan' });
+cek('T3 bersihkan: cadangan dulu, lalu yang aman dihapus', r.ok && r.data.dihapus.kolom.indexOf('PROFIL_SPPG.kolom_lama') >= 0 && r.data.dihapus.pengaturan.indexOf('KUNCI_LAMA') >= 0, r.ok ? r.data : r);
+r = A('dbAksi', { aksi: 'usang' });
+cek('T4 setelah dibersihkan tidak ada lagi', r.ok && !r.data.kolom.some(k => k.kolom === 'kolom_lama') && r.data.pengaturan.indexOf('KUNCI_LAMA') < 0, r.data);
+W.jalan('cadanganHarian()');
+cek('T5 pemicu malam merapikan otomatis lalu menghapus tanda', !W.props.RAPI_PERLU && !!W.props.RAPI_TERAKHIR && !W.props.GALAT_TERAKHIR, [W.props.RAPI_PERLU, W.props.GALAT_TERAKHIR]);
+r = A('dbInfo');
+cek('T6 halaman database memuat riwayat & versi struktur', r.ok && r.data.riwayat.length >= 1 && r.data.skema === 16 && r.data.rapiPerlu === false, r.ok ? [r.data.skema, r.data.rapiPerlu] : r);
+
+bagian('U. Tahap 0: kesehatan alat, hitungan hadir, perintah jarak jauh, pembaruan program lewat Wi-Fi');
+r = R({ jenis: 'PING', versi: '1.1', rssi: -61, uptime: 3600, heap: 182000, suhu: 47.6 });
+cek('U1 ping membawa hitungan hadir untuk layar angka', r.ok && typeof r.data.hadir === 'number' && typeof r.data.total === 'number', r.data);
+let al = A('alatAbsen', {}).data.alat[0];
+cek('U2 kesehatan alat tersimpan (sinyal, lama menyala, memori, suhu chip)', al.rssi === -61 && al.menyala === 3600 && al.memori === 182000 && al.suhu === 48, al);
+r = A('alatAbsen', { aksi: 'perintah', id: alatId, perintah: 'BUNYI' });
+r = R({ jenis: 'PING' });
+cek('U3 perintah jarak jauh sampai ke alat sekali', r.data.perintah === 'BUNYI' && !R({ jenis: 'PING' }).data.perintah, r.data);
+cek('U4 perintah perbarui ditolak bila belum ada program', !A('alatAbsen', { aksi: 'perintah', id: alatId, perintah: 'PERBARUI' }).ok);
+cek('U5 berkas bukan program ESP32 ditolak', !A('alatAbsen', { aksi: 'program', versi: '1.2', data: Buffer.from('bukan program').toString('base64') }).ok);
+const bin = Buffer.alloc(130000); for (let i = 0; i < bin.length; i++) bin[i] = (i * 7) % 251; bin[0] = 0xE9;
+const binKunci = Buffer.from(bin); binKunci.write('SIPRES-01 ALT-0001 kunci-asli', 5000, 'latin1');
+cek('U5b program berisi kunci satu alat ditolak (harus program umum)', !A('alatAbsen', { aksi: 'program', versi: '1.2', data: binKunci.toString('base64') }).ok);
+bin.write('SIPRES-01 ISI_ID_ALAT ISI_KUNCI_ALAT ISI_ALAMAT_API', 5000, 'latin1');
+r = A('alatAbsen', { aksi: 'program', versi: '1.2', data: bin.toString('base64') });
+cek('U6 program .bin diunggah (versi, ukuran, MD5)', r.ok && r.data.program.ukuran === 130000 && r.data.program.md5 === require('crypto').createHash('md5').update(bin).digest('hex'), r.ok ? r.data.program : r);
+A('alatAbsen', { aksi: 'perintah', id: alatId, perintah: 'PERBARUI' });
+r = R({ jenis: 'PING', versi: '1.1' });
+cek('U7 alat menerima perintah perbarui + versi, ukuran, MD5', r.data.perintah === 'PERBARUI' && r.data.otaVersi === '1.2' && r.data.otaUkuran === 130000 && /^[0-9a-f]{32}$/.test(r.data.otaMd5), r.data);
+let gabung = [], off = 0, akhir = false, putaran = 0;
+while (!akhir && putaran++ < 20) { const p = R({ jenis: 'OTA', offset: off }).data; gabung.push(Buffer.from(p.b64, 'base64')); off += p.n; akhir = p.akhir; }
+cek('U8 program diunduh alat per potongan dan utuh sama persis', Buffer.concat(gabung).equals(bin) && putaran === 6, [Buffer.concat(gabung).length, putaran]);
+cek('U9 potongan program hanya untuk alat berkunci sah', !P('rfid', { perangkat: alatId, kunci: 'salah', jenis: 'OTA', offset: 0 }).ok);
+
 console.log('\nHasil: ' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);

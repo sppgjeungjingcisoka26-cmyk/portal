@@ -130,13 +130,13 @@ function buatDunia(opsi) {
       remove: k => { delete cache[k]; } }) },
     LockService: { getScriptLock: () => ({ tryLock: () => true, waitLock: () => {}, releaseLock: () => {} }) },
     Utilities: {
-      DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
-      computeDigest: (alg, s) => Array.from(crypto.createHash('sha256').update(String(s), 'utf8').digest()).map(b => (b > 127 ? b - 256 : b)),
+      DigestAlgorithm: { SHA_256: 'sha256', MD5: 'md5' }, Charset: { UTF_8: 'utf8' },
+      computeDigest: (alg, s) => Array.from(crypto.createHash(alg || 'sha256').update(Array.isArray(s) ? Buffer.from(s.map(x => (x < 0 ? x + 256 : x))) : Buffer.from(String(s), 'utf8')).digest()).map(b => (b > 127 ? b - 256 : b)),
       getUuid: () => crypto.randomUUID(),
       computeHmacSha256Signature: (isi, kunci) => Array.from(crypto.createHmac('sha256', kunci).update(String(isi)).digest()).map(b => (b > 127 ? b - 256 : b)),
       base64Decode: s => Array.from(Buffer.from(s, 'base64')),
       base64Encode: b => Buffer.from(b.map ? b.map(x => (x < 0 ? x + 256 : x)) : b).toString('base64'),
-      newBlob: (data, mime, nama) => { const blob = { data, mime, nama, getBytes: () => (typeof data === 'string' ? Array.from(Buffer.from(data)) : data), getAs: m => ({ getBytes: () => Array.from(Buffer.from('%PDF-uji ' + String(typeof data === 'string' ? data.length : data.length))), mime: m }) }; return blob; },
+      newBlob: (data, mime, nama) => { const blob = { data, mime, nama, getBytes: () => (typeof data === 'string' ? Array.from(Buffer.from(data)) : data), getDataAsString: () => (typeof data === 'string' ? data : Buffer.from(data.map(x => (x < 0 ? x + 256 : x))).toString('latin1')), getAs: m => ({ getBytes: () => Array.from(Buffer.from('%PDF-uji ' + String(typeof data === 'string' ? data.length : data.length))), mime: m }) }; return blob; },
       formatDate: (d, tz, f) => {
         const t = new Date(d.getTime() + 7 * 3600000);
         const p = n => String(n).padStart(2, '0');
