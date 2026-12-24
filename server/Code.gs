@@ -24,8 +24,8 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '2026.12.24-2';
-var VERSI_SKEMA = 8;
+var VERSI = '2026.12.24-4';
+var VERSI_SKEMA = 9;
 var ZONA_BAWAAN = 'Asia/Jakarta';
 
 var META = ['sppg_id', 'dibuat_pada', 'dibuat_oleh', 'diubah_pada', 'diubah_oleh', 'dihapus'];
@@ -236,6 +236,7 @@ var PENGATURAN_BAWAAN = {
 var AKSI = {
   status:          { publik: 1, fn: aStatus },
   merek:           { publik: 1, fn: aMerek },
+  menuDbPisah:     { modul: 'PENGATURAN', tingkat: 'UBAH', fn: aMenuDbPisah },
   awal:            { publik: 1, fn: aAwal },
   siapkan:         { publik: 1, fn: aSiapkan },
   masuk:           { publik: 1, fn: aMasuk },
@@ -344,6 +345,22 @@ function db_() {
   return ss;
 }
 
+/** Tabel perencanaan menu yang boleh disimpan di spreadsheet terpisah ("Database Menu"). */
+var TABEL_MENU = ['BAHAN', 'HARGA_BAHAN', 'HIDANGAN', 'HIDANGAN_BAHAN', 'POLA_MENU', 'TARGET_GIZI', 'PAKET', 'PAKET_ISI', 'MENU_HARIAN', 'SIKLUS_MENU', 'TUGAS_HIDANGAN'];
+
+function dbMenu_() {
+  if (_memo.__dbMenu !== undefined) return _memo.__dbMenu;
+  var id = PropertiesService.getScriptProperties().getProperty('DB_MENU_ID');
+  _memo.__dbMenu = id ? SpreadsheetApp.openById(id) : null;
+  return _memo.__dbMenu;
+}
+
+/** Spreadsheet tempat sebuah tabel disimpan: tabel menu → Database Menu (bila sudah dipisah), selain itu database utama. */
+function dbUntuk_(nama) {
+  if (TABEL_MENU.indexOf(nama) >= 0) { var m = dbMenu_(); if (m) return m; }
+  return db_();
+}
+
 /**
  * JALANKAN SEKALI dari editor Apps Script (pilih pasangPortal → Run).
  * Membuat sendiri: folder "Portal SPPG" di Google Drive, spreadsheet database di dalamnya,
@@ -400,9 +417,10 @@ function pastikanSkema_(paksa) {
     var ss = db_();
     Object.keys(SKEMA).forEach(function (nama) {
       var kol = kolomSheet_(nama);
-      var sh = ss.getSheetByName(nama);
+      var ssT = dbUntuk_(nama);
+      var sh = ssT.getSheetByName(nama);
       if (!sh) {
-        sh = ss.insertSheet(nama);
+        sh = ssT.insertSheet(nama);
         sh.getRange(1, 1, 1, kol.length).setValues([kol]).setFontWeight('bold');
         sh.setFrozenRows(1);
         sh.getRange(1, 1, Math.max(sh.getMaxRows(), 2), kol.length).setNumberFormat('@');
@@ -419,7 +437,7 @@ function pastikanSkema_(paksa) {
     var awal = ss.getSheetByName('Sheet1') || ss.getSheetByName('Lembar1');
     if (awal && ss.getSheets().length > 1 && awal.getLastRow() === 0) ss.deleteSheet(awal);
     props.setProperty('VERSI_SKEMA', String(VERSI_SKEMA));
-    _memo = { __db: ss, __kotor: _memo.__kotor };
+    _memo = { __db: ss, __dbMenu: _memo.__dbMenu, __kotor: _memo.__kotor };
     kosongkanCache();
     if (sudahDisiapkan_()) { var c0 = { akun: null }; seedPeran_(c0); seedPengaturan_(c0); seedAturanKolom_(c0); seedTemplate_(c0); seedPejabat_(c0); }
   });
@@ -438,7 +456,7 @@ function bacaSemua_(nama) {
       baris.push(o0);
     }
   } else {
-    var sh0 = db_().getSheetByName(nama);
+    var sh0 = dbUntuk_(nama).getSheetByName(nama);
     if (!sh0) throw galat_('DB', 'Sheet ' + nama + ' belum ada. Jalankan perbaikan skema di Pengaturan > Sistem.');
     var nilai = sh0.getDataRange().getValues();
     kepala = nilai[0].map(String);
@@ -457,7 +475,7 @@ function bacaSemua_(nama) {
   Object.defineProperty(t, 'sh', { enumerable: false, get: function () {
     _memo.__kotor = _memo.__kotor || {}; _memo.__kotor[nama] = 1;
     if (!_memo['S:' + nama]) {
-      var x = db_().getSheetByName(nama);
+      var x = dbUntuk_(nama).getSheetByName(nama);
       if (!x) throw galat_('DB', 'Sheet ' + nama + ' belum ada.');
       _memo['S:' + nama] = x;
     }
@@ -538,7 +556,7 @@ function tulisAntre_() {
 function kepalaSaja_(nama) {
   var k = 'K:' + nama;
   if (_memo[k]) return _memo[k];
-  var sh = db_().getSheetByName(nama);
+  var sh = dbUntuk_(nama).getSheetByName(nama);
   if (!sh) throw galat_('DB', 'Sheet ' + nama + ' belum ada.');
   var kepala = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 1)).getValues()[0].map(String);
   _memo[k] = { kepala: kepala, sh: sh };
@@ -1029,6 +1047,44 @@ function kontakAdmin_(p) {
 /** Logo BGN untuk halaman masuk (disimpan peramban, jadi hanya diambil sekali per versi). */
 function aMerek() { return { logoBgn: LOGO_BGN }; }
 
+/**
+ * Memindahkan tabel perencanaan menu ke spreadsheet terpisah "Database Menu" (di folder Portal SPPG).
+ * mode 'pindah' = isi lama ikut dipindah; 'kosong' = mulai bersih. Sebelumnya dibuat salinan cadangan database utama.
+ * Portal tetap memakai data menu seperti biasa (beranda, Chef, website, kebutuhan bahan).
+ */
+function aMenuDbPisah(d, ctx) {
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('DB_MENU_ID')) { var ada = dbMenu_(); return { sudah: true, url: ada.getUrl() }; }
+  var mode = d.mode === 'pindah' ? 'pindah' : 'kosong';
+  return denganKunci_(function () {
+    var ss = db_(), nama = profilSppg_().nama || 'Portal SPPG';
+    var folder = ambilFolder_('FOLDER_ID', 'Portal SPPG', null);
+    var cad = ambilFolder_('CADANGAN_ID', 'Cadangan', folder);
+    DriveApp.getFileById(ss.getId()).makeCopy(nama + ' sebelum pisah menu ' + Utilities.formatDate(new Date(), zona_(), 'yyyy-MM-dd HHmm'), cad);
+    var baru = SpreadsheetApp.create(nama + ' - Database Menu');
+    DriveApp.getFileById(baru.getId()).moveTo(folder);
+    var pindah = {};
+    TABEL_MENU.forEach(function (t) {
+      var kol = kolomSheet_(t), lama = ss.getSheetByName(t), sh = baru.insertSheet(t);
+      var nilai = mode === 'pindah' && lama ? lama.getDataRange().getValues() : [kol];
+      if (mode !== 'pindah' || !lama) nilai = [kol];
+      var lebar = nilai[0].length;
+      sh.getRange(1, 1, Math.max(sh.getMaxRows(), nilai.length + 1), lebar).setNumberFormat('@');
+      sh.getRange(1, 1, nilai.length, lebar).setValues(nilai.map(function (r) { return r.map(teks_); }));
+      sh.getRange(1, 1, 1, lebar).setFontWeight('bold'); sh.setFrozenRows(1);
+      pindah[t] = nilai.length - 1;
+    });
+    var awal = baru.getSheetByName('Sheet1') || baru.getSheetByName('Lembar1');
+    if (awal) baru.deleteSheet(awal);
+    props.setProperty('DB_MENU_ID', baru.getId());
+    TABEL_MENU.forEach(function (t) { var lama = ss.getSheetByName(t); if (lama) ss.deleteSheet(lama); });
+    _memo = { __db: ss, __dbMenu: baru };
+    kosongkanCache();
+    audit_(ctx, 'PISAH_DB_MENU', 'MENU', '', { mode: mode });
+    return { url: baru.getUrl(), mode: mode, baris: pindah };
+  });
+}
+
 function aMasuk(d) {
   var login = String(d.login || '').trim();
   var sandi = String(d.sandi || '');
@@ -1105,15 +1161,16 @@ function aAwal(d, ctx) {
 
 function ringkasSesi_(ctx) {
   var p = profilSppg_();
+  var pemasok = hanyaPemasok_(ctx);
   var menu = MODUL.filter(function (m) { return TINGKAT[ctx.hak[m.k].tingkat] > 0; }).map(function (m) {
-    return { k: m.k, nama: m.nama, tingkat: ctx.hak[m.k].tingkat, cakupan: ctx.hak[m.k].cakupan };
+    return { k: m.k, nama: pemasok && m.k === 'GUDANG' ? 'Pesanan & Nota' : m.nama, tingkat: ctx.hak[m.k].tingkat, cakupan: ctx.hak[m.k].cakupan };
   });
   return {
     akun: { id: ctx.akun.id, login: samarHp_(ctx.akun.login), harusGanti: ctx.akun.harus_ganti === 'YA' },
     orang: { id: ctx.orang.id, nama: ctx.orang.nama, panggilan: ctx.orang.panggilan, foto: ctx.orang.foto_url },
     peran: ctx.peran.map(function (x) { return { kode: x.kode, nama: x.nama }; }),
     admin: ctx.admin, hak: ctx.hak, menu: menu,
-    relawan: !!ctx.relawan, petugas: petugasAbsen_(ctx), pic: ctx.instansiIds.length > 0,
+    relawan: !!ctx.relawan, petugas: petugasAbsen_(ctx), pic: ctx.instansiIds.length > 0, pemasok: pemasok,
     sppg: { nama: p.nama, logo: p.logo_url, warna: p.warna, kabupaten: p.kabupaten },
     versi: VERSI
   };
@@ -1786,8 +1843,16 @@ skema_('BAHAN', { awalan: 'BHN', modul: 'MENU', judul: 'Bahan', kolom: [
 ], unik: [['nama']], tampil: ['nama', 'kelompok', 'satuan_beli', 'status_cek'] });
 skema_('PEMASOK', { awalan: 'PMS', modul: 'GUDANG', judul: 'Pemasok', kolom: [
   { k: 'id' }, { k: 'nama', l: 'Nama pemasok', t: 't', w: 1 }, { k: 'hp', l: 'Nomor HP', t: 'hp' },
-  { k: 'alamat', l: 'Alamat', t: 'tp' }, { k: 'bahan_utama', l: 'Bahan yang dipasok', t: 't' }, STATUS_AKTIF
+  { k: 'alamat', l: 'Alamat', t: 'tp' }, { k: 'bahan_utama', l: 'Bahan yang dipasok', t: 't' }, STATUS_AKTIF, { k: 'orang_id', t: 't' }
 ], unik: [['nama']], tampil: ['nama', 'bahan_utama', 'status'] });
+skema_('PESANAN_BAHAN', { awalan: 'PSB', kolom: [
+  { k: 'id' }, { k: 'tanggal', t: 'd', w: 1 }, { k: 'bahan_id', t: 't', w: 1 }, { k: 'jumlah', t: 'n' }, { k: 'catatan', t: 't' }
+], unik: [['tanggal', 'bahan_id']] });
+skema_('NOTA_PEMASOK', { awalan: 'NTP', kolom: [
+  { k: 'id' }, { k: 'pemasok_id', t: 't', w: 1 }, { k: 'tanggal', t: 'd', w: 1 }, { k: 'nomor', t: 't' }, { k: 'nominal', t: 'n' }, { k: 'keterangan', t: 't' },
+  { k: 'drive_id', t: 't' }, { k: 'url', t: 't' }, { k: 'nama_berkas', t: 't' },
+  { k: 'status', t: 'p', p: ['BARU', 'DIPERIKSA', 'DITOLAK'], bawaan: 'BARU' }, { k: 'catatan_periksa', t: 't' }, { k: 'diperiksa_oleh', t: 't' }, { k: 'diperiksa_pada', t: 't' }
+]});
 skema_('HARGA_BAHAN', { awalan: 'HRG', modul: 'UPAH', kolom: [
   { k: 'id' }, { k: 'bahan_id', l: 'Bahan', t: 'r', ref: 'BAHAN', w: 1 }, { k: 'pemasok_id', l: 'Pemasok', t: 'r', ref: 'PEMASOK' },
   { k: 'tanggal', l: 'Tanggal', t: 'd', w: 1 }, { k: 'harga', l: 'Harga per satuan beli (Rp)', t: 'n', w: 1 }
@@ -2010,6 +2075,8 @@ ENTITAS_GENERIK.push('PEJABAT');
 ENTITAS_GENERIK.push('BAHAN', 'PEMASOK', 'TARGET_GIZI', 'PAGU', 'PERIODE', 'TARIF', 'PITA_PM', 'TARIF_INSENTIF', 'TEMPLATE_DOKUMEN', 'PENGUMUMAN');
 PERAN_BAWAAN.push({ kode: 'PETUGAS_ABSEN', nama: 'Petugas Absen', ket: 'Memindai QR relawan saat masuk dan pulang', hak: 'BERANDA:LIHAT:DIRI,KEHADIRAN:LIHAT:SEMUA,INFORMASI:LIHAT:SEMUA' });
 PENGATURAN_BAWAAN.HARI_KERJA = ['1,2,3,4,5', 'Hari operasional bawaan (1=Senin … 7=Minggu)'];
+PENGATURAN_BAWAAN.FOLDER_NOTA = ['', 'Folder Google Drive tempat invoice/nota pemasok disimpan (tautan atau ID folder)'];
+PERAN_BAWAAN.push({ kode: 'PEMASOK', nama: 'Pemasok (supplier)', ket: 'Melihat pesanan bahan per hari dan mengunggah invoice/nota', hak: 'BERANDA:LIHAT:DIRI,GUDANG:LIHAT:DIRI,INFORMASI:LIHAT:SEMUA' });
 PENGATURAN_BAWAAN.TARIF_IKUT_PM = ['TIDAK', 'Tarif relawan mengikuti pita jumlah PM (YA/TIDAK)'];
 PENGATURAN_BAWAAN.PEMBULATAN = ['1000', 'Pembulatan upah harian (Rp)'];
 PENGATURAN_BAWAAN.FORMAT_NOMOR = ['{no}/{kode}/{sppg}/{bulan}/{tahun}', 'Format nomor surat'];
@@ -2590,6 +2657,139 @@ function aKebutuhanBahan(d, ctx) {
   return { dari: d.dari, sampai: d.sampai, daftar: daftar, perHari: perHari, totalBiaya: daftar.reduce(function (s, x) { return s + (x.biaya || 0); }, 0) };
 }
 
+// ---------- Pesanan bahan & nota pemasok ----------
+function pemasokSaya_(ctx) {
+  if (!ctx || !ctx.orang) return null;
+  return baca_('PEMASOK', function (x) { return x.orang_id === ctx.orang.id && x.status === 'AKTIF'; })[0] || null;
+}
+/** Hanya pemasok (tidak punya peran lain yang melihat gudang secara penuh). */
+function hanyaPemasok_(ctx) { return !!pemasokSaya_(ctx) && !ctx.admin && ctx.hak.GUDANG.cakupan !== 'SEMUA'; }
+function kelolaPesanan_(ctx) { return ctx.admin || (TINGKAT[ctx.hak.GUDANG.tingkat] >= 2 && ctx.hak.GUDANG.cakupan === 'SEMUA'); }
+function lihatPesanan_(ctx) { return kelolaPesanan_(ctx) || !!pemasokSaya_(ctx) || (TINGKAT[ctx.hak.GUDANG.tingkat] >= 1 && ctx.hak.GUDANG.cakupan === 'SEMUA') || TINGKAT[ctx.hak.MENU.tingkat] >= 1 && ctx.hak.MENU.cakupan === 'SEMUA'; }
+
+/** Kebutuhan bahan per hari untuk pemesanan: menu, hidangan, bahan (satuan beli), kebutuhan dan jumlah dipesan. */
+function aPesananBahan(d, ctx) {
+  if (!lihatPesanan_(ctx)) throw galat_('AKSES', 'Anda tidak punya izin untuk ini.');
+  var dari = d.dari || hariIni_(), sampai = d.sampai || geserTgl_(dari, 6);
+  if (sampai < dari) throw galat_('ISIAN', 'Tanggal akhir sebelum tanggal awal.');
+  if (rentang_(dari, sampai).length > 31) throw galat_('ISIAN', 'Rentang paling panjang 31 hari.');
+  var K = konteksMenu_(), pesan = {};
+  baca_('PESANAN_BAHAN', function (x) { return x.tanggal >= dari && x.tanggal <= sampai; }).forEach(function (x) { pesan[x.tanggal + '|' + x.bahan_id] = x; });
+  var total = {}, hari = [];
+  rentang_(dari, sampai).forEach(function (t) {
+    var m = baca_('MENU_HARIAN', function (x) { return x.tanggal === t && x.status !== 'DITOLAK'; })[0];
+    if (!m) return;
+    var ho = hariOperasional_(t);
+    if (!ho.buka) return;
+    var porsi = porsiTanggal_(t), isi = K.paketIsi[m.paket_id] || {}, perBahan = {}, hidangan = [];
+    Object.keys(isi).forEach(function (komp) {
+      var g = K.giziHid[isi[komp]], h = K.hid[isi[komp]]; if (!h) return;
+      hidangan.push({ komponen: komp, nama: h.nama, bahan: g ? g.bahan.map(function (b) { return b.nama; }) : [] });
+      (g ? g.bahan : []).forEach(function (b) {
+        var gram = b.gram_kecil * porsi.kecil + b.gram_besar * porsi.besar;
+        var o = perBahan[b.bahan_id] = perBahan[b.bahan_id] || { gram: 0, untuk: [] };
+        o.gram += gram; if (o.untuk.indexOf(h.nama) < 0) o.untuk.push(h.nama);
+      });
+    });
+    var bahan = Object.keys(perBahan).map(function (bid) {
+      var b = K.bahan[bid] || {}, per = angka_(b.gram_per_satuan) || 1000, cad = angka_(b.cadangan_persen);
+      var butuh = Math.ceil(perBahan[bid].gram * (1 + cad / 100) / per * 100) / 100;
+      var ps = pesan[t + '|' + bid];
+      var jml = ps && ps.jumlah !== '' ? angka_(ps.jumlah) : null;
+      var tt = total[bid] = total[bid] || { bahan_id: bid, nama: b.nama, kelompok: b.kelompok, satuan: b.satuan_beli, butuh: 0, pesan: 0 };
+      tt.butuh = Math.round((tt.butuh + butuh) * 100) / 100; tt.pesan = Math.round((tt.pesan + (jml === null ? butuh : jml)) * 100) / 100;
+      return { bahan_id: bid, nama: b.nama, kelompok: b.kelompok || '', satuan: b.satuan_beli, butuh: butuh, pesan: jml, catatan: ps ? ps.catatan : '', untuk: perBahan[bid].untuk };
+    }).filter(function (x) { return x.butuh > 0; }).sort(function (a, b) { return (a.kelompok || '').localeCompare(b.kelompok || '') || a.nama.localeCompare(b.nama); });
+    hari.push({ tanggal: t, hari: HARI_ID[hariKe_(t)], status: m.status, menu: (K.paket[m.paket_id] || {}).nama || '', porsi: { kecil: porsi.kecil, besar: porsi.besar }, hidangan: hidangan, bahan: bahan });
+  });
+  var ps = pemasokSaya_(ctx);
+  return { dari: dari, sampai: sampai, hari: hari, total: Object.keys(total).map(function (k) { return total[k]; }).sort(function (a, b) { return (a.kelompok || '').localeCompare(b.kelompok || '') || a.nama.localeCompare(b.nama); }),
+    kelola: kelolaPesanan_(ctx), pemasok: ps ? ps.nama : '', sppg: profilSppg_().nama };
+}
+
+/** Jumlah dipesan per bahan per hari (kosong = sama dengan kebutuhan). */
+function aPesananSimpan(d, ctx) {
+  if (!kelolaPesanan_(ctx)) throw galat_('AKSES', 'Hanya pengelola gudang/Admin yang bisa mengubah pesanan.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.tanggal || '')) throw galat_('ISIAN', 'Tanggal tidak valid.');
+  return denganKunci_(function () { return massal_(function () {
+    var n = 0;
+    (d.baris || []).forEach(function (x) {
+      if (!x.bahan_id) return;
+      var ada = baca_('PESANAN_BAHAN', function (y) { return y.tanggal === d.tanggal && y.bahan_id === x.bahan_id; })[0];
+      var data = { tanggal: d.tanggal, bahan_id: x.bahan_id, jumlah: x.jumlah === '' || x.jumlah === null || x.jumlah === undefined ? '' : String(x.jumlah), catatan: String(x.catatan || '').slice(0, 200) };
+      if (ada) ubah_('PESANAN_BAHAN', ada.id, data, ctx); else tambah_('PESANAN_BAHAN', data, ctx);
+      n++;
+    });
+    return { disimpan: n };
+  }); });
+}
+
+function folderNota_() {
+  var v = String(nilaiPengaturan_('FOLDER_NOTA') || '').trim();
+  var m = v.match(/folders\/([A-Za-z0-9_-]{10,})/) || v.match(/^([A-Za-z0-9_-]{20,})$/);
+  if (m) { try { return DriveApp.getFolderById(m[1]); } catch (e) { throw galat_('DRIVE', 'Folder nota di Google Drive tidak bisa dibuka oleh akun pemasang portal. Bagikan folder itu ke akun SPPG (Editor) atau ganti di Pengaturan.'); } }
+  return ambilFolder_('NOTA_ID', 'Invoice & Nota Pemasok', ambilFolder_('FOLDER_ID', 'Portal SPPG', null));
+}
+
+/** Pemasok mengunggah invoice/nota; berkas disimpan di folder Google Drive nota. */
+function aNotaUnggah(d, ctx) {
+  var pm = pemasokSaya_(ctx);
+  if (!pm) { if (!kelolaPesanan_(ctx)) throw galat_('AKSES', 'Hanya pemasok atau pengelola gudang.'); pm = cari_('PEMASOK', d.pemasok_id); }
+  if (!pm) throw galat_('ISIAN', 'Pilih pemasok.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.tanggal || '')) throw galat_('ISIAN', 'Isi tanggal nota.');
+  var f = d.berkas || {}, data = String(f.data || '').replace(/^data:[^,]+,/, '');
+  if (!data) throw galat_('ISIAN', 'Pilih foto atau berkas PDF invoice/nota.');
+  if (data.length > 9500000) throw galat_('ISIAN', 'Berkas terlalu besar (maks. ±7 MB).');
+  var mime = String(f.mime || ''), ext = /pdf/.test(mime) ? 'pdf' : /png/.test(mime) ? 'png' : /jpe?g/.test(mime) ? 'jpg' : '';
+  if (!ext) throw galat_('ISIAN', 'Berkas harus foto (JPG/PNG) atau PDF.');
+  var nomor = String(d.nomor || '').trim().slice(0, 60);
+  var nama = (d.tanggal + ' - ' + pm.nama + (nomor ? ' - ' + nomor : '') + '.' + ext).replace(/[\\\/:*?"<>|#]+/g, ' ').slice(0, 150);
+  return denganKunci_(function () {
+    var file = folderNota_().createFile(Utilities.newBlob(Utilities.base64Decode(data), mime, nama));
+    var x = tambah_('NOTA_PEMASOK', { pemasok_id: pm.id, tanggal: d.tanggal, nomor: nomor, nominal: d.nominal ? String(angka_(d.nominal)) : '', keterangan: String(d.keterangan || '').slice(0, 300),
+      drive_id: file.getId(), url: file.getUrl(), nama_berkas: nama, status: 'BARU' }, ctx);
+    return { id: x.id, nama: nama, url: file.getUrl() };
+  });
+}
+
+function aNotaDaftar(d, ctx) {
+  var pm = pemasokSaya_(ctx), semua = !hanyaPemasok_(ctx) && lihatPesanan_(ctx);
+  if (!pm && !semua) throw galat_('AKSES', 'Anda tidak punya izin untuk ini.');
+  var bulan = d.bulan || '', pms = peta_('PEMASOK');
+  var baris = baca_('NOTA_PEMASOK', function (x) { return (semua || x.pemasok_id === pm.id) && (!bulan || x.tanggal.slice(0, 7) === bulan) && (!d.pemasok_id || x.pemasok_id === d.pemasok_id); })
+    .map(function (x) { return { id: x.id, tanggal: x.tanggal, nomor: x.nomor, nominal: x.nominal, keterangan: x.keterangan, url: x.url, nama_berkas: x.nama_berkas, status: x.status,
+      catatan_periksa: x.catatan_periksa, pemasok: (pms[x.pemasok_id] || {}).nama || '', dikirim: x.dibuat_pada }; })
+    .sort(function (a, b) { return b.tanggal.localeCompare(a.tanggal) || String(b.dikirim).localeCompare(String(a.dikirim)); });
+  var f = null; if (semua) { try { f = folderNota_().getUrl(); } catch (e) { f = null; } }
+  return { baris: baris, semua: semua, periksa: kelolaPesanan_(ctx) || ctx.peran.some(function (p) { return p.kode === 'AKUNTAN'; }), folder: f,
+    pemasok: semua ? baca_('PEMASOK', function (x) { return x.status === 'AKTIF'; }).map(function (x) { return { id: x.id, nama: x.nama }; }) : [], saya: pm ? pm.nama : '' };
+}
+
+function aNotaPeriksa(d, ctx) {
+  if (!kelolaPesanan_(ctx) && !ctx.peran.some(function (p) { return p.kode === 'AKUNTAN'; })) throw galat_('AKSES', 'Hanya pengelola gudang, Akuntan, atau Admin.');
+  if (['DIPERIKSA', 'DITOLAK', 'BARU'].indexOf(d.status) < 0) throw galat_('ISIAN', 'Status tidak dikenal.');
+  return denganKunci_(function () {
+    return ubah_('NOTA_PEMASOK', d.id, { status: d.status, catatan_periksa: String(d.catatan || '').slice(0, 200), diperiksa_oleh: ctx.orang.nama, diperiksa_pada: sekarang_() }, ctx);
+  });
+}
+
+/** Admin membuat akun masuk untuk pemasok (nomor HP kontak + kata sandi sementara). */
+function aPemasokAkun(d, ctx) {
+  if (ctx.hak.ORANG.cakupan !== 'SEMUA') throw galat_('AKSES', 'Hanya pengelola yang bisa membuat akun.');
+  var pm = cari_('PEMASOK', d.pemasok_id); if (!pm) throw galat_('TIDAK_ADA', 'Pemasok tidak ditemukan.');
+  var hp = normalHp_(d.hp || pm.hp); if (!hp) throw galat_('ISIAN', 'Isi nomor HP kontak pemasok yang valid.');
+  var hp0 = '0' + hp.slice(2);
+  var orangId = pm.orang_id;
+  denganKunci_(function () {
+    if (!orangId || !cari_('ORANG', orangId)) {
+      var o = tambah_('ORANG', { nama: String(d.nama || pm.nama).slice(0, 80), hp: hp0 }, ctx);
+      orangId = o.id;
+    }
+    ubah_('PEMASOK', pm.id, { orang_id: orangId, hp: pm.hp || hp0 }, ctx);
+  });
+  return aAkunBuat({ orang_id: orangId, peran: ['PEMASOK'], kirimWa: d.kirimWa }, ctx);
+}
+
 /** Menu hari ini yang sudah disetujui, untuk semua peran (Beranda, PIC, Chef, website). */
 function menuPadaTanggal_(t, denganResep) {
   var m = baca_('MENU_HARIAN', function (x) { return x.tanggal === t && x.status === 'DISETUJUI'; })[0];
@@ -2619,14 +2819,15 @@ function aMenuHariIni(d, ctx) {
 
 /** Impor data awal (bahan, hidangan, pola, menu 2026) — aman diulang. */
 function aImporMenuAwal(d, ctx) {
-  return denganKunci_(function () {
+  return denganKunci_(function () { return massal_(function () {
     var data = d.data || {}, h = { bahan: 0, hidangan: 0, menu: 0, pola: 0 };
     var namaBahan = {};
     baca_('BAHAN').forEach(function (b) { namaBahan[b.nama.toLowerCase()] = b.id; });
     (data.bahan || []).forEach(function (b) {
       if (namaBahan[b.nama.toLowerCase()]) return;
       var kel = { pokok: 'Pokok' }[String(b.kelompok).toLowerCase()] || (SKEMA.BAHAN.kolom[2].p.indexOf(b.kelompok) >= 0 ? b.kelompok : '');
-      var x = tambah_('BAHAN', { nama: b.nama, kelompok: kel, satuan_beli: 'kg', gram_per_satuan: '1000', energi: String(b.energi || 0), protein: String(b.protein || 0),
+      var satuanOk = SKEMA.BAHAN.kolom.filter(function (k) { return k.k === 'satuan_beli'; })[0].p;
+      var x = tambah_('BAHAN', { nama: b.nama, kelompok: kel, satuan_beli: satuanOk.indexOf(b.satuan_beli) >= 0 ? b.satuan_beli : 'kg', gram_per_satuan: String(b.gram_per_satuan || 1000), energi: String(b.energi || 0), protein: String(b.protein || 0),
         lemak: String(b.lemak || 0), karbo: String(b.karbo || 0), serat: String(b.serat || 0), status_cek: b.status === 'PERLU_CEK' ? 'PERLU_CEK' : 'DRAF',
         sumber: String(b.sumber || '').slice(0, 200), catatan: String(b.catatan || '').slice(0, 500), cadangan_persen: '5', status: 'AKTIF' }, ctx);
       namaBahan[b.nama.toLowerCase()] = x.id; h.bahan++;
@@ -2634,15 +2835,15 @@ function aImporMenuAwal(d, ctx) {
     var kodeHid = {};
     baca_('HIDANGAN').forEach(function (x) { if (x.kode) kodeHid[x.kode] = x.id; kodeHid['n:' + x.nama.toLowerCase()] = x.id; });
     (data.hidangan || []).forEach(function (x) {
-      if (kodeHid[x.kode] || kodeHid['n:' + x.nama.toLowerCase()]) return;
-      var hid = tambah_('HIDANGAN', { kode: x.kode, nama: x.nama, komponen: x.komponen, status_cek: 'DRAF', status: 'AKTIF' }, ctx);
+      if ((x.kode && kodeHid[x.kode]) || kodeHid['n:' + x.nama.toLowerCase()]) return;
+      var hid = tambah_('HIDANGAN', { kode: x.kode, nama: x.nama, komponen: x.komponen, cara: String(x.cara || '').slice(0, 6000), catatan: String(x.catatan || '').slice(0, 500), status_cek: x.status_cek === 'PERLU_CEK' ? 'PERLU_CEK' : 'DRAF', status: 'AKTIF' }, ctx);
       var sudah = {};
       (x.bahan || []).forEach(function (b) {
         var bid = namaBahan[String(b.bahan).toLowerCase()];
         if (!bid || sudah[bid]) return; sudah[bid] = 1;
         tambah_('HIDANGAN_BAHAN', { hidangan_id: hid.id, bahan_id: bid, gram_kecil: String(b.gk), gram_besar: String(b.gb) }, ctx);
       });
-      kodeHid[x.kode] = hid.id; kodeHid['n:' + x.nama.toLowerCase()] = hid.id; h.hidangan++;
+      if (x.kode) kodeHid[x.kode] = hid.id; kodeHid['n:' + x.nama.toLowerCase()] = hid.id; h.hidangan++;
     });
     var namaHari = { senin: 1, selasa: 2, rabu: 3, kamis: 4, jumat: 5, "jum'at": 5, sabtu: 6 };
     (data.pola || []).forEach(function (p) {
@@ -2657,20 +2858,20 @@ function aImporMenuAwal(d, ctx) {
       var isi = {};
       Object.keys(m.isi || {}).forEach(function (k) {
         var it = m.isi[k];
-        var id = kodeHid[it.kode] || kodeHid['n:' + String(it.nama).toLowerCase()];
+        var id = (it.kode && kodeHid[it.kode]) || kodeHid['n:' + String(it.nama).toLowerCase()];
         if (!id) {
           id = tambah_('HIDANGAN', { nama: it.nama, komponen: k, status_cek: 'PERLU_CEK', catatan: 'Dari MASTER MENU; resep belum ada', status: 'AKTIF' }, ctx).id;
           kodeHid['n:' + String(it.nama).toLowerCase()] = id; h.hidangan++;
         }
         isi[k] = id;
       });
-      var pk = simpanPaket_({ nama: 'Menu ' + m.tanggal, hari_pola: String(Math.min(hariKe_(m.tanggal), 6)), tema: m.tema || '', status: 'AKTIF' }, isi, ctx);
-      tambah_('MENU_HARIAN', { tanggal: m.tanggal, paket_id: pk.id, status: m.tanggal < hariIni_() ? 'DISETUJUI' : 'DRAF', catatan: 'Impor MASTER MENU 2026' }, ctx);
+      var pk = simpanPaket_({ nama: m.nama || ('Menu ' + m.tanggal), hari_pola: String(Math.min(hariKe_(m.tanggal), 6)), tema: m.tema || '', status: 'AKTIF' }, isi, ctx);
+      tambah_('MENU_HARIAN', { tanggal: m.tanggal, paket_id: pk.id, status: m.status || (m.tanggal < hariIni_() ? 'DISETUJUI' : 'DRAF'), catatan: String(m.catatan || 'Impor MASTER MENU 2026').slice(0, 300) }, ctx);
       h.menu++;
     });
     audit_(ctx, 'IMPOR_MENU_AWAL', 'BAHAN', '', h);
     return h;
-  });
+  }); });
 }
 
 // ---------- 13.6 JADWAL ----------
@@ -3880,6 +4081,7 @@ function stokSemua_() {
 }
 
 function aStokData(d, ctx) {
+  if (hanyaPemasok_(ctx)) throw galat_('AKSES', 'Pemasok hanya bisa melihat pesanan bahan dan nota.');
   var stok = stokSemua_(), t = hariIni_();
   var bahan = baca_('BAHAN', function (b) { return b.status === 'AKTIF'; });
   return {
@@ -4735,6 +4937,8 @@ function publik_() {
   A('polaSimpan', 'MENU', 'UBAH', aPolaSimpan); A('kalenderMenu', 'MENU', 'LIHAT', aKalenderMenu); A('menuTetapkan', 'MENU', 'UBAH', aMenuTetapkan);
   A('menuAjukan', 'MENU', 'UBAH', aMenuAjukan); A('menuPutus', 'MENU', 'SETUJU', aMenuPutus); A('kebutuhanBahan', null, null, aKebutuhanBahan);
   A('menuHariIni', null, null, aMenuHariIni); A('imporMenuAwal', 'MENU', 'UBAH', aImporMenuAwal);
+  A('pesananBahan', null, null, aPesananBahan); A('pesananSimpan', 'GUDANG', 'UBAH', aPesananSimpan); A('notaUnggah', null, null, aNotaUnggah);
+  A('notaDaftar', null, null, aNotaDaftar); A('notaPeriksa', null, null, aNotaPeriksa); A('pemasokAkun', 'ORANG', 'UBAH', aPemasokAkun);
   A('jadwalBuat', 'JADWAL', 'UBAH', aJadwalBuat); A('jadwalDaftar', 'JADWAL', 'LIHAT', aJadwalDaftar); A('jadwalUbah', 'JADWAL', 'UBAH', aJadwalUbah);
   A('hariOperasionalSimpan', 'JADWAL', 'UBAH', aHariOperasionalSimpan); A('liburRekomendasi', 'JADWAL', 'UBAH', aLiburRekomendasi); A('liburTetapkan', 'JADWAL', 'UBAH', aLiburTetapkan);
   A('qrSaya', null, null, aQrSaya); A('absen', 'KEHADIRAN', 'LIHAT', aAbsen); A('absenPindai', 'KEHADIRAN', 'LIHAT', aAbsenPindai);
@@ -5123,15 +5327,16 @@ function aLabStatus(d, ctx) {
 // =====================================================================
 
 function aKesehatan() {
-  var ss = db_();
+  var ss = db_(), sm = dbMenu_();
   var sheet = Object.keys(SKEMA).map(function (n) {
-    var sh = ss.getSheetByName(n);
-    return { nama: n, ada: !!sh, baris: sh ? Math.max(sh.getLastRow() - 1, 0) : 0 };
+    var sh = dbUntuk_(n).getSheetByName(n);
+    return { nama: n, ada: !!sh, baris: sh ? Math.max(sh.getLastRow() - 1, 0) : 0, db: TABEL_MENU.indexOf(n) >= 0 && sm ? 'MENU' : 'UTAMA' };
   });
   var sel = ss.getSheets().reduce(function (a, s) { return a + s.getMaxRows() * s.getMaxColumns(); }, 0);
+  var selMenu = sm ? sm.getSheets().reduce(function (a, s) { return a + s.getMaxRows() * s.getMaxColumns(); }, 0) : 0;
   var props = PropertiesService.getScriptProperties();
   return {
-    versi: VERSI, versiSkema: VERSI_SKEMA, sheet: sheet, sel: sel, batasSel: 10000000,
+    versi: VERSI, versiSkema: VERSI_SKEMA, sheet: sheet, sel: sel, batasSel: 10000000, dbMenu: sm ? { url: sm.getUrl(), sel: selMenu } : null,
     cadanganTerakhir: props.getProperty('CADANGAN_TERAKHIR') || '', galatTerakhir: props.getProperty('GALAT_TERAKHIR') || '',
     pemicu: ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); }),
     wa: waAktif_()
@@ -5146,15 +5351,19 @@ function catatGalat_(err) {
 
 /** Menyalin spreadsheet ke folder Cadangan setiap malam; menyimpan 14 salinan terakhir. */
 function cadanganHarian() {
-  var ss = db_();
+  var ss = db_(), sm = dbMenu_();
   var nama = (profilSppg_().nama || 'Portal SPPG');
   var folder = ambilFolder_('CADANGAN_ID', 'Cadangan', ambilFolder_('FOLDER_ID', 'Portal SPPG', null));
-  DriveApp.getFileById(ss.getId()).makeCopy(nama + ' ' + Utilities.formatDate(new Date(), zona_(), 'yyyy-MM-dd HHmm'), folder);
-  var berkas = [];
+  var cap = Utilities.formatDate(new Date(), zona_(), 'yyyy-MM-dd HHmm');
+  DriveApp.getFileById(ss.getId()).makeCopy(nama + ' ' + cap, folder);
+  if (sm) DriveApp.getFileById(sm.getId()).makeCopy(nama + ' (Menu) ' + cap, folder);
+  var utama = [], menu = [];
   var f = folder.getFiles();
-  while (f.hasNext()) berkas.push(f.next());
-  berkas.sort(function (a, b) { return b.getDateCreated() - a.getDateCreated(); });
-  berkas.slice(14).forEach(function (x) { x.setTrashed(true); });
+  while (f.hasNext()) { var x0 = f.next(); (/\(Menu\)/.test(x0.getName()) ? menu : utama).push(x0); }
+  [utama, menu].forEach(function (berkas) {
+    berkas.sort(function (a, b) { return b.getDateCreated() - a.getDateCreated(); });
+    berkas.slice(14).forEach(function (x) { x.setTrashed(true); });
+  });
   PropertiesService.getScriptProperties().setProperty('CADANGAN_TERAKHIR', sekarang_());
 }
 
