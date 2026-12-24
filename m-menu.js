@@ -366,17 +366,138 @@
 
   // ================= GUDANG =================
   function vGudang(main, sub) {
-    var tabs = [['stok', 'Stok'], ['catat', 'Catat keluar-masuk'], ['riwayat', 'Riwayat'], ['harga', 'Harga'], ['pemasok', 'Pemasok']];
-    sub = tabs.some(function (t) { return t[0] === sub; }) ? sub : 'stok';
+    var pemasok = !!(P.S.sesi && P.S.sesi.pemasok);
+    var tabs = pemasok ? [['pesanan', 'Pesanan bahan'], ['nota', 'Invoice & nota']]
+      : [['stok', 'Stok'], ['catat', 'Catat keluar-masuk'], ['pesanan', 'Pesanan'], ['nota', 'Nota pemasok'], ['riwayat', 'Riwayat'], ['harga', 'Harga'], ['pemasok', 'Pemasok']];
+    sub = tabs.some(function (t) { return t[0] === sub; }) ? sub : tabs[0][0];
     main.innerHTML = P.tabHtml(tabs, sub, 'gudang') + '<div id="wadah"></div>';
     P.pasangTab(main);
     var w = $('#wadah');
-    if (sub === 'pemasok') return P.vGenerik(w, 'PEMASOK', 'Pemasok bahan dan nomor kontaknya.');
+    if (sub === 'pesanan') return gPesanan(w);
+    if (sub === 'nota') return gNota(w);
+    if (sub === 'pemasok') { w.innerHTML = '<div id="pm_akun"></div><div id="pm_daftar"></div>'; gAkunPemasok($('#pm_akun')); return P.vGenerik($('#pm_daftar'), 'PEMASOK', 'Pemasok bahan dan nomor kontaknya.'); }
     w.innerHTML = '<div class="kerangka"></div><div class="kerangka"></div>';
     P.api('stokData', { semua: sub === 'harga' || sub === 'catat' }).then(function (s) {
       ({ stok: gStok, catat: gCatat, riwayat: gRiwayat, harga: gHarga })[sub](w, s);
     }, function (e) { P.gagalMuat(w, e, function () { vGudang(main, sub); }); });
   }
+  // ---------- Pesanan bahan per hari (dilihat pemasok) ----------
+  var rentangPesanan = null;
+  function gPesanan(w) {
+    var t = A.tglLokal();
+    rentangPesanan = rentangPesanan || { dari: t, sampai: A.geser(t, 6) };
+    w.innerHTML = '<div class="kartu tanpa-cetak"><div class="baris">' + A.pilihTanggal('ps_dari', rentangPesanan.dari, 'Dari') + A.pilihTanggal('ps_sampai', rentangPesanan.sampai, 'Sampai') +
+      '<button class="btn utama" id="ps_ok">Tampilkan</button><button class="btn" id="ps_minggu">Minggu depan</button><button class="btn" id="ps_cetak">Cetak</button></div></div><div id="ps_isi"><div class="kerangka"></div></div>';
+    function muat() {
+      rentangPesanan = { dari: $('#ps_dari').value, sampai: $('#ps_sampai').value };
+      $('#ps_isi').innerHTML = '<div class="kerangka"></div><div class="kerangka"></div>';
+      P.api('pesananBahan', rentangPesanan).then(function (r) { gambarPesanan($('#ps_isi'), r); }, function (e) { P.gagalMuat($('#ps_isi'), e, muat); });
+    }
+    $('#ps_ok').onclick = muat;
+    $('#ps_minggu').onclick = function () { var sn = A.geser(A.senin(t), 7); $('#ps_dari').value = sn; $('#ps_sampai').value = A.geser(sn, 4); muat(); };
+    $('#ps_cetak').onclick = function () { window.print(); };
+    muat();
+  }
+  function gambarPesanan(w, r) {
+    if (!r.hari.length) { w.innerHTML = P.kosong('Belum ada menu pada rentang ini', 'Pesanan bahan muncul setelah menu harian ditetapkan oleh Ahli Gizi.'); return; }
+    var stMenu = { DRAF: ['Rencana (belum disetujui)', 'kuning'], DIAJUKAN: ['Diajukan', 'kuning'], DISETUJUI: ['Menu disetujui', 'hijau'] };
+    var jml = function (v) { return A.angka(v, 2); };
+    var h = '<div class="kartu pesan-kepala"><b>Pesanan bahan ' + esc(r.sppg || '') + '</b><span class="kecil mute">' + esc(P.tglIndo(r.dari)) + ' – ' + esc(P.tglIndo(r.sampai)) + (r.pemasok ? ' · untuk ' + esc(r.pemasok) : '') +
+      '</span><p class="kecil mute" style="margin:6px 0 0">Kebutuhan dihitung dari menu × jumlah porsi kecil dan besar hari itu (sudah termasuk cadangan). "Dipesan" adalah jumlah yang diminta SPPG.</p></div>';
+    h += r.hari.map(function (d) {
+      var st = stMenu[d.status] || [d.status, ''];
+      return '<div class="kartu hari-pesan" data-t="' + esc(d.tanggal) + '"><div class="baris antara"><div><b>' + esc(d.hari) + ', ' + esc(P.tglIndo(d.tanggal)) + '</b>' +
+        '<div class="kecil mute">Porsi kecil ' + d.porsi.kecil.toLocaleString('id-ID') + ' · besar ' + d.porsi.besar.toLocaleString('id-ID') + '</div></div>' + A.lencana(st[0], st[1]) + '</div>' +
+        '<div class="hid-pesan">' + d.hidangan.map(function (x) { return '<span><small>' + esc(namaKomp(x.komponen)) + '</small>' + esc(x.nama) + '</span>'; }).join('') + '</div>' +
+        A.tabel(['Bahan', 'Satuan', 'Kebutuhan', 'Dipesan', 'Untuk'], d.bahan.map(function (b) {
+          var ps = b.pesan === null ? jml(b.butuh) : jml(b.pesan);
+          return [esc(b.nama) + (b.catatan ? '<div class="kecil mute">' + esc(b.catatan) + '</div>' : ''), esc(b.satuan), jml(b.butuh),
+            r.kelola ? '<input class="in-pesan" inputmode="decimal" data-b="' + esc(b.bahan_id) + '" value="' + (b.pesan === null ? '' : esc(String(b.pesan))) + '" placeholder="' + jml(b.butuh) + '">' : '<b>' + ps + '</b>',
+            '<span class="kecil mute">' + esc(b.untuk.join(', ')) + '</span>'];
+        }), { rapat: true, kosong: 'Resep hidangan hari ini belum punya bahan.' }) +
+        (r.kelola ? '<div class="baris tanpa-cetak" style="justify-content:flex-end;margin-top:8px"><span class="kecil mute">Kosongkan "Dipesan" bila sama dengan kebutuhan.</span><button class="btn simpan-pesan">Simpan pesanan</button></div>' : '') + '</div>';
+    }).join('');
+    h += '<div class="kartu"><h2>Total ' + esc(P.tglIndo(r.dari)) + ' – ' + esc(P.tglIndo(r.sampai)) + '</h2>' + A.tabel(['Bahan', 'Satuan', 'Kebutuhan', 'Dipesan'], r.total.map(function (b) {
+      return [esc(b.nama), esc(b.satuan), jml(b.butuh), '<b>' + jml(b.pesan) + '</b>'];
+    }), { rapat: true }) + '</div>';
+    w.innerHTML = h;
+    $$('.simpan-pesan', w).forEach(function (btn) {
+      btn.onclick = function () {
+        var kartu = btn.closest('.hari-pesan'), b = this;
+        var baris = $$('.in-pesan', kartu).map(function (i) { return { bahan_id: i.dataset.b, jumlah: i.value.trim() === '' ? '' : Number(i.value.replace(',', '.')) }; });
+        P.sibuk(b, true);
+        P.api('pesananSimpan', { tanggal: kartu.dataset.t, baris: baris }).then(function () { P.sibuk(b, false); P.toast('Pesanan tersimpan.'); }, function (e) { P.sibuk(b, false); P.galat(e); });
+      };
+    });
+  }
+
+  // ---------- Invoice & nota pemasok (disimpan di folder Google Drive) ----------
+  var ST_NOTA = { BARU: ['Baru', 'biru'], DIPERIKSA: ['Diperiksa', 'hijau'], DITOLAK: ['Ditolak', 'merah'] };
+  function gNota(w) {
+    w.innerHTML = '<div class="kerangka"></div>';
+    P.api('notaDaftar', {}).then(function (r) {
+      var form = '<div class="kartu"><h2>Unggah invoice / nota</h2><p class="kecil mute">Foto atau PDF. Berkas langsung tersimpan di folder Google Drive SPPG.</p>' +
+        (r.semua ? A.pilihSelect('nt_pm', 'Pemasok', r.pemasok, '', 'Pilih pemasok') : '') +
+        '<div class="baris">' + A.pilihTanggal('nt_t', A.tglLokal(), 'Tanggal nota') + '<label class="f mini"><span>Nomor invoice/nota</span><input id="nt_no" placeholder="mis. INV/2027/001"></label>' +
+        '<label class="f mini"><span>Nominal (Rp)</span><input id="nt_rp" inputmode="numeric" placeholder="opsional"></label></div>' +
+        '<label class="f"><span>Keterangan</span><input id="nt_ket" placeholder="mis. Sayur & buah 6–8 Januari"></label>' +
+        '<label class="f"><span class="wajib">Berkas</span><input id="nt_f" type="file" accept="image/*,application/pdf"></label>' +
+        '<div class="baris" style="justify-content:flex-end"><button class="btn utama" id="nt_kirim">Unggah</button></div></div>';
+      var daftar = '<div class="kartu"><div class="baris antara"><h2 style="margin:0">' + (r.semua ? 'Semua nota pemasok' : 'Nota saya') + '</h2>' +
+        (r.folder ? '<a class="btn" target="_blank" rel="noopener" href="' + esc(r.folder) + '">Buka folder Drive</a>' : '') + '</div>' +
+        A.tabel((r.semua ? ['Tanggal', 'Pemasok'] : ['Tanggal']).concat(['Nomor', 'Nominal', 'Status', 'Berkas']).concat(r.periksa ? [''] : []), r.baris.map(function (x) {
+          var st = ST_NOTA[x.status] || [x.status, ''];
+          return [esc(P.tglIndo(x.tanggal))].concat(r.semua ? [esc(x.pemasok)] : []).concat([esc(x.nomor || '-') + (x.keterangan ? '<div class="kecil mute">' + esc(x.keterangan) + '</div>' : ''),
+            x.nominal ? A.rp(x.nominal) : '-', A.lencana(st[0], st[1]) + (x.catatan_periksa ? '<div class="kecil mute">' + esc(x.catatan_periksa) + '</div>' : ''),
+            x.url ? '<a target="_blank" rel="noopener" href="' + esc(x.url) + '">Lihat</a>' : '-'])
+            .concat(r.periksa ? ['<button class="btn kecil nt-ok" data-id="' + esc(x.id) + '">Sesuai</button> <button class="btn kecil nt-tolak" data-id="' + esc(x.id) + '">Tolak</button>'] : []);
+        }), { rapat: true, kosong: 'Belum ada nota.' }) + '</div>';
+      w.innerHTML = form + daftar;
+      $('#nt_kirim').onclick = function () {
+        var b = this, f = $('#nt_f').files[0];
+        if (!f) return P.galat({ pesan: 'Pilih foto atau PDF nota.' });
+        P.sibuk(b, true);
+        var baca = /^image\//.test(f.type) ? A.gambarKeDataUrl(f, { maksSisi: 2000, maksPanjang: 2500000 }).then(function (d) { return { data: d, mime: d.slice(5, d.indexOf(';')) }; })
+          : new Promise(function (ok, gagal) { if (f.type !== 'application/pdf') return gagal(new Error('Berkas harus foto atau PDF.')); if (f.size > 7000000) return gagal(new Error('PDF terlalu besar (maks. 7 MB).'));
+              var rd = new FileReader(); rd.onload = function () { ok({ data: String(rd.result), mime: 'application/pdf' }); }; rd.onerror = function () { gagal(new Error('Berkas tidak bisa dibaca.')); }; rd.readAsDataURL(f); });
+        baca.then(function (x) {
+          return P.api('notaUnggah', { pemasok_id: r.semua ? $('#nt_pm').value : '', tanggal: $('#nt_t').value, nomor: $('#nt_no').value, nominal: $('#nt_rp').value.replace(/\D/g, ''),
+            keterangan: $('#nt_ket').value, berkas: { nama: f.name, mime: x.mime, data: x.data } });
+        }).then(function () { P.toast('Nota terunggah ke Google Drive.'); gNota(w); }, function (e) { P.sibuk(b, false); P.galat({ pesan: e.pesan || e.message }); });
+      };
+      var putus = function (status) { return function () {
+        var id = this.dataset.id, cat = status === 'DITOLAK' ? prompt('Alasan ditolak:') : '';
+        if (status === 'DITOLAK' && cat === null) return;
+        P.api('notaPeriksa', { id: id, status: status, catatan: cat || '' }).then(function () { P.toast('Status nota diperbarui.'); gNota(w); }, P.galat);
+      }; };
+      $$('.nt-ok', w).forEach(function (x) { x.onclick = putus('DIPERIKSA'); });
+      $$('.nt-tolak', w).forEach(function (x) { x.onclick = putus('DITOLAK'); });
+    }, function (e) { P.gagalMuat(w, e, function () { gNota(w); }); });
+  }
+
+  /** Admin: akun masuk untuk pemasok supaya bisa melihat pesanan dan mengunggah nota. */
+  function gAkunPemasok(w) {
+    if (P.hak('ORANG').cakupan !== 'SEMUA') return;
+    P.api('daftar', { entitas: 'PEMASOK' }).then(function (r) {
+      var pm = r.baris.filter(function (x) { return x.status === 'AKTIF'; });
+      if (!pm.length) return;
+      w.innerHTML = '<div class="kartu"><h2>Akun pemasok</h2><p class="kecil mute">Pemasok masuk dengan nomor HP untuk melihat pesanan bahan per hari dan mengunggah invoice/nota.</p><div class="baris">' +
+        A.pilihSelect('pa_pm', 'Pemasok', pm.map(function (x) { return [x.id, x.nama]; }), pm[0].id) +
+        '<label class="f mini"><span>Nama kontak</span><input id="pa_nama"></label><label class="f mini"><span>Nomor HP</span><input id="pa_hp" inputmode="tel"></label>' +
+        '<button class="btn utama" id="pa_buat">Buat akun</button></div></div>';
+      var isi = function () { var x = pm.filter(function (y) { return y.id === $('#pa_pm').value; })[0] || {}; $('#pa_hp').value = x.hp || ''; $('#pa_nama').value = x.nama || ''; };
+      $('#pa_pm').onchange = isi; isi();
+      $('#pa_buat').onclick = function () {
+        var b = this; P.sibuk(b, true);
+        P.api('pemasokAkun', { pemasok_id: $('#pa_pm').value, nama: $('#pa_nama').value, hp: $('#pa_hp').value }).then(function (h) {
+          P.sibuk(b, false);
+          P.lembar({ judul: 'Akun pemasok dibuat', isi: '<p>Masuk dengan nomor HP <b>' + esc(P.hpTampil(h.login)) + '</b> dan kata sandi sementara:</p><p style="font-size:24px;font-weight:800;letter-spacing:.08em">' + esc(h.sandiSementara) +
+            '</p><p class="kecil mute">Sampaikan langsung ke pemasok. Kata sandi ini wajib diganti saat pertama masuk.</p>' });
+        }, function (e) { P.sibuk(b, false); P.galat(e); });
+      };
+    }, function () {});
+  }
+
   function gStok(w, s) {
     var q = '';
     var tipis = s.baris.filter(function (x) { return x.menipis; }).length, ked = s.baris.filter(function (x) { return x.hampirKedaluwarsa; }).length;

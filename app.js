@@ -1,7 +1,7 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '2026.12.24-2';
+  var VERSI = '2026.12.24-4';
   var API = (window.PORTAL_CONFIG || {}).API_URL || '';
   var S = { token: null, sesi: null, status: null };
   var app = document.getElementById('app');
@@ -960,9 +960,17 @@
         '<div class="kartu"><span class="mute">Cadangan terakhir</span><div style="font-weight:700;margin:6px 0">' + esc(k.cadanganTerakhir || 'Belum ada') + '</div><span class="kecil mute">' + (k.pemicu.indexOf('cadanganHarian') >= 0 ? 'Cadangan harian terpasang' : 'Jalankan pasangPemicu di editor') + '</span></div>' +
         '<div class="kartu"><span class="mute">WhatsApp</span><div style="font-weight:700;margin:6px 0">' + (k.wa ? 'Hidup' : 'Mati') + '</div></div></div>' +
         (k.galatTerakhir ? '<div class="pesan galat" style="margin-top:14px">Galat terakhir: ' + esc(k.galatTerakhir) + '</div>' : '') +
+        '<div class="kartu" style="margin-top:14px"><h2>Database menu</h2>' + (k.dbMenu
+          ? '<p class="kecil mute" style="margin:0 0 10px">Bahan, hidangan, resep, paket, kalender menu, dan siklus disimpan di spreadsheet terpisah, tetap terhubung dengan portal.</p><a class="btn" target="_blank" rel="noopener" href="' + esc(k.dbMenu.url) + '">Buka spreadsheet Database Menu</a>'
+          : '<p class="kecil mute" style="margin:0 0 10px">Data perencanaan menu masih di database utama. Pisahkan agar database utama tidak penuh; portal tetap memakai data menu seperti biasa.</p><button class="btn" id="pisah_menu">Pisahkan database menu</button>') + '</div>' +
         '<div class="kartu gulir" style="margin-top:14px"><h2>Isi database</h2><table class="mx"><thead><tr><th>Sheet</th><th>Baris</th></tr></thead><tbody>' + k.sheet.map(function (s) {
-          return '<tr><td>' + esc(s.nama) + (s.ada ? '' : ' <span class="lencana merah">hilang</span>') + '</td><td>' + s.baris + '</td></tr>';
+          return '<tr><td>' + esc(s.nama) + (s.ada ? '' : ' <span class="lencana merah">hilang</span>') + (s.db === 'MENU' ? ' <span class="lencana">menu</span>' : '') + '</td><td>' + s.baris + '</td></tr>';
         }).join('') + '</tbody></table></div>';
+      var pm = $('#pisah_menu'); if (pm) pm.onclick = function () {
+        if (!confirm('Pindahkan data menu ke spreadsheet Database Menu terpisah? Isi menu yang sudah ada ikut dipindah.')) return;
+        var b = this; sibuk(b, true);
+        api('menuDbPisah', { mode: 'pindah' }).then(function () { toast('Database menu dipisah.'); vSistem(w); }, function (e) { sibuk(b, false); galat(e); });
+      };
     }, function (e) { gagalMuat(w, e, function () { vSistem(w); }); });
   }
 
