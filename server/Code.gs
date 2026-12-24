@@ -24,8 +24,8 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '2026.12.24-7';
-var VERSI_SKEMA = 11;
+var VERSI = '2026.12.24-8';
+var VERSI_SKEMA = 12;
 var ZONA_BAWAAN = 'Asia/Jakarta';
 
 var META = ['sppg_id', 'dibuat_pada', 'dibuat_oleh', 'diubah_pada', 'diubah_oleh', 'dihapus'];
@@ -146,7 +146,8 @@ var SKEMA = {
     { k: 'id' }, { k: 'orang_id', t: 'r', ref: 'ORANG', w: 1 },
     { k: 'instansi_id', l: 'Instansi', t: 'r', ref: 'INSTANSI', w: 1 },
     { k: 'peran_pic', l: 'Peran di instansi', t: 'p', p: ['UTAMA', 'CADANGAN'], pl: ['PIC utama', 'PIC cadangan'], bawaan: 'UTAMA' },
-    { k: 'jabatan', l: 'Jabatan di instansi (mis. Guru, Kader)', t: 't' },
+    { k: 'jabatan', l: 'Jabatan di instansi', t: 'p', p: ['', 'KEPALA_SEKOLAH', 'GURU', 'OPERATOR', 'TATA_USAHA', 'KETUA_POSYANDU', 'KADER', 'LAINNYA'],
+      pl: ['-', 'Kepala Sekolah', 'Guru', 'Operator Sekolah', 'Tata Usaha', 'Ketua Posyandu', 'Kader Posyandu', 'Lainnya'] },
     { k: 'tgl_mulai', l: 'Mulai', t: 'd' },
     { k: 'status', l: 'Status', t: 'p', p: ['AKTIF', 'NONAKTIF'], bawaan: 'AKTIF' }
   ], unik: [['orang_id', 'instansi_id']] },
@@ -1427,6 +1428,7 @@ function aOrangSimpan(d, ctx) {
     }
     var akun = baca_('AKUN', function (a) { return a.orang_id === orang.id; })[0];
     if (akun && orang.hp && akun.login !== orang.hp) ubah_('AKUN', akun.id, { login: orang.hp }, ctx);
+    if (jenis === 'PIC' && JABATAN_KEPALA.indexOf(detail.jabatan) >= 0 && detail.instansi_id && cari_('INSTANSI', detail.instansi_id)) ubah_('INSTANSI', detail.instansi_id, { kepala_nama: orang.nama }, ctx);
     return { orang_id: orang.id, id: detail.id };
   });
 }
@@ -1931,7 +1933,8 @@ skema_('PENERIMA', { awalan: 'PNR', kolom: [
   { k: 'type_identity_anak', l: 'Jenis identitas anak', t: 'p', p: ['', 'nik'] }, { k: 'identity_code_anak', l: 'NIK anak', t: 't' },
   { k: 'tanggal_lahir_anak', l: 'Tanggal lahir anak', t: 'd' }, { k: 'nama_ibu', l: 'Nama ibu (balita)', t: 't' },
   { k: 'type_identity_ibu', l: 'Jenis identitas ibu', t: 'p', p: ['', 'nik'] }, { k: 'identity_code_ibu', l: 'NIK ibu', t: 't' },
-  { k: 'menerima', l: 'Menerima makanan', t: 'b', bawaan: 'YA' }
+  { k: 'menerima', l: 'Menerima makanan', t: 'b', bawaan: 'YA' },
+  { k: 'terkunci', l: 'Data resmi BGN (identitas terkunci)', t: 'b' }
 ], unik: [['instansi_id', 'identity_code']] });
 
 skema_('PERIODE', { awalan: 'PRD', modul: 'JADWAL', judul: 'Periode kerja', kolom: [
@@ -2220,9 +2223,52 @@ function aPenerimaDaftar(d, ctx) {
       return r;
     }).sort(function (a, b) { return String(a.nama_lengkap).localeCompare(String(b.nama_lengkap)); });
   }
-  return { instansi: ringkas, baris: baris, def: defUntukLayar_('PENERIMA'), bolehUbah: TINGKAT[ctx.hak.PENERIMA.tingkat] >= 2 };
+  var profil = null;
+  if (d.instansi_id) {
+    var ins1 = cari_('INSTANSI', d.instansi_id), pics = baca_('PIC_INSTANSI', function (x) { return x.instansi_id === d.instansi_id && x.status === 'AKTIF'; });
+    var saya = pics.filter(function (x) { return x.orang_id === ctx.akun.orang_id; })[0];
+    profil = { nama: ins1.nama, jenis: ins1.jenis, jenjang: ins1.jenjang, npsn: ins1.npsn || '', alamat: ins1.alamat || '', desa: ins1.desa || '', kecamatan: ins1.kecamatan || '', kabupaten: ins1.kabupaten || '', provinsi: ins1.provinsi || '',
+      tgl_mulai_mbg: ins1.tgl_mulai_mbg || '', lat: ins1.lat || '', lng: ins1.lng || '', kepala_nama: ins1.kepala_nama || '', telepon: ins1.telepon || '', jam_terima: ins1.jam_terima || '',
+      pic: pics.map(function (x) { return { nama: namaOrang_(x.orang_id), jabatan: JABATAN_PIC[x.jabatan] || '', utama: x.peran_pic === 'UTAMA' }; }),
+      saya: saya ? { jabatan: saya.jabatan || '' } : null, jabatanPilihan: Object.keys(JABATAN_PIC).map(function (k) { return [k, JABATAN_PIC[k]]; }) };
+  }
+  return { instansi: ringkas, baris: baris, profil: profil, def: defUntukLayar_('PENERIMA'), bolehUbah: TINGKAT[ctx.hak.PENERIMA.tingkat] >= 2, admin: !!ctx.admin };
 }
 
+var JABATAN_KEPALA = ['KEPALA_SEKOLAH', 'KETUA_POSYANDU'];
+/** PIC melengkapi data instansinya: jabatan dirinya, nama kepala sekolah/ketua (bila PIC bukan kepala), telepon, jam terima.
+ *  Identitas resmi (nama, NPSN/ID, alamat, tanggal mulai MBG, titik lokasi) hanya diubah Admin. */
+function aInstansiPicSimpan(d, ctx) {
+  bolehInstansi_(ctx, d.instansi_id, 'UBAH');
+  var ins = cari_('INSTANSI', d.instansi_id);
+  var saya = baca_('PIC_INSTANSI', function (x) { return x.instansi_id === ins.id && x.orang_id === ctx.akun.orang_id && x.status === 'AKTIF'; })[0];
+  if (!saya && !ctx.admin) throw galat_('AKSES', 'Hanya PIC instansi ini yang bisa melengkapi datanya.');
+  var jab = String(d.jabatan || '').toUpperCase();
+  if (saya && jab && !JABATAN_PIC[jab]) throw galat_('ISIAN', 'Pilih jabatan dari daftar.');
+  var kepalaSaya = JABATAN_KEPALA.indexOf(jab) >= 0;
+  var kepala = kepalaSaya ? namaOrang_(ctx.akun.orang_id) : String(d.kepala_nama || '').trim();
+  if (saya && !jab) throw galat_('ISIAN', 'Pilih jabatan Anda di instansi.');
+  if (!kepala && ins.jenis !== 'POSYANDU') throw galat_('ISIAN', 'Isi nama kepala sekolah.');
+  return denganKunci_(function () {
+    if (saya) ubah_('PIC_INSTANSI', saya.id, { jabatan: jab }, ctx);
+    var u = { kepala_nama: kepala };
+    if (d.telepon !== undefined) u.telepon = d.telepon;
+    if (d.jam_terima !== undefined) u.jam_terima = d.jam_terima;
+    ubah_('INSTANSI', ins.id, u, ctx);
+    return { kepala_nama: kepala };
+  });
+}
+
+/** Sub-kategori resmi templat BNBA: [kode, kategori, nama]. */
+var BNBA_SUBKAT = [['ma09-kelas-10', 'MA', 'Kelas 10'], ['ma09-kelas-11', 'MA', 'Kelas 11'], ['ma09-kelas-12', 'MA', 'Kelas 12'], ['mak11-kelas-10', 'MAK', 'Kelas 10'], ['mak11-kelas-11', 'MAK', 'Kelas 11'], ['mak11-kelas-12', 'MAK', 'Kelas 12'], ['mak11-kelas-13', 'MAK', 'Kelas 13'],
+  ['mi05-kelas-1', 'MI', 'Kelas 1'], ['mi05-kelas-2', 'MI', 'Kelas 2'], ['mi05-kelas-3', 'MI', 'Kelas 3'], ['mi05-kelas-4', 'MI', 'Kelas 4'], ['mi05-kelas-5', 'MI', 'Kelas 5'], ['mi05-kelas-6', 'MI', 'Kelas 6'],
+  ['mts07-kelas-7', 'MTS', 'Kelas 7'], ['mts07-kelas-8', 'MTS', 'Kelas 8'], ['mts07-kelas-9', 'MTS', 'Kelas 9'], ['paud01-siswa', 'PAUD', 'Pelajar'], ['pes13-santri', 'PES', 'Santri'], ['PKBM17-siswa', 'PKBM', 'Pelajar'], ['ra03-siswa', 'RA', 'Pelajar'],
+  ['sd04-kelas-1', 'SD', 'Kelas 1'], ['sd04-kelas-2', 'SD', 'Kelas 2'], ['sd04-kelas-3', 'SD', 'Kelas 3'], ['sd04-kelas-4', 'SD', 'Kelas 4'], ['sd04-kelas-5', 'SD', 'Kelas 5'], ['sd04-kelas-6', 'SD', 'Kelas 6'],
+  ['sem14-siswa', 'SEM', 'Pelajar'], ['slb12-siswa', 'SLB', 'Pelajar'], ['sma08-kelas-10', 'SMA', 'Kelas 10'], ['sma08-kelas-11', 'SMA', 'Kelas 11'], ['sma08-kelas-12', 'SMA', 'Kelas 12'],
+  ['smk10-kelas-10', 'SMK', 'Kelas 10'], ['smk10-kelas-11', 'SMK', 'Kelas 11'], ['smk10-kelas-12', 'SMK', 'Kelas 12'], ['smk10-kelas-13', 'SMK', 'Kelas 13'], ['smp06-kelas-7', 'SMP', 'Kelas 7'], ['smp06-kelas-8', 'SMP', 'Kelas 8'], ['smp06-kelas-9', 'SMP', 'Kelas 9'],
+  ['tk02-siswa', 'TK', 'Pelajar'], ['pos15-ibu-hamil', 'POS', 'Ibu Hamil'], ['pos15-ibu-menyusui', 'POS', 'Ibu Menyusui'], ['pos15-balita', 'POS', 'Balita']];
+/** Kolom identitas yang terkunci bila data berasal dari BGN (hanya Admin yang bisa mengubah). */
+var PENERIMA_TERKUNCI = ['nama_lengkap', 'tanggal_lahir', 'gender', 'nik', 'type', 'identity_code', 'kategori', 'terkunci', 'instansi_id'];
 function bersihPenerima_(r) {
   var o = {};
   SKEMA.PENERIMA.kolom.forEach(function (k) { if (k.k !== 'id' && r[k.k] !== undefined && r[k.k] !== null) o[k.k] = String(r[k.k]).trim(); });
@@ -2232,6 +2278,17 @@ function bersihPenerima_(r) {
     if (m) o[k] = m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
   });
   if (o.gender) o.gender = o.gender.toUpperCase().charAt(0);
+  // Berkas BGN: sub_kategori berisi nama tampilan ("POS - Balita"); kodenya ada di kolom bantu "subcategory".
+  if (r.subcategory && /^[a-z]+\d+-/i.test(r.subcategory)) o.sub_kategori = String(r.subcategory).trim();
+  else if (o.sub_kategori && / - /.test(o.sub_kategori)) {
+    var bag = o.sub_kategori.split(' - '), kk = bag[0].trim().toUpperCase(), nm = bag.slice(1).join(' - ').trim().toLowerCase();
+    var cocok = BNBA_SUBKAT.filter(function (x) { return x[1] === kk && x[2].toLowerCase() === nm; })[0];
+    if (cocok) o.sub_kategori = cocok[0];
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(o.tanggal_lahir || '') && r.date_of_birth) {
+    var mb = String(r.date_of_birth).replace(/^'/, '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (mb) o.tanggal_lahir = mb[3] + '-' + ('0' + mb[2]).slice(-2) + '-' + ('0' + mb[1]).slice(-2);
+  }
   if (o.sub_kategori && !o.kategori) o.kategori = /^pos/i.test(o.sub_kategori) ? 'POS' : String(o.sub_kategori).replace(/\d.*$/, '').toUpperCase();
   if (o.kategori) o.kategori = String(o.kategori).toUpperCase();
   if (o.type) o.type = String(o.type).toLowerCase();
@@ -2248,9 +2305,14 @@ function aPenerimaSimpan(d, ctx) {
       var lama = cari_('PENERIMA', d.data.id);
       if (!lama || lama.instansi_id !== iid) throw galat_('TIDAK_ADA', 'Data tidak ditemukan.');
       Object.keys(r).forEach(function (k) { if (/^••••/.test(r[k])) delete r[k]; });
+      if (!ctx.admin) {
+        if (lama.terkunci === 'YA') PENERIMA_TERKUNCI.forEach(function (k) { delete r[k]; });
+        else delete r.terkunci;
+      }
       return ubah_('PENERIMA', d.data.id, r, ctx);
     }
     r.instansi_id = iid;
+    if (!ctx.admin) r.terkunci = '';
     return tambah_('PENERIMA', r, ctx);
   });
 }
@@ -2259,32 +2321,35 @@ function aPenerimaHapus(d, ctx) {
   var lama = cari_('PENERIMA', d.id);
   if (!lama) throw galat_('TIDAK_ADA', 'Data tidak ditemukan.');
   bolehInstansi_(ctx, lama.instansi_id, 'UBAH');
+  if (lama.terkunci === 'YA' && !ctx.admin) throw galat_('AKSES', 'Data resmi BGN tidak bisa dihapus PIC. Ubah "Menerima makanan" menjadi Tidak, atau minta Admin.');
   return denganKunci_(function () { return hapusLunak_('PENERIMA', d.id, ctx); });
 }
 
 /** Impor dari templat BNBA (sudah dibaca di HP/komputer). pratinjau=true hanya memeriksa. */
 function aPenerimaImpor(d, ctx) {
   bolehInstansi_(ctx, d.instansi_id, 'UBAH');
-  return denganKunci_(function () {
+  return denganKunci_(function () { return massal_(function () {
     var hasil = { baru: 0, diperbarui: 0, galat: [] };
     (d.baris || []).slice(0, 3000).forEach(function (mentah, i) {
       try {
         var r = bersihPenerima_(mentah);
         if (!r.nama_lengkap) return;
         r.instansi_id = d.instansi_id;
+        r.terkunci = ctx.admin && d.resmi !== false ? 'YA' : '';
         var ada = r.identity_code && baca_('PENERIMA', function (x) { return x.instansi_id === d.instansi_id && x.identity_code === r.identity_code; })[0];
         if (d.pratinjau) {
           SKEMA.PENERIMA.kolom.forEach(function (k) { if (k.k !== 'id' && r[k.k] !== undefined) rapikanNilai_(k, r[k.k]); });
           if (ada) hasil.diperbarui++; else hasil.baru++;
           return;
         }
+        if (ada && ada.terkunci === 'YA' && !ctx.admin) PENERIMA_TERKUNCI.forEach(function (k) { if (k !== 'instansi_id') delete r[k]; });
         if (ada) { ubah_('PENERIMA', ada.id, r, ctx, true); hasil.diperbarui++; }
         else { tambah_('PENERIMA', r, ctx); hasil.baru++; }
       } catch (e) { hasil.galat.push({ baris: i + 1, nama: mentah.nama_lengkap || '', pesan: e.message }); }
     });
     if (!d.pratinjau) audit_(ctx, 'IMPOR_BNBA', 'PENERIMA', d.instansi_id, { baru: hasil.baru, diperbarui: hasil.diperbarui, galat: hasil.galat.length });
     return hasil;
-  });
+  }); });
 }
 
 /** Data lengkap untuk unduhan templat resmi. NIK lengkap hanya untuk Admin. */
@@ -4352,6 +4417,7 @@ var HARI_ID = ['', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu
 var ROMAWI = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 function tglPanjang_(t) { return Number(t.slice(8, 10)) + ' ' + BULAN_ID[Number(t.slice(5, 7)) - 1] + ' ' + t.slice(0, 4); }
 
+var JABATAN_PIC = { KEPALA_SEKOLAH: 'Kepala Sekolah', GURU: 'Guru', OPERATOR: 'Operator Sekolah', TATA_USAHA: 'Tata Usaha', KETUA_POSYANDU: 'Ketua Posyandu', KADER: 'Kader Posyandu', LAINNYA: 'Lainnya' };
 /** Angka → kata (Indonesia), mis. 2026 → "Dua Ribu Dua Puluh Enam". */
 function terbilang_(n) {
   n = Math.floor(Math.abs(Number(n) || 0));
@@ -4375,7 +4441,7 @@ function dataSpk_(ins, p, kepala) {
   var nmKepala = kepala ? kepala.nama : (p.kepala_nama || '');
   var pic = baca_('PIC_INSTANSI', function (x) { return x.instansi_id === ins.id && x.peran_pic === 'UTAMA' && x.status === 'AKTIF'; })[0];
   var nama2 = ins.kepala_nama || (pic ? namaOrang_(pic.orang_id) : '');
-  var jab2 = ins.kepala_nama ? (pos ? 'Ketua Posyandu' : 'Kepala Sekolah') : (pic ? (pic.jabatan || 'PIC') : '');
+  var jab2 = ins.kepala_nama ? (pos ? 'Ketua Posyandu' : 'Kepala Sekolah') : (pic ? (JABATAN_PIC[pic.jabatan] || pic.jabatan || 'PIC') : '');
   return {
     jenis: pos ? 'Posyandu' : 'Sekolah', jenis_kapital: pos ? 'POSYANDU' : 'SEKOLAH',
     penerima: pos ? 'seluruh penerima manfaat (ibu hamil, ibu menyusui, dan balita)' : 'seluruh siswa', penerima_singkat: pos ? 'penerima manfaat' : 'siswa',
@@ -5152,7 +5218,7 @@ function publik_() {
   A('porsiData', 'PENERIMA', 'LIHAT', aPorsiData); A('porsiSimpan', 'PENERIMA', 'UBAH', aPorsiSimpan);
   A('penerimaDaftar', 'PENERIMA', 'LIHAT', aPenerimaDaftar); A('penerimaSimpan', 'PENERIMA', 'UBAH', aPenerimaSimpan);
   A('penerimaHapus', 'PENERIMA', 'UBAH', aPenerimaHapus); A('penerimaImpor', 'PENERIMA', 'UBAH', aPenerimaImpor);
-  A('penerimaEkspor', 'PENERIMA', 'LIHAT', aPenerimaEkspor); A('penerimaFormulir', 'PENERIMA', 'LIHAT', aPenerimaFormulir); A('acuanDariBnba', 'PENERIMA', 'UBAH', aAcuanDariBnba);
+  A('penerimaEkspor', 'PENERIMA', 'LIHAT', aPenerimaEkspor); A('penerimaFormulir', 'PENERIMA', 'LIHAT', aPenerimaFormulir); A('instansiPicSimpan', 'PENERIMA', 'UBAH', aInstansiPicSimpan); A('acuanDariBnba', 'PENERIMA', 'UBAH', aAcuanDariBnba);
   A('imporOrang', 'ORANG', 'UBAH', aImporOrang); A('imporInstansi', 'PENERIMA', 'UBAH', aImporInstansi);
   A('menuData', 'MENU', 'LIHAT', aMenuData); A('hidanganSimpan', 'MENU', 'UBAH', aHidanganSimpan); A('paketSimpan', 'MENU', 'UBAH', aPaketSimpan);
   A('polaSimpan', 'MENU', 'UBAH', aPolaSimpan); A('kalenderMenu', 'MENU', 'LIHAT', aKalenderMenu); A('menuTetapkan', 'MENU', 'UBAH', aMenuTetapkan);
