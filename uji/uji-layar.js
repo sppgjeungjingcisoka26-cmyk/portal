@@ -41,10 +41,19 @@ async function lebarBerlebih(pg) {
   await hp.fill('#f_a_sandi', 'kuat12345'); await hp.fill('#f_a_sandi2', 'kuat12345');
   await hp.screenshot({ path: __dirname + '/ss/02-penyiapan-isi-hp.png' });
   await hp.click('#ok');
-  await hp.waitForSelector('text=Masuk untuk melanjutkan');
+  await hp.waitForSelector('#fm #masuk');
   cek('A4 selesai penyiapan → layar masuk bernama SPPG', await hp.isVisible('h1:has-text("SPPG Sukamaju")'));
   cek('A5 HP admin terisi otomatis', (await hp.inputValue('#f_login')) === '081211110000');
   await hp.screenshot({ path: __dirname + '/ss/03-masuk-hp.png' });
+  cek('A5a dua logo (BGN + SPPG) di halaman masuk', (await hp.locator('.masuk-logo').count()) === 2);
+  await hp.click('#lupa'); await hp.waitForSelector('#ke_wa');
+  const waHref = await hp.getAttribute('#ke_wa', 'href');
+  cek('A5b lupa sandi → WhatsApp Admin pertama + nomor yang diketik', /wa\.me\/6281211110000\?text=/.test(waHref) && decodeURIComponent(waHref).includes('081211110000'), waHref);
+  await hp.waitForTimeout(3500); await hp.screenshot({ path: __dirname + '/ss/03b-lupa-sandi-hp.png' });
+  await hp.click('#balik'); await hp.waitForSelector('#fm #masuk');
+  const pcMasuk = await hp.context().browser().newPage({ viewport: { width: 1280, height: 760 } });
+  await pcMasuk.goto(hp.url()); await pcMasuk.waitForSelector('#fm #masuk'); await pcMasuk.waitForTimeout(400);
+  await pcMasuk.screenshot({ path: __dirname + '/ss/03c-masuk-pc.png' }); await pcMasuk.close();
 
   console.log('B. Masuk dan Beranda Admin');
   await hp.fill('#f_sandi', 'salahsalah1'); await hp.click('#masuk');

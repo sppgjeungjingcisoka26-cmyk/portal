@@ -11,7 +11,7 @@ function cek(n, k, info) { if (k) { lulus++; console.log('  lulus  ' + n); } els
 const ss = n => path.join(__dirname, 'ss', n);
 async function lebarBerlebih(pg) {
   return pg.evaluate(() => [...document.querySelectorAll('body *')].filter(e => {
-    if (e.closest('.gulir,.tab,.selubung,.kamera')) return false;
+    if (e.closest('.gulir,.tab,.selubung,.kamera,.publik-atas nav')) return false;
     const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 1;
   }).slice(0, 5).map(e => e.tagName + '.' + e.className));
 }
@@ -49,7 +49,7 @@ async function lebarBerlebih(pg) {
     const ctx = await b.newContext({ viewport: vp, isMobile: !!hp, hasTouch: !!hp, timezoneId: 'Asia/Jakarta', acceptDownloads: true });
     const pg = await ctx.newPage();
     await pg.clock.setFixedTime(new Date(WAKTU));
-    pg.on('pageerror', e => galatJs.push(nama + ': ' + e.message));
+    pg.on('pageerror', e => { galatJs.push(nama + ': ' + e.message); console.log('PAGEERROR ' + nama + ' ' + pg.url() + ' ' + (e.stack || '').split('\n').slice(0, 4).join(' | ')); });
     return pg;
   }
   async function masuk(pg, hp, sandi) {
@@ -137,6 +137,48 @@ async function lebarBerlebih(pg) {
   const wb2 = X.read(fs.readFileSync(fu)), s2 = wb2.Sheets[wb2.SheetNames[0]];
   cek('P6 ekspor ke format resmi: kepala templat + data mulai baris 3, tanggal DD/MM/YYYY', s2.A1.v === 'nama_lengkap' && s2.A3 && /ANDI|BUDI/.test(s2.A3.v) && /^\d\d\/\d\d\/\d{4}$/.test(s2.B3.v) && wb2.SheetNames.includes('subcategory'), [s2.A3 && s2.A3.v, s2.B3 && s2.B3.v]);
 
+  // Porsi per hari: ubah langsung satu instansi untuk satu tanggal
+  await pc.goto(URL + '#/penerima/porsi');
+  await pc.waitForSelector('#ph_t');
+  await pc.fill('tr[data-i] [data-k=k] >> nth=0', '0'); await pc.fill('tr[data-i] [data-k=b] >> nth=0', '0');
+  await pc.click('#ph_s');
+  await pc.waitForSelector('text=tersimpan');
+  await pc.waitForSelector('#ph_t');
+  await pc.waitForTimeout(500);
+  cek('P7 porsi per hari bisa diubah langsung (0/0 = libur) dan tersimpan', (await pc.inputValue('tr[data-i] [data-k=k] >> nth=0')) === '0' && (await pc.getAttribute('tr[data-i] >> nth=0', 'class')).includes('beda'));
+  await pc.screenshot({ path: ss('41-porsi-per-hari.png'), fullPage: true });
+  await pc.click('#ph_acuan'); await pc.click('#ph_s'); await pc.waitForTimeout(1500);
+  await pc.click('[data-m=minggu]'); await pc.waitForSelector('[data-hr]');
+  cek('P8 tampilan per minggu tanpa Sabtu/Minggu yang libur', !(await pc.textContent('table.mx thead')).match(/Sab|Min/));
+  // SPK instansi: pihak kedua terisi otomatis dari instansi
+  await pc.goto(URL + '#/dokumen/buat');
+  await pc.waitForSelector('#db_t');
+  const spkVal = await pc.$eval('#db_t', s => (Array.from(s.options).find(o => /Perjanjian Kerja Sama \(SPK\)/.test(o.textContent)) || {}).value);
+  await pc.selectOption('#db_t', spkVal);
+  await pc.selectOption('#db_in', { index: 1 });
+  const kepUji = await pc.$eval('#db_in', s => s.options[s.selectedIndex].textContent);
+  cek('P9 SPK: pilih instansi → blok Pihak Kedua (pilihan dari kepala/PIC instansi, atau tulis sendiri) + masa berlaku terisi', await pc.isVisible('#db_p2') && (await pc.textContent('#db_p2s')).includes('Tulis sendiri') && /31 Desember/.test(await pc.inputValue('#db_s')), kepUji);
+  if (!(await pc.inputValue('#db_p2n'))) { await pc.selectOption('#db_p2s', 'm'); await pc.fill('#db_p2n', 'IBU GURU UJI'); await pc.fill('#db_p2j', 'Guru'); }
+  await pc.click('#db_ok');
+  await pc.waitForSelector('.judul-dok small');
+  cek('P10 SPK tampil: judul 3 baris, tabel Nama/Jabatan, daftar bernomor, kolom meterai', (await pc.locator('.isi-label').count()) >= 2 && (await pc.locator('.isi-no').count()) === 6 && (await pc.locator('.meterai').count()) === 1);
+  await pc.screenshot({ path: ss('42-spk-instansi.png'), fullPage: true });
+  await pc.goto(URL + '#/penerima/bnba');
+  await pc.waitForSelector('#bi_fm');
+  const [fmu] = await Promise.all([pc.waitForEvent('download'), pc.click('#bi_fm')]);
+  cek('P11 unduh formulir pendataan (PDF)', /^Formulir Pendataan PM/.test(fmu.suggestedFilename()), fmu.suggestedFilename());
+
+  console.log('G. Pesanan bahan & nota pemasok');
+  await pc.goto(URL + '#/gudang/pesanan');
+  await pc.waitForSelector('.hari-pesan', { timeout: 20000 });
+  cek('G1 pesanan bahan per hari: menu, hidangan, bahan, kebutuhan', (await pc.locator('.hari-pesan').count()) >= 1 && (await pc.locator('.hari-pesan tbody tr').count()) > 0 && (await pc.locator('.in-pesan').count()) > 0);
+  await pc.screenshot({ path: ss('40-pesanan-bahan-komputer.png'), fullPage: true });
+  await pc.goto(URL + '#/gudang/nota');
+  await pc.waitForSelector('#nt_kirim');
+  cek('G2 halaman nota: form unggah + daftar', await pc.isVisible('#nt_f') && await pc.isVisible('#nt_pm'));
+  await pc.goto(URL + '#/gudang/pemasok');
+  await pc.waitForTimeout(800);
+
   console.log('J. Jadwal');
   await pc.goto(URL + '#/jadwal/buat');
   await pc.waitForSelector('#jb_b');
@@ -164,8 +206,8 @@ async function lebarBerlebih(pg) {
   await masuk(rel, rina.hp, rina.sandi);
   cek('K1 beranda relawan: kartu shift + tombol kartu absen + aksi cepat', await rel.isVisible('a:has-text("Tampilkan kartu absen")') && await rel.isVisible('.aksi-cepat a:has-text("Kartu absen saya")'));
   await rel.click('a:has-text("Tampilkan kartu absen")');
-  await rel.waitForSelector('.kartu-tunggal .kq-qr svg');
-  cek('K2 kartu absen di HP (QR sama dengan kartu cetak)', (await rel.textContent('.kartu-tunggal .kq-nama')) === 'Rina Relawan');
+  await rel.waitForSelector('.kp-saya img[alt^="Kartu sisi belakang"]');
+  cek('K2 kartu petugas di HP: dua sisi digambar (depan + belakang ber-QR)', (await rel.locator('.kp-saya img').count()) === 2 && (await rel.evaluate(() => [...document.querySelectorAll('.kp-saya img')].every(i => i.naturalWidth > 800))));
   cek('K3 tidak ada elemen melebar 390px (kartu)', !(await lebarBerlebih(rel)).length, await lebarBerlebih(rel));
   await rel.screenshot({ path: ss('22-kartu-relawan-hp.png'), fullPage: true });
   const kodeQr = A('kartuData', { orang_id: rina.orang_id }).kartu[0].kode;
@@ -194,14 +236,23 @@ async function lebarBerlebih(pg) {
   await pc.waitForSelector('#kp_d .item:has-text("Sari"):has-text("dikoreksi")');
   cek('K9 koreksi kehadiran dari papan', true);
   await pc.goto(URL + '#/kehadiran/kartu');
-  await pc.waitForSelector('.kartu-qr svg');
-  cek('K10 kartu identitas dua sisi siap cetak untuk relawan aktif (ukuran KTP)', (await pc.locator('.kid-depan').count()) === 2 && (await pc.locator('.kid-belakang .kq-qr svg').count()) === 2);
-  await pc.screenshot({ path: ss('27-kartu-cetak-komputer.png') });
-  await pc.evaluate(() => document.body.classList.add('cetak-kartu')); await pc.emulateMedia({ media: 'print' });
-  const lebarKartu = await pc.evaluate(() => document.querySelector('.kartu-qr').getBoundingClientRect().width);
-  await pc.screenshot({ path: ss('27b-kartu-cetak-print.png') });
-  cek('K10b saat dicetak kartu berukuran KTP 85,6 mm, tanpa tombol/menu', Math.abs(lebarKartu - 323.5) < 3 && !(await pc.isVisible('nav.samping')) && !(await pc.isVisible('#kk_cetak')), lebarKartu);
-  await pc.emulateMedia({ media: 'screen' }); await pc.evaluate(() => document.body.classList.remove('cetak-kartu'));
+  await pc.waitForSelector('.kp-baris');
+  cek('K10 halaman kartu petugas: daftar + ringkasan (belum dicetak/dipasang)', (await pc.locator('.kp-baris').count()) >= 2 && /belum dicetak/.test(await pc.textContent('.kp-ringkas')));
+  await pc.screenshot({ path: ss('27-kartu-petugas-komputer.png') });
+  const [unduhan] = await Promise.all([pc.waitForEvent('download', { timeout: 60000 }), pc.click('#kp_cetak')]);
+  const pdfPath = await unduhan.path(); const pdfK = fs.readFileSync(pdfPath);
+  cek('K10b file cetak PDF terbentuk (per kartu, 2 halaman per orang)', pdfK.slice(0, 5).toString() === '%PDF-' && pdfK.length > 20000 && (pdfK.toString('latin1').match(/\/Type \/Page\b/g) || []).length >= 4, [pdfK.length, unduhan.suggestedFilename()]);
+  await pc.click('.kk >> text=Tandai sudah dicetak');
+  await pc.waitForSelector('.kp-baris');
+  await pc.click('.kp-isi >> nth=0');
+  await pc.waitForSelector('#kb_p img');
+  cek('K10c rincian kartu: pratinjau dua sisi + tombol blokir/ganti/pasang', (await pc.locator('#kb_p img').count()) === 2 && await pc.isVisible('[data-a="blokir"]') && await pc.isVisible('[data-a="pasang"]'));
+  await pc.keyboard.press('Escape');
+  await pc.goto(URL + '#/pengaturan/kartu');
+  await pc.waitForSelector('#ka_pv img');
+  await pc.selectOption('#ka_gaya', 'PENUH'); await pc.waitForTimeout(600);
+  cek('K10d Pengaturan › Kartu petugas: pratinjau langsung', (await pc.locator('#ka_pv img').count()) === 2);
+  await pc.screenshot({ path: ss('27b-pengaturan-kartu.png') });
   await rel.goto(URL + '#/kehadiran/kartusaya');
   await rel.waitForSelector('#qr_hp');
   await rel.click('#qr_hp');
@@ -355,6 +406,9 @@ async function lebarBerlebih(pg) {
   await pub.goto(URL + '#/info');
   await pub.waitForSelector('.pahlawan');
   cek('W1 profil publik + menu minggu ini', (await pub.textContent('.publik-isi')).includes('SPPG Uji Layar') && (await pub.locator('.publik-isi .grid .kartu').count()) >= 1);
+  cek('W1a lima bagian website', (await pub.locator('.pub-sek').count()) === 5 && (await pub.textContent('#sek-struktur')).includes('Badan Gizi Nasional') && (await pub.locator('.tingkat').count()) >= 4 && (await pub.locator('.pub-sek-nav button').count()) === 5);
+  await pub.click('.pub-tab button[data-tab="POSYANDU"]');
+  cek('W1b tab Posyandu berganti', (await pub.locator('.pub-tab button.aktif').getAttribute('data-tab')) === 'POSYANDU');
   cek('W2 tidak ada elemen melebar 360px (publik)', !(await lebarBerlebih(pub)).length, await lebarBerlebih(pub));
   await pub.screenshot({ path: ss('25-publik-hp.png'), fullPage: true });
   await pub.goto(URL + '#/cek/' + kodeVer);
@@ -381,6 +435,102 @@ async function lebarBerlebih(pg) {
   await pub.waitForSelector('text=Pendaftaran terkirim');
   const vina = A('orangDaftar', { jenis: 'RELAWAN' }).baris.find(x => x.nama === 'Vina Pendaftar');
   cek('W5 pendaftaran relawan mandiri: status Mendaftar, alamat dari pilihan wilayah', vina && vina.status === 'MENDAFTAR');
+
+  console.log('PD. Kunci / buka pendataan ulang');
+  A('simpan', { entitas: 'INSTANSI', data: { nama: 'POSYANDU UJI', jenis: 'POSYANDU', jenjang: 'POSYANDU', acuan_kecil: '10', acuan_besar: '5' } });
+  await pc.goto(URL + '#/beranda'); await pc.waitForTimeout(300);
+  await pc.goto(URL + '#/penerima/bnba'); await pc.waitForSelector('#bi_kembali, #pb_buka');
+  if (await pc.isVisible('#bi_kembali')) { await pc.click('#bi_kembali'); }
+  await pc.waitForSelector('#pb_buka');
+  await pc.click('#pb_kunci'); await pc.selectOption('#ap_j', 'POSYANDU'); await pc.click('.kk >> text=Kunci');
+  await pc.waitForSelector('text=Pendataan dikunci untuk');
+  await pc.waitForSelector('#pb_d tr:has-text("POSYANDU UJI") >> text=Dikunci');
+  cek('PD1 Admin mengunci pendataan semua Posyandu dari daftar', true);
+  await pc.click('#pb_buka'); await pc.selectOption('#ap_j', 'PILIH'); await pc.check('#ap_pl input >> nth=0'); await pc.click('.kk >> text=Buka');
+  await pc.waitForSelector('text=Pendataan dibuka untuk 1');
+  cek('PD2 buka pendataan ulang untuk instansi terpilih', true);
+  await pc.screenshot({ path: ss('47-pendataan-kunci.png'), fullPage: true });
+
+  console.log('AP. Aplikasi: sidik jari/Face ID, bahasa, halaman bantuan');
+  const hpA = await halaman('hpA', { width: 390, height: 844 }, true);
+  const cdp = await hpA.context().newCDPSession(hpA);
+  await cdp.send('WebAuthn.enable');
+  await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true } });
+  await masuk(hpA, '081200000001', 'rahasia123');
+  await hpA.goto(URL + '#/saya');
+  await hpA.waitForSelector('#ap_bio');
+  await hpA.screenshot({ path: ss('43-aplikasi-di-hp.png'), fullPage: true });
+  await hpA.click('#ap_bio');
+  await hpA.waitForSelector('#ap_bio:has-text("Matikan")', { timeout: 20000 });
+  cek('AP1 aktifkan sidik jari/Face ID di Profil Saya', true);
+  await hpA.click('#s_keluar');
+  await hpA.waitForSelector('#bio_b', { timeout: 20000 });
+  await hpA.screenshot({ path: ss('44-masuk-sidik-jari.png'), fullPage: true });
+  cek('AP2 halaman masuk: tombol sidik jari/Face ID + tautan S&K, privasi, bantuan, bahasa', await hpA.isVisible('#bio_b') && (await hpA.locator('.masuk-tautan a').count()) === 3 && (await hpA.locator('.masuk-tautan [data-bhs]').count()) === 2);
+  await hpA.click('#bio_b');
+  await hpA.waitForSelector('main h1', { timeout: 20000 });
+  cek('AP3 masuk dengan sidik jari/Face ID berhasil tanpa kata sandi', await hpA.isVisible('#akunku'));
+  await hpA.goto(URL + '#/saya'); await hpA.waitForSelector('#ap_bio');
+  await hpA.click('.item-ap [data-bhs="en"]');
+  await hpA.waitForSelector('text=App on this phone', { timeout: 20000 });
+  cek('AP4 ganti bahasa ke English: menu & profil berbahasa Inggris', (await hpA.textContent('.atas .judul')) === 'My Profile' && (await hpA.textContent('body')).includes('Personal data'));
+  await hpA.goto(URL + '#/bantuan'); await hpA.waitForSelector('details.faq');
+  cek('AP5 halaman Help & FAQ (English) dengan tombol hubungi Admin', (await hpA.locator('details.faq').count()) >= 10 && (await hpA.textContent('.halaman-hukum h1')) === 'Frequently asked questions');
+  await hpA.click('.kaki-hukum [data-bhs="id"]');
+  await hpA.waitForSelector('text=Pertanyaan yang sering diajukan', { timeout: 20000 });
+  await hpA.click('details.faq >> nth=2');
+  await hpA.screenshot({ path: ss('45-bantuan-faq.png'), fullPage: true });
+  await hpA.goto(URL + '#/privasi'); await hpA.waitForSelector('.halaman-hukum h2');
+  cek('AP6 Kebijakan Privasi lengkap (UU 27/2022, data, hak, kontak)', /27 Tahun 2022/.test(await hpA.textContent('.halaman-hukum')) && (await hpA.locator('.halaman-hukum h2').count()) >= 9);
+  await hpA.goto(URL + '#/syarat'); await hpA.waitForSelector('.halaman-hukum h2');
+  cek('AP7 Syarat & Ketentuan lengkap', (await hpA.locator('.halaman-hukum h2').count()) >= 9 && /Portal ›/.test((await hpA.textContent('.publik-atas')).replace(/\s+/g, ' ')));
+  await pc.goto(URL + '#/pengaturan/aplikasi'); await pc.waitForSelector('#pa_fb');
+  cek('AP8 Pengaturan › Aplikasi & halaman: Firebase + editor halaman', await pc.isVisible('#pa_hal'));
+  await pc.screenshot({ path: ss('46-pengaturan-aplikasi.png'), fullPage: true });
+
+  console.log('DB. Pengaturan › Database');
+  await pc.goto(URL + '#/pengaturan/database'); await pc.waitForSelector('.kartu-db', { timeout: 20000 });
+  cek('DB1 halaman database: kartu spreadsheet + folder Drive terpisah', (await pc.locator('.kartu-db').count()) >= 4 && (await pc.locator('.item-drive').count()) >= 2);
+  const kartuPnm = pc.locator('.kartu-db', { hasText: 'Database Penerima Manfaat' });
+  if (await kartuPnm.locator('[data-db="pisah"]').count()) {
+    await kartuPnm.locator('[data-db="pisah"]').click();
+    await pc.click('.lembar button:has-text("Pisahkan")');
+    await pc.waitForSelector('.kartu-db:has-text("Database Penerima Manfaat") >> text=Buka spreadsheet', { timeout: 30000 });
+  }
+  cek('DB2 pisahkan Database Penerima dari halaman', await pc.isVisible('.kartu-db:has-text("Database Penerima Manfaat") >> text=Buka spreadsheet'));
+  await pc.locator('.kartu-db', { hasText: 'Database Penerima Manfaat' }).locator('[data-db="rapikan"]').click();
+  await pc.waitForSelector('.toast:has-text("dirapikan")', { timeout: 30000 }).catch(() => {});
+  cek('DB3 rapikan dari halaman', /dirapikan/i.test(await pc.textContent('.toast')), await pc.textContent('.toast'));
+  await pc.screenshot({ path: ss('47-pengaturan-database.png'), fullPage: true });
+  const hpD = await halaman('hpD', { width: 390, height: 844 }, true);
+  await masuk(hpD, '081200000001', 'rahasia123');
+  await hpD.goto(URL + '#/pengaturan/database'); await hpD.waitForSelector('.kartu-db', { timeout: 20000 });
+  const lbD = await lebarBerlebih(hpD); cek('DB4 halaman database rapi di HP (tidak melebar)', !lbD.length, lbD);
+  await hpD.screenshot({ path: ss('48-database-hp.png'), fullPage: true });
+
+  console.log('TB. Tampilan & bahasa');
+  await pc.goto(URL + '#/saya/tampilan'); await pc.waitForSelector('[data-tp="tema"]', { timeout: 20000 });
+  await pc.click('[data-tp="tema"][data-v="gelap"]');
+  await pc.click('[data-tp="aksen"][data-v="hijau"]');
+  await pc.click('[data-tp="huruf"][data-v="besar"]');
+  await pc.click('[data-tp="padat"][data-v="ya"]');
+  const tp = await pc.evaluate(() => ({ tema: document.documentElement.dataset.theme, utama: getComputedStyle(document.documentElement).getPropertyValue('--utama').trim(), huruf: document.documentElement.dataset.huruf, padat: document.documentElement.dataset.padat, simpan: localStorage.getItem('sppg.tema') }));
+  cek('TB1 tema gelap, aksen hijau, huruf besar, rapat langsung berlaku & tersimpan', tp.tema === 'dark' && tp.utama === '#15803d' && tp.huruf === 'besar' && tp.padat === 'ya' && tp.simpan === 'gelap', tp);
+  await pc.screenshot({ path: ss('49-tampilan.png'), fullPage: true });
+  await pc.reload(); await pc.waitForSelector('[data-tp="tema"]', { timeout: 20000 });
+  cek('TB2 pilihan tampilan bertahan setelah dimuat ulang (tanpa kedip)', await pc.evaluate(() => document.documentElement.dataset.theme === 'dark' && document.documentElement.dataset.aksen === '1'));
+  await pc.click('#tp_reset');
+  cek('TB3 kembalikan ke bawaan', await pc.evaluate(() => !document.documentElement.dataset.theme && !document.documentElement.dataset.aksen && !localStorage.getItem('sppg.tema')));
+  await pc.click('[data-bhs="en"]'); await pc.waitForLoadState('load'); await pc.waitForTimeout(800);
+  await pc.goto(URL + '#/beranda'); await pc.waitForSelector('nav.samping', { timeout: 20000 }); await pc.waitForTimeout(800);
+  const navEn = await pc.textContent('nav.samping');
+  cek('TB4 bahasa aplikasi English: menu & isi halaman ikut berbahasa Inggris', /Home/.test(navEn) && /Settings/.test(navEn) && /My Profile/.test(navEn) && !/Pengaturan/.test(navEn), navEn.slice(0, 200));
+  await pc.goto(URL + '#/pengaturan/database'); await pc.waitForSelector('.kartu-db', { timeout: 20000 }); await pc.waitForTimeout(500);
+  const isiEn = await pc.textContent('#main');
+  cek('TB5 halaman dalam juga diterjemahkan (tombol, judul)', /Refresh data/.test(isiEn) && /Back up now/.test(isiEn), isiEn.slice(0, 300));
+  await pc.screenshot({ path: ss('50-english.png'), fullPage: true });
+  await pc.evaluate(() => localStorage.removeItem('sppg.bahasa')); await pc.goto(URL + '#/beranda'); await pc.reload(); await pc.waitForSelector('nav.samping', { timeout: 20000 });
+  cek('TB6 kembali ke Bahasa Indonesia', /Pengaturan/.test(await pc.textContent('nav.samping')));
 
   console.log('Z. Akhir');
   for (const [pg, url] of [[rel, '#/kehadiran/saya'], [rel, '#/menu'], [rel, '#/saya']]) {

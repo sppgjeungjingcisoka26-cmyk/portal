@@ -36,40 +36,77 @@ function buatDunia(opsi) {
     }
     setNumberFormat() { return this; }
     setFontWeight() { return this; }
+    setValue(v) { return this.setValues([[v]]); }
+    setFormula(f) { this.sh.rumus[this.r + ',' + this.c] = f; return this; }
+    setNotes(n) { this.sh.catatan = n; return this; }
+    setDataValidation(v) { this.sh.validasi.push({ r: this.r, c: this.c, nr: this.nr, v }); return this; }
+    clearDataValidations() { return this; }
+    clearContent() { for (let i = 0; i < this.nr; i++) { const row = this.sh.data[this.r - 1 + i]; if (row) for (let j = 0; j < this.nc; j++) if (this.c - 1 + j < row.length) row[this.c - 1 + j] = ''; } return this; }
+    applyRowBanding() { const b = rantai(); this.sh.band.push(b); return b; }
+    protect() { const p = rantai({ getDescription: () => '' }); this.sh.lindung.push(p); return p; }
+  }
+  // Objek berantai untuk metode format yang tidak perlu ditiru (setFontColor, setBackground, ...).
+  function rantai(isi) {
+    const o = Object.assign({}, isi || {});
+    const px = new Proxy(o, { get: (t, k) => (k in t ? t[k] : (k === 'build' ? () => ({ dibangun: true }) : (typeof k === 'string' ? () => px : undefined))) });
+    return px;
+  }
+  function denganRantai(obj) {
+    return new Proxy(obj, { get: (t, k, r) => (k in t ? Reflect.get(t, k, r) : (typeof k === 'string' && /^(set|remove|clear|insert|hide|show|auto)/.test(k) ? function () { return r; } : undefined)) });
   }
   class Sheet {
-    constructor(ss, nama) { this.ss = ss; this.nama = nama; this.data = []; }
+    constructor(ss, nama) { this.ss = ss; this.nama = nama; this.data = []; this.maxR = 1000; this.maxC = 26; this.rumus = {}; this.validasi = []; this.band = []; this.lindung = []; this.grafik = []; return denganRantai(this); }
     getName() { return this.nama; }
-    getRange(r, c, nr, nc) { return new Range(this, r, c, nr || 1, nc || 1); }
+    getRange(r, c, nr, nc) {
+      nr = nr || 1; nc = nc || 1;
+      if (r + nr - 1 > this.getMaxRows()) throw new Error('Rentang di luar batas lembar ' + this.nama + ': baris ' + (r + nr - 1) + ' > ' + this.getMaxRows());
+      return denganRantai(new Range(this, r, c, nr, nc));
+    }
+    insertRowsAfter(r, n) { this.maxR = this.getMaxRows() + n; }
+    insertColumnsAfter(c, n) { this.maxC = this.getMaxColumns() + n; }
+    deleteRows(r, n) { this.data.splice(r - 1, n); this.maxR = this.getMaxRows() - n; }
+    deleteColumns(c, n) { this.data.forEach(row => row && row.splice(c - 1, n)); this.maxC = Math.max(this.getMaxColumns() - n, 1); }
+    getCharts() { return this.grafik.slice(); }
+    removeChart(g) { this.grafik = this.grafik.filter(x => x !== g); }
+    insertChart(g) { this.grafik.push(g); }
+    newChart() { return rantai(); }
+    getBandings() { return this.band.map(b => ({ remove: () => { this.band = this.band.filter(x => x !== b); } })); }
+    getProtections() { return this.lindung.map(p => ({ getDescription: () => 'Portal SPPG lama', remove: () => { this.lindung = this.lindung.filter(x => x !== p); } })); }
+    clear() { this.data = []; this.rumus = {}; }
     getDataRange() { return new Range(this, 1, 1, Math.max(this.getLastRow(), 1), Math.max(this.getLastColumn(), 1)); }
     getLastRow() { for (let i = this.data.length; i > 0; i--) if ((this.data[i - 1] || []).some(v => v !== '' && v !== undefined)) return i; return 0; }
     getLastColumn() { return this.data.reduce((m, r) => { let n = 0; (r || []).forEach((v, i) => { if (v !== '' && v !== undefined) n = i + 1; }); return Math.max(m, n); }, 0); }
-    getMaxRows() { return Math.max(1000, this.data.length); }
-    getMaxColumns() { return Math.max(26, this.getLastColumn()); }
+    getMaxRows() { return Math.max(this.maxR, this.data.length); }
+    getMaxColumns() { return Math.max(this.maxC, this.getLastColumn()); }
     setFrozenRows() {}
-    appendRow(row) { this.getRange(this.getLastRow() + 1, 1, 1, row.length).setValues([row]); }
+    appendRow(row) { if (this.getLastRow() + 1 > this.getMaxRows()) this.maxR++; this.getRange(this.getLastRow() + 1, 1, 1, row.length).setValues([row]); }
   }
   class Spreadsheet {
-    constructor() { this.sheets = [new Sheet(this, 'Sheet1')]; this.tulis = 0; }
-    getId() { return 'SS-UJI'; }
-    getUrl() { return 'https://docs.google.com/spreadsheets/d/SS-UJI'; }
+    constructor(id) { this.id = id || 'SS-UJI'; this.sheets = [new Sheet(this, 'Sheet1')]; this.tulis = 0; daftarSS[this.id] = this; }
+    getId() { return this.id; }
+    getUrl() { return 'https://docs.google.com/spreadsheets/d/' + this.id; }
     getSheetByName(n) { return this.sheets.find(s => s.nama === n) || null; }
     insertSheet(n) { const s = new Sheet(this, n); this.sheets.push(s); return s; }
     getSheets() { return this.sheets.slice(); }
     deleteSheet(s) { this.sheets = this.sheets.filter(x => x !== s); }
+    setSpreadsheetTimeZone(z) { this.zona = z; }
+    setActiveSheet(s) { this.aktif = s; return s; }
+    moveActiveSheet(pos) { const s = this.aktif; this.sheets = this.sheets.filter(x => x !== s); this.sheets.splice(pos - 1, 0, s); }
   }
+  const daftarSS = {};
   const ss = new Spreadsheet();
 
   const props = {};
   const dibuat = [];
   const folder = {};
   const fileSim = {};
+  const akses = {};
   let nf = 0;
   function folderBaru(nama, induk) {
     const id = 'F' + (++nf);
     const f = { id, nama, induk, berkas: [], getId: () => id,
-      createFile: blob => { const fid = 'FILE' + (++nf); fileSim[fid] = blob; f.berkas.push({ n: blob.nama, t: Date.now() }); return { getId: () => fid }; }, getUrl: () => 'https://drive.google.com/drive/folders/' + id,
-      createFolder: n => folderBaru(n, f), getFiles: () => { let i = 0; return { hasNext: () => i < f.berkas.length, next: () => { const b = f.berkas[i++]; return { getDateCreated: () => b.t, setTrashed() {} }; } }; } };
+      createFile: blob => { const fid = 'FILE' + (++nf); fileSim[fid] = blob; f.berkas.push({ n: blob.nama, t: Date.now() }); return { getId: () => fid, getUrl: () => 'https://drive.google.com/file/d/' + fid }; }, getUrl: () => 'https://drive.google.com/drive/folders/' + id,
+      createFolder: n => folderBaru(n, f), getName: () => nama, addViewer: e => { (akses[id] = akses[id] || { lihat: [], ubah: [] }).lihat.push(e); }, addEditor: e => { (akses[id] = akses[id] || { lihat: [], ubah: [] }).ubah.push(e); }, getFiles: () => { let i = 0; return { hasNext: () => i < f.berkas.length, next: () => { const b = f.berkas[i++]; return { getName: () => b.n, getDateCreated: () => b.t, setTrashed() {} }; } }; } };
     folder[id] = f; dibuat.push('FOLDER:' + nama + (induk ? '<' + induk.nama : ''));
     return f;
   }
@@ -80,8 +117,8 @@ function buatDunia(opsi) {
     SpreadsheetApp: { getActiveSpreadsheet: () => (opsi.mandiri ? null : ss), openById: (id) => {
       if (opsi.lain && opsi.lain[id]) { const L = opsi.lain[id]; return { getSheets: () => Object.keys(L).map(n => ({ getName: () => n, getDataRange: () => ({ getValues: () => L[n] }) })) }; }
       if (opsi.lain && /^TOLAK/.test(id)) throw new Error('Access denied');
-      return ss;
-    }, create: (n) => { ss.nama = n; dibuat.push('SS:' + n); return ss; } },
+      return daftarSS[id] || ss;
+    }, newDataValidation: () => rantai(), BandingTheme: { LIGHT_GREY: 'LG' }, ProtectionType: { RANGE: 'RANGE' }, create: (n) => { dibuat.push('SS:' + n); if (!props.DB_ID) { ss.nama = n; return ss; } const b = new Spreadsheet('SS-' + Object.keys(daftarSS).length); b.nama = n; return b; } },
     PropertiesService: { getScriptProperties: () => ({
       getProperty: k => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = String(v); }, deleteProperty: k => { delete props[k]; },
       getProperties: () => Object.assign({}, props) }) },
@@ -108,12 +145,15 @@ function buatDunia(opsi) {
       }
     },
     ContentService: { createTextOutput: s => ({ isi: s, setMimeType() { return this; } }), MimeType: { JSON: 'json' } },
-    UrlFetchApp: { fetch: (url, o) => { terkirim.push({ url, isi: JSON.parse(o.payload) }); const kode = opsi.waKode || 200; return { getResponseCode: () => kode, getContentText: () => JSON.stringify({ status: kode < 300 }) }; } },
-    ScriptApp: { getProjectTriggers: () => [], deleteTrigger() {}, newTrigger: () => ({ timeBased() { return this; }, everyDays() { return this; }, atHour() { return this; }, nearMinute() { return this; }, inTimezone() { return this; }, create() {} }) },
+    UrlFetchApp: { fetch: (url, o) => { terkirim.push({ url, isi: JSON.parse(o.payload) }); const kode = opsi.waKode || 200; return { getResponseCode: () => kode, getContentText: () => JSON.stringify({ status: kode < 300 }) }; },
+      fetchAll: (daftar) => daftar.map(o => { terkirim.push({ url: o.url, isi: JSON.parse(o.payload), auth: (o.headers || {}).Authorization }); const kode = /BURUK/.test(o.payload) ? 404 : (opsi.fcmKode || 200); return { getResponseCode: () => kode, getContentText: () => kode === 404 ? '{"error":{"message":"Requested entity was not found.","status":"NOT_FOUND"}}' : '{"name":"projects/x/messages/1"}' }; }) },
+    Charts: { ChartType: { BAR: 'BAR', COLUMN: 'COLUMN', PIE: 'PIE', LINE: 'LINE' } },
+    ScriptApp: { getOAuthToken: () => 'token-uji', getProjectTriggers: () => [], deleteTrigger() {}, newTrigger: () => ({ timeBased() { return this; }, everyMinutes() { return this; }, everyDays() { return this; }, atHour() { return this; }, nearMinute() { return this; }, inTimezone() { return this; }, create() {} }) },
     DriveApp: {
       createFolder: n => folderBaru(n, null),
-      getFolderById: id => { const f = folder[id]; if (!f) throw new Error('tidak ada'); return f; },
-      getFileById: id => ({ getBlob: () => fileSim[id], moveTo: f => { dibuat.push('PINDAH:' + id + '>' + f.nama); }, makeCopy: (n, f) => { f.berkas.push({ n, t: Date.now() }); } })
+      getFolderById: id => { const f = folder[id]; if (f) return f; if (/^TOLAK/.test(id) || id.length < 20) throw new Error('tidak ada'); const b = folderBaru('Folder ' + id, null); folder[id] = b; return b; },
+      getFileById: id => { const a = akses[id] = akses[id] || { lihat: [], ubah: [] }; return { getBlob: () => fileSim[id], moveTo: f => { dibuat.push('PINDAH:' + id + '>' + f.nama); }, makeCopy: (n, f) => { f.berkas.push({ n, t: Date.now() + f.berkas.length }); },
+        getViewers: () => a.lihat.map(e => ({ getEmail: () => e })), getEditors: () => a.ubah.map(e => ({ getEmail: () => e })), addViewer: e => { a.lihat.push(e); }, addEditor: e => { a.ubah.push(e); } }; }
     }
   };
   // Waktu yang bisa dimajukan untuk uji kedaluwarsa
@@ -132,7 +172,7 @@ function buatDunia(opsi) {
     catch (e) { if (e && e.kode) return { ok: false, kode: e.kode, pesan: e.message }; throw e; }
   }
   function doPost(body) { return JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(body) } }).isi); }
-  return { ctx, ss, props, dibuat, folder, fileSim, cache, log, terkirim, panggil, doPost, maju: ms => { jam += ms; }, jalan: s => vm.runInContext(s, ctx) };
+  return { ctx, ss, daftarSS, akses, props, dibuat, folder, fileSim, cache, log, terkirim, panggil, doPost, maju: ms => { jam += ms; }, jalan: s => vm.runInContext(s, ctx) };
 }
 
 module.exports = { buatDunia };
