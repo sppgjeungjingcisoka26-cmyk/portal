@@ -465,3 +465,44 @@ code{background:var(--lembut);padding:1px 5px;border-radius:5px;font-size:13px}
 .pub-div summary b{min-width:0}
 .simpul.pimpin .pub-org{padding:6px 8px;gap:8px}.simpul.pimpin .tl-inisial{width:32px;height:32px;font-size:12px}
 @media (max-width:600px){.hirarki .pub-div{grid-template-columns:1fr}.pub-div ul{columns:2}}
+
+/* Halaman masuk */
+.layar-masuk{min-height:100vh;min-height:100dvh;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);background:var(--bg)}
+.masuk-merek{position:relative;overflow:hidden;color:#fff;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:48px clamp(28px,6vw,72px);
+  background:radial-gradient(800px 460px at -10% -20%,rgba(255,255,255,.14),transparent 60%),radial-gradient(700px 420px at 120% 120%,color-mix(in srgb,#16a34a 45%,transparent),transparent 60%),linear-gradient(160deg,var(--utama-gelap),var(--utama))}
+.masuk-merek:after{content:"";position:absolute;right:-120px;bottom:-120px;width:360px;height:360px;border-radius:50%;border:40px solid rgba(255,255,255,.06)}
+.masuk-merek h1{margin:0;font-size:clamp(26px,3.4vw,40px);line-height:1.15;letter-spacing:-.01em}
+.masuk-merek p{margin:0;max-width:440px;opacity:.85;line-height:1.6}
+.masuk-logo-baris{display:flex;gap:14px;margin-bottom:6px}
+.masuk-logo{width:76px;height:76px;border-radius:50%;background:#fff;display:grid;place-items:center;padding:7px;box-shadow:0 10px 28px rgba(0,0,0,.25)}
+.masuk-logo img{width:100%;height:100%;object-fit:contain;border-radius:50%}
+.masuk-logo span{font-weight:800;color:var(--utama);font-size:20px}
+.masuk-label{align-self:flex-start;font-size:12px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;padding:5px 12px;border-radius:99px;background:rgba(255,255,255,.15)}
+.masuk-web{align-self:flex-start;color:#fff;font-weight:700;text-decoration:none;border-bottom:1px solid rgba(255,255,255,.4);padding-bottom:2px;margin-top:6px}
+.masuk-isi{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 24px}
+.masuk-kartu{width:min(100%,420px);background:var(--kartu);border:1px solid var(--garis);border-radius:24px;padding:32px 28px;box-shadow:0 24px 60px rgba(15,23,42,.12);animation:naik .35s ease-out}
+.masuk-kartu h2{margin:0 0 4px;font-size:26px}
+.masuk-kartu .mute{margin:0 0 18px}
+.masuk-input{display:flex;align-items:center;gap:8px;border:1.5px solid var(--garis);border-radius:14px;background:var(--bg);padding:0 6px 0 12px;transition:border-color .15s,box-shadow .15s}
+.masuk-input:focus-within{border-color:var(--utama);box-shadow:0 0 0 4px color-mix(in srgb,var(--utama) 15%,transparent);background:var(--kartu)}
+.masuk-input input{border:0!important;box-shadow:none!important;background:transparent!important;padding:13px 0!important;flex:1;min-width:0;font-size:16px}
+.masuk-awal{color:var(--mute);display:grid;place-items:center}
+.masuk-lupa{display:flex;justify-content:flex-end;margin:-4px 0 16px}
+.masuk-lupa .tautan{font-weight:700}
+.btn.besar{padding:14px;font-size:16px;border-radius:14px}
+.masuk-kaki{margin:18px 0 0;font-size:12.5px;color:var(--mute);text-align:center}
+.masuk-admin{display:flex;flex-direction:column;gap:10px;margin-top:6px;padding:14px;border-radius:16px;background:var(--lembut)}
+.masuk-admin-k{display:flex;gap:12px;align-items:center}.masuk-admin-k div{display:flex;flex-direction:column}.masuk-admin-k span:not(.tl-inisial){font-size:12.5px;color:var(--mute)}
+.masuk-admin .btn{display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+.btn.wa{background:#16a34a;border-color:#16a34a;color:#fff}.btn.wa:hover{background:#15803d}
+.masuk-atau{display:flex;align-items:center;gap:10px;margin:16px 0 10px;color:var(--mute);font-size:13px}
+.masuk-atau:before,.masuk-atau:after{content:"";flex:1;height:1px;background:var(--garis)}
+@media (max-width:820px){
+  .layar-masuk{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+  .masuk-merek{padding:34px 22px 64px;text-align:center;align-items:center;gap:10px}
+  .masuk-merek p,.masuk-web{display:none}
+  .masuk-merek h1{font-size:24px}.masuk-label{align-self:center}
+  .masuk-logo{width:64px;height:64px}
+  .masuk-isi{padding:0 16px 28px;justify-content:flex-start}
+  .masuk-kartu{margin-top:-44px;padding:26px 20px}
+}

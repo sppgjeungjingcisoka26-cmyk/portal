@@ -1,7 +1,7 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '2026.12.24-1';
+  var VERSI = '2026.12.24-2';
   var API = (window.PORTAL_CONFIG || {}).API_URL || '';
   var S = { token: null, sesi: null, status: null };
   var app = document.getElementById('app');
@@ -290,18 +290,37 @@
   }
 
   // ---------- masuk, lupa sandi, ganti sandi ----------
-  function vMasuk(loginAwal) {
+  // Logo BGN untuk halaman masuk: diambil sekali lalu disimpan di peramban.
+  function logoBgn(cb) {
+    var v = simpan.get('logoBgn');
+    if (v) { try { var o = JSON.parse(v); if (o && o.logo) return cb(o.logo); } catch (e) {} }
+    api('merek', {}).then(function (r) { if (r && r.logoBgn) { simpan.set('logoBgn', JSON.stringify({ logo: r.logoBgn })); cb(r.logoBgn); } }, function () {});
+  }
+  var SVG_WA = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.5l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.2.3-.9.9-.9 2.2s.9 2.5 1 2.7c.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2l-.6-.3Z"/></svg>';
+  var SVG_TEL = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2Z"/></svg>';
+
+  function kerangkaMasuk(isi) {
     var st = S.status || {};
-    app.innerHTML = '<div class="layar-tengah"><form class="panel-masuk" id="fm" novalidate>' + logoHtml({ nama: st.nama, logo: st.logo }) +
-      '<h1>' + esc(st.nama || 'Portal SPPG') + '</h1><p class="mute">Masuk untuk melanjutkan.</p>' +
+    var lg = function (src, alt, id) { return '<div class="masuk-logo"' + (id ? ' id="' + id + '"' : '') + '>' + (src ? '<img src="' + esc(src) + '" alt="' + esc(alt) + '">' : '<span>' + esc(inisial(alt)) + '</span>') + '</div>'; };
+    app.innerHTML = '<div class="layar-masuk"><aside class="masuk-merek">' +
+      '<div class="masuk-logo-baris">' + lg('', 'BGN', 'lg_bgn') + lg(st.logo, st.nama || 'SPPG') + '</div>' +
+      '<span class="masuk-label">Program Makan Bergizi Gratis</span>' +
+      '<h1>' + esc(st.nama || 'Portal SPPG') + '</h1>' +
+      '<p>Portal kerja relawan dan pengelola: jadwal, kehadiran, menu, penerima manfaat, upah, dan dokumen dalam satu tempat.</p>' +
+      '<a class="masuk-web" href="#/info">Lihat website SPPG &rsaquo;</a></aside>' +
+      '<main class="masuk-isi"><div class="masuk-kartu">' + isi + '</div><p class="masuk-kaki">Badan Gizi Nasional · ' + esc(st.nama || 'SPPG') + '</p></main></div>';
+    logoBgn(function (src) { var el = $('#lg_bgn'); if (el) el.innerHTML = '<img src="' + esc(src) + '" alt="Badan Gizi Nasional">'; });
+  }
+
+  function vMasuk(loginAwal) {
+    kerangkaMasuk('<form id="fm" novalidate><h2>Masuk</h2><p class="mute">Gunakan nomor HP dan kata sandi akun Anda.</p>' +
       '<div id="psn"></div>' +
-      '<label class="f"><span>Nomor HP atau NIK</span><input id="f_login" inputmode="tel" autocomplete="username" value="' + esc(loginAwal || '') + '"></label>' +
-      '<label class="f"><span>Kata sandi</span><div class="baris" style="flex-wrap:nowrap"><input id="f_sandi" type="password" autocomplete="current-password"><button type="button" class="tombol-ikon" id="lihat" aria-label="Tampilkan sandi">' + ikon('mata') + '</button></div></label>' +
-      '<button class="btn utama penuh" id="masuk">Masuk</button>' +
-      '<p style="margin:14px 0 0;text-align:center">' + (st.lupaSandiAktif ? '<button type="button" class="tautan" id="lupa">Lupa kata sandi?</button>' : '<span class="kecil mute">Lupa kata sandi? Hubungi Admin SPPG.</span>') + '</p>' +
-      '</form></div>';
+      '<label class="f"><span>Nomor HP</span><div class="masuk-input"><span class="masuk-awal">' + SVG_TEL + '</span><input id="f_login" inputmode="tel" autocomplete="username" placeholder="08xx xxxx xxxx" value="' + esc(loginAwal || '') + '"></div><small>Bisa juga memakai NIK.</small></label>' +
+      '<label class="f"><span>Kata sandi</span><div class="masuk-input"><input id="f_sandi" type="password" autocomplete="current-password" placeholder="Kata sandi"><button type="button" class="tombol-ikon" id="lihat" aria-label="Tampilkan sandi">' + ikon('mata') + '</button></div></label>' +
+      '<div class="masuk-lupa"><button type="button" class="tautan" id="lupa">Lupa kata sandi?</button></div>' +
+      '<button class="btn utama penuh besar" id="masuk">Masuk</button></form>');
     $('#lihat').onclick = function () { var i = $('#f_sandi'); i.type = i.type === 'password' ? 'text' : 'password'; };
-    var lp = $('#lupa'); if (lp) lp.onclick = function () { vLupa($('#f_login').value); };
+    $('#lupa').onclick = function () { vLupa($('#f_login').value); };
     $('#fm').onsubmit = function (e) {
       e.preventDefault();
       var b = $('#masuk'); sibuk(b, true);
@@ -312,16 +331,39 @@
     if (!loginAwal) $('#f_login').focus(); else $('#f_sandi').focus();
   }
 
+  /** Lupa sandi: hubungi Admin (WhatsApp/telepon); bila WhatsApp server aktif, bisa juga minta kode sendiri. */
   function vLupa(loginAwal) {
-    var tahap = 1, login = loginAwal || '';
+    var st = S.status || {}, login = loginAwal || '', tahap = 0, adm = st.kontakAdmin;
+    function waAdmin() {
+      var teks = 'Halo ' + (adm ? adm.nama : 'Admin') + ', saya lupa kata sandi Portal ' + (st.nama || 'SPPG') + '.' + (login ? ' Nomor HP akun saya: ' + login + '.' : '') + ' Mohon dibantu atur ulang. Terima kasih.';
+      return 'https://wa.me/' + adm.hp + '?text=' + encodeURIComponent(teks);
+    }
     function gambar(pesan) {
-      var h = '<h1>Atur ulang kata sandi</h1>';
-      if (tahap === 1) h += '<p class="mute">Kode 6 angka akan dikirim ke WhatsApp nomor Anda.</p><div id="psn"></div>' + fInput('login', 'Nomor HP terdaftar', login, { t: 'hp' }) + '<button class="btn utama penuh" id="ok">Kirim kode</button>';
-      else h += '<div class="pesan info">' + esc(pesan || '') + '</div><div id="psn"></div>' + fInput('kode', 'Kode dari WhatsApp', '', { ac: 'one-time-code' }) +
-        fInput('baru', 'Kata sandi baru', '', { t: 'sandi', ket: 'Minimal 8 karakter, berisi huruf dan angka.' }) + fInput('baru2', 'Ulangi kata sandi baru', '', { t: 'sandi' }) + '<button class="btn utama penuh" id="ok">Simpan kata sandi</button>';
-      h += '<p style="text-align:center;margin:14px 0 0"><button class="tautan" id="balik">Kembali ke halaman masuk</button></p>';
-      app.innerHTML = '<div class="layar-tengah"><div class="panel-masuk">' + h + '</div></div>';
+      var h = '<h2>Lupa kata sandi</h2>';
+      if (tahap === 0) {
+        h += '<p class="mute">Admin SPPG akan mengatur ulang kata sandi Anda dan memberi kata sandi sementara.</p>' +
+          '<label class="f"><span>Nomor HP akun Anda</span><div class="masuk-input"><span class="masuk-awal">' + SVG_TEL + '</span><input id="f_login" inputmode="tel" placeholder="08xx xxxx xxxx" value="' + esc(login) + '"></div></label>' +
+          (adm ? '<div class="masuk-admin"><div class="masuk-admin-k"><span class="tl-inisial">' + esc(inisial(adm.nama)) + '</span><div><b>' + esc(adm.nama) + '</b><span>Admin SPPG</span></div></div>' +
+              '<a class="btn wa penuh" id="ke_wa" target="_blank" rel="noopener" href="#">' + SVG_WA + ' WhatsApp Admin</a>' +
+              '<a class="btn penuh" href="tel:+' + esc(adm.hp) + '">' + SVG_TEL + ' Telepon Admin</a></div>'
+            : '<div class="pesan info">Hubungi Admin SPPG secara langsung untuk mengatur ulang kata sandi.</div>') +
+          (st.lupaSandiAktif ? '<div class="masuk-atau"><span>atau</span></div><button class="btn penuh" id="kode">Kirim kode ke WhatsApp saya</button>' : '');
+      } else if (tahap === 1) {
+        h += '<p class="mute">Kode 6 angka akan dikirim ke WhatsApp nomor Anda.</p><div id="psn"></div>' + fInput('login', 'Nomor HP terdaftar', login, { t: 'hp' }) + '<button class="btn utama penuh" id="ok">Kirim kode</button>';
+      } else {
+        h += '<div class="pesan info">' + esc(pesan || '') + '</div><div id="psn"></div>' + fInput('kode', 'Kode dari WhatsApp', '', { ac: 'one-time-code' }) +
+          fInput('baru', 'Kata sandi baru', '', { t: 'sandi', ket: 'Minimal 8 karakter, berisi huruf dan angka.' }) + fInput('baru2', 'Ulangi kata sandi baru', '', { t: 'sandi' }) + '<button class="btn utama penuh" id="ok">Simpan kata sandi</button>';
+      }
+      h += '<p style="text-align:center;margin:16px 0 0"><button class="tautan" id="balik">&lsaquo; Kembali ke halaman masuk</button></p>';
+      kerangkaMasuk(h);
       $('#balik').onclick = function () { vMasuk(login); };
+      if (tahap === 0) {
+        var inp = $('#f_login'), wa = $('#ke_wa');
+        var segarWa = function () { login = inp.value.trim(); if (wa) wa.href = waAdmin(); };
+        inp.oninput = segarWa; segarWa();
+        if ($('#kode')) $('#kode').onclick = function () { login = inp.value.trim(); tahap = 1; gambar(); };
+        return;
+      }
       $('#ok').onclick = function () {
         var b = this; sibuk(b, true);
         var salah = function (e) { sibuk(b, false); $('#psn').innerHTML = '<div class="pesan galat" role="alert">' + esc(e.pesan) + '</div>'; };
@@ -336,7 +378,11 @@
         }
       };
     }
-    gambar();
+    if (adm) gambar();
+    else {
+      kerangkaMasuk('<div class="kerangka"></div><div class="kerangka"></div>');
+      api('status', {}).then(function (r) { S.status = Object.assign(S.status || {}, r); st = S.status; adm = st.kontakAdmin; gambar(); }, function () { gambar(); });
+    }
   }
 
   function vGantiWajib() {
