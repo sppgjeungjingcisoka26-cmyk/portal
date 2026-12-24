@@ -24,7 +24,7 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '2026.12.24-4';
+var VERSI = '2026.12.24-5';
 var VERSI_SKEMA = 9;
 var ZONA_BAWAAN = 'Asia/Jakarta';
 
@@ -55,8 +55,8 @@ var SKEMA = {
   PROFIL_SPPG: { awalan: 'SPPG', kolom: [
     { k: 'id' }, { k: 'nama', l: 'Nama SPPG', t: 't', w: 1 }, { k: 'nomor', l: 'ID SPPG (boleh diisi nanti)', t: 't' },
     { k: 'yayasan', l: 'Yayasan / mitra', t: 't' }, { k: 'alamat', l: 'Alamat', t: 'tp' },
-    { k: 'desa', l: 'Desa/kelurahan', t: 't' }, { k: 'kecamatan', l: 'Kecamatan', t: 't' },
-    { k: 'kabupaten', l: 'Kabupaten/kota', t: 't' }, { k: 'provinsi', l: 'Provinsi', t: 't' },
+    { k: 'provinsi', l: 'Provinsi', t: 't' }, { k: 'kabupaten', l: 'Kabupaten/kota', t: 't' },
+    { k: 'kecamatan', l: 'Kecamatan', t: 't' }, { k: 'desa', l: 'Desa/kelurahan', t: 't' },
     { k: 'kode_wilayah', l: 'Kode wilayah', t: 't' }, { k: 'telepon', l: 'Telepon', t: 'hp' }, { k: 'email', l: 'Email', t: 'e' },
     { k: 'kode_pos', l: 'Kode pos', t: 't' },
     { k: 'kepala_nama', l: 'Nama Kepala SPPG', t: 't' }, { k: 'logo_url', l: 'Logo SPPG (unggah gambar atau tautan https)', t: 'u', gambar: 1, maks: 60000 },
@@ -225,6 +225,8 @@ var PENGATURAN_BAWAAN = {
   WA_AKTIF: ['TIDAK', 'Kirim pesan WhatsApp (YA/TIDAK)'],
   WA_URL: ['', 'Alamat gerbang WhatsApp (MPWA), diawali https://'],
   WA_PENGIRIM: ['', 'Nomor pengirim WhatsApp, format 62...'],
+  ALAMAT_PORTAL: ['', 'Alamat portal (domain sendiri), mis. https://portal.namadomain.id — dipakai di pesan WhatsApp'],
+  LUPA_SANDI_CARA: ['KEDUANYA', 'Cara lupa kata sandi: ADMIN (hubungi Admin), OTOMATIS (kode lewat WhatsApp MPWA), KEDUANYA'],
   WA_BATAS_HARIAN: ['200', 'Batas pesan WhatsApp per hari'],
   SESI_HARI: ['30', 'Lama masuk tetap berlaku (hari)']
 };
@@ -1021,8 +1023,10 @@ function profilSppg_() {
 function aStatus() {
   var siap = sudahDisiapkan_();
   var p = siap ? profilSppg_() : {};
+  var wa = siap && waAktif_(), cara = siap ? String(nilaiPengaturan_('LUPA_SANDI_CARA') || 'KEDUANYA').toUpperCase() : 'ADMIN';
+  if (!wa) cara = 'ADMIN';                       // otomatis hanya bila WhatsApp (MPWA) tersambung dan hidup
   var r = { versi: VERSI, disiapkan: siap, nama: p.nama || '', logo: p.logo_url || '', warna: p.warna || '',
-    lupaSandiAktif: siap && waAktif_() };
+    lupaSandiAktif: wa && cara !== 'ADMIN', lupaCara: cara, waAktif: wa };
   if (siap) { try { r.kontakAdmin = kontakAdmin_(p); } catch (e) { r.kontakAdmin = null; } }
   return r;
 }
@@ -1434,7 +1438,8 @@ function aAkunBuat(d, ctx) {
     aturPeran_(akun.id, peranKode, ctx);
     var terkirim = false;
     if (d.kirimWa && waAktif_()) {
-      terkirim = kirimWa_(orang.hp, 'Akun ' + profilSppg_().nama + ' Anda sudah dibuat.\nMasuk dengan nomor HP ini dan kata sandi sementara: ' + sandi + '\nAnda akan diminta menggantinya saat pertama masuk.');
+      var alamatP = String(nilaiPengaturan_('ALAMAT_PORTAL') || '').trim();
+      terkirim = kirimWa_(orang.hp, 'Akun ' + profilSppg_().nama + ' Anda sudah dibuat.' + (alamatP ? '\nAlamat portal: ' + alamatP : '') + '\nMasuk dengan nomor HP ini dan kata sandi sementara: ' + sandi + '\nAnda akan diminta menggantinya saat pertama masuk.');
     }
     return { akun_id: akun.id, login: orang.hp, sandiSementara: sandi, terkirimWa: terkirim };
   });
@@ -1709,6 +1714,8 @@ function aPengaturanSimpan(d, ctx) {
       var v = String(d.nilai[k]).trim();
       if (k === 'WA_URL' && v && !/^https:\/\//.test(v)) throw galat_('ISIAN', 'Alamat gerbang WhatsApp harus diawali https://');
       if (k === 'WA_PENGIRIM' && v) { v = normalHp_(v); if (!v) throw galat_('ISIAN', 'Nomor pengirim WhatsApp tidak valid.'); }
+      if (k === 'ALAMAT_PORTAL' && v && !/^https:\/\/[^\s]+$/.test(v)) throw galat_('ISIAN', 'Alamat portal harus diawali https://');
+      if (k === 'LUPA_SANDI_CARA' && ['ADMIN', 'OTOMATIS', 'KEDUANYA'].indexOf(v) < 0) throw galat_('ISIAN', 'Pilih cara lupa kata sandi.');
       var ada = baca_('PENGATURAN', function (x) { return x.kunci === k; })[0];
       if (ada) ubah_('PENGATURAN', ada.id, { nilai: v }, ctx);
       else tambah_('PENGATURAN', { kunci: k, nilai: v, keterangan: PENGATURAN_BAWAAN[k][1] }, ctx);
@@ -1770,7 +1777,7 @@ function aWaUji(d, ctx) {
 var JAWABAN_LUPA = 'Bila nomor terdaftar, kode 6 angka dikirim ke WhatsApp nomor itu. Kode berlaku 5 menit.';
 
 function aLupaMinta(d) {
-  if (!waAktif_()) throw galat_('WA', 'Lupa sandi lewat WhatsApp belum aktif. Hubungi Admin untuk mengatur ulang sandi.');
+  if (!waAktif_() || String(nilaiPengaturan_('LUPA_SANDI_CARA') || 'KEDUANYA').toUpperCase() === 'ADMIN') throw galat_('WA', 'Lupa sandi otomatis lewat WhatsApp tidak aktif. Hubungi Admin untuk mengatur ulang sandi.');
   var hp = normalHp_(d.login);
   if (!hp) throw galat_('ISIAN', 'Masukkan nomor HP yang terdaftar.');
   var cache = CacheService.getScriptCache();
@@ -3371,8 +3378,19 @@ function aRekapKehadiran(d, ctx) {
   rentang_(d.dari, d.sampai);
   var per = rekapHadir_(d.dari, d.sampai, cakupanOrang_(ctx, 'KEHADIRAN'));
   var rel = {}, divisi = peta_('DIVISI'); baca_('RELAWAN').forEach(function (r) { rel[r.orang_id] = r; });
+  // Insentif harian hanya untuk yang berhak melihat upah semua orang.
+  var uang = ctx.admin || (TINGKAT[ctx.hak.UPAH.tingkat] >= 1 && ctx.hak.UPAH.cakupan === 'SEMUA');
+  var bulat = angka_(nilaiPengaturan_('PEMBULATAN')) || 1, pmHari = {};
   return Object.keys(per).map(function (id) {
-    var o = per[id]; delete o.hariBayar;
+    var o = per[id], hb = o.hariBayar || []; delete o.hariBayar;
+    if (uang) {
+      var r = rel[id] || {}, total = 0;
+      hb.forEach(function (t) {
+        if (pmHari[t] === undefined) pmHari[t] = porsiTanggal_(t).total;
+        total += Math.round(tarifPada_(r, t) * persenPita_(pmHari[t]) / 100 / bulat) * bulat;
+      });
+      o.hariBayar = hb.length; o.tarif = tarifPada_(r, d.sampai); o.insentif = total;
+    }
     o.nama = namaOrang_(id); o.divisi = (divisi[(rel[id] || {}).divisi_id] || {}).nama || '';
     o.persen = o.jadwal - o.LIBUR_GILIRAN ? Math.round((o.HADIR + o.TERLAMBAT) * 100 / (o.jadwal - o.LIBUR_GILIRAN)) : 0;
     return o;
@@ -5336,7 +5354,7 @@ function aKesehatan() {
   var selMenu = sm ? sm.getSheets().reduce(function (a, s) { return a + s.getMaxRows() * s.getMaxColumns(); }, 0) : 0;
   var props = PropertiesService.getScriptProperties();
   return {
-    versi: VERSI, versiSkema: VERSI_SKEMA, sheet: sheet, sel: sel, batasSel: 10000000, dbMenu: sm ? { url: sm.getUrl(), sel: selMenu } : null,
+    versi: VERSI, versiSkema: VERSI_SKEMA, sheet: sheet, sel: sel, batasSel: 10000000, dbMenu: sm ? { url: sm.getUrl(), sel: selMenu } : null, alamatPortal: nilaiPengaturan_('ALAMAT_PORTAL'),
     cadanganTerakhir: props.getProperty('CADANGAN_TERAKHIR') || '', galatTerakhir: props.getProperty('GALAT_TERAKHIR') || '',
     pemicu: ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); }),
     wa: waAktif_()
