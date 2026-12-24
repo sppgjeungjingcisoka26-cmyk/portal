@@ -24,9 +24,9 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '1.18.0';
+var VERSI = '1.20.0';
 var VERSI_RILIS = '2026-12-25';
-var VERSI_SKEMA = 15;
+var VERSI_SKEMA = 16;
 var ZONA_BAWAAN = 'Asia/Jakarta';
 
 var META = ['sppg_id', 'dibuat_pada', 'dibuat_oleh', 'diubah_pada', 'diubah_oleh', 'dihapus'];
@@ -469,12 +469,13 @@ function pastikanSkema_(paksa) {
   if (!paksa && propCepat_('VERSI_SKEMA') === String(VERSI_SKEMA)) return;
   var props = PropertiesService.getScriptProperties();
   denganKunci_(function () {
-    var ss = db_();
+    var ss = db_(), ubah = { tabel: [], kolom: {} };
     Object.keys(SKEMA).forEach(function (nama) {
       var kol = kolomSheet_(nama);
       var ssT = dbUntuk_(nama);
       var sh = ssT.getSheetByName(nama);
       if (!sh) {
+        ubah.tabel.push(nama);
         sh = ssT.insertSheet(nama);
         pastikanKolom_(sh, kol.length);
         sh.getRange(1, 1, 1, kol.length).setValues([kol]).setFontWeight('bold');
@@ -486,6 +487,7 @@ function pastikanSkema_(paksa) {
       var ada = sh.getRange(1, 1, 1, lebar).getValues()[0].map(String);
       var kurang = kol.filter(function (k) { return ada.indexOf(k) < 0; });
       if (kurang.length) {
+        ubah.kolom[nama] = kurang;
         pastikanKolom_(sh, lebar + kurang.length);
         sh.getRange(1, lebar + 1, 1, kurang.length).setValues([kurang]).setFontWeight('bold');
         sh.getRange(1, lebar + 1, sh.getMaxRows(), kurang.length).setNumberFormat('@');
@@ -494,6 +496,7 @@ function pastikanSkema_(paksa) {
     var awal = ss.getSheetByName('Sheet1') || ss.getSheetByName('Lembar1');
     if (awal && ss.getSheets().length > 1 && awal.getLastRow() === 0) ss.deleteSheet(awal);
     props.setProperty('VERSI_SKEMA', String(VERSI_SKEMA));
+    catatPembaruanDb_(props, ubah);
     var simpanMemo = { __db: ss, __kotor: _memo.__kotor };
     Object.keys(_memo).forEach(function (k) { if (/^__dbK:/.test(k)) simpanMemo[k] = _memo[k]; });
     _memo = simpanMemo;
@@ -5737,7 +5740,9 @@ function aDbInfo(d, ctx) {
     folder('CADANGAN', 'Cadangan', 'Salinan otomatis tiap malam 23.30 (14 terakhir per database). Hanya Admin.', 'CADANGAN_ID'),
     folder('BERKAS', 'Berkas (foto & dokumen)', 'Foto presensi/penerimaan, lampiran surat, pindaian tanda tangan basah. Hanya Admin.', 'BERKAS_ID'), nota].filter(Boolean);
   return { db: db, drive: drive, cadanganTerakhir: props.getProperty('CADANGAN_TERAKHIR') || '', arsip: { terakhir: info.terakhir || '', batas: info.batas || {}, hasil: info.hasilTerakhir || {} },
-    rapiTerakhir: props.getProperty('RAPI_TERAKHIR') || '', batasSel: 10000000 };
+    rapiTerakhir: props.getProperty('RAPI_TERAKHIR') || '', batasSel: 10000000, rapiPerlu: props.getProperty('RAPI_PERLU') === 'YA',
+    riwayat: (function () { try { return JSON.parse(props.getProperty('RIWAYAT_SKEMA') || '[]'); } catch (e) { return []; } })(), skema: VERSI_SKEMA, versi: VERSI,
+    usang: d.usang ? cariUsang_() : null };
 }
 function saranAkses_(kunci) {
   var s = AKSES_SARAN[kunci] || {}, nama = {}; baca_('PERAN').forEach(function (p) { nama[p.kode] = p.nama; });
@@ -5761,6 +5766,10 @@ function aDbAksi(d, ctx) {
     return h;
   }
   if (a === 'bagikan') return bagikanDb_(d, ctx);
+  if (a === 'rapikanSemua') { PropertiesService.getScriptProperties().setProperty('RAPI_PERLU', 'YA'); var ro = rapikanOtomatis_(200000); return { lanjut: !ro.selesai }; }
+  if (a === 'usang') return cariUsang_();
+  if (a === 'tandaiRapi') { var pr = PropertiesService.getScriptProperties(); pr.deleteProperty('RAPI_PERLU'); pr.setProperty('RAPI_TERAKHIR', sekarang_()); return true; }
+  if (a === 'bersihkan') return bersihkanUsang_(ctx);
   throw galat_('ISIAN', 'Aksi tidak dikenal.');
 }
 
@@ -5813,7 +5822,7 @@ var KET_TABEL = {
   POLA_MENU: 'Pola menu mingguan.', TARGET_GIZI: 'Target gizi minimal per porsi.', PAGU: 'Pagu (anggaran) bahan per porsi.', PAKET: 'Paket menu satu hari.', PAKET_ISI: 'Hidangan dalam tiap paket.',
   MENU_HARIAN: 'Kalender menu per tanggal.', HARI_OPERASIONAL: 'Hari layanan dan libur.', PORSI_HARIAN: 'Perubahan porsi per instansi per hari (libur sekolah, dll.).',
   PENERIMA: 'Data penerima manfaat (BNBA) per instansi — berisi NIK, rahasia.', PERIODE: 'Periode upah dan status pengesahannya.', JADWAL: 'Jadwal shift relawan per tanggal.',
-  SCAN: 'Presensi (pindai QR) datang & pulang.', SCAN_DITOLAK: 'Pindaian yang ditolak.', KOREKSI: 'Koreksi kehadiran.', PENGAJUAN: 'Izin, sakit, cuti, tukar shift.',
+  SCAN: 'Presensi datang & pulang dari kartu RFID (alat SIPRES), pindai QR, dan aplikasi HP.', SCAN_DITOLAK: 'Absen yang ditolak (semua cara) beserta alasannya.', KOREKSI: 'Koreksi kehadiran.', PENGAJUAN: 'Izin, sakit, cuti, tukar shift.',
   TARIF: 'Tarif harian relawan.', PITA_PM: 'Standar pita penerima manfaat.', TARIF_INSENTIF: 'Tarif insentif PIC.', REKAP_TERKUNCI: 'Rekap upah/insentif yang dikunci & slip.',
   SIKLUS_MENU: 'Siklus menu berulang.', TUGAS_HIDANGAN: 'Kartu kerja hidangan.', TUGAS_SELESAI: 'Tugas dapur yang selesai.', LIBUR_INSTANSI: 'Libur & kegiatan instansi.',
   PERMINTAAN_SURAT: 'Permintaan surat dari relawan.', KOREKSI_UPAH: 'Koreksi upah.', PENILAIAN_RELAWAN: 'Penilaian kinerja relawan.', PENERIMAAN: 'Konfirmasi penerimaan makanan oleh PIC.',
@@ -5823,7 +5832,10 @@ var KET_TABEL = {
 };
 var KET_KOLOM = {
   id: 'Kode unik baris. Jangan diubah.', sppg_id: 'Kode SPPG (otomatis).', dibuat_pada: 'Waktu dibuat (otomatis).', dibuat_oleh: 'Akun pembuat (otomatis).', diubah_pada: 'Waktu terakhir diubah (otomatis).',
-  diubah_oleh: 'Akun pengubah terakhir (otomatis).', dihapus: 'Terisi waktu = baris dianggap terhapus. Untuk menghapus, isi kolom ini (jangan hapus barisnya).',
+  diubah_oleh: 'Akun pengubah terakhir (otomatis).', uid_rfid: 'UID chip kartu RFID (diisi otomatis saat dipasangkan di alat). Jangan diketik manual.',
+  kartu_ke: 'Nomor kartu (1, 2, 3 …). Naik saat kartu diganti; QR kartu lama otomatis tidak berlaku.', perangkat_id: 'Alat absen SIPRES — kode dari lembar PERANGKAT_ABSEN.',
+  waktu_alat: 'Jam di alat saat kartu ditempel (absen offline).', tersinkron: 'YA = dikirim belakangan dari antrean offline alat.', kunci_hash: 'Kunci alat teracak (tidak bisa dibaca kembali).', rssi: 'Kekuatan sinyal Wi-Fi alat (dBm; -50 kuat, -80 lemah).', menyala_detik: 'Lama alat menyala sejak dinyalakan ulang (detik).', memori: 'Sisa memori alat (byte).', suhu_chip: 'Suhu chip ESP32 (°C).', perintah: 'Perintah dari Portal yang menunggu diambil alat (RESTART, BUNYI, SINKRON, PERBARUI).', perintah_pada: 'Waktu perintah dikirim.',
+  cara: 'Cara absen: RFID, RFID_TUNDA (offline), KARTU (pindai QR kartu), KARTU_TUNDA, QR (QR aplikasi), HP (aplikasi).', dihapus: 'Terisi waktu = baris dianggap terhapus. Untuk menghapus, isi kolom ini (jangan hapus barisnya).',
   orang_id: 'Orang — kode dari lembar ORANG.', akun_id: 'Akun — kode dari lembar AKUN.', instansi_id: 'Instansi — kode dari lembar INSTANSI.', divisi_id: 'Divisi — kode dari lembar DIVISI.',
   jabatan_id: 'Jabatan — kode dari lembar JABATAN.', shift_id: 'Shift — kode dari lembar SHIFT.', periode_id: 'Periode — kode dari lembar PERIODE.', jadwal_id: 'Jadwal — kode dari lembar JADWAL.',
   dokumen_id: 'Dokumen — kode dari lembar DOKUMEN.', bahan_id: 'Bahan — kode dari lembar BAHAN.', hidangan_id: 'Hidangan — kode dari lembar HIDANGAN.', paket_id: 'Paket — kode dari lembar PAKET.',
@@ -6054,7 +6066,8 @@ skema_('KARTU', { awalan: 'KRT', kolom: [
 skema_('PERANGKAT_ABSEN', { awalan: 'ALT', kolom: [
   { k: 'id' }, { k: 'nama', t: 't', w: 1 }, { k: 'lokasi', t: 't' }, { k: 'kunci_hash', t: 't' }, { k: 'garam', t: 't' },
   { k: 'status', t: 'p', p: ['AKTIF', 'NONAKTIF'], bawaan: 'AKTIF' }, { k: 'mode', t: 't' }, { k: 'mode_untuk', t: 't' }, { k: 'mode_sampai', t: 't' },
-  { k: 'terakhir_online', t: 't' }, { k: 'versi_program', t: 't' }, { k: 'antrean', t: 't' }, { k: 'mati_diberitahu', t: 't' }
+  { k: 'terakhir_online', t: 't' }, { k: 'versi_program', t: 't' }, { k: 'antrean', t: 't' }, { k: 'mati_diberitahu', t: 't' },
+  { k: 'rssi', t: 't' }, { k: 'menyala_detik', t: 't' }, { k: 'memori', t: 't' }, { k: 'suhu_chip', t: 't' }, { k: 'perintah', t: 't' }, { k: 'perintah_pada', t: 't' }
 ]});
 
 (function () {
@@ -6325,14 +6338,32 @@ function alatOnline_(a) { return !!(a.terakhir_online && menit_(jamKini_()) - me
 function daftarAlat_() {
   return baca_('PERANGKAT_ABSEN').map(function (a) {
     return { id: a.id, nama: a.nama, lokasi: a.lokasi, status: a.status, online: alatOnline_(a), terakhir: a.terakhir_online, versi: a.versi_program,
-      antrean: angka_(a.antrean), adaKunci: !!a.kunci_hash, mode: a.mode === 'DAFTAR' && a.mode_sampai >= sekarang_() ? 'DAFTAR' : '' };
+      antrean: angka_(a.antrean), adaKunci: !!a.kunci_hash, mode: a.mode === 'DAFTAR' && a.mode_sampai >= sekarang_() ? 'DAFTAR' : '',
+      rssi: a.rssi ? angka_(a.rssi) : null, menyala: angka_(a.menyala_detik), memori: angka_(a.memori), suhu: a.suhu_chip ? angka_(a.suhu_chip) : null, perintah: a.perintah || '' };
   });
 }
 function hashKunciAlat_(kunci, garam) { return hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, garam + ':' + kunci, Utilities.Charset.UTF_8)); }
 
 function aAlatAbsen(d, ctx) {
   if (!(ctx.admin || (TINGKAT[ctx.hak.KEHADIRAN.tingkat] >= 2 && ctx.hak.KEHADIRAN.cakupan === 'SEMUA'))) throw galat_('AKSES', 'Hanya Admin/pengelola kehadiran.');
-  if (d.aksi === 'daftar' || !d.aksi) return { alat: daftarAlat_(), rfidAktif: nilaiPengaturan_('RFID_AKTIF') === 'YA' };
+  if (d.aksi === 'daftar' || !d.aksi) return { alat: daftarAlat_(), rfidAktif: nilaiPengaturan_('RFID_AKTIF') === 'YA', program: programAlat_() };
+  if (d.aksi === 'program') {
+    var data = String(d.data || '').replace(/^data:[^,]*,/, '');
+    var versi = String(d.versi || '').trim();
+    if (!/^\d+(\.\d+){1,2}$/.test(versi)) throw galat_('ISIAN', 'Isi versi program, mis. 1.2.');
+    var byte = Utilities.base64Decode(data);
+    if (byte.length < 100000 || byte.length > 1900000 || ((byte[0] + 256) % 256) !== 0xE9) throw galat_('ISIAN', 'Berkas bukan program ESP32 (.bin hasil Sketch › Export Compiled Binary).');
+    var teksBin = Utilities.newBlob(byte.map(function (x) { var v = (x + 256) % 256; return v >= 32 && v < 127 ? v : 32; })).getDataAsString();
+    if (teksBin.indexOf('SIPRES') < 0) throw galat_('ISIAN', 'Berkas ini bukan program SIPRES.');
+    if (teksBin.indexOf('ISI_ID_ALAT') < 0 || teksBin.indexOf('ISI_KUNCI_ALAT') < 0) throw galat_('ISIAN', 'Program ini berisi ID & kunci satu alat. Untuk pembaruan lewat Wi-Fi pakai "Program umum" (tanpa kunci) supaya setiap alat tetap memakai kuncinya sendiri.');
+    var folder = ambilFolder_('PROGRAM_ALAT_ID', 'Program alat SIPRES', ambilFolder_('FOLDER_ID', 'Portal SPPG', null));
+    var f = folder.createFile(Utilities.newBlob(byte, 'application/octet-stream', 'SIPRES-program-' + versi + '.bin'));
+    var md5 = hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, byte));
+    var pg = { id: f.getId(), versi: versi, ukuran: byte.length, md5: md5, waktu: sekarang_() };
+    PropertiesService.getScriptProperties().setProperty('PROGRAM_ALAT', JSON.stringify(pg));
+    audit_(ctx, 'PROGRAM_ALAT', 'PERANGKAT_ABSEN', pg.id, { versi: versi, ukuran: byte.length });
+    return { program: pg };
+  }
   return denganKunci_(function () {
     var a = d.id ? cari_('PERANGKAT_ABSEN', d.id) : null;
     if (d.aksi === 'simpan') {
@@ -6351,8 +6382,44 @@ function aAlatAbsen(d, ctx) {
       return { id: a.id, kunci: kunci };
     }
     if (d.aksi === 'hapus') { ubah_('PERANGKAT_ABSEN', a.id, { status: 'NONAKTIF', kunci_hash: '', mode: '' }, ctx); return { alat: daftarAlat_() }; }
+    if (d.aksi === 'perintah') {
+      if (['RESTART', 'BUNYI', 'SINKRON', 'PERBARUI'].indexOf(d.perintah) < 0) throw galat_('ISIAN', 'Perintah tidak dikenal.');
+      if (d.perintah === 'PERBARUI' && !programAlat_()) throw galat_('ISIAN', 'Unggah program (.bin) dulu di bagian Pembaruan program.');
+      ubah_('PERANGKAT_ABSEN', a.id, { perintah: d.perintah, perintah_pada: sekarang_() }, ctx);
+      return { alat: daftarAlat_() };
+    }
     throw galat_('AKSI', 'Aksi alat tidak dikenal.');
   });
+}
+
+/** Jumlah petugas yang sudah masuk hari ini dan jumlah yang terjadwal (untuk layar alat). Disimpan sebentar di cache. */
+function hadirHariIni_() {
+  var c = CacheService.getScriptCache(), k = 'HADIR:' + hariIni_(), v = c.get(k);
+  if (v) { try { return JSON.parse(v); } catch (e) {} }
+  var t = hariIni_(), jad = baca_('JADWAL', function (j) { return j.tanggal === t && j.status === 'TERJADWAL'; }), ids = {}, total = {};
+  jad.forEach(function (j) { ids[j.id] = 1; total[j.orang_id] = 1; });
+  var masuk = {}; baca_('SCAN', function (s) { return ids[s.jadwal_id] && s.jenis === 'MASUK'; }).forEach(function (s) { masuk[s.orang_id] = 1; });
+  var h = { hadir: Object.keys(masuk).length, total: Object.keys(total).length };
+  c.put(k, JSON.stringify(h), 60);
+  return h;
+}
+
+/** Program alat untuk pembaruan lewat Wi-Fi (berkas .bin di Drive). */
+function programAlat_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('PROGRAM_ALAT') || 'null'); } catch (e) { return null; } }
+var OTA_POTONG = 24000;
+function otaPotongan_(d) {
+  var pg = programAlat_();
+  if (!pg) throw galat_('ISIAN', 'Belum ada program untuk pembaruan.');
+  var i = Math.floor(angka_(d.offset) / OTA_POTONG), cache = CacheService.getScriptCache(), k = 'OTA:' + pg.id + ':';
+  var b64 = cache.get(k + i);
+  if (b64 === null) {
+    var byte = DriveApp.getFileById(pg.id).getBlob().getBytes(), semua = {};
+    for (var j = 0, n = 0; j < byte.length; j += OTA_POTONG, n++) semua[k + n] = Utilities.base64Encode(byte.slice(j, j + OTA_POTONG));
+    try { cache.putAll(semua, 21600); } catch (e) {}
+    b64 = semua[k + i] || '';
+  }
+  var awal = i * OTA_POTONG, panjang = Math.min(OTA_POTONG, pg.ukuran - awal);
+  return { b64: b64, offset: awal, n: Math.max(0, panjang), akhir: awal + panjang >= pg.ukuran, ukuran: pg.ukuran };
 }
 
 function pastikanPemicuAlat_() {
@@ -6463,12 +6530,21 @@ function aRfid(d) {
   if (!a.terakhir_online || menit_(kini) - menit_(a.terakhir_online) >= 2 || a.mati_diberitahu) { patch.terakhir_online = kini.slice(0, 16); patch.mati_diberitahu = ''; }
   if (d.versi && d.versi !== a.versi_program) patch.versi_program = String(d.versi).slice(0, 20);
   if (d.antrean !== undefined && String(d.antrean) !== String(a.antrean)) patch.antrean = String(angka_(d.antrean));
+  if (jenis === 'PING' && d.rssi !== undefined && (!a.rssi || menit_(kini) - menit_(a.terakhir_online || kini) >= 2 || patch.terakhir_online)) {
+    patch.rssi = String(angka_(d.rssi)); patch.menyala_detik = String(angka_(d.uptime)); patch.memori = String(angka_(d.heap)); patch.suhu_chip = String(Math.round(angka_(d.suhu)));
+  }
+  if (jenis === 'OTA') return otaPotongan_(d);
   var dasar = { jam: kini, rfidAktif: nilaiPengaturan_('RFID_AKTIF') === 'YA', nama: teksLcd_(a.nama) };
   return denganKunci_(function () {
+    if (jenis === 'PING' && a.perintah) { patch.perintah = ''; patch.perintah_pada = ''; }
     if (Object.keys(patch).length) ubah_('PERANGKAT_ABSEN', a.id, patch, { akun: null }, true);
     if (jenis === 'PING') {
-      var daftar = a.mode === 'DAFTAR' && a.mode_sampai >= kini;
-      return jawabAlat_(daftar ? 'MODE DAFTAR' : '', daftar ? namaLcd_(namaOrang_((cari_('KARTU', a.mode_untuk) || {}).orang_id)) : '', 0, Object.assign(dasar, { mode: daftar ? 'DAFTAR' : '' }));
+      var daftar = a.mode === 'DAFTAR' && a.mode_sampai >= kini, hd = hadirHariIni_(), x = { mode: daftar ? 'DAFTAR' : '', hadir: hd.hadir, total: hd.total };
+      if (a.perintah) {
+        x.perintah = a.perintah;
+        if (a.perintah === 'PERBARUI') { var pg = programAlat_(); if (pg && pg.versi !== a.versi_program) { x.otaVersi = pg.versi; x.otaUkuran = pg.ukuran; x.otaMd5 = pg.md5; } else delete x.perintah; }
+      }
+      return jawabAlat_(daftar ? 'MODE DAFTAR' : '', daftar ? namaLcd_(namaOrang_((cari_('KARTU', a.mode_untuk) || {}).orang_id)) : '', 0, Object.assign(dasar, x));
     }
     if (jenis === 'SINKRON') {
       var maks = angka_(nilaiPengaturan_('RFID_OFFLINE_MAKS_JAM') || 12) * 60, n = 0, tolak = 0;
@@ -6939,6 +7015,72 @@ function cadangkanSemua_(arsipTahun) {
   PropertiesService.getScriptProperties().setProperty('CADANGAN_TERAKHIR', sekarang_());
 }
 
+/** Riwayat pembaruan struktur database (tabel/kolom baru) + tandai perlu dirapikan otomatis. */
+function catatPembaruanDb_(props, ubah) {
+  try {
+    var r = []; try { r = JSON.parse(props.getProperty('RIWAYAT_SKEMA') || '[]'); } catch (e) {}
+    r.unshift({ skema: VERSI_SKEMA, versi: VERSI, waktu: sekarang_(), tabel: ubah.tabel, kolom: ubah.kolom });
+    props.setProperty('RIWAYAT_SKEMA', JSON.stringify(r.slice(0, 15)));
+    if (ubah.tabel.length || Object.keys(ubah.kolom).length) props.setProperty('RAPI_PERLU', 'YA');
+  } catch (e) { console.warn('riwayat skema: ' + e); }
+}
+
+/** Merapikan otomatis setelah pembaruan: lanjut bertahap tiap malam sampai semua database rapi. */
+function rapikanOtomatis_(batasMs) {
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('RAPI_PERLU') !== 'YA') return { perlu: false };
+  var t0 = new Date().getTime(), sisa = false, lama = BATAS_RAPI_MS;
+  BATAS_RAPI_MS = Math.min(lama, batasMs || 150000);
+  try {
+    daftarDb_().filter(function (x) { return x.ss && !x.tahun; }).forEach(function (x) {
+      if (sisa || new Date().getTime() - t0 > (batasMs || 150000)) { sisa = true; return; }
+      var h = rapikanDb_(x); if (h && h.lanjut) sisa = true;
+    });
+  } finally { BATAS_RAPI_MS = lama; }
+  if (!sisa) { props.deleteProperty('RAPI_PERLU'); props.setProperty('RAPI_TERAKHIR', sekarang_()); }
+  return { perlu: true, selesai: !sisa };
+}
+
+/** Bagian usang: kolom yang tidak lagi dipakai, pengaturan tanpa pemakai, lembar asing. Tidak ada yang dihapus otomatis. */
+function cariUsang_() {
+  var hasil = { kolom: [], pengaturan: [], lembar: [] };
+  daftarDb_().filter(function (x) { return x.ss && !x.tahun; }).forEach(function (x) {
+    x.ss.getSheets().forEach(function (sh) {
+      var nama = sh.getName();
+      if (!SKEMA[nama]) { if (!/Petunjuk|Ringkasan/.test(nama)) hasil.lembar.push({ db: x.nama, lembar: nama, baris: sh.getLastRow() }); return; }
+      if (dbUntuk_(nama).getId() !== x.ss.getId()) { hasil.lembar.push({ db: x.nama, lembar: nama, baris: sh.getLastRow(), ganda: true }); return; }
+      var lc = sh.getLastColumn(); if (!lc) return;
+      var kep = sh.getRange(1, 1, 1, lc).getValues()[0].map(String), kol = kolomSheet_(nama);
+      kep.forEach(function (k, i) {
+        if (k && kol.indexOf(k) < 0) {
+          var n = sh.getLastRow() > 1 ? sh.getRange(2, i + 1, sh.getLastRow() - 1, 1).getValues().filter(function (v) { return String(v[0]) !== ''; }).length : 0;
+          hasil.kolom.push({ db: x.nama, lembar: nama, kolom: k, terisi: n });
+        }
+      });
+    });
+  });
+  baca_('PENGATURAN').forEach(function (p) { if (p.kunci && !PENGATURAN_BAWAAN[p.kunci]) hasil.pengaturan.push(p.kunci); });
+  return hasil;
+}
+
+/** Membersihkan bagian usang yang aman: kolom usang yang kosong & pengaturan tanpa pemakai (cadangan dibuat dulu). */
+function bersihkanUsang_(ctx) {
+  cadangkanSemua_();
+  var u = cariUsang_(), dihapus = { kolom: [], pengaturan: [] };
+  u.kolom.filter(function (k) { return !k.terisi; }).forEach(function (k) {
+    var x = daftarDb_().filter(function (y) { return y.ss && y.nama === k.db; })[0], sh = x && x.ss.getSheetByName(k.lembar);
+    if (!sh) return;
+    var kep = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String), i = kep.indexOf(k.kolom);
+    if (i >= 0) { sh.deleteColumns(i + 1, 1); dihapus.kolom.push(k.lembar + '.' + k.kolom); }
+  });
+  denganKunci_(function () {
+    baca_('PENGATURAN').forEach(function (p) { if (p.kunci && !PENGATURAN_BAWAAN[p.kunci]) { hapusLunak_('PENGATURAN', p.id, ctx); dihapus.pengaturan.push(p.kunci); } });
+  });
+  kosongkanCache();
+  audit_(ctx, 'BERSIHKAN_DB', 'PENGATURAN', 'USANG', dihapus);
+  return { dihapus: dihapus, dibiarkan: u.kolom.filter(function (k) { return k.terisi; }).concat(u.lembar) };
+}
+
 /** Pemicu malam 23.30: cadangan semua database, lalu arsip otomatis dan merampingkan lembar. */
 function cadanganHarian() {
   cadangkanSemua_();
@@ -6949,6 +7091,7 @@ function cadanganHarian() {
       if (Object.keys(tahun).length) cadangkanSemua_(Object.keys(tahun));
     }
     rampingkanSemua_();
+    rapikanOtomatis_(150000);
   } catch (e) { catatGalat_(e); }
 }
 
