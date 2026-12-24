@@ -24,8 +24,8 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '2026.12.21-7';
-var VERSI_SKEMA = 6;
+var VERSI = '2026.12.24-1';
+var VERSI_SKEMA = 7;
 var ZONA_BAWAAN = 'Asia/Jakarta';
 
 var META = ['sppg_id', 'dibuat_pada', 'dibuat_oleh', 'diubah_pada', 'diubah_oleh', 'dihapus'];
@@ -63,7 +63,12 @@ var SKEMA = {
     { k: 'warna', l: 'Warna utama', t: 't' }, { k: 'lat', l: 'Lintang dapur', t: 'n' },
     { k: 'lng', l: 'Bujur dapur', t: 'n' }, { k: 'radius_m', l: 'Radius absen (meter)', t: 'n' },
     { k: 'zona', l: 'Zona waktu', t: 't' },
-    { k: 'logo_yayasan_url', l: 'Logo yayasan (opsional, untuk kop surat)', t: 'u', gambar: 1, maks: 60000 }
+    { k: 'logo_yayasan_url', l: 'Logo yayasan (opsional, untuk kop surat)', t: 'u', gambar: 1, maks: 60000 },
+    { k: 'mitra', l: 'Mitra (setara yayasan, opsional)', t: 't' },
+    { k: 'logo_mitra_url', l: 'Logo mitra (opsional)', t: 'u', gambar: 1, maks: 60000 },
+    { k: 'tentang_sppg', l: 'Website · Tentang SPPG (kosong = teks otomatis)', t: 'tp', maks: 3000 },
+    { k: 'tentang_yayasan', l: 'Website · Tentang yayasan mitra (kosong = teks otomatis)', t: 'tp', maks: 3000 },
+    { k: 'tentang_bgn', l: 'Website · Tentang BGN (kosong = teks bawaan)', t: 'tp', maks: 3000 }
   ]},
   PENGATURAN: { awalan: 'SET', kunciAlami: 'kunci', kolom: [
     { k: 'id' }, { k: 'kunci', t: 't', w: 1 }, { k: 'nilai', t: 'tp' }, { k: 'keterangan', t: 't' }
@@ -4594,22 +4599,102 @@ function aPengaduanTanggapi(d, ctx) {
 }
 
 function aPublik() {
-  var cache = CacheService.getScriptCache(), kunci = 'publik:' + hariIni_(), simpan = cache.get(kunci);
+  var cache = CacheService.getScriptCache(), kunci = 'publik:' + VERSI + ':' + hariIni_(), simpan = cache.get(kunci);
   if (simpan) return JSON.parse(simpan);
   var hasil = publik_();
   try { cache.put(kunci, JSON.stringify(hasil), 300); } catch (e) {}
   return hasil;
+}
+var TENTANG_BGN_BAWAAN = 'Badan Gizi Nasional (BGN) adalah lembaga pemerintah yang dibentuk melalui Peraturan Presiden Nomor 83 Tahun 2024 untuk melaksanakan pemenuhan gizi nasional. Salah satu programnya adalah Makan Bergizi Gratis (MBG) bagi peserta didik, balita, ibu hamil, dan ibu menyusui, yang dilayani melalui Satuan Pelayanan Pemenuhan Gizi (SPPG) di berbagai daerah.';
+/** Kelompok penerima untuk website (hanya jumlah, tanpa nama/identitas). */
+function kelompokPenerima_(y) {
+  var kat = String(y.kategori || '').toUpperCase(), sub = String(y.sub_kategori || '').toLowerCase();
+  if (kat === 'GURU') return 'Guru';
+  if (kat === 'TENDIK') return 'Tenaga kependidikan';
+  if (/hamil/.test(sub)) return 'Ibu hamil';
+  if (/menyusui/.test(sub)) return 'Ibu menyusui';
+  if (/balita/.test(sub) || kat === 'POS') return 'Balita';
+  return 'Peserta didik';
 }
 function publik_() {
   var t = hariIni_(), p = profilSppg_();
   var senin = geserTgl_(t, 1 - hariKe_(t));
   var menu = [];
   for (var i = 0; i < 7; i++) { var tt = geserTgl_(senin, i), m = menuPadaTanggal_(tt, false); if (m) menu.push({ tanggal: tt, hari: HARI_ID[hariKe_(tt)], isi: m.isi, kecil: m.kecil, besar: m.besar }); }
+  var mHari = menuPadaTanggal_(t, false), ho = hariOperasional_(t), porsiHari = porsiTanggal_(t);
   var staf = baca_('STAF', function (s) { return s.status === 'AKTIF'; }).map(function (s) { return { nama: namaOrang_(s.orang_id), jabatan: s.jabatan_staf }; });
-  return { sppg: { nama: p.nama, alamat: [p.alamat, p.desa, p.kecamatan, p.kabupaten, p.provinsi].filter(Boolean).join(', '), telepon: p.telepon, email: p.email, logo: p.logo_url, kepala: p.kepala_nama, yayasan: p.yayasan },
-    menu: menu, staf: staf, pengumuman: pengumumanUntuk_(['PUBLIK']), instansi: baca_('INSTANSI', function (x) { return x.status === 'AKTIF'; }).length, porsiHariIni: porsiTanggal_(t).total,
+
+  // Penerima manfaat per instansi: acuan porsi + jumlah per kelompok (tanpa data pribadi).
+  var kel = {};
+  baca_('PENERIMA', function (x) { return x.menerima === 'YA'; }).forEach(function (y) {
+    var o = kel[y.instansi_id] = kel[y.instansi_id] || {}; var g = kelompokPenerima_(y); o[g] = (o[g] || 0) + 1;
+  });
+  var kJenjang = SKEMA.INSTANSI.kolom.filter(function (k) { return k.k === 'jenjang'; })[0], labelJenjang = {};
+  kJenjang.p.forEach(function (v, i) { if (v) labelJenjang[v] = kJenjang.pl[i]; });
+  var instansi = baca_('INSTANSI', function (x) { return x.status === 'AKTIF'; }).map(function (x) {
+    var r = kel[x.id] || {}, jml = Object.keys(r).reduce(function (a, k) { return a + r[k]; }, 0);
+    var kecil = angka_(x.acuan_kecil), besar = angka_(x.acuan_besar), ph = porsiHari.per[x.id] || {};
+    return { nama: x.nama, jenis: x.jenis, jenjang: labelJenjang[x.jenjang] ? labelJenjang[x.jenjang] : (x.jenis === 'POSYANDU' ? 'Posyandu' : ''), desa: x.desa || '',
+      kecil: kecil, besar: besar, penerima: jml || (kecil + besar), rincian: r, hariIni: (ph.kecil || 0) + (ph.besar || 0) };
+  }).sort(function (a, b) { return (a.jenis === b.jenis ? 0 : a.jenis === 'SATDIK' ? -1 : 1) || a.nama.localeCompare(b.nama); });
+  var totalKel = {}; instansi.forEach(function (x) { Object.keys(x.rincian).forEach(function (k) { totalKel[k] = (totalKel[k] || 0) + x.rincian[k]; }); });
+
+  // Struktur: BGN → Yayasan | Mitra (setara) → Kepala SPPG → Juru Utama Masak, Asisten Lapangan, Pengawas Keuangan, Pengawas Gizi → divisi + relawan.
+  var pejabat = baca_('PEJABAT', function (x) { return x.status === 'AKTIF'; }).map(function (x) {
+    return { kode: x.kode, jabatan: x.nama_jabatan || '', nama: x.orang_id ? namaOrang_(x.orang_id) : (x.nama || '') };
+  }).filter(function (x) { return x.nama; });
+  var namaDiv = {}, namaJab = {};
+  baca_('DIVISI').forEach(function (x) { namaDiv[x.id] = x.nama; });
+  baca_('JABATAN').forEach(function (x) { namaJab[x.id] = x.nama; });
+  var relAktif = baca_('RELAWAN', function (r) { return r.status === 'AKTIF'; });
+  var PIMPINAN = [['JURU_UTAMA_MASAK', 'Juru Utama Masak', /juru\s*utama|kepala\s*dapur|chef/i], ['ASLAP', 'Asisten Lapangan', /asisten\s*lapangan|aslap/i],
+    ['PENGAWAS_KEUANGAN', 'Pengawas Keuangan', /pengawas\s*keuangan/i], ['PENGAWAS_GIZI', 'Pengawas Gizi', /pengawas\s*gizi/i]];
+  var cocokPimpinan = function (teks) { return PIMPINAN.some(function (q) { return q[2].test(teks || ''); }); };
+  var unik = function (d) { var o = {}; return d.filter(function (n) { if (!n || o[n]) return false; o[n] = 1; return true; }); };
+  var kepala = unik(pejabat.filter(function (x) { return x.kode === 'KEPALA_SPPG'; }).map(function (x) { return x.nama; })
+    .concat(staf.filter(function (x) { return /kepala\s*sppg/i.test(x.jabatan); }).map(function (x) { return x.nama; })).concat([p.kepala_nama]));
+  var pimpinan = PIMPINAN.map(function (q) {
+    var nama = pejabat.filter(function (x) { return x.kode === q[0] || q[2].test(x.jabatan); }).map(function (x) { return x.nama; })
+      .concat(staf.filter(function (x) { return q[2].test(x.jabatan); }).map(function (x) { return x.nama; }))
+      .concat(relAktif.filter(function (r) { return q[2].test(namaDiv[r.divisi_id]) || q[2].test(namaJab[r.jabatan_id]); }).map(function (r) { return namaOrang_(r.orang_id); }));
+    return { jabatan: q[1], nama: unik(nama) };
+  });
+  var dipakai = {}; kepala.concat.apply(kepala, pimpinan.map(function (x) { return x.nama; })).forEach(function (n) { dipakai[n] = 1; });
+  var lain = {};
+  pejabat.concat(staf.map(function (x) { return { kode: '', jabatan: x.jabatan || 'Staf', nama: x.nama }; })).forEach(function (x) {
+    if (dipakai[x.nama] || x.kode === 'KEPALA_SPPG' || /kepala\s*sppg/i.test(x.jabatan) || cocokPimpinan(x.jabatan) || /petugas\s*(absen|presensi|scan)/i.test(x.jabatan)) return; // petugas absen = petugas keamanan (sudah di divisi Keamanan)
+    (lain[x.jabatan] = lain[x.jabatan] || []).push(x.nama); dipakai[x.nama] = 1;
+  });
+  var anggota = {};
+  relAktif.forEach(function (r) { var o = cari_('ORANG', r.orang_id) || {}; (anggota[r.divisi_id] = anggota[r.divisi_id] || []).push(o.panggilan || String(o.nama || '').split(/\s+/).slice(0, 2).join(' ')); });
+  var divisi = baca_('DIVISI', function (x) { return x.status === 'AKTIF' && !cocokPimpinan(x.nama); })
+    .sort(function (a, b) { return (angka_(a.urutan) || 99) - (angka_(b.urutan) || 99) || a.nama.localeCompare(b.nama); })
+    .map(function (x) { var d = (anggota[x.id] || []).filter(Boolean).sort(function (m, n) { return m.localeCompare(n); }); return { nama: x.nama, jumlah: d.length, relawan: d }; })
+    .filter(function (x) { return x.jumlah > 0; });
+  // Staf/pejabat lain (mis. Admin, Petugas absensi) masuk bagian bawah: digabung ke divisi bernama sama, selain itu jadi kelompok sendiri.
+  var pendek = function (n) { return String(n || '').split(/\s+/).slice(0, 2).join(' '); };
+  Object.keys(lain).forEach(function (j) {
+    var dv = divisi.filter(function (x) { return j.toLowerCase().indexOf(x.nama.toLowerCase()) >= 0 || x.nama.toLowerCase().indexOf(j.toLowerCase()) >= 0; })[0];
+    var nm = unik(lain[j]).map(pendek);
+    if (dv) { dv.relawan = unik(dv.relawan.concat(nm)).sort(function (m, n) { return m.localeCompare(n); }); dv.jumlah = dv.relawan.length; }
+    else divisi.push({ nama: j, jumlah: nm.length, relawan: nm });
+  });
+  var nSat = instansi.filter(function (x) { return x.jenis === 'SATDIK'; }).length, nPos = instansi.length - nSat;
+  var wil = [p.desa ? 'Desa ' + p.desa : '', p.kecamatan ? 'Kecamatan ' + p.kecamatan : ''].filter(Boolean).join(', ');
+
+  return { sppg: { nama: p.nama, alamat: [p.alamat, p.desa, p.kecamatan, p.kabupaten, p.provinsi].filter(Boolean).join(', '), telepon: p.telepon, email: p.email, logo: p.logo_url, kepala: p.kepala_nama, yayasan: p.yayasan, logoYayasan: p.logo_yayasan_url || '', logoBgn: LOGO_BGN, mitra: p.mitra || '', logoMitra: p.logo_mitra_url || '', nomor: p.nomor || '' },
+    tentang: {
+      bgn: p.tentang_bgn || TENTANG_BGN_BAWAAN,
+      yayasan: p.tentang_yayasan || (p.yayasan ? p.yayasan + ' adalah mitra Badan Gizi Nasional yang menyelenggarakan dan bertanggung jawab atas operasional ' + (p.nama || 'SPPG ini') + '.' : ''),
+      sppg: p.tentang_sppg || ((p.nama || 'SPPG ini') + ' adalah Satuan Pelayanan Pemenuhan Gizi yang menyiapkan dan mengantarkan makanan bergizi setiap hari operasional untuk ' + nSat + ' satuan pendidikan dan ' + nPos + ' Posyandu' + (wil ? ' di ' + wil : '') + '.')
+    },
+    hariIni: { tanggal: t, buka: ho.buka, keterangan: ho.keterangan || (ho.buka ? '' : 'Bukan hari operasional'), menu: mHari ? { nama: mHari.nama, isi: mHari.isi, kecil: mHari.kecil, besar: mHari.besar } : null },
+    menu: menu, staf: staf, pengumuman: pengumumanUntuk_(['PUBLIK']),
+    instansi: instansi.length, penerima: { satdik: nSat, posyandu: nPos, kelompok: totalKel, total: instansi.reduce(function (a, x) { return a + x.penerima; }, 0), daftar: instansi },
+    struktur: { yayasan: p.yayasan || '', mitra: p.mitra || '', kepala: kepala, pimpinan: pimpinan, divisi: divisi },
+    porsiHariIni: porsiHari.total,
     porsiBulanIni: rentang_(t.slice(0, 8) + '01', t).reduce(function (a, x) { return a + porsiTanggal_(x).total; }, 0),
-    relawanAktif: baca_('RELAWAN', function (r) { return r.status === 'AKTIF'; }).length,
+    relawanAktif: relAktif.length,
     teladan: (function () { try { var x = aRelawanTeladan({}); return { nama: x.nama, daftar: x.daftar.map(function (y) { return { panggilan: y.panggilan, divisi: y.divisi }; }) }; } catch (e) { return null; } })() };
 }
 
