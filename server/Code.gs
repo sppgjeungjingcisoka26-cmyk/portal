@@ -24,9 +24,9 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '1.17.0';
+var VERSI = '1.18.0';
 var VERSI_RILIS = '2026-12-25';
-var VERSI_SKEMA = 14;
+var VERSI_SKEMA = 15;
 var ZONA_BAWAAN = 'Asia/Jakarta';
 
 var META = ['sppg_id', 'dibuat_pada', 'dibuat_oleh', 'diubah_pada', 'diubah_oleh', 'dihapus'];
@@ -683,7 +683,12 @@ function cari_(nama, id) {
 
 function teks_(v) {
   if (v === null || v === undefined) return '';
-  if (v instanceof Date) return Utilities.formatDate(v, zona_(), 'yyyy-MM-dd');
+  if (v instanceof Date) {
+    // Sel yang diubah Sheets menjadi tanggal: jam tetap dipertahankan (jadwal shift tidak boleh kehilangan jamnya).
+    var hm = Utilities.formatDate(v, zona_(), 'HH:mm'), th = Utilities.formatDate(v, zona_(), 'yyyy');
+    if (th === '1899') return hm;
+    return Utilities.formatDate(v, zona_(), 'yyyy-MM-dd') + (hm !== '00:00' ? ' ' + hm : '');
+  }
   return String(v);
 }
 
@@ -1819,6 +1824,7 @@ function aPengaturanSimpan(d, ctx) {
     Object.keys(d.nilai || {}).forEach(function (k) {
       if (!PENGATURAN_BAWAAN[k]) return;
       var v = String(d.nilai[k]).trim();
+      if (/^(KARTU_|RFID_|ABSEN_)/.test(k)) periksaAturKartu_(k, v);
       if (k === 'WA_URL' && v && !/^https:\/\//.test(v)) throw galat_('ISIAN', 'Alamat gerbang WhatsApp harus diawali https://');
       if (k === 'WA_PENGIRIM' && v) { v = normalHp_(v); if (!v) throw galat_('ISIAN', 'Nomor pengirim WhatsApp tidak valid.'); }
       if (k === 'ALAMAT_PORTAL' && v && !/^https:\/\/[^\s]+$/.test(v)) throw galat_('ISIAN', 'Alamat portal harus diawali https://');
@@ -2043,7 +2049,8 @@ skema_('JADWAL', { awalan: 'JDW', kolom: [
 ], unik: [['orang_id', 'tanggal', 'shift_id']] });
 skema_('SCAN', { awalan: 'SCN', tanpaMeta: true, kolom: [
   { k: 'id' }, { k: 'jadwal_id', t: 't' }, { k: 'orang_id', t: 't' }, { k: 'jenis', t: 't' }, { k: 'waktu', t: 't' },
-  { k: 'cara', t: 't' }, { k: 'lat', t: 't' }, { k: 'lng', t: 't' }, { k: 'jarak_m', t: 't' }, { k: 'foto_id', t: 't' }, { k: 'oleh', t: 't' }
+  { k: 'cara', t: 't' }, { k: 'lat', t: 't' }, { k: 'lng', t: 't' }, { k: 'jarak_m', t: 't' }, { k: 'foto_id', t: 't' }, { k: 'oleh', t: 't' },
+  { k: 'perangkat_id', t: 't' }, { k: 'waktu_alat', t: 't' }, { k: 'tersinkron', t: 't' }
 ]});
 skema_('SCAN_DITOLAK', { awalan: 'SDT', tanpaMeta: true, kolom: [
   { k: 'id' }, { k: 'orang_id', t: 't' }, { k: 'waktu', t: 't' }, { k: 'cara', t: 't' }, { k: 'alasan', t: 't' }
@@ -3353,7 +3360,6 @@ function tandaQr_(isi) { return hex_(Utilities.computeHmacSha256Signature(isi, r
 function langkahKini_() { return Math.floor(new Date().getTime() / 30000); }
 /** QR kartu cetak (tetap). Ke-1 memakai bentuk lama; kartu pengganti memakai K<n> sehingga kartu lama tidak berlaku lagi. */
 function kodeKartuKe_(orangId, ke) { ke = Number(ke) || 1; return ke <= 1 ? 'SPPG:' + orangId + ':' + tandaQr_('KARTU|' + orangId).slice(0, 8) : 'SPPG:' + orangId + ':K' + ke + ':' + tandaQr_('KARTU|' + orangId + '|' + ke).slice(0, 8); }
-function kartuKe_(orangId) { var r = baca_('RELAWAN', function (x) { return x.orang_id === orangId; })[0]; return r ? (angka_(r.kartu_ke) || 1) : 1; }
 function kodeKartu_(orangId) { return kodeKartuKe_(orangId, kartuKe_(orangId)); }
 
 /** Pemindai QR absen: hanya peran Petugas Absen (petugas keamanan) dan Admin. */
@@ -3378,8 +3384,9 @@ function orangDariQr_(kode) {
     var ke = Number(m[2] || 1);
     if (kodeKartuKe_(m[1], ke) === kode) {
       if (ke !== kartuKe_(m[1])) throw galat_('ABSEN', 'Kartu ini sudah diganti dengan kartu baru (' + namaOrang_(m[1]) + '). Pakai kartu terbaru.');
-      var rl = baca_('RELAWAN', function (x) { return x.orang_id === m[1]; })[0];
-      if (!rl || rl.status !== 'AKTIF') throw galat_('ABSEN', namaOrang_(m[1]) + ' tidak berstatus relawan aktif.');
+      if (!petugasAktif_(m[1])) throw galat_('ABSEN', namaOrang_(m[1]) + ' tidak berstatus petugas aktif.');
+      var kb = baca_('KARTU', function (x) { return x.orang_id === m[1] && x.jenis !== 'SEMENTARA' && (angka_(x.kartu_ke) || 1) === ke; })[0];
+      if (kb && (kb.status === 'DIBLOKIR' || kb.status === 'DITARIK')) throw galat_('ABSEN', 'Kartu ' + namaOrang_(m[1]) + ' ' + (kb.status === 'DIBLOKIR' ? 'diblokir' : 'sudah ditarik') + (kb.alasan ? ' (' + kb.alasan + ')' : '') + '. Hubungi Admin.');
       return { orangId: m[1], cara: 'KARTU' };
     }
   }
@@ -3392,7 +3399,23 @@ function orangDariQr_(kode) {
   throw galat_('ABSEN', 'QR tidak dikenal. Pastikan itu QR absen dari Portal.');
 }
 
+/** Jadwal yang jamnya rusak/terpotong dirapikan; yang tidak bisa dibaca dilewati (bukan membuat semua absen gagal). */
+function jadwalNormal_(j) {
+  var pola = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/, jam = /^\d{1,2}[:.]\d{2}$/;
+  var m = String(j.mulai || '').trim(), s = String(j.selesai || '').trim();
+  if (pola.test(m) && pola.test(s) && s > m) return j;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(j.tanggal || ''))) return null;
+  var jj = function (x) { x = x.replace('.', ':'); return ('0' + x).slice(-5); };
+  if (jam.test(m)) m = j.tanggal + ' ' + jj(m);
+  if (jam.test(s)) s = j.tanggal + ' ' + jj(s);
+  if (!pola.test(m) || !pola.test(s)) return null;
+  if (s <= m) s = geserTgl_(s.slice(0, 10), 1) + s.slice(10);
+  var o = {}; Object.keys(j).forEach(function (k) { o[k] = j[k]; }); o.mulai = m.slice(0, 16); o.selesai = s.slice(0, 16);
+  return o;
+}
+
 function statusDariScan_(j, scans, koreksi, kini) {
+  j = jadwalNormal_(j) || j;
   var kor = koreksi.filter(function (k) { return k.jadwal_id === j.id; }).sort(function (a, b) { return a.dibuat_pada < b.dibuat_pada ? 1 : -1; })[0];
   var masuk = scans.filter(function (s) { return s.jadwal_id === j.id && s.jenis === 'MASUK'; })[0];
   var pulang = scans.filter(function (s) { return s.jadwal_id === j.id && s.jenis === 'PULANG'; })[0];
@@ -3434,10 +3457,11 @@ function catatAbsen_(orangId, cara, bukti, ctx) {
   var buka = angka_(nilaiPengaturan_('JENDELA_BUKA_MENIT') || 60);
   var kandidat = baca_('JADWAL', function (j) {
     return j.orang_id === orangId && j.tanggal >= geserTgl_(kini.slice(0, 10), -1) && j.tanggal <= geserTgl_(kini.slice(0, 10), 1);
-  });
-  var scans = baca_('SCAN', function (s) { return s.orang_id === orangId; });
-  // Pindaian ganda (mis. antrean tanpa sinyal dikirim ulang): dalam 2 menit dianggap sama.
-  var dobel = scans.filter(function (s) { return Math.abs(menit_(s.waktu) - m) <= 2; })[0];
+  }).map(jadwalNormal_).filter(Boolean);
+  var scans = baca_('SCAN', function (s) { return s.orang_id === orangId && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(String(s.waktu)); });
+  // Tempel/pindai ganda dari cara apa pun (mis. kartu lalu aplikasi, atau antrean offline dikirim ulang): dalam jeda dianggap sama.
+  var jeda = angka_(nilaiPengaturan_('ABSEN_JEDA_GANDA_MENIT')); if (!(jeda >= 0)) jeda = 2;
+  var dobel = scans.filter(function (s) { return Math.abs(menit_(s.waktu) - m) <= jeda; })[0];
   if (dobel) return { jenis: dobel.jenis, waktu: dobel.waktu.slice(11), nama: namaOrang_(orangId), ganda: true, pesan: (dobel.jenis === 'MASUK' ? 'Masuk' : 'Pulang') + ' sudah tercatat ' + dobel.waktu.slice(11) + '.' };
   var aktif = kandidat.filter(function (j) {
     if (j.status !== 'TERJADWAL' || m < menit_(j.mulai) - buka) return false;
@@ -3449,7 +3473,7 @@ function catatAbsen_(orangId, cara, bukti, ctx) {
   if (!j) {
     var lain = kandidat.filter(function (x) { return x.status !== 'TERJADWAL' && x.tanggal === kini.slice(0, 10); })[0];
     if (lain) throw tolakAbsen_(orangId, cara, 'Hari ini tercatat ' + { LIBUR_GILIRAN: 'libur giliran', IZIN: 'izin', SAKIT: 'sakit', CUTI: 'cuti', BATAL: 'jadwal dibatalkan' }[lain.status] + ' untuk Anda.');
-    var berikut = baca_('JADWAL', function (x) { return x.orang_id === orangId && x.status === 'TERJADWAL' && menit_(x.mulai) > m; }).sort(function (a, b) { return a.mulai < b.mulai ? -1 : 1; })[0];
+    var berikut = baca_('JADWAL', function (x) { return x.orang_id === orangId && x.status === 'TERJADWAL'; }).map(jadwalNormal_).filter(function (x) { return x && menit_(x.mulai) > m; }).sort(function (a, b) { return a.mulai < b.mulai ? -1 : 1; })[0];
     throw tolakAbsen_(orangId, cara, berikut ? 'Belum waktunya. Jadwal berikutnya ' + berikut.mulai + ', absen dibuka ' + buka + ' menit sebelumnya.' : 'Jadwal Anda belum dibuat. Hubungi Koordinator.');
   }
   var masuk = scans.some(function (s) { return s.jadwal_id === j.id && s.jenis === 'MASUK'; });
@@ -3459,7 +3483,8 @@ function catatAbsen_(orangId, cara, bukti, ctx) {
   }
   var t = bacaSemua_('SCAN');
   var o = { id: 'SCN-' + new Date().getTime() + '-' + Math.floor(Math.random() * 1000), jadwal_id: j.id, orang_id: orangId, jenis: jenis, waktu: kini, cara: cara,
-    lat: bukti.lat || '', lng: bukti.lng || '', jarak_m: bukti.jarak === undefined ? '' : String(bukti.jarak), foto_id: bukti.foto_id || '', oleh: idAkun_(ctx) };
+    lat: bukti.lat || '', lng: bukti.lng || '', jarak_m: bukti.jarak === undefined ? '' : String(bukti.jarak), foto_id: bukti.foto_id || '', oleh: idAkun_(ctx),
+    perangkat_id: bukti.perangkat_id || '', waktu_alat: bukti.waktu_alat || '', tersinkron: bukti.tersinkron ? 'YA' : '' };
   t.sh.appendRow(t.kepala.map(function (k) { return o[k] === undefined ? '' : String(o[k]); }));
   t.baris.push(o);
   var tel = menit_(kini) - menit_(j.mulai);
@@ -3516,32 +3541,6 @@ function aAbsenPindai(d, ctx) {
     h.tertunda = !!bukti.waktu;
     return h;
   });
-}
-
-/** Ganti kartu (hilang/rusak): kartu lama langsung tidak berlaku. */
-function aKartuGanti(d, ctx) {
-  if (ctx.hak.ORANG.cakupan !== 'SEMUA' || TINGKAT[ctx.hak.ORANG.tingkat] < 2) throw galat_('AKSES', 'Hanya pengelola.');
-  return denganKunci_(function () {
-    var r = baca_('RELAWAN', function (x) { return x.orang_id === d.orang_id; })[0];
-    if (!r) throw galat_('TIDAK_ADA', 'Relawan tidak ditemukan.');
-    var ke = (angka_(r.kartu_ke) || 1) + 1;
-    ubah_('RELAWAN', r.id, { kartu_ke: String(ke) }, ctx);
-    return { kartu_ke: ke, kode: kodeKartuKe_(r.orang_id, ke) };
-  });
-}
-
-function aKartuData(d, ctx) {
-  if (ctx.hak.ORANG.cakupan !== 'SEMUA' && !(ctx.relawan && d.saya)) throw galat_('AKSES', 'Hanya pengelola.');
-  var orang = peta_('ORANG'), divisi = peta_('DIVISI'), jab = peta_('JABATAN'), p = profilSppg_();
-  var ids = d.saya ? [ctx.akun.orang_id] : (d.orang_ids || (d.orang_id ? [d.orang_id] : null));
-  return { sppg: { nama: p.nama, logo_url: p.logo_url, id_sppg: p.nomor, warna: p.warna, telepon: p.telepon || '', yayasan: p.yayasan || '', alamat: [p.desa, p.kecamatan, p.kabupaten].filter(Boolean).join(', ') },
-    kartu: baca_('RELAWAN', function (r) { return (r.status === 'AKTIF' || d.saya) && (!ids || ids.indexOf(r.orang_id) >= 0) && (!d.divisi_id || r.divisi_id === d.divisi_id); }).map(function (r) {
-      var o = orang[r.orang_id] || {};
-      return { orang_id: r.orang_id, nama: o.nama, panggilan: o.panggilan, foto: o.foto_url, divisi: (divisi[r.divisi_id] || {}).nama, divisi_id: r.divisi_id, jabatan: (jab[r.jabatan_id] || {}).nama || '',
-        id: r.id, kode: kodeKartu_(r.orang_id), kartu_ke: angka_(r.kartu_ke) || 1,
-        nomor: 'REL-' + String(r.orang_id).replace(/\D/g, '').slice(-4), sejak: r.tgl_mulai || '', berlaku: r.tgl_selesai || '' };
-    }).sort(function (a, b) { return String(a.divisi).localeCompare(String(b.divisi)) || String(a.nama).localeCompare(String(b.nama)); }),
-    divisi: pilihanRef_('DIVISI') };
 }
 
 function aPerangkatReset(d, ctx) {
@@ -6042,6 +6041,454 @@ function buatRingkasan_(ss, x) {
   return sh;
 }
 
+
+// ---------- 13.17 KARTU PETUGAS (RFID + QR) & ALAT ABSEN RFID ----------
+// Tiga cara absen — aplikasi (HP relawan), pindai QR (petugas), kartu RFID (alat) — semuanya memakai catatAbsen_ yang sama.
+skema_('KARTU', { awalan: 'KRT', kolom: [
+  { k: 'id' }, { k: 'orang_id', t: 't', w: 1 }, { k: 'jenis', t: 'p', p: ['TETAP', 'SEMENTARA'], bawaan: 'TETAP' },
+  { k: 'nomor', t: 't' }, { k: 'kartu_ke', t: 'n' }, { k: 'uid_rfid', t: 't' },
+  { k: 'status', t: 'p', p: ['DISIAPKAN', 'AKTIF', 'DIBLOKIR', 'DIGANTI', 'DITARIK', 'KEDALUWARSA'], bawaan: 'DISIAPKAN' },
+  { k: 'alasan', t: 't' }, { k: 'berlaku_sampai', t: 'd' }, { k: 'dicetak_pada', t: 't' }, { k: 'dipasang_pada', t: 't' },
+  { k: 'diblokir_pada', t: 't' }, { k: 'catatan', t: 't' }
+]});
+skema_('PERANGKAT_ABSEN', { awalan: 'ALT', kolom: [
+  { k: 'id' }, { k: 'nama', t: 't', w: 1 }, { k: 'lokasi', t: 't' }, { k: 'kunci_hash', t: 't' }, { k: 'garam', t: 't' },
+  { k: 'status', t: 'p', p: ['AKTIF', 'NONAKTIF'], bawaan: 'AKTIF' }, { k: 'mode', t: 't' }, { k: 'mode_untuk', t: 't' }, { k: 'mode_sampai', t: 't' },
+  { k: 'terakhir_online', t: 't' }, { k: 'versi_program', t: 't' }, { k: 'antrean', t: 't' }, { k: 'mati_diberitahu', t: 't' }
+]});
+
+(function () {
+  var B = PENGATURAN_BAWAAN;
+  B.KARTU_GAYA = ['BERSIH', 'Kartu petugas · gaya: BERSIH, PENUH, PITA'];
+  B.KARTU_WARNA = ['UNGU', 'Kartu petugas · warna utama: UNGU, SPPG (warna Profil), DIVISI (per divisi), atau kode #RRGGBB'];
+  B.KARTU_TAMPIL = ['FOTO,DIVISI,ID', 'Kartu petugas · bagian yang tampil: FOTO, DIVISI, ID, BERLAKU, STATUS'];
+  B.KARTU_STAF = ['YA', 'Staf (bukan relawan) ikut mendapat kartu petugas (YA/TIDAK)'];
+  B.KARTU_LABEL = ['RELAWAN|STAF', 'Label kategori di kartu: relawan|staf'];
+  B.KARTU_AWALAN = ['REL-|STF-', 'Awalan ID petugas: relawan|staf'];
+  B.KARTU_JUDUL = ['BADAN GIZI NASIONAL', 'Judul instansi di kepala kartu'];
+  B.KARTU_LOGO_BGN = ['', 'Logo BGN untuk kartu (kosong = logo resmi bawaan Portal)'];
+  B.KARTU_PETUNJUK = ['Tempelkan kartu ke alat absen saat *masuk* & *pulang*.\nAlat bermasalah? Pindai *QR* di samping.\nPastikan muncul tanda *berhasil*.', 'Petunjuk absensi di belakang kartu (satu baris = satu nomor; *tebal*)'];
+  B.KARTU_PERINGATAN_JUDUL = ['PERHATIAN! WAJIB DIPATUHI', 'Judul peringatan di belakang kartu'];
+  B.KARTU_PERINGATAN = ['apd|APD lengkap\ndiri|Diri bersih\nalat|Alat bersih\npangan|Higiene pangan', 'Peringatan berikon (ikon|label, maks. 4 baris). Ikon: apd, diri, alat, pangan, tangan, masker, api, perisai'];
+  B.KARTU_HILANG = ['*Menemukan kartu ini?* Kembalikan ke {nama_sppg} · {telepon}\n{alamat}', 'Teks kartu hilang. Isian: {nama_sppg} {telepon} {alamat}'];
+  B.KARTU_ALAMAT = ['', 'Alamat singkat di kartu (kosong = disusun dari Profil SPPG)'];
+  B.KARTU_POSTER_PETUNJUK = ['Tempelkan kartu pada perangkat RFID Reader saat melakukan absensi masuk dan pulang.\nApabila perangkat RFID mengalami gangguan, gunakan QR Code sebagai alternatif absensi.\nPastikan status absensi berhasil tercatat pada sistem.', 'Poster A5 · petunjuk lengkap'];
+  B.KARTU_POSTER_PERINGATAN = ['apd|Gunakan APD lengkap selama berada di area dapur.\ndiri|Jaga kebersihan diri dan lingkungan dapur.\nalat|Pastikan peralatan kerja selalu bersih.\npangan|Patuhi prosedur keamanan dan higiene sanitasi pangan.', 'Poster A5 · peringatan lengkap (ikon|kalimat)'];
+  B.KARTU_METODE = ['RFID_QR', 'Cara absen yang tertulis di kartu: RFID_QR atau QR'];
+  B.KARTU_CETAK_TATA = ['PER_KARTU', 'File cetak: PER_KARTU (percetakan kartu ID), A4_8 (lembar A4 8 kartu), KUSTOM'];
+  B.KARTU_CETAK_BLEED = ['2', 'Bleed (mm) di file cetak'];
+  B.KARTU_CETAK_TANDA = ['YA', 'Tanda potong di lembar A4 (YA/TIDAK)'];
+  B.KARTU_CETAK_KUSTOM = ['2,5,15,12,5,4', 'Tata letak kustom A4: kolom,baris,margin kiri,margin atas,jarak kolom,jarak baris (mm)'];
+  B.RFID_AKTIF = ['TIDAK', 'Absen dengan kartu RFID di alat absen (YA/TIDAK)'];
+  B.ABSEN_JEDA_GANDA_MENIT = ['2', 'Tempel/pindai ulang dalam sekian menit dianggap sama (semua cara absen)'];
+  B.RFID_OFFLINE_MAKS_JAM = ['12', 'Absen yang tersimpan di alat saat internet putus diterima paling lama sekian jam'];
+  B.RFID_ALAT_MATI_MENIT = ['30', 'Beri tahu Admin bila alat absen tidak tersambung lebih dari sekian menit'];
+  KET_TABEL.KARTU = 'Kartu petugas fisik (RFID + QR): nomor, UID, status, riwayat penerbitan.';
+  KET_TABEL.PERANGKAT_ABSEN = 'Alat absen RFID: nama, lokasi, kunci (teracak), status tersambung.';
+})();
+
+var KARTU_SELESAI = { DIGANTI: 1, DITARIK: 1, KEDALUWARSA: 1 };
+var PILIH_KARTU = {
+  KARTU_GAYA: ['BERSIH', 'PENUH', 'PITA'], KARTU_STAF: ['YA', 'TIDAK'], KARTU_METODE: ['RFID_QR', 'QR'],
+  KARTU_CETAK_TATA: ['PER_KARTU', 'A4_8', 'KUSTOM'], KARTU_CETAK_TANDA: ['YA', 'TIDAK'], RFID_AKTIF: ['YA', 'TIDAK']
+};
+
+/** Memeriksa isian Pengaturan kartu/RFID sebelum disimpan. */
+function periksaAturKartu_(k, v) {
+  if (PILIH_KARTU[k] && PILIH_KARTU[k].indexOf(v) < 0) throw galat_('ISIAN', 'Pilihan tidak dikenal untuk ' + k + '.');
+  if (k === 'KARTU_WARNA' && !/^(UNGU|SPPG|DIVISI|#[0-9a-fA-F]{6})$/.test(v)) throw galat_('ISIAN', 'Warna kartu: UNGU, SPPG, DIVISI, atau kode #RRGGBB.');
+  if (k === 'KARTU_LOGO_BGN' && v && (!/^data:image\/(png|jpeg|webp);base64,/.test(v) || v.length > 150000)) throw galat_('ISIAN', 'Logo BGN harus gambar PNG/JPG berukuran kecil (unggah dari halaman Kartu petugas).');
+  if (/^(KARTU_CETAK_BLEED|ABSEN_JEDA_GANDA_MENIT|RFID_OFFLINE_MAKS_JAM|RFID_ALAT_MATI_MENIT)$/.test(k) && (!/^\d+(\.\d+)?$/.test(v) || Number(v) > 1000)) throw galat_('ISIAN', 'Isi angka yang wajar untuk ' + k + '.');
+  if (k === 'KARTU_CETAK_KUSTOM' && !/^\d+(\.\d+)?(,\d+(\.\d+)?){5}$/.test(v)) throw galat_('ISIAN', 'Tata letak kustom: 6 angka dipisah koma.');
+  if (/^KARTU_(PETUNJUK|PERINGATAN|HILANG|POSTER_PETUNJUK|POSTER_PERINGATAN)$/.test(k) && v.length > 1500) throw galat_('ISIAN', 'Teks terlalu panjang.');
+}
+
+function pengelolaKartu_(ctx) {
+  if (!(ctx.admin || (ctx.hak.ORANG.cakupan === 'SEMUA' && TINGKAT[ctx.hak.ORANG.tingkat] >= 2))) throw galat_('AKSES', 'Hanya pengelola kartu (Admin/pengelola data orang).');
+}
+
+/** Petugas yang berhak memegang kartu: relawan aktif, atau staf aktif bila staf ikut berkartu. */
+function petugasAktif_(orangId) {
+  var r = baca_('RELAWAN', function (x) { return x.orang_id === orangId; })[0];
+  if (r && r.status === 'AKTIF') return { jenis: 'RELAWAN', baris: r };
+  if (nilaiPengaturan_('KARTU_STAF') !== 'TIDAK') {
+    var s = baca_('STAF', function (x) { return x.orang_id === orangId; })[0];
+    if (s && s.status === 'AKTIF') return { jenis: 'STAF', baris: s };
+  }
+  return null;
+}
+
+function kartuTetap_(orangId) {
+  return baca_('KARTU', function (k) { return k.orang_id === orangId && k.jenis !== 'SEMENTARA' && !KARTU_SELESAI[k.status]; })
+    .sort(function (a, b) { return (angka_(b.kartu_ke) || 1) - (angka_(a.kartu_ke) || 1); })[0] || null;
+}
+
+/** Nomor kartu terbaru: terbesar antara catatan relawan dan tabel KARTU (QR kartu lama otomatis tidak berlaku). */
+function kartuKe_(orangId) {
+  var r = baca_('RELAWAN', function (x) { return x.orang_id === orangId; })[0];
+  var ke = r ? (angka_(r.kartu_ke) || 1) : 1;
+  baca_('KARTU', function (k) { return k.orang_id === orangId && k.jenis !== 'SEMENTARA'; }).forEach(function (k) { ke = Math.max(ke, angka_(k.kartu_ke) || 1); });
+  return ke;
+}
+
+function nomorPetugas_(orangId, jenis) {
+  var aw = String(nilaiPengaturan_('KARTU_AWALAN') || 'REL-|STF-').split('|');
+  var no = String(orangId).replace(/\D/g, '');
+  return (jenis === 'STAF' ? (aw[1] || 'STF-') : (aw[0] || 'REL-')) + ('0000' + no).slice(-Math.max(4, Math.min(no.length, 6)));
+}
+
+function pastikanKartu_(orangId, ctx) {
+  var k = kartuTetap_(orangId);
+  if (k) return k;
+  var pa = petugasAktif_(orangId);
+  if (!pa) throw galat_('ISIAN', namaOrang_(orangId) + ' bukan petugas aktif.');
+  return tambah_('KARTU', { orang_id: orangId, jenis: 'TETAP', nomor: nomorPetugas_(orangId, pa.jenis), kartu_ke: String(kartuKe_(orangId)), status: 'DISIAPKAN' }, ctx);
+}
+
+function alamatKartu_(p) {
+  var a = nilaiPengaturan_('KARTU_ALAMAT');
+  if (a) return a;
+  var bag = [p.alamat, p.desa ? 'Ds. ' + p.desa : '', p.kecamatan ? 'Kec. ' + p.kecamatan : '', p.kabupaten, [p.provinsi, p.kode_pos].filter(Boolean).join(' ')];
+  return bag.filter(function (x) { return String(x || '').trim(); }).join(', ');
+}
+
+function barisTeks_(k) { return String(nilaiPengaturan_(k) || '').split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean); }
+function ikonBaris_(k) { return barisTeks_(k).map(function (s) { var i = s.indexOf('|'); return i > 0 ? { ikon: s.slice(0, i).trim().toLowerCase(), teks: s.slice(i + 1).trim() } : { ikon: 'perisai', teks: s }; }); }
+
+/** Pengaturan kartu yang sudah diurai, untuk penggambar kartu di aplikasi. */
+function aturKartu_() {
+  var tampil = {}; String(nilaiPengaturan_('KARTU_TAMPIL') || '').split(',').forEach(function (x) { if (x.trim()) tampil[x.trim().toUpperCase()] = 1; });
+  var lb = String(nilaiPengaturan_('KARTU_LABEL') || 'RELAWAN|STAF').split('|');
+  var ku = String(nilaiPengaturan_('KARTU_CETAK_KUSTOM') || '2,5,15,12,5,4').split(',').map(Number);
+  return {
+    gaya: nilaiPengaturan_('KARTU_GAYA') || 'BERSIH', warna: nilaiPengaturan_('KARTU_WARNA') || 'UNGU', tampil: tampil,
+    label: { RELAWAN: lb[0] || 'RELAWAN', STAF: lb[1] || 'STAF' }, judul: nilaiPengaturan_('KARTU_JUDUL'),
+    petunjuk: barisTeks_('KARTU_PETUNJUK'), peringatanJudul: nilaiPengaturan_('KARTU_PERINGATAN_JUDUL'), peringatan: ikonBaris_('KARTU_PERINGATAN').slice(0, 4),
+    hilang: nilaiPengaturan_('KARTU_HILANG'), metode: nilaiPengaturan_('KARTU_METODE') || 'RFID_QR', staf: nilaiPengaturan_('KARTU_STAF') !== 'TIDAK',
+    poster: { petunjuk: barisTeks_('KARTU_POSTER_PETUNJUK'), peringatan: ikonBaris_('KARTU_POSTER_PERINGATAN') },
+    cetak: { tata: nilaiPengaturan_('KARTU_CETAK_TATA') || 'PER_KARTU', bleed: angka_(nilaiPengaturan_('KARTU_CETAK_BLEED')), tanda: nilaiPengaturan_('KARTU_CETAK_TANDA') !== 'TIDAK', kustom: ku },
+    rfidAktif: nilaiPengaturan_('RFID_AKTIF') === 'YA'
+  };
+}
+
+function barisKartu_(orangId, pa, peta) {
+  var o = peta.orang[orangId] || {}, r = pa.baris, rel = pa.jenis === 'RELAWAN';
+  var k = kartuTetap_(orangId), ke = kartuKe_(orangId);
+  var smt = baca_('KARTU', function (x) { return x.orang_id === orangId && x.jenis === 'SEMENTARA' && !KARTU_SELESAI[x.status]; });
+  return { orang_id: orangId, nama: o.nama, panggilan: o.panggilan, foto: o.foto_url || '', kategori: pa.jenis,
+    divisi: rel ? (peta.divisi[r.divisi_id] || {}).nama || '' : '', divisi_id: rel ? r.divisi_id : '',
+    jabatan: rel ? ((peta.jab[r.jabatan_id] || {}).nama || '') : (r.jabatan_staf || ''),
+    id: r.id, kode: kodeKartuKe_(orangId, ke), kartu_ke: ke, nomor: k && k.nomor ? k.nomor : nomorPetugas_(orangId, pa.jenis),
+    sejak: r.tgl_mulai || '', berlaku: rel ? (r.tgl_selesai || '') : '',
+    kartu: k ? { id: k.id, status: k.status, terpasang: !!k.uid_rfid, dicetak_pada: k.dicetak_pada || '', alasan: k.alasan || '' } : null,
+    sementara: smt.map(function (x) { return { id: x.id, status: x.status, terpasang: !!x.uid_rfid, berlaku_sampai: x.berlaku_sampai }; }) };
+}
+
+function aKartuData(d, ctx) {
+  var kelola = ctx.admin || ctx.hak.ORANG.cakupan === 'SEMUA';
+  if (!kelola && !d.saya) throw galat_('AKSES', 'Hanya pengelola.');
+  var p = profilSppg_(), peta = { orang: peta_('ORANG'), divisi: peta_('DIVISI'), jab: peta_('JABATAN') };
+  var daftar = [];
+  if (d.saya) {
+    var pa0 = petugasAktif_(ctx.akun.orang_id) || (ctx.relawan ? { jenis: 'RELAWAN', baris: ctx.relawan } : null);
+    if (pa0) daftar.push(barisKartu_(ctx.akun.orang_id, pa0, peta));
+  } else {
+    var ids = d.orang_ids || (d.orang_id ? [d.orang_id] : null), ada = {};
+    baca_('RELAWAN', function (r) { return r.status === 'AKTIF' && (!ids || ids.indexOf(r.orang_id) >= 0) && (!d.divisi_id || r.divisi_id === d.divisi_id); })
+      .forEach(function (r) { ada[r.orang_id] = 1; daftar.push(barisKartu_(r.orang_id, { jenis: 'RELAWAN', baris: r }, peta)); });
+    if (nilaiPengaturan_('KARTU_STAF') !== 'TIDAK' && !d.divisi_id) {
+      baca_('STAF', function (s) { return s.status === 'AKTIF' && !ada[s.orang_id] && (!ids || ids.indexOf(s.orang_id) >= 0); })
+        .forEach(function (s) { daftar.push(barisKartu_(s.orang_id, { jenis: 'STAF', baris: s }, peta)); });
+    }
+  }
+  daftar.sort(function (a, b) { return (a.kategori === b.kategori ? 0 : a.kategori === 'STAF' ? 1 : -1) || String(a.divisi).localeCompare(String(b.divisi)) || String(a.nama).localeCompare(String(b.nama)); });
+  var hasil = {
+    sppg: { nama: p.nama, logo_url: p.logo_url, id_sppg: p.nomor, warna: p.warna, telepon: p.telepon || '', yayasan: p.yayasan || '',
+      alamat: [p.desa, p.kecamatan, p.kabupaten].filter(Boolean).join(', '), alamat_kartu: alamatKartu_(p) },
+    atur: aturKartu_(), logo_bgn: nilaiPengaturan_('KARTU_LOGO_BGN') || LOGO_BGN, kartu: daftar, divisi: pilihanRef_('DIVISI')
+  };
+  if (kelola && !d.saya && !d.ringkas) { hasil.perangkat = daftarAlat_(); hasil.laporan = laporanKartu_(daftar, hasil.perangkat); }
+  return hasil;
+}
+
+function laporanKartu_(daftar, alat) {
+  var batas = geserTgl_(hariIni_(), -7), nama = peta_('ORANG');
+  var tolak = baca_('SCAN_DITOLAK', function (s) { return /^RFID/.test(s.cara) && String(s.waktu) >= batas; }).slice(-60).reverse()
+    .map(function (s) { return { nama: s.orang_id ? (nama[s.orang_id] || {}).nama || s.orang_id : '(kartu tak dikenal)', waktu: s.waktu, alasan: s.alasan }; });
+  return {
+    belumCetak: daftar.filter(function (k) { return !k.kartu || !k.kartu.dicetak_pada; }).length,
+    belumPasang: daftar.filter(function (k) { return !k.kartu || !k.kartu.terpasang; }).length,
+    diblokir: daftar.filter(function (k) { return k.kartu && k.kartu.status === 'DIBLOKIR'; }).length,
+    alatMati: alat.filter(function (a) { return a.status === 'AKTIF' && !a.online; }).map(function (a) { return a.nama; }),
+    ditolak: tolak
+  };
+}
+
+/** Ganti kartu (hilang/rusak): kartu lama langsung tidak berlaku, QR & UID-nya ditolak. */
+function aKartuGanti(d, ctx) { return aKartuAksi({ aksi: 'ganti', orang_id: d.orang_id, alasan: d.alasan || 'Diganti' }, ctx); }
+
+function plusDetik_(n) { return Utilities.formatDate(new Date(new Date().getTime() + n * 1000), zona_(), 'yyyy-MM-dd HH:mm:ss'); }
+
+function aKartuAksi(d, ctx) {
+  pengelolaKartu_(ctx);
+  return denganKunci_(function () {
+    var k = d.kartu_id ? cari_('KARTU', d.kartu_id) : null;
+    var orangId = d.orang_id || (k && k.orang_id);
+    var alasan = String(d.alasan || '').trim();
+    switch (d.aksi) {
+      case 'cetak':
+        var ids = d.orang_ids || [orangId], n = 0;
+        ids.forEach(function (id) { if (!petugasAktif_(id)) return; var kk = pastikanKartu_(id, ctx); ubah_('KARTU', kk.id, { dicetak_pada: sekarang_() }, ctx, true); n++; });
+        return { dicatat: n };
+      case 'terbit':
+        return pastikanKartu_(orangId, ctx);
+      case 'blokir':
+        k = k || kartuTetap_(orangId);
+        if (!k) throw galat_('TIDAK_ADA', 'Kartu belum diterbitkan.');
+        if (alasan.length < 3) throw galat_('ISIAN', 'Tulis alasan blokir (mis. hilang).');
+        ubah_('KARTU', k.id, { status: 'DIBLOKIR', alasan: alasan, diblokir_pada: sekarang_() }, ctx);
+        return { status: 'DIBLOKIR' };
+      case 'buka':
+        if (!k || k.status !== 'DIBLOKIR') throw galat_('ISIAN', 'Kartu tidak sedang diblokir.');
+        ubah_('KARTU', k.id, { status: k.uid_rfid ? 'AKTIF' : 'DISIAPKAN', alasan: '' }, ctx);
+        return { status: k.uid_rfid ? 'AKTIF' : 'DISIAPKAN' };
+      case 'ganti':
+        var pa = petugasAktif_(orangId);
+        var rel = baca_('RELAWAN', function (x) { return x.orang_id === orangId; })[0];
+        if (!pa && !rel) throw galat_('TIDAK_ADA', 'Petugas tidak ditemukan.');
+        var lama = kartuTetap_(orangId), ke = kartuKe_(orangId) + 1;
+        if (lama) ubah_('KARTU', lama.id, { status: 'DIGANTI', alasan: alasan || 'Diganti', uid_rfid: '' , catatan: lama.uid_rfid ? 'UID lama ' + lama.uid_rfid : '' }, ctx);
+        if (rel) ubah_('RELAWAN', rel.id, { kartu_ke: String(ke) }, ctx);
+        if (pa) tambah_('KARTU', { orang_id: orangId, jenis: 'TETAP', nomor: nomorPetugas_(orangId, pa.jenis), kartu_ke: String(ke), status: 'DISIAPKAN', alasan: alasan ? 'Pengganti: ' + alasan : '' }, ctx);
+        return { kartu_ke: ke, kode: kodeKartuKe_(orangId, ke) };
+      case 'tarik':
+        if (!k) throw galat_('TIDAK_ADA', 'Kartu tidak ditemukan.');
+        ubah_('KARTU', k.id, { status: 'DITARIK', alasan: alasan || 'Ditarik', uid_rfid: '', catatan: k.uid_rfid ? 'UID lama ' + k.uid_rfid : '' }, ctx);
+        return { status: 'DITARIK' };
+      case 'lepas':
+        if (!k) throw galat_('TIDAK_ADA', 'Kartu tidak ditemukan.');
+        ubah_('KARTU', k.id, { uid_rfid: '', status: k.status === 'AKTIF' ? 'DISIAPKAN' : k.status }, ctx);
+        return { status: 'DISIAPKAN' };
+      case 'sementara':
+        if (!petugasAktif_(orangId)) throw galat_('ISIAN', namaOrang_(orangId) + ' bukan petugas aktif.');
+        var smp = String(d.berlaku_sampai || '');
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(smp) || smp < hariIni_() || smp > geserTgl_(hariIni_(), 60)) throw galat_('ISIAN', 'Isi tanggal berlaku kartu sementara (hari ini sampai 60 hari ke depan).');
+        baca_('KARTU', function (x) { return x.orang_id === orangId && x.jenis === 'SEMENTARA' && !KARTU_SELESAI[x.status]; }).forEach(function (x) { ubah_('KARTU', x.id, { status: 'DITARIK', uid_rfid: '', alasan: 'Diganti kartu sementara baru' }, ctx); });
+        return tambah_('KARTU', { orang_id: orangId, jenis: 'SEMENTARA', nomor: 'TMP-' + String(orangId).replace(/\D/g, '').slice(-4), kartu_ke: '0', status: 'DISIAPKAN', berlaku_sampai: smp, alasan: alasan }, ctx);
+      case 'pasang':
+        k = k || pastikanKartu_(orangId, ctx);
+        if (KARTU_SELESAI[k.status] || k.status === 'DIBLOKIR') throw galat_('ISIAN', 'Kartu ini tidak bisa dipasangkan (' + k.status + ').');
+        var alat = baca_('PERANGKAT_ABSEN', function (a) { return a.status === 'AKTIF' && (!d.perangkat_id || a.id === d.perangkat_id); });
+        if (!alat.length) throw galat_('ISIAN', 'Belum ada alat absen aktif. Tambahkan di Pengaturan › Alat absen.');
+        if (alat.length > 1 && !d.perangkat_id) throw galat_('ISIAN', 'Pilih alat absen yang dipakai untuk memasangkan.');
+        baca_('PERANGKAT_ABSEN', function (a) { return a.mode === 'DAFTAR' && a.mode_untuk === k.id && a.id !== alat[0].id; }).forEach(function (a) { ubah_('PERANGKAT_ABSEN', a.id, { mode: '', mode_untuk: '', mode_sampai: '' }, ctx, true); });
+        ubah_('PERANGKAT_ABSEN', alat[0].id, { mode: 'DAFTAR', mode_untuk: k.id, mode_sampai: plusDetik_(120) }, ctx, true);
+        return { kartu_id: k.id, alat: alat[0].nama, sampai: plusDetik_(120), online: alatOnline_(alat[0]) };
+      case 'statusPasang':
+        if (!k) throw galat_('TIDAK_ADA', 'Kartu tidak ditemukan.');
+        var a2 = baca_('PERANGKAT_ABSEN', function (a) { return a.mode === 'DAFTAR' && a.mode_untuk === k.id; })[0];
+        return { terpasang: !!k.uid_rfid, status: k.status, menunggu: !!(a2 && a2.mode_sampai >= sekarang_()), pesan: k.catatan && /^Pasang:/.test(k.catatan) ? k.catatan.slice(7) : '' };
+      case 'batalPasang':
+        baca_('PERANGKAT_ABSEN', function (a) { return a.mode === 'DAFTAR'; }).forEach(function (a) { ubah_('PERANGKAT_ABSEN', a.id, { mode: '', mode_untuk: '', mode_sampai: '' }, ctx, true); });
+        return true;
+      case 'riwayat':
+        return baca_('KARTU', function (x) { return x.orang_id === orangId; }).sort(function (a, b) { return a.dibuat_pada < b.dibuat_pada ? 1 : -1; })
+          .map(function (x) { return { id: x.id, jenis: x.jenis, nomor: x.nomor, kartu_ke: x.kartu_ke, status: x.status, alasan: x.alasan, terpasang: !!x.uid_rfid,
+            dibuat_pada: x.dibuat_pada, dicetak_pada: x.dicetak_pada, dipasang_pada: x.dipasang_pada, diblokir_pada: x.diblokir_pada, berlaku_sampai: x.berlaku_sampai, oleh: x.dibuat_oleh ? namaAkun_(x.dibuat_oleh) : '' }; });
+    }
+    throw galat_('AKSI', 'Aksi kartu tidak dikenal.');
+  });
+}
+
+function namaAkun_(akunId) { var a = cari_('AKUN', akunId); return a ? namaOrang_(a.orang_id) : (akunId === 'SISTEM' ? 'Sistem' : ''); }
+
+/** Foto petugas & logo SPPG sebagai data URL untuk dicetak (gambar dari situs lain tidak bisa dipakai langsung di file cetak). */
+function aKartuGambar(d, ctx) {
+  pengelolaKartu_(ctx);
+  var hasil = {}, orang = peta_('ORANG'), url = [];
+  (d.orang_ids || []).slice(0, 80).forEach(function (id) { var u = (orang[id] || {}).foto_url; if (/^https:\/\//.test(u || '')) url.push([id, u]); });
+  var logo = profilSppg_().logo_url; if (/^https:\/\//.test(logo || '')) url.push(['logo', logo]);
+  if (!url.length) return hasil;
+  var jwb = UrlFetchApp.fetchAll(url.map(function (x) { return { url: x[1], muteHttpExceptions: true, followRedirects: true }; }));
+  jwb.forEach(function (r, i) {
+    try {
+      var tipe = String(r.getHeaders()['Content-Type'] || r.getHeaders()['content-type'] || '');
+      var b = r.getBlob().getBytes();
+      if (r.getResponseCode() === 200 && /^image\//.test(tipe) && b.length < 1500000) hasil[url[i][0]] = 'data:' + tipe.split(';')[0] + ';base64,' + Utilities.base64Encode(b);
+    } catch (e) {}
+  });
+  return hasil;
+}
+
+// ----- alat absen -----
+function alatOnline_(a) { return !!(a.terakhir_online && menit_(jamKini_()) - menit_(a.terakhir_online) <= Math.max(3, angka_(nilaiPengaturan_('RFID_ALAT_MATI_MENIT') || 30))); }
+function daftarAlat_() {
+  return baca_('PERANGKAT_ABSEN').map(function (a) {
+    return { id: a.id, nama: a.nama, lokasi: a.lokasi, status: a.status, online: alatOnline_(a), terakhir: a.terakhir_online, versi: a.versi_program,
+      antrean: angka_(a.antrean), adaKunci: !!a.kunci_hash, mode: a.mode === 'DAFTAR' && a.mode_sampai >= sekarang_() ? 'DAFTAR' : '' };
+  });
+}
+function hashKunciAlat_(kunci, garam) { return hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, garam + ':' + kunci, Utilities.Charset.UTF_8)); }
+
+function aAlatAbsen(d, ctx) {
+  if (!(ctx.admin || (TINGKAT[ctx.hak.KEHADIRAN.tingkat] >= 2 && ctx.hak.KEHADIRAN.cakupan === 'SEMUA'))) throw galat_('AKSES', 'Hanya Admin/pengelola kehadiran.');
+  if (d.aksi === 'daftar' || !d.aksi) return { alat: daftarAlat_(), rfidAktif: nilaiPengaturan_('RFID_AKTIF') === 'YA' };
+  return denganKunci_(function () {
+    var a = d.id ? cari_('PERANGKAT_ABSEN', d.id) : null;
+    if (d.aksi === 'simpan') {
+      var nama = String(d.nama || '').trim();
+      if (nama.length < 2) throw galat_('ISIAN', 'Beri nama alat, mis. "Alat pos keamanan".');
+      var data = { nama: nama.slice(0, 60), lokasi: String(d.lokasi || '').slice(0, 80), status: d.status === 'NONAKTIF' ? 'NONAKTIF' : 'AKTIF' };
+      if (a) ubah_('PERANGKAT_ABSEN', a.id, data, ctx); else a = tambah_('PERANGKAT_ABSEN', data, ctx);
+      pastikanPemicuAlat_();
+      return { id: a.id, alat: daftarAlat_() };
+    }
+    if (!a) throw galat_('TIDAK_ADA', 'Alat tidak ditemukan.');
+    if (d.aksi === 'kunci') {
+      var kunci = Utilities.getUuid().replace(/-/g, '').slice(0, 24), garam = Utilities.getUuid().slice(0, 12);
+      ubah_('PERANGKAT_ABSEN', a.id, { kunci_hash: hashKunciAlat_(kunci, garam), garam: garam }, ctx);
+      audit_(ctx, 'RAHASIA', 'PERANGKAT_ABSEN', a.id, 'kunci alat dibuat ulang');
+      return { id: a.id, kunci: kunci };
+    }
+    if (d.aksi === 'hapus') { ubah_('PERANGKAT_ABSEN', a.id, { status: 'NONAKTIF', kunci_hash: '', mode: '' }, ctx); return { alat: daftarAlat_() }; }
+    throw galat_('AKSI', 'Aksi alat tidak dikenal.');
+  });
+}
+
+function pastikanPemicuAlat_() {
+  try {
+    if (ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'periksaAlatAbsen'; })) return;
+    ScriptApp.newTrigger('periksaAlatAbsen').timeBased().everyMinutes(15).create();
+  } catch (e) { console.warn('pemicu alat: ' + e); }
+}
+
+/** Pemicu 15 menit: beri tahu Admin bila alat absen aktif tidak tersambung. */
+function periksaAlatAbsen() {
+  _memo = {};
+  try {
+    if (nilaiPengaturan_('RFID_AKTIF') !== 'YA') return;
+    var batas = angka_(nilaiPengaturan_('RFID_ALAT_MATI_MENIT') || 30), kini = menit_(jamKini_());
+    var mati = baca_('PERANGKAT_ABSEN', function (a) { return a.status === 'AKTIF' && a.kunci_hash && a.terakhir_online && !a.mati_diberitahu && kini - menit_(a.terakhir_online) > batas; });
+    if (!mati.length) return;
+    var admin = baca_('PERAN', function (p) { return p.kode === 'ADMIN'; })[0];
+    var akun = admin ? baca_('AKUN_PERAN', function (x) { return x.peran_id === admin.id; }).map(function (x) { return x.akun_id; }) : [];
+    mati.forEach(function (a) {
+      beritahu_(akun, 'Alat absen tidak tersambung', a.nama + ' terakhir tersambung ' + a.terakhir_online.slice(11, 16) + '. Periksa listrik/Wi-Fi alat; sementara pakai pindai QR.', '#/pengaturan/alat');
+      ubah_('PERANGKAT_ABSEN', a.id, { mati_diberitahu: sekarang_() }, { akun: null }, true);
+    });
+  } catch (e) { catatGalat_(e); } finally { lepasCacheKotor_(); }
+}
+
+// ----- jalur alat (tanpa token akun; diamankan kunci alat) -----
+function teksLcd_(s) {
+  s = String(s || '');
+  try { s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (e) {}
+  return s.replace(/[^\x20-\x7E]/g, '').replace(/["\\]/g, '').toUpperCase().slice(0, 16);
+}
+function namaLcd_(n) {
+  var b = String(n || '').trim().split(/\s+/), s = b[0] || '';
+  for (var i = 1; i < b.length && (s + ' ' + b[i]).length <= 16; i++) s += ' ' + b[i];
+  if (s.length < 10 && b.length > 1 && (s + ' ' + b[b.length - 1].charAt(0) + '.').length <= 16 && s.indexOf(b[b.length - 1]) < 0) s += ' ' + b[b.length - 1].charAt(0) + '.';
+  return teksLcd_(s);
+}
+function ringkasTolak_(m) {
+  m = String(m || '');
+  if (/libur giliran/.test(m)) return 'HARI INI LIBUR';
+  if (/izin/.test(m)) return 'HARI INI IZIN';
+  if (/sakit/.test(m)) return 'HARI INI SAKIT';
+  if (/cuti/.test(m)) return 'HARI INI CUTI';
+  if (/dibatalkan/.test(m)) return 'JADWAL BATAL';
+  if (/Belum waktunya/.test(m)) { var j = m.match(/berikutnya (\d{4}-\d{2}-\d{2} )?(\d{2}:\d{2})/); return j ? 'SHIFT ' + j[2] : 'BELUM WAKTUNYA'; }
+  if (/belum dibuat/.test(m)) return 'TIDAK ADA JADWAL';
+  if (/diganti/.test(m)) return 'KARTU LAMA';
+  if (/diblokir/.test(m)) return 'KARTU DIBLOKIR';
+  return 'DITOLAK';
+}
+function normalUid_(u) { u = String(u || '').toUpperCase().replace(/[^0-9A-F]/g, ''); return u.length >= 8 && u.length <= 20 ? u : ''; }
+
+function alatDariPermintaan_(d) {
+  var a = cari_('PERANGKAT_ABSEN', String(d.perangkat || ''));
+  if (!a || a.status !== 'AKTIF' || !a.kunci_hash || hashKunciAlat_(String(d.kunci || ''), a.garam) !== a.kunci_hash) throw galat_('ALAT', 'Alat tidak dikenal. Periksa ID & kunci alat.');
+  return a;
+}
+
+function jawabAlat_(l1, l2, bunyi, x) { var o = x || {}; o.l1 = teksLcd_(l1); o.l2 = teksLcd_(l2); o.bunyi = bunyi; return o; }
+
+/** Satu tempelan kartu di alat. bukti.waktu diisi untuk antrean offline. */
+function rfidSatu_(a, uidMentah, bukti) {
+  var uid = normalUid_(uidMentah), kini = sekarang_();
+  if (!uid) return jawabAlat_('KARTU TIDAK', 'TERBACA', 3);
+  // Mode daftar: tempelan berikutnya dipasangkan ke kartu yang dipilih Admin.
+  if (a.mode === 'DAFTAR' && a.mode_sampai >= kini && !bukti.tersinkron) {
+    var k = cari_('KARTU', a.mode_untuk);
+    ubah_('PERANGKAT_ABSEN', a.id, { mode: '', mode_untuk: '', mode_sampai: '' }, { akun: null }, true);
+    a.mode = '';
+    if (!k || KARTU_SELESAI[k.status] || k.status === 'DIBLOKIR') return jawabAlat_('GAGAL PASANG', 'KARTU TDK ADA', 3);
+    var lain = baca_('KARTU', function (x) { return x.uid_rfid === uid && !KARTU_SELESAI[x.status] && x.id !== k.id; })[0];
+    if (lain) {
+      ubah_('KARTU', k.id, { catatan: 'Pasang:Kartu yang ditempel sudah dipakai ' + namaOrang_(lain.orang_id) + '.' }, { akun: null }, true);
+      return jawabAlat_('SUDAH DIPAKAI', namaLcd_(namaOrang_(lain.orang_id)), 3);
+    }
+    ubah_('KARTU', k.id, { uid_rfid: uid, status: 'AKTIF', dipasang_pada: kini, catatan: '' }, { akun: null });
+    return jawabAlat_('KARTU TERPASANG', namaLcd_(namaOrang_(k.orang_id)), 2, { daftar: true });
+  }
+  if (nilaiPengaturan_('RFID_AKTIF') !== 'YA') return jawabAlat_('ABSEN KARTU', 'BELUM AKTIF', 3);
+  var cocok = baca_('KARTU', function (x) { return x.uid_rfid === uid && !KARTU_SELESAI[x.status]; });
+  var kt = cocok.filter(function (x) { return x.status === 'AKTIF'; })[0] || cocok[0];
+  if (!kt) { tolakAbsen_('', 'RFID', 'Kartu belum terdaftar (UID ' + uid + ') di ' + a.nama); return jawabAlat_('KARTU BELUM', 'TERDAFTAR', 3); }
+  var orangId = kt.orang_id, nm = namaLcd_(namaOrang_(orangId));
+  if (kt.status === 'DIBLOKIR') { tolakAbsen_(orangId, 'RFID', 'Kartu diblokir dipakai di ' + a.nama); return jawabAlat_(nm, 'KARTU DIBLOKIR', 3); }
+  if (kt.status !== 'AKTIF') return jawabAlat_(nm, 'KARTU BLM AKTIF', 3);
+  if (kt.jenis === 'SEMENTARA' && kt.berlaku_sampai && kt.berlaku_sampai < (bukti.waktu || kini).slice(0, 10)) {
+    ubah_('KARTU', kt.id, { status: 'KEDALUWARSA' }, { akun: null }, true);
+    return jawabAlat_(nm, 'KARTU HABIS', 3);
+  }
+  if (kt.jenis !== 'SEMENTARA' && (angka_(kt.kartu_ke) || 1) < kartuKe_(orangId)) return jawabAlat_(nm, 'KARTU LAMA', 3);
+  if (!petugasAktif_(orangId)) { tolakAbsen_(orangId, 'RFID', 'Bukan petugas aktif'); return jawabAlat_(nm, 'TIDAK AKTIF', 3); }
+  var c = CacheService.getScriptCache(), ck = 'RFIDK:' + orangId;
+  var b = { perangkat_id: a.id, paksaPulang: !!bukti.paksaPulang };
+  if (bukti.waktu) { b.waktu = bukti.waktu; b.waktu_alat = bukti.waktu; b.tersinkron = true; }
+  if (!b.paksaPulang && c.get(ck)) b.paksaPulang = true;
+  var h;
+  try { h = catatAbsen_(orangId, bukti.waktu ? 'RFID_TUNDA' : 'RFID', b, { akun: null }); }
+  catch (e) { if (e.kode === 'ABSEN') return jawabAlat_(nm, ringkasTolak_(e.message), 3, { pesan: e.message }); throw e; }
+  if (h.perluKonfirmasi) { c.put(ck, '1', 90); return jawabAlat_('PULANG AWAL?', 'TEMPEL LAGI', 2, { pesan: h.pesan }); }
+  c.remove(ck);
+  return jawabAlat_(nm, (h.jenis === 'MASUK' ? 'MASUK ' : 'PULANG ') + h.waktu + (h.ganda ? ' OK' : ''), 1, { jenis: h.jenis, ganda: !!h.ganda, pesan: h.pesan });
+}
+
+function aRfid(d) {
+  var a = alatDariPermintaan_(d), kini = sekarang_(), jenis = d.jenis || 'ABSEN';
+  var patch = {};
+  if (!a.terakhir_online || menit_(kini) - menit_(a.terakhir_online) >= 2 || a.mati_diberitahu) { patch.terakhir_online = kini.slice(0, 16); patch.mati_diberitahu = ''; }
+  if (d.versi && d.versi !== a.versi_program) patch.versi_program = String(d.versi).slice(0, 20);
+  if (d.antrean !== undefined && String(d.antrean) !== String(a.antrean)) patch.antrean = String(angka_(d.antrean));
+  var dasar = { jam: kini, rfidAktif: nilaiPengaturan_('RFID_AKTIF') === 'YA', nama: teksLcd_(a.nama) };
+  return denganKunci_(function () {
+    if (Object.keys(patch).length) ubah_('PERANGKAT_ABSEN', a.id, patch, { akun: null }, true);
+    if (jenis === 'PING') {
+      var daftar = a.mode === 'DAFTAR' && a.mode_sampai >= kini;
+      return jawabAlat_(daftar ? 'MODE DAFTAR' : '', daftar ? namaLcd_(namaOrang_((cari_('KARTU', a.mode_untuk) || {}).orang_id)) : '', 0, Object.assign(dasar, { mode: daftar ? 'DAFTAR' : '' }));
+    }
+    if (jenis === 'SINKRON') {
+      var maks = angka_(nilaiPengaturan_('RFID_OFFLINE_MAKS_JAM') || 12) * 60, n = 0, tolak = 0;
+      (d.antrean_isi || []).slice(0, 200).forEach(function (x) {
+        var w = String(x.waktu || '').replace('T', ' ').slice(0, 16), sel = menit_(kini) - menit_(w);
+        if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(w) || sel < -5) { tolak++; return; }
+        if (sel > maks) {
+          var kk = baca_('KARTU', function (y) { return y.uid_rfid === normalUid_(x.uid); })[0];
+          tolakAbsen_(kk ? kk.orang_id : '', 'RFID_TUNDA', 'Absen offline ' + w + ' lewat batas ' + (maks / 60) + ' jam (' + a.nama + '), perlu diperiksa Admin');
+          tolak++; return;
+        }
+        var h = rfidSatu_(a, x.uid, { waktu: w, tersinkron: true, paksaPulang: true });
+        if (h.bunyi === 1) n++; else tolak++;
+      });
+      return jawabAlat_('SINKRON ' + n + ' OK', tolak ? tolak + ' DITOLAK' : '', 0, Object.assign(dasar, { diterima: n, ditolak: tolak }));
+    }
+    return Object.assign(rfidSatu_(a, d.uid, {}), dasar);
+  });
+}
+
 // ---------- 13.16 Daftar aksi tambahan ----------
 (function () {
   var A = function (nama, modul, tingkat, fn, publik) { AKSI[nama] = { modul: modul, tingkat: tingkat, fn: fn, publik: publik ? 1 : 0 }; };
@@ -6088,6 +6535,7 @@ function buatRingkasan_(ss, x) {
   A('ttdOrang', null, null, aTtdOrang); A('raporRelawan', null, null, aRaporRelawan); A('raporDokumen', 'DOKUMEN', 'UBAH', aRaporDokumen); A('relawanTeladan', null, null, aRelawanTeladan);
   A('suratMinta', null, null, aSuratMinta); A('suratSaya', null, null, aSuratSaya); A('suratDaftarRelawan', 'DOKUMEN', 'UBAH', aSuratDaftarRelawan); A('suratBuatRelawan', 'DOKUMEN', 'UBAH', aSuratBuatRelawan);
   A('menuTinjau', 'MENU', 'LIHAT', aMenuTinjau); A('siklusDaftar', 'MENU', 'LIHAT', aSiklusDaftar); A('siklusSimpan', 'MENU', 'UBAH', aSiklusSimpan); A('siklusTerapkan', 'MENU', 'UBAH', aSiklusTerapkan);
+  A('kartuAksi', null, null, aKartuAksi); A('kartuGambar', null, null, aKartuGambar); A('alatAbsen', null, null, aAlatAbsen); A('rfid', null, null, aRfid, true);
   A('kartuKerja', null, null, aKartuKerja); A('tugasHarian', null, null, aTugasHarian); A('tugasTandai', null, null, aTugasTandai); A('liburInstansi', 'PENERIMA', 'LIHAT', aLiburInstansi);
   // Tulis massal: baris baru ditulis sekaligus di akhir.
   ['akunMassal', 'imporLama', 'imporOrang', 'imporInstansi', 'imporMenuAwal', 'labIsi', 'penerimaImpor'].forEach(function (n) { if (AKSI[n]) AKSI[n].massal = 1; });
