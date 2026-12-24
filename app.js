@@ -1,7 +1,7 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '1.18.2';
+  var VERSI = '1.18.3';
   var API = (window.PORTAL_CONFIG || {}).API_URL || '';
   var S = { token: null, sesi: null, status: null };
   var app = document.getElementById('app');
