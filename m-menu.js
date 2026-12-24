@@ -388,10 +388,12 @@
     rentangPesanan = rentangPesanan || { dari: t, sampai: A.geser(t, 6) };
     w.innerHTML = '<div class="kartu tanpa-cetak"><div class="baris">' + A.pilihTanggal('ps_dari', rentangPesanan.dari, 'Dari') + A.pilihTanggal('ps_sampai', rentangPesanan.sampai, 'Sampai') +
       '<button class="btn utama" id="ps_ok">Tampilkan</button><button class="btn" id="ps_minggu">Minggu depan</button><button class="btn" id="ps_cetak">Cetak</button></div></div><div id="ps_isi"><div class="kerangka"></div></div>';
+    var ke = 0;
     function muat() {
       rentangPesanan = { dari: $('#ps_dari').value, sampai: $('#ps_sampai').value };
+      var saya = ++ke;
       $('#ps_isi').innerHTML = '<div class="kerangka"></div><div class="kerangka"></div>';
-      P.api('pesananBahan', rentangPesanan).then(function (r) { gambarPesanan($('#ps_isi'), r); }, function (e) { P.gagalMuat($('#ps_isi'), e, muat); });
+      P.api('pesananBahan', rentangPesanan).then(function (r) { if (saya === ke && $('#ps_isi')) gambarPesanan($('#ps_isi'), r); }, function (e) { if (saya === ke && $('#ps_isi')) P.gagalMuat($('#ps_isi'), e, muat); });
     }
     $('#ps_ok').onclick = muat;
     $('#ps_minggu').onclick = function () { var sn = A.geser(A.senin(t), 7); $('#ps_dari').value = sn; $('#ps_sampai').value = A.geser(sn, 4); muat(); };
