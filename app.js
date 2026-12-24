@@ -1,7 +1,19 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '1.18.3';
+  var VERSI = '1.20.0';
+  /** Catatan pembaruan (tampil di Pengaturan › Sistem › Tentang sistem). Tambahkan baris baru di atas setiap rilis. */
+  var RILIS = [
+    ['1.20', '25 Des 2026', ['SIPRES program 1.2: layar angka 4 digit TM1637 (jam, jumlah hadir, In/Out/Err) dan jendela 31 × 14 mm di stiker bungkus',
+      'Kesehatan alat di Pengaturan (sinyal Wi-Fi, lama menyala, memori, suhu chip) dan perintah jarak jauh: uji bunyi, kirim antrean, nyalakan ulang',
+      'Pembaruan program alat lewat Wi-Fi dari Portal (program umum tanpa kunci, diperiksa MD5, gagal = program lama tetap jalan)']],
+    ['1.19', '25 Des 2026', ['Wi-Fi alat diisi langsung saat mengunduh program (tidak dikirim ke server); Wi-Fi alat bisa diganti dari HP lewat hotspot SIPRES-01-SETUP',
+      'Pembaruan database otomatis: riwayat perubahan, dirapikan tiap malam, periksa & bersihkan bagian usang (cadangan dulu)', 'Halaman Tentang sistem + catatan pembaruan; Bantuan & kebijakan memuat kartu petugas dan SIPRES']],
+    ['1.18', '25 Des 2026', ['Kartu petugas RFID + QR: desain dari Pengaturan, cetak PDF, blokir, ganti, kartu sementara, riwayat', 'Alat absen SIPRES-01: pasangkan kartu, absen offline, notifikasi alat mati, stiker bungkus & label alat',
+      'Tiga cara absen (kartu, QR, aplikasi) memakai satu jalur; jadwal yang datanya rusak tidak lagi membuat absen gagal', 'Lonceng notifikasi, menu Lainnya baru, logo BGN & ID SPPG di kepala aplikasi, kredit di kaki semua halaman']],
+    ['1.17', '25 Des 2026', ['Pengaturan tampilan & bahasa aplikasi, notifikasi lengkap, portal lebih cepat dibuka']],
+    ['1.16', '24 Des 2026', ['Database dipisah menjadi 5 spreadsheet, dirapikan, arsip otomatis tiap malam']]
+  ];
   var API = (window.PORTAL_CONFIG || {}).API_URL || '';
   var S = { token: null, sesi: null, status: null };
   var app = document.getElementById('app');
@@ -1005,6 +1017,14 @@
     };
   }
 
+  function tentangSistem(k) {
+    return '<div class="kartu tentang-sistem" style="margin-top:14px"><h2>Tentang sistem</h2>' +
+      '<dl class="ts-dl"><dt>Portal SPPG (aplikasi)</dt><dd>V.' + esc(VERSI) + '</dd><dt>Server</dt><dd>V.' + esc(k.versi) + (k.rilis ? ' · ' + esc(k.rilis) : '') + '</dd>' +
+      '<dt>Sistem presensi</dt><dd>SIPRES · RFID + QR Code · aplikasi HP</dd><dt>Alat absen</dt><dd id="ts_alat">…</dd><dt>Data</dt><dd>Google Sheets (5 database + arsip) · Google Drive</dd></dl>' +
+      '<p class="baris-tautan kecil"><a href="#/bantuan">Bantuan & FAQ</a><a href="#/syarat">Syarat & Ketentuan</a><a href="#/privasi">Kebijakan Privasi</a>' + (window.Portal.PENGATURAN.database ? '<a href="#/pengaturan/database">Database</a>' : '') + (window.Portal.PENGATURAN.alat ? '<a href="#/pengaturan/alat">Alat absen</a>' : '') + '</p>' +
+      '<details class="kecil"><summary><b>Catatan pembaruan</b></summary>' + RILIS.map(function (r) { return '<div style="margin-top:8px"><b>V.' + esc(r[0]) + '</b> <span class="mute">· ' + esc(r[1]) + '</span><ul style="margin:4px 0 0">' + r[2].map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>'; }).join('') + '</details>' +
+      kredit() + '</div>';
+  }
   function vSistem(w) {
     w.innerHTML = '<div class="kerangka"></div>';
     api('kesehatan').then(function (k) {
@@ -1013,7 +1033,7 @@
         '<div class="kartu"><span class="mute">Ukuran Database Utama</span><div class="angka" style="font-size:22px">' + persen + '%</div><div class="batang"><i style="width:' + persen + '%"></i></div><span class="kecil mute">' + k.sel.toLocaleString('id-ID') + ' dari 10 juta sel</span></div>' +
         '<div class="kartu"><span class="mute">Cadangan terakhir</span><div style="font-weight:700;margin:6px 0">' + esc(k.cadanganTerakhir || 'Belum ada') + '</div><span class="kecil mute">' + (k.pemicu.indexOf('cadanganHarian') >= 0 ? 'Cadangan harian terpasang' : 'Jalankan pasangPemicu di editor') + '</span></div>' +
         '<div class="kartu"><span class="mute">WhatsApp</span><div style="font-weight:700;margin:6px 0">' + (k.wa ? 'Hidup' : 'Mati') + '</div></div></div>' +
-        (k.galatTerakhir ? '<div class="pesan galat" style="margin-top:14px">Galat terakhir: ' + esc(k.galatTerakhir) + '</div>' : '') +
+        (k.galatTerakhir ? '<div class="pesan galat" style="margin-top:14px">Galat terakhir: ' + esc(k.galatTerakhir) + '</div>' : '') + tentangSistem(k) +
         '<div class="kartu" style="margin-top:14px"><h2>Alamat portal (domain)</h2><p class="kecil mute" style="margin:0 0 10px">Sekarang dibuka di <b>' + esc(location.origin + location.pathname) + '</b>. Domain sendiri dipasang di pengaturan DNS tempat membeli domain dan di GitHub Pages; setelah aktif, tulis alamatnya di sini agar ikut di pesan WhatsApp (akun baru, sandi sementara). Tautan QR dan dokumen otomatis mengikuti alamat yang sedang dipakai.</p>' +
           '<div class="baris"><input id="dm_url" style="flex:1;min-width:220px" placeholder="https://portal.namadomain.id" value="' + esc(k.alamatPortal || '') + '"><button class="btn" id="dm_simpan">Simpan</button></div></div>' +
         '<div class="kartu" style="margin-top:14px"><h2>Database</h2><p class="kecil mute" style="margin:0 0 10px">' + (k.database || []).map(function (x) { return esc(x.nama) + ' ' + Math.round(x.sel * 1000 / k.batasSel) / 10 + '%'; }).join(' · ') + '</p>' +
@@ -1021,6 +1041,7 @@
         '<div class="kartu gulir" style="margin-top:14px"><h2>Isi database</h2><table class="mx"><thead><tr><th>Sheet</th><th>Baris</th></tr></thead><tbody>' + k.sheet.map(function (s) {
           return '<tr><td>' + esc(s.nama) + (s.ada ? '' : ' <span class="lencana merah">hilang</span>') + (s.db && s.db !== 'UTAMA' ? ' <span class="lencana">' + esc(s.db.toLowerCase()) + '</span>' : '') + '</td><td>' + s.baris + '</td></tr>';
         }).join('') + '</tbody></table></div>';
+      api('alatAbsen', { aksi: 'daftar' }).then(function (d) { var el = $('#ts_alat'); if (el) el.textContent = d.alat.length ? d.alat.map(function (a) { return a.nama + (a.versi ? ' · program ' + a.versi : '') + (a.status !== 'AKTIF' ? ' (nonaktif)' : a.online ? ' · tersambung' : ' · tidak tersambung'); }).join('; ') : 'Belum ada alat terdaftar'; }, function () { var el = $('#ts_alat'); if (el) el.textContent = '—'; });
       $('#dm_simpan').onclick = function () { var b = this; sibuk(b, true); api('pengaturanSimpan', { nilai: { ALAMAT_PORTAL: $('#dm_url').value.trim().replace(/\/+$/, '') } }).then(function () { sibuk(b, false); toast('Alamat portal tersimpan.'); }, function (e) { sibuk(b, false); galat(e); }); };
     }, function (e) { gagalMuat(w, e, function () { vSistem(w); }); });
   }

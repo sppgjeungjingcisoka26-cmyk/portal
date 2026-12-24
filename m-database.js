@@ -52,6 +52,15 @@
           '<button class="btn" data-db="segarkan">Segarkan data</button><button class="btn" data-db="cadangkan">Cadangkan sekarang</button>' +
           '<button class="btn" data-db="arsipkan">Arsipkan sekarang</button><button class="btn" data-db="rampingkan">Rampingkan sel kosong</button><button class="btn" data-db="rapikanSemua">Rapikan semua</button></div>' +
           '<p class="kecil mute" style="margin:10px 0 0">Cadangan terakhir: <b>' + esc(d.cadanganTerakhir || 'belum ada') + '</b> · Dirapikan: <b>' + esc(d.rapiTerakhir || 'belum') + '</b></p></div>' +
+        '<div class="kartu" style="margin-top:14px"><div class="baris antara"><h2 style="margin:0">🔄 Pembaruan otomatis</h2>' +
+          (d.rapiPerlu ? '<span class="lencana kuning">Dirapikan otomatis malam ini</span>' : '<span class="lencana hijau">Sudah rapi</span>') + '</div>' +
+          '<p class="kecil mute" style="margin:6px 0 10px">Setiap ada pembaruan portal, lembar dan kolom baru ditambahkan otomatis ke database yang tepat, lalu semua database dirapikan otomatis tiap malam setelah cadangan (catatan judul, pilihan, perlindungan kolom sistem, Petunjuk, Ringkasan). Data tidak pernah dihapus otomatis.</p>' +
+          '<div class="kecil">Struktur database versi <b>' + esc(d.skema) + '</b> · portal server <b>' + esc(d.versi) + '</b></div>' +
+          ((d.riwayat || []).length ? '<details class="kecil" style="margin-top:8px"><summary>Riwayat pembaruan (' + d.riwayat.length + ')</summary><div class="daftar" style="margin-top:8px">' + d.riwayat.map(function (r) {
+            var kol = Object.keys(r.kolom || {}).map(function (t) { return t + ': ' + r.kolom[t].join(', '); });
+            return '<div><b>' + esc(r.waktu) + '</b> · versi ' + esc(r.versi) + ' (struktur ' + esc(r.skema) + ')<br>' + (r.tabel && r.tabel.length ? 'Lembar baru: ' + esc(r.tabel.join(', ')) + '<br>' : '') + (kol.length ? 'Kolom baru — ' + esc(kol.join(' · ')) : (r.tabel && r.tabel.length ? '' : 'Tanpa perubahan struktur')) + '</div>';
+          }).join('') + '</div></details>' : '') +
+          '<div class="baris" style="gap:6px;margin-top:10px"><button class="btn" data-db="usang">Periksa bagian usang</button></div></div>' +
         '<div class="grid-db">' + d.db.map(kartuDb).join('') + '</div>' +
         '<div class="kartu" style="margin-top:14px"><h2>📦 Arsip otomatis</h2><p class="kecil mute" style="margin:0 0 8px">Tiap malam setelah cadangan (23.30): presensi, jadwal, izin & koreksi lebih dari 90 hari (yang periode upahnya sudah disahkan), konfirmasi penerimaan lebih dari 90 hari, dokumen selesai/batal dan catatan perubahan lebih dari 180 hari dipindah ke spreadsheet <b>Arsip &lt;tahun&gt;</b>. ' +
           'Data arsip tetap bisa dilihat: buka tanggal lama di jadwal/rekap, atau cek keaslian dokumen. Arsip hanya dibaca, tidak bisa diubah.</p>' +
@@ -87,6 +96,23 @@
       bagikan: x && ['Bagikan ' + x.nama + '?', 'Akses lihat diberikan ke: ' + (x.saran || []).map(function (s) { return s.nama; }).join(', ') + '. Google akan mengirim email pemberitahuan ke mereka.', 'Bagikan'],
       bagikanFolder: ['Bagikan folder?', 'Akses lihat diberikan sesuai saran. Google akan mengirim email pemberitahuan ke mereka.', 'Bagikan']
     }[a];
+    if (a === 'usang') {
+      sibuk(b, true);
+      return api('dbAksi', { aksi: 'usang' }).then(function (u) {
+        sibuk(b, false);
+        var aman = u.kolom.filter(function (k) { return !k.terisi; }).length + u.pengaturan.length;
+        var isi = '<p class="kecil mute">Bagian yang tidak lagi dipakai portal versi ini.</p>' +
+          '<h3>Kolom usang</h3>' + (u.kolom.length ? '<ul class="kecil">' + u.kolom.map(function (k) { return '<li>' + esc(k.db + ' › ' + k.lembar + ' › ' + k.kolom) + (k.terisi ? ' — <b>berisi ' + k.terisi + ' data, dibiarkan</b>' : ' — kosong, aman dihapus') + '</li>'; }).join('') + '</ul>' : '<p class="kecil">Tidak ada.</p>') +
+          '<h3>Pengaturan tanpa pemakai</h3>' + (u.pengaturan.length ? '<p class="kecil">' + esc(u.pengaturan.join(', ')) + '</p>' : '<p class="kecil">Tidak ada.</p>') +
+          '<h3>Lembar asing / ganda</h3>' + (u.lembar.length ? '<ul class="kecil">' + u.lembar.map(function (l) { return '<li>' + esc(l.db + ' › ' + l.lembar) + (l.ganda ? ' (salinan lama setelah dipisah)' : '') + ' — dibiarkan, periksa manual</li>'; }).join('') + '</ul>' : '<p class="kecil">Tidak ada.</p>');
+        P.lembar({ judul: 'Bagian usang', isi: isi, tombol: aman ? [{ label: 'Tutup', klik: function (l) { l.tutup(); } }, { label: 'Bersihkan ' + aman + ' bagian aman', kelas: 'utama', klik: function (l, bt) {
+          P.konfirmasi('Bersihkan bagian usang?', 'Portal membuat cadangan semua database dulu, lalu menghapus kolom usang yang kosong dan pengaturan tanpa pemakai. Kolom yang berisi data dan lembar asing tidak disentuh.', 'Bersihkan').then(function (ya) {
+            if (!ya) return; sibuk(bt, true);
+            api('dbAksi', { aksi: 'bersihkan' }).then(function (h) { l.tutup(); toast('Dibersihkan: ' + (h.dihapus.kolom.length + h.dihapus.pengaturan.length) + ' bagian. Cadangan sudah dibuat.'); vDatabase(w); }, function (e) { sibuk(bt, false); galat(e); });
+          });
+        } }] : [{ label: 'Tutup', klik: function (l) { l.tutup(); } }] });
+      }, function (e) { sibuk(b, false); galat(e); });
+    }
     var mulai = tanya ? P.konfirmasi(tanya[0], tanya[1], tanya[2]) : Promise.resolve(true);
     mulai.then(function (ya) {
       if (!ya) return;
@@ -94,7 +120,7 @@
       var kerja;
       if (a === 'rapikanSemua') {
         var urut = d.db.filter(function (y) { return !y.belum; });
-        kerja = urut.reduce(function (p, y) { return p.then(function () { b.textContent = 'Merapikan ' + y.nama + '…'; return rapikanBerulang({ aksi: 'rapikan', kelompok: y.kunci, tahun: y.tahun }, b); }); }, Promise.resolve()).then(function () { return { pesan: 'Semua database dirapikan.' }; });
+        kerja = urut.reduce(function (p, y) { return p.then(function () { b.textContent = 'Merapikan ' + y.nama + '…'; return rapikanBerulang({ aksi: 'rapikan', kelompok: y.kunci, tahun: y.tahun }, b); }); }, Promise.resolve()).then(function () { return api('dbAksi', { aksi: 'tandaiRapi' }).catch(function () {}); }).then(function () { return { pesan: 'Semua database dirapikan.' }; });
       } else if (a === 'rapikan') kerja = rapikanBerulang({ aksi: 'rapikan', kelompok: x.kunci, tahun: x.tahun }, b);
       else if (a === 'pisah') kerja = api('dbAksi', { aksi: 'pisah', kelompok: x.kunci });
       else if (a === 'bagikan') kerja = api('dbAksi', { aksi: 'bagikan', kelompok: x.kunci, tahun: x.tahun });

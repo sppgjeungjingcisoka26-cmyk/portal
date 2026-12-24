@@ -705,7 +705,17 @@ ol.langkah{padding-left:20px;line-height:1.6}ol.langkah li{margin:4px 0}
 .sipres-id{display:grid;gap:10px;padding:18px;border-radius:var(--r);margin-bottom:14px;color:#fff;background:linear-gradient(135deg,#1d1033,#4a2373);box-shadow:var(--bayang)}
 .sipres-id b{font-size:26px;letter-spacing:.14em;display:block;line-height:1.1}
 .sipres-id>div span{font-size:13px;opacity:.8;letter-spacing:.04em}
-.sipres-id dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}
+.sipres-id dl{display:grid;grid-template-rows:auto auto;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px 12px;margin:0}
 .sipres-id dt{font-size:11px;letter-spacing:.1em;text-transform:uppercase;opacity:.7}.sipres-id dd{margin:0;font-weight:750}
 .sipres-id small{font-size:12px;opacity:.85}.sipres-id small b{display:inline;font-size:12px;letter-spacing:0}
-@media (max-width:420px){.sipres-id dl{grid-template-columns:1fr 1fr}}
+
+.ts-dl{display:grid;grid-template-columns:minmax(120px,max-content) 1fr;gap:6px 16px;margin:0 0 10px;font-size:14px}.ts-dl dt{color:var(--mute)}.ts-dl dd{margin:0;font-weight:650}
+@media (max-width:420px){.ts-dl{grid-template-columns:1fr}.ts-dl dd{margin-bottom:6px}}
+.tentang-sistem .kredit{border-top:1px solid var(--garis);margin-top:12px}
+
+/* 1.20 kesehatan & perintah alat SIPRES */
+.kp-sehat{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:4px;font-size:12px;color:var(--teks-2,#5b5470)}
+.kp-sehat .w-hijau{color:#15803d}.kp-sehat .w-kuning{color:#b45309}.kp-sehat .w-merah{color:#b91c1c}
+.kp-perintah{display:block;width:100%;text-align:left;padding:12px 14px;margin:0 0 8px;border:1px solid var(--garis,#e4dfee);border-radius:12px;background:var(--kartu,#fff);color:inherit;font:inherit;cursor:pointer}
+.kp-perintah b{display:block;margin-bottom:2px}.kp-perintah span{font-size:12px;color:var(--teks-2,#5b5470)}
+.kp-perintah:disabled{opacity:.5;cursor:not-allowed}

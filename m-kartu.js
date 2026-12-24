@@ -627,7 +627,7 @@
   }, function () { var s = P.S.sesi || {}; return s.admin || (P.hak('ORANG').cakupan === 'SEMUA' && P.bolehUbah('ORANG')); }];
 
   // ---------- Identitas produk SIPRES & label alat ----------
-  var SIPRES = { nama: 'SIPRES', sistem: 'Sistem Presensi SPPG', jenis: 'SMART ATTENDANCE DEVICE', teknologi: 'RFID + QR CODE', versi: '1.0', pembuat: 'Fatur Rizky Fahriansyah' };
+  var SIPRES = { nama: 'SIPRES', sistem: 'Sistem Presensi SPPG', jenis: 'SMART ATTENDANCE DEVICE', teknologi: 'RFID + QR CODE', versi: '1.2', pembuat: 'Fatur Rizky Fahriansyah' };
   P.SIPRES = SIPRES;
   /** Label nama alat 80 × 50 mm untuk ditempel di kotak alat. */
   function buatLabelAlat(a) {
@@ -698,7 +698,17 @@
       c.save(); c.setLineDash([M(1.2), M(0.8)]); c.strokeStyle = '#e0245e'; c.lineWidth = Math.max(1, M(0.25)); c.strokeRect(tx(lx), ty(ly), M(lw), M(lh)); c.restore();
       huruf(c, s, 700, 5); c.fillStyle = '#e0245e'; c.textAlign = 'center'; c.fillText('POTONG — JENDELA LAYAR BENING', tx(lx + lw / 2), ty(ly + lh / 2 + 0.8));
       huruf(c, s, 500, 3.8); c.fillStyle = '#9a8db0'; c.fillText(lw + ' × ' + lh + ' mm', tx(lx + lw / 2), ty(ly + lh / 2 + 4.4));
-      huruf(c, s, 700, 5); c.fillStyle = LILA_MUDA; teksSpasi(c, 'LAYAR STATUS', tx(lx + lw / 2), ty(ly + lh + 7), M(0.35), 'tengah');
+      if (o.angka) {
+        // jendela layar angka 4 digit (TM1637) di bawah LCD
+        var ax = lx, ay = ly + lh + 6, aw = 31, ah = 14;
+        kotakBulat(c, tx(ax - 2), ty(ay - 2), M(aw + 4), M(ah + 4), M(2)); c.fillStyle = '#0b0614'; c.fill();
+        c.fillStyle = '#ffffff'; c.fillRect(tx(ax), ty(ay), M(aw), M(ah));
+        c.save(); c.setLineDash([M(1.2), M(0.8)]); c.strokeStyle = '#e0245e'; c.lineWidth = Math.max(1, M(0.25)); c.strokeRect(tx(ax), ty(ay), M(aw), M(ah)); c.restore();
+        huruf(c, s, 700, 3.6); c.fillStyle = '#e0245e'; c.textAlign = 'center'; c.fillText('POTONG', tx(ax + aw / 2), ty(ay + ah / 2 - 0.2));
+        huruf(c, s, 500, 3.2); c.fillStyle = '#9a8db0'; c.fillText(aw + ' × ' + ah + ' mm', tx(ax + aw / 2), ty(ay + ah / 2 + 3.4));
+        c.textAlign = 'left'; huruf(c, s, 800, 5.4); c.fillStyle = '#fff'; teksSpasi(c, 'JAM · HADIR', tx(ax + aw + 5), ty(ay + 5.4), M(0.3), 'kiri');
+        huruf(c, s, 500, 4.2); c.fillStyle = LILA_MUDA; c.fillText('In = masuk · Out = pulang · Err = ditolak', tx(ax + aw + 5), ty(ay + 10.4));
+      } else { huruf(c, s, 700, 5); c.fillStyle = LILA_MUDA; teksSpasi(c, 'LAYAR STATUS', tx(lx + lw / 2), ty(ly + lh + 7), M(0.35), 'tengah'); }
       // zona tempel kartu (di atas modul RC522)
       var cx = w - 6 - Math.min(26, (w - lx - lw - 14) / 2), cy = ly + lh / 2 + 1, r = Math.min(23, (w - lx - lw - 16) / 2, (h - 32) / 2);
       [[r + 3.2, 'rgba(201,179,227,.18)'], [r, 'rgba(201,179,227,.32)']].forEach(function (z) { c.fillStyle = z[1]; c.beginPath(); c.arc(tx(cx), ty(cy), M(z[0]), 0, Math.PI * 2); c.fill(); });
@@ -727,7 +737,7 @@
       // kolom kanan: komposisi + papan nama
       c.fillStyle = 'rgba(255,255,255,.07)'; kotakBulat(c, tx(kanan), ty(5), M(w - kanan - 6), M(h - 22), M(2.5)); c.fill();
       huruf(c, s, 800, 6.4); c.fillStyle = '#fff'; teksSpasi(c, 'KOMPOSISI & SISTEM', tx(kanan + 4), ty(11), M(0.4), 'kiri');
-      var kom = [['Pengendali', 'ESP32 DevKit V1 · Wi-Fi 2,4 GHz'], ['Pembaca kartu', 'RFID RC522 · 13,56 MHz · MIFARE S50'], ['Layar', 'LCD 16×2 I2C'], ['Indikator', 'Buzzer aktif'], ['Daya', 'Adaptor 9V 1A'], ['Cadangan', 'QR Code di kartu petugas'], ['Sistem', 'SIPRES · Portal SPPG · simpan offline & sinkron otomatis']];
+      var kom = [['Pengendali', 'ESP32 DevKit V1 · Wi-Fi 2,4 GHz'], ['Pembaca kartu', 'RFID RC522 · 13,56 MHz · MIFARE S50'], ['Layar', o.angka ? 'LCD 16×2 I2C + angka 4 digit TM1637' : 'LCD 16×2 I2C'], ['Indikator', 'Buzzer aktif'], ['Daya', 'Adaptor 9V 1A'], ['Cadangan', 'QR Code di kartu petugas'], ['Sistem', 'SIPRES · Portal SPPG · simpan offline & sinkron otomatis']];
       var yk = 16;
       kom.forEach(function (k) {
         huruf(c, s, 700, 4.2); c.fillStyle = LILA; c.textAlign = 'left'; c.fillText(k[0].toUpperCase(), tx(kanan + 4), ty(yk + 2.4));
@@ -770,7 +780,7 @@
   function ukuranSisi(j, o) { return j === 'depan' || j === 'belakang' ? [o.P, o.L] : j === 'atas' || j === 'bawah' ? [o.P, o.T] : [o.L, o.T]; }
   /** PDF stiker bungkus: halaman 1 = lembar A3 semua sisi + tanda potong; halaman berikutnya = tiap sisi ukuran asli (+bleed). */
   function buatStikerBungkus(a, sppg, opsi) {
-    var o = { P: opsi.P || 200, L: opsi.L || 100, T: opsi.T || 50, b: 2, model: String(a.nama || 'SIPRES-01').toUpperCase(), versi: a.versi || SIPRES.versi, pembuat: SIPRES.pembuat, sppg: sppg || {}, kabel: opsi.kabel || 'TENGAH' };
+    var o = { P: opsi.P || 200, L: opsi.L || 100, T: opsi.T || 50, b: 2, model: String(a.nama || 'SIPRES-01').toUpperCase(), versi: a.versi || SIPRES.versi, pembuat: SIPRES.pembuat, sppg: sppg || {}, kabel: opsi.kabel || 'TENGAH', angka: !!opsi.angka };
     return Promise.all([siapHuruf(), muatGambar(sppg && sppg.logo_url)]).then(function (g) {
       o.logo = g[1];
       var halaman = [];
@@ -819,11 +829,13 @@
     var l = P.lembar({ judul: 'Stiker bungkus ' + a.nama, isi: '<p class="kecil mute">Enam sisi kotak (depan, belakang, atas, bawah, kiri, kanan) dalam satu PDF: lembar A3 siap potong + tiap sisi ukuran asli. Ukur bagian luar kotak dalam milimeter.</p>' +
       '<div class="baris"><label class="f" style="flex:1"><span>Panjang</span><input id="sk_p" inputmode="numeric" value="' + esc(u.P || 200) + '"></label><label class="f" style="flex:1"><span>Lebar</span><input id="sk_l" inputmode="numeric" value="' + esc(u.L || 100) + '"></label><label class="f" style="flex:1"><span>Tinggi</span><input id="sk_t" inputmode="numeric" value="' + esc(u.T || 50) + '"></label></div>' +
       A.pilihSelect('sk_k', 'Lubang kabel di sisi bawah', [['KIRI', 'Kiri'], ['TENGAH', 'Tengah-kanan'], ['KANAN', 'Kanan']], u.kabel || 'TENGAH') +
-      '<p class="kecil mute">Sisi depan berisi jendela layar 72 × 26 mm (kiri) dan lingkaran tempel kartu (kanan) — pasang LCD dan RC522 tepat di belakang posisi itu.</p>', tombol: [
+      A.pilihSelect('sk_a', 'Layar angka 4 digit (TM1637)', [['YA', 'Ada — tambah jendela 31 × 14 mm di bawah LCD'], ['TIDAK', 'Tidak dipasang']], u.angka === false ? 'TIDAK' : 'YA') +
+      '<p class="kecil mute">Sisi depan berisi jendela layar 72 × 26 mm (kiri), jendela layar angka 31 × 14 mm di bawahnya (bila dipasang), dan lingkaran tempel kartu (kanan) — pasang modulnya tepat di belakang posisi itu.</p>', tombol: [
       { label: 'Batal', klik: function (x) { x.tutup(); } },
       { label: 'Unduh PDF', kelas: 'utama', klik: function (x, bt) {
-        var o = { P: Number($('#sk_p', x.root).value), L: Number($('#sk_l', x.root).value), T: Number($('#sk_t', x.root).value), kabel: $('#sk_k', x.root).value };
+        var o = { P: Number($('#sk_p', x.root).value), L: Number($('#sk_l', x.root).value), T: Number($('#sk_t', x.root).value), kabel: $('#sk_k', x.root).value, angka: $('#sk_a', x.root).value === 'YA' };
         if (!(o.P >= 150 && o.P <= 260 && o.L >= 80 && o.L <= 140 && o.T >= 30 && o.T <= 90)) return P.toast('Ukuran di luar jangkauan (panjang 150–260, lebar 80–140, tinggi 30–90 mm).', true);
+        if (o.angka && o.L < 90) return P.toast('Untuk jendela layar angka, lebar kotak minimal 90 mm (atau pilih "Tidak dipasang").', true);
         try { localStorage.setItem('sppg.kotakAlat', JSON.stringify(o)); } catch (e) {}
         P.sibuk(bt, true);
         buatStikerBungkus(a, sppg, o).then(function (pdf) { P.sibuk(bt, false); x.tutup(); unduhPdf('Stiker bungkus ' + a.nama + '.pdf', pdf); }, function (e) { P.sibuk(bt, false); P.galat(e); });
@@ -831,6 +843,13 @@
   }
 
   // ---------- Pengaturan › Alat absen ----------
+  var NAMA_PERINTAH = { BUNYI: 'uji bunyi', SINKRON: 'kirim antrean', RESTART: 'nyalakan ulang', PERBARUI: 'perbarui program' };
+  function sehatAlat(a) {
+    var r = a.rssi, sinyal = r >= -60 ? ['Kuat', 'hijau'] : r >= -72 ? ['Sedang', 'kuning'] : ['Lemah', 'merah'];
+    var dtk = a.menyala || 0, lama = dtk >= 86400 ? Math.floor(dtk / 86400) + ' hari' : dtk >= 3600 ? Math.floor(dtk / 3600) + ' jam' : Math.max(1, Math.floor(dtk / 60)) + ' menit';
+    return '<span title="' + r + ' dBm">📶 Sinyal <b class="w-' + sinyal[1] + '">' + sinyal[0] + '</b></span><span>⏱ Menyala ' + lama + '</span>' +
+      (a.suhu !== null && a.suhu !== undefined ? '<span>🌡 Chip ' + a.suhu + '°C</span>' : '') + (a.memori ? '<span>💾 ' + Math.round(a.memori / 1024) + ' KB bebas</span>' : '');
+  }
   P.PENGATURAN.alat = ['Alat absen SIPRES', function (w, ubah) {
     w.innerHTML = '<div class="kerangka"></div>';
     Promise.all([P.api('alatAbsen', { aksi: 'daftar' }), P.api('pengaturanBaca')]).then(function (x) {
@@ -842,9 +861,19 @@
         '<p class="kecil mute">Alat ESP32 + RC522 sesuai Panduan Alat Absen. Setiap alat punya ID dan kunci sendiri; kunci hanya ditampilkan sekali saat dibuat.</p>' +
         (d.alat.length ? d.alat.map(function (a) {
           return '<div class="kp-alat"><div><b>' + esc(a.nama) + '</b>' + (a.status !== 'AKTIF' ? ' ' + A.lencana('Nonaktif', '') : a.online ? ' ' + A.lencana('Tersambung', 'hijau') : ' ' + A.lencana(a.terakhir ? 'Tidak tersambung' : 'Belum pernah tersambung', 'merah')) + (a.mode ? ' ' + A.lencana('Mode daftar', 'biru') : '') +
-            '<div class="kecil mute">' + esc([a.id, a.lokasi, a.terakhir && 'terakhir ' + a.terakhir.slice(5), a.versi && 'program ' + a.versi, a.antrean && a.antrean + ' antrean offline', !a.adaKunci && 'belum punya kunci'].filter(Boolean).join(' · ')) + '</div></div>' +
-            (ubah ? '<div class="baris"><button class="btn kecil" data-stiker="' + esc(a.id) + '">Stiker bungkus</button><button class="btn kecil" data-label="' + esc(a.id) + '">Label alat</button><button class="btn kecil" data-kunci="' + esc(a.id) + '">' + (a.adaKunci ? 'Kunci baru' : 'Buat kunci') + '</button><button class="btn kecil" data-ubah="' + esc(a.id) + '">Ubah</button></div>' : '') + '</div>';
+            (a.perintah ? ' ' + A.lencana('Menunggu: ' + (NAMA_PERINTAH[a.perintah] || a.perintah), 'kuning') : '') +
+            '<div class="kecil mute">' + esc([a.id, a.lokasi, a.terakhir && 'terakhir ' + a.terakhir.slice(5), a.versi && 'program ' + a.versi, a.antrean && a.antrean + ' antrean offline', !a.adaKunci && 'belum punya kunci'].filter(Boolean).join(' · ')) + '</div>' +
+            (a.rssi !== null && a.rssi !== undefined ? '<div class="kp-sehat">' + sehatAlat(a) + '</div>' : '') + '</div>' +
+            (ubah ? '<div class="baris">' + (a.status === 'AKTIF' && a.adaKunci ? '<button class="btn kecil" data-perintah="' + esc(a.id) + '">Perintah</button>' : '') + '<button class="btn kecil" data-stiker="' + esc(a.id) + '">Stiker bungkus</button><button class="btn kecil" data-label="' + esc(a.id) + '">Label alat</button><button class="btn kecil" data-kunci="' + esc(a.id) + '">' + (a.adaKunci ? 'Kunci baru' : 'Buat kunci') + '</button><button class="btn kecil" data-ubah="' + esc(a.id) + '">Ubah</button></div>' : '') + '</div>';
         }).join('') : P.kosong('Belum ada alat', 'Tambahkan alat, lalu buat kunci dan unduh programnya.')) + '</div>' +
+        (ubah ? '<div class="kartu" style="margin-top:14px"><h2>Pembaruan program lewat Wi-Fi</h2>' +
+          '<p class="kecil mute">Setelah alat memakai program 1.2 (pasang sekali lewat kabel USB), versi berikutnya cukup diunggah di sini lalu dikirim ke alat tanpa membuka kotak. Bila pembaruan gagal, alat tetap memakai program lama.</p>' +
+          (d.program ? '<dl class="ts-dl"><dt>Program siap kirim</dt><dd>versi ' + esc(d.program.versi) + ' · ' + Math.round(d.program.ukuran / 1024) + ' KB</dd><dt>Diunggah</dt><dd>' + esc(String(d.program.waktu || '').slice(0, 16)) + '</dd></dl>' : '<p class="kecil">Belum ada program yang diunggah.</p>') +
+          '<ol class="kecil" style="padding-left:18px;margin:8px 0">' +
+            '<li>Unduh <b>Program umum</b> (tanpa ID & kunci alat, tanpa Wi-Fi).</li>' +
+            '<li>Di Arduino IDE: buka file itu › <b>Sketch › Export Compiled Binary</b>. Ambil file <code>.bin</code> (bukan yang berakhiran bootloader/partitions/merged).</li>' +
+            '<li>Unggah di sini, lalu buka <b>Perintah › Perbarui program</b> di tiap alat.</li></ol>' +
+          '<div class="baris"><button class="btn" id="al_umum">Unduh program umum (.ino)</button><button class="btn utama" id="al_bin">Unggah program (.bin)</button></div></div>' : '') +
         '<div class="kartu" style="margin-top:14px"><h2>Aturan absen kartu</h2>' +
           A.pilihSelect('al_aktif', 'Absen dengan kartu RFID', [['TIDAK', 'Belum aktif (alat hanya untuk memasangkan kartu)'], ['YA', 'Aktif']], v('RFID_AKTIF')) +
           '<label class="f"><span>' + esc(n.ABSEN_JEDA_GANDA_MENIT.keterangan) + '</span><input id="al_jeda" inputmode="numeric" value="' + esc(v('ABSEN_JEDA_GANDA_MENIT')) + '"></label>' +
@@ -864,17 +893,61 @@
           var api = (window.PORTAL_CONFIG || {}).API_URL || '';
           var l = P.lembar({ judul: 'Kunci alat ' + nama, isi: '<p>Kunci ini <b>hanya ditampilkan sekarang</b>. Unduh program yang sudah berisi ID & kunci, atau salin ke program alat.</p>' +
             '<div class="kp-kode"><div><span>ID alat</span><code>' + esc(h.id) + '</code></div><div><span>Kunci</span><code>' + esc(h.kunci) + '</code></div></div>' +
-            '<p class="kecil mute">Nama & kata sandi Wi-Fi diketik sendiri di program (baris WIFI_NAMA dan WIFI_SANDI) — tidak disimpan di Portal.</p>', tombol: [
+            '<h3 style="margin:14px 0 6px">Wi-Fi dapur (opsional)</h3>' + P.fInput('wf_n', 'Nama Wi-Fi (2,4 GHz)', '') + P.fInput('wf_p', 'Kata sandi Wi-Fi', '', { t: 'sandi' }) +
+            '<p class="kecil mute">Diisi → program langsung siap di-Upload tanpa diedit. Wi-Fi hanya dimasukkan ke file di perangkat ini: <b>tidak dikirim ke server dan tidak disimpan di Portal</b>. Dikosongkan → atur Wi-Fi dari HP lewat hotspot alat <b>' + esc(nama) + '-SETUP</b> saat pertama menyala.</p>', tombol: [
             { label: 'Tutup', klik: function (x) { x.tutup(); P.PENGATURAN.alat[1](w, ubah); } },
             { label: 'Unduh program alat (.ino)', kelas: 'utama', klik: function (x, b) {
               P.sibuk(b, true);
               fetch('firmware/alat-absen-rfid.ino?v=' + (window.PORTAL_VERSI || Date.now())).then(function (q) { if (!q.ok) throw new Error('Program alat tidak ditemukan.'); return q.text(); }).then(function (t) {
-                t = t.replace('ISI_ID_ALAT', h.id).replace('ISI_KUNCI_ALAT', h.kunci).replace('ISI_ALAMAT_API', api);
+                var c = function (s) { return String(s || '').replace(/\\/g, '\\\\').replace(/"/g, '\\"'); };
+                var wn = $('#f_wf_n', x.root).value.trim(), wp = $('#f_wf_p', x.root).value;
+                t = t.replace('ISI_ID_ALAT', h.id).replace('ISI_KUNCI_ALAT', h.kunci).replace('ISI_ALAMAT_API', api).replace(/"SIPRES-01"/, '"' + c(String(nama).toUpperCase().slice(0, 20)) + '"');
+                if (wn) t = t.replace('"NAMA_WIFI_DAPUR"', '"' + c(wn) + '"').replace('"KATA_SANDI_WIFI"', '"' + c(wp) + '"');
                 A.unduhBlob('alat-absen-rfid.ino', new Blob([t], { type: 'text/plain' })); P.sibuk(b, false);
               }).catch(function (e) { P.sibuk(b, false); P.galat(e); });
             } }] });
         }, P.galat);
       }
+      function ambilProgram() { return fetch('firmware/alat-absen-rfid.ino?v=' + (window.PORTAL_VERSI || Date.now())).then(function (q) { if (!q.ok) throw new Error('Program alat tidak ditemukan.'); return q.text(); }); }
+      var bu = $('#al_umum'); if (bu) bu.onclick = function () {
+        P.sibuk(bu, true);
+        ambilProgram().then(function (t) {
+          t = t.replace('ISI_ALAMAT_API', (window.PORTAL_CONFIG || {}).API_URL || 'ISI_ALAMAT_API');
+          A.unduhBlob('sipres-program-umum.ino', new Blob([t], { type: 'text/plain' })); P.sibuk(bu, false);
+        }).catch(function (e) { P.sibuk(bu, false); P.galat(e); });
+      };
+      var bb = $('#al_bin'); if (bb) bb.onclick = function () {
+        var l = P.lembar({ judul: 'Unggah program alat', isi: P.fInput('pg_v', 'Versi program', SIPRES.versi, { wajib: 1, ket: 'Sama dengan VERSI_PROGRAM di dalam file, mis. 1.2 atau 1.3.' }) +
+          '<label class="f"><span>File program (.bin)</span><input id="pg_f" type="file" accept=".bin,application/octet-stream"></label>' +
+          '<p class="kecil mute">Hanya program umum SIPRES yang diterima. File disimpan di Drive Portal (folder "Program alat SIPRES").</p>', tombol: [
+          { label: 'Batal', klik: function (x) { x.tutup(); } },
+          { label: 'Unggah', kelas: 'utama', klik: function (x, b2) {
+            var fl = $('#pg_f', x.root).files[0], ver = $('#f_pg_v', x.root).value.trim();
+            if (!fl) return P.toast('Pilih file .bin dulu.', true);
+            if (fl.size < 100000 || fl.size > 1900000) return P.toast('Ukuran file tidak wajar untuk program ESP32.', true);
+            P.sibuk(b2, true);
+            var r = new FileReader();
+            r.onload = function () { P.api('alatAbsen', { aksi: 'program', versi: ver, data: String(r.result) }).then(function () { x.tutup(); P.toast('Program ' + ver + ' siap dikirim ke alat.'); P.PENGATURAN.alat[1](w, ubah); }, function (e) { P.sibuk(b2, false); P.galat(e); }); };
+            r.onerror = function () { P.sibuk(b2, false); P.toast('File tidak bisa dibaca.', true); };
+            r.readAsDataURL(fl);
+          } }] });
+      };
+      $$('[data-perintah]', w).forEach(function (b) { b.onclick = function () {
+        var a = d.alat.filter(function (x) { return x.id === b.dataset.perintah; })[0];
+        var bisaPerbarui = d.program && d.program.versi !== a.versi;
+        var pil = [['BUNYI', 'Uji bunyi & layar', 'Alat berbunyi 1×, 2×, 3× dan menampilkan In/Out/Err — untuk memastikan alat yang benar.'],
+          ['SINKRON', 'Kirim antrean offline sekarang', 'Absen yang tersimpan di alat langsung dikirim.'],
+          ['RESTART', 'Nyalakan ulang', 'Alat menyala ulang (±10 detik). Absen yang tersimpan tidak hilang.'],
+          ['PERBARUI', 'Perbarui program' + (d.program ? ' ke ' + d.program.versi : ''), !d.program ? 'Unggah program dulu di bagian Pembaruan program.' : !bisaPerbarui ? 'Alat sudah memakai versi ini.' : 'Alat mengunduh program lewat Wi-Fi (±1–3 menit), lalu menyala ulang. Jangan cabut daya selama layar menampilkan MEMPERBARUI.']];
+        var l = P.lembar({ judul: 'Perintah ke ' + a.nama, isi: '<p class="kecil mute">Perintah diambil alat saat melapor ke Portal (paling lama ±30 detik bila alat tersambung).</p>' +
+          pil.map(function (p) { var mati = p[0] === 'PERBARUI' && !bisaPerbarui; return '<button class="kp-perintah" data-p="' + p[0] + '"' + (mati ? ' disabled' : '') + '><b>' + esc(p[1]) + '</b><span>' + esc(p[2]) + '</span></button>'; }).join(''),
+          tombol: [{ label: 'Tutup', klik: function (x) { x.tutup(); } }] });
+        $$('[data-p]', l.root).forEach(function (tb) { tb.onclick = function () {
+          var kirimP = function () { tb.disabled = true; P.api('alatAbsen', { aksi: 'perintah', id: a.id, perintah: tb.dataset.p }).then(function () { l.tutup(); P.toast('Perintah dikirim. Alat menjalankannya saat melapor berikutnya.'); P.PENGATURAN.alat[1](w, ubah); }, function (e) { tb.disabled = false; P.galat(e); }); };
+          if (tb.dataset.p === 'PERBARUI') P.konfirmasi('Perbarui program ' + a.nama + '?', 'Lakukan di luar jam absen. Selama ±1–3 menit alat tidak bisa dipakai absen; petugas bisa pindai QR.', 'Perbarui').then(function (y) { if (y) kirimP(); });
+          else kirimP();
+        }; });
+      }; });
       var bt = $('#al_t'); if (bt) bt.onclick = function () { simpanAlat(null); };
       $$('[data-kunci]', w).forEach(function (b) { b.onclick = function () { var a = d.alat.filter(function (x) { return x.id === b.dataset.kunci; })[0]; P.konfirmasi('Buat kunci baru?', 'Kunci lama langsung tidak berlaku; program alat harus diisi kunci baru.', 'Buat').then(function (y) { if (y) buatKunci(a.id, a.nama); }); }; });
       $$('[data-stiker]', w).forEach(function (b) { b.onclick = function () { dialogStiker(d.alat.filter(function (x) { return x.id === b.dataset.stiker; })[0], x[1].profil); }; });
