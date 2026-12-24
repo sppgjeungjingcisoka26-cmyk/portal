@@ -1,6 +1,10 @@
 /*
-  Program Alat Absen Kartu RFID — Portal SPPG
-  Versi program: 1.0.0
+  SIPRES — Sistem Presensi SPPG
+  SMART ATTENDANCE DEVICE
+  Model      : SIPRES-01
+  Technology : RFID + QR CODE
+  Version    : 1.0
+  Designed, Developed & Assembled by Fatur Rizky Fahriansyah
 
   Perangkat : ESP32 DevKit V1 + RC522 + LCD 16x2 I2C + buzzer aktif
   Sambungan : (sama dengan Panduan Alat Absen Kartu RFID)
@@ -38,7 +42,8 @@ const char* KUNCI_ALAT  = "ISI_KUNCI_ALAT";
 const char* ALAMAT_API  = "ISI_ALAMAT_API";
 // =============================================
 
-const char* VERSI_PROGRAM = "1.0.0";
+const char* VERSI_PROGRAM = "1.0";
+const char* MODEL_ALAT = "SIPRES-01";
 #define PIN_SS     5
 #define PIN_RST    4
 #define PIN_BUZZER 25
@@ -216,7 +221,12 @@ void setup() {
   pinMode(PIN_BUZZER, OUTPUT); digitalWrite(PIN_BUZZER, LOW);
   Wire.begin(21, 22);
   pasangLcd();
-  tampil("ALAT ABSEN SPPG", String("PROGRAM ") + VERSI_PROGRAM);
+  tampil("SIPRES", "SMART ATTENDANCE");
+  delay(1500);
+  tampil(String("MODEL ") + MODEL_ALAT, String("RFID+QR  V") + VERSI_PROGRAM);
+  delay(1500);
+  tampil("DESIGNED BY", "FATUR RIZKY F.");
+  delay(1200);
   SPI.begin();
   rfid.PCD_Init();
   if (!LittleFS.begin(true)) Serial.println("LittleFS gagal");
