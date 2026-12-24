@@ -24,8 +24,8 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '2026.12.24-1';
-var VERSI_SKEMA = 7;
+var VERSI = '2026.12.24-2';
+var VERSI_SKEMA = 8;
 var ZONA_BAWAAN = 'Asia/Jakarta';
 
 var META = ['sppg_id', 'dibuat_pada', 'dibuat_oleh', 'diubah_pada', 'diubah_oleh', 'dihapus'];
@@ -64,6 +64,8 @@ var SKEMA = {
     { k: 'lng', l: 'Bujur dapur', t: 'n' }, { k: 'radius_m', l: 'Radius absen (meter)', t: 'n' },
     { k: 'zona', l: 'Zona waktu', t: 't' },
     { k: 'logo_yayasan_url', l: 'Logo yayasan (opsional, untuk kop surat)', t: 'u', gambar: 1, maks: 60000 },
+    { k: 'nama_admin', l: 'Kontak lupa sandi · nama Admin (kosong = Admin pertama)', t: 't' },
+    { k: 'hp_admin', l: 'Kontak lupa sandi · nomor WhatsApp Admin (kosong = Admin pertama)', t: 'hp' },
     { k: 'mitra', l: 'Mitra (setara yayasan, opsional)', t: 't' },
     { k: 'logo_mitra_url', l: 'Logo mitra (opsional)', t: 'u', gambar: 1, maks: 60000 },
     { k: 'tentang_sppg', l: 'Website · Tentang SPPG (kosong = teks otomatis)', t: 'tp', maks: 3000 },
@@ -233,6 +235,7 @@ var PENGATURAN_BAWAAN = {
 
 var AKSI = {
   status:          { publik: 1, fn: aStatus },
+  merek:           { publik: 1, fn: aMerek },
   awal:            { publik: 1, fn: aAwal },
   siapkan:         { publik: 1, fn: aSiapkan },
   masuk:           { publik: 1, fn: aMasuk },
@@ -1000,9 +1003,31 @@ function profilSppg_() {
 function aStatus() {
   var siap = sudahDisiapkan_();
   var p = siap ? profilSppg_() : {};
-  return { versi: VERSI, disiapkan: siap, nama: p.nama || '', logo: p.logo_url || '', warna: p.warna || '',
+  var r = { versi: VERSI, disiapkan: siap, nama: p.nama || '', logo: p.logo_url || '', warna: p.warna || '',
     lupaSandiAktif: siap && waAktif_() };
+  if (siap) { try { r.kontakAdmin = kontakAdmin_(p); } catch (e) { r.kontakAdmin = null; } }
+  return r;
 }
+
+/** Kontak Admin untuk "Lupa kata sandi": nomor di Profil SPPG (hp_admin), selain itu Admin yang didaftarkan saat penyiapan (akun Admin aktif tertua). */
+function kontakAdmin_(p) {
+  p = p || profilSppg_();
+  var nama = p.nama_admin || '', hp = normalHp_(p.hp_admin || '');
+  if (!hp) {
+    var peran = baca_('PERAN', function (x) { return x.kode === 'ADMIN'; })[0];
+    if (!peran) return null;
+    var akunAdmin = {}; baca_('AKUN_PERAN', function (x) { return x.peran_id === peran.id; }).forEach(function (x) { akunAdmin[x.akun_id] = 1; });
+    var akun = baca_('AKUN', function (a) { return a.status === 'AKTIF' && akunAdmin[a.id]; })
+      .sort(function (a, b) { return Number(String(a.id).replace(/\D/g, '')) - Number(String(b.id).replace(/\D/g, '')); })[0];
+    var o = akun && cari_('ORANG', akun.orang_id);
+    if (!o) return null;
+    hp = normalHp_(o.hp || akun.login); nama = nama || o.panggilan || String(o.nama || '').split(/\s+/).slice(0, 2).join(' ');
+  }
+  return hp ? { nama: nama || 'Admin SPPG', hp: hp } : null;
+}
+
+/** Logo BGN untuk halaman masuk (disimpan peramban, jadi hanya diambil sekali per versi). */
+function aMerek() { return { logoBgn: LOGO_BGN }; }
 
 function aMasuk(d) {
   var login = String(d.login || '').trim();
