@@ -701,3 +701,11 @@ ol.langkah{padding-left:20px;line-height:1.6}ol.langkah li{margin:4px 0}
 @media (max-width:900px){.merk-t b{font-size:14px}}
 [hidden]{display:none!important}
 .samping .merk b{font-size:14px;line-height:1.25}.samping .merk small{font-size:12px}
+/* ---- Identitas produk SIPRES ---- */
+.sipres-id{display:grid;gap:10px;padding:18px;border-radius:var(--r);margin-bottom:14px;color:#fff;background:linear-gradient(135deg,#1d1033,#4a2373);box-shadow:var(--bayang)}
+.sipres-id b{font-size:26px;letter-spacing:.14em;display:block;line-height:1.1}
+.sipres-id>div span{font-size:13px;opacity:.8;letter-spacing:.04em}
+.sipres-id dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}
+.sipres-id dt{font-size:11px;letter-spacing:.1em;text-transform:uppercase;opacity:.7}.sipres-id dd{margin:0;font-weight:750}
+.sipres-id small{font-size:12px;opacity:.85}.sipres-id small b{display:inline;font-size:12px;letter-spacing:0}
+@media (max-width:420px){.sipres-id dl{grid-template-columns:1fr 1fr}}

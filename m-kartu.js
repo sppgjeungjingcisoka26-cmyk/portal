@@ -381,7 +381,7 @@
           '<button class="kp-angka" data-st="BELUM_CETAK"><b>' + (lp.belumCetak || 0) + '</b><span>belum dicetak</span></button>' +
           '<button class="kp-angka" data-st="BELUM_PASANG"><b>' + (lp.belumPasang || 0) + '</b><span>belum dipasang ke alat</span></button>' +
           '<button class="kp-angka" data-st="DIBLOKIR"><b>' + (lp.diblokir || 0) + '</b><span>diblokir</span></button>' +
-          '<a class="kp-angka' + ((lp.alatMati || []).length ? ' bahaya' : '') + '" href="#/pengaturan/alat"><b>' + alatInfo.filter(function (a) { return a.online; }).length + '/' + alatInfo.length + '</b><span>alat tersambung' + (r.atur.rfidAktif ? '' : ' · RFID belum aktif') + '</span></a>' +
+          '<a class="kp-angka' + ((lp.alatMati || []).length ? ' bahaya' : '') + '" href="#/pengaturan/alat"><b>' + alatInfo.filter(function (a) { return a.online; }).length + '/' + alatInfo.length + '</b><span>SIPRES tersambung' + (r.atur.rfidAktif ? '' : ' · RFID belum aktif') + '</span></a>' +
         '</div>' +
         ((lp.alatMati || []).length ? '<div class="kotak-info bahaya">Alat tidak tersambung: ' + esc(lp.alatMati.join(', ')) + '. Sementara pakai pindai QR.</div>' : '') +
         '<div class="cari"><input id="kp_q" type="search" placeholder="Cari nama atau ID…">' + A.pilihSelect('kp_d', 'Divisi', r.divisi.concat([{ id: '_STAF', nama: 'Staf' }]), '', 'Semua') +
@@ -626,17 +626,47 @@
     }, function (e) { P.gagalMuat(w, e, function () { P.PENGATURAN.kartu[1](w, ubah); }); });
   }, function () { var s = P.S.sesi || {}; return s.admin || (P.hak('ORANG').cakupan === 'SEMUA' && P.bolehUbah('ORANG')); }];
 
+  // ---------- Identitas produk SIPRES & label alat ----------
+  var SIPRES = { nama: 'SIPRES', sistem: 'Sistem Presensi SPPG', jenis: 'SMART ATTENDANCE DEVICE', teknologi: 'RFID + QR CODE', versi: '1.0', pembuat: 'Fatur Rizky Fahriansyah' };
+  P.SIPRES = SIPRES;
+  /** Label nama alat 80 × 50 mm untuk ditempel di kotak alat. */
+  function buatLabelAlat(a) {
+    var s = 14, W = 80, H = 50;
+    return siapHuruf().then(function () {
+      var cv = document.createElement('canvas'); cv.width = W * s; cv.height = H * s;
+      var c = cv.getContext('2d');
+      var g = c.createLinearGradient(0, 0, cv.width, cv.height); g.addColorStop(0, '#1d1033'); g.addColorStop(1, '#4a2373'); c.fillStyle = g; c.fillRect(0, 0, cv.width, cv.height);
+      c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 0.3 * s; kotakBulat(c, 2 * s, 2 * s, (W - 4) * s, (H - 4) * s, 2.5 * s); c.stroke();
+      ikonRfid(c, (W - 11) * s, 10.5 * s, 9 * s, '#c9b3e3');
+      c.fillStyle = '#fff'; huruf(c, s, 800, 22); teksSpasi(c, SIPRES.nama, 6 * s, 14 * s, 1.1 * s, 'kiri');
+      huruf(c, s, 700, 6.2); c.fillStyle = '#d8c7ee'; teksSpasi(c, SIPRES.jenis, 6 * s, 18.6 * s, 0.45 * s, 'kiri');
+      c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(6 * s, 21.2 * s, (W - 12) * s, 0.25 * s);
+      [['MODEL', String(a.nama || 'SIPRES-01').toUpperCase()], ['TECHNOLOGY', SIPRES.teknologi], ['VERSION', a.versi || SIPRES.versi]].forEach(function (b, i) {
+        var y = 26.4 + i * 4.6;
+        huruf(c, s, 700, 5.6); c.fillStyle = '#bba6d6'; teksSpasi(c, b[0], 6 * s, y * s, 0.35 * s, 'kiri');
+        huruf(c, s, 800, 7.6); c.fillStyle = '#fff'; c.textAlign = 'left'; c.fillText(b[1], 27 * s, y * s);
+      });
+      c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(6 * s, 38.4 * s, (W - 12) * s, 0.25 * s);
+      huruf(c, s, 500, 5.2); c.fillStyle = '#d8c7ee'; c.textAlign = 'left'; c.fillText('Designed, Developed & Assembled by', 6 * s, 42.2 * s);
+      huruf(c, s, 800, 7.4); c.fillStyle = '#fff'; c.fillText(SIPRES.pembuat, 6 * s, 45.6 * s);
+      return jpegDari(cv, 0.95).then(function (j) { j.wmm = W; j.hmm = H; return pdfDari([j]); });
+    });
+  }
+
   // ---------- Pengaturan › Alat absen ----------
-  P.PENGATURAN.alat = ['Alat absen', function (w, ubah) {
+  P.PENGATURAN.alat = ['Alat absen SIPRES', function (w, ubah) {
     w.innerHTML = '<div class="kerangka"></div>';
     Promise.all([P.api('alatAbsen', { aksi: 'daftar' }), P.api('pengaturanBaca')]).then(function (x) {
       var d = x[0], n = x[1].nilai, v = function (k) { return (n[k] || {}).nilai || ''; };
-      w.innerHTML = '<div class="kartu"><div class="baris antara"><h2 style="margin:0">Alat absen RFID</h2>' + (ubah ? '<button class="btn utama" id="al_t">' + P.ikon('tambah') + ' Tambah alat</button>' : '') + '</div>' +
+      w.innerHTML = '<div class="sipres-id"><div><b>SIPRES</b><span>Sistem Presensi SPPG · Smart Attendance Device</span></div>' +
+        '<dl><dt>Teknologi</dt><dd>RFID + QR Code</dd><dt>Versi program</dt><dd>' + esc(SIPRES.versi) + '</dd><dt>Alat terdaftar</dt><dd>' + d.alat.filter(function (a) { return a.status === 'AKTIF'; }).length + '</dd></dl>' +
+        '<small>Designed, Developed &amp; Assembled by <b>' + esc(SIPRES.pembuat) + '</b></small></div>' +
+        '<div class="kartu"><div class="baris antara"><h2 style="margin:0">Alat SIPRES</h2>' + (ubah ? '<button class="btn utama" id="al_t">' + P.ikon('tambah') + ' Tambah alat</button>' : '') + '</div>' +
         '<p class="kecil mute">Alat ESP32 + RC522 sesuai Panduan Alat Absen. Setiap alat punya ID dan kunci sendiri; kunci hanya ditampilkan sekali saat dibuat.</p>' +
         (d.alat.length ? d.alat.map(function (a) {
           return '<div class="kp-alat"><div><b>' + esc(a.nama) + '</b>' + (a.status !== 'AKTIF' ? ' ' + A.lencana('Nonaktif', '') : a.online ? ' ' + A.lencana('Tersambung', 'hijau') : ' ' + A.lencana(a.terakhir ? 'Tidak tersambung' : 'Belum pernah tersambung', 'merah')) + (a.mode ? ' ' + A.lencana('Mode daftar', 'biru') : '') +
             '<div class="kecil mute">' + esc([a.id, a.lokasi, a.terakhir && 'terakhir ' + a.terakhir.slice(5), a.versi && 'program ' + a.versi, a.antrean && a.antrean + ' antrean offline', !a.adaKunci && 'belum punya kunci'].filter(Boolean).join(' · ')) + '</div></div>' +
-            (ubah ? '<div class="baris"><button class="btn kecil" data-kunci="' + esc(a.id) + '">' + (a.adaKunci ? 'Kunci baru' : 'Buat kunci') + '</button><button class="btn kecil" data-ubah="' + esc(a.id) + '">Ubah</button></div>' : '') + '</div>';
+            (ubah ? '<div class="baris"><button class="btn kecil" data-label="' + esc(a.id) + '">Label alat</button><button class="btn kecil" data-kunci="' + esc(a.id) + '">' + (a.adaKunci ? 'Kunci baru' : 'Buat kunci') + '</button><button class="btn kecil" data-ubah="' + esc(a.id) + '">Ubah</button></div>' : '') + '</div>';
         }).join('') : P.kosong('Belum ada alat', 'Tambahkan alat, lalu buat kunci dan unduh programnya.')) + '</div>' +
         '<div class="kartu" style="margin-top:14px"><h2>Aturan absen kartu</h2>' +
           A.pilihSelect('al_aktif', 'Absen dengan kartu RFID', [['TIDAK', 'Belum aktif (alat hanya untuk memasangkan kartu)'], ['YA', 'Aktif']], v('RFID_AKTIF')) +
@@ -647,7 +677,7 @@
           (ubah ? '<div class="baris" style="justify-content:flex-end"><button class="btn utama" id="al_s">Simpan</button></div>' : '') + '</div>';
       if (!ubah) $$('input,select', w).forEach(function (s) { s.disabled = true; });
       function simpanAlat(a) {
-        P.lembar({ judul: a ? 'Ubah alat' : 'Tambah alat', isi: P.fInput('al_n', 'Nama alat', a ? a.nama : 'Alat pos keamanan', { wajib: 1 }) + P.fInput('al_l', 'Lokasi', a ? a.lokasi : 'Pos keamanan') +
+        P.lembar({ judul: a ? 'Ubah alat' : 'Tambah alat', isi: P.fInput('al_n', 'Nama alat (model)', a ? a.nama : 'SIPRES-' + ('0' + (d.alat.length + 1)).slice(-2), { wajib: 1, ket: 'Generasi berikutnya: SIPRES-02, SIPRES-03, dan seterusnya.' }) + P.fInput('al_l', 'Lokasi', a ? a.lokasi : 'Pos keamanan') +
           (a ? A.pilihSelect('al_st', 'Status', [['AKTIF', 'Aktif'], ['NONAKTIF', 'Nonaktif']], a.status) : ''), tombol: [
           { label: 'Batal', klik: function (l) { l.tutup(); } },
           { label: 'Simpan', kelas: 'utama', klik: function (l, b) { P.sibuk(b, true); P.api('alatAbsen', { aksi: 'simpan', id: a ? a.id : '', nama: $('#f_al_n', l.root).value, lokasi: $('#f_al_l', l.root).value, status: a ? $('#al_st', l.root).value : 'AKTIF' }).then(function (h) { l.tutup(); if (!a) buatKunci(h.id, $('#f_al_n', l.root).value); else P.PENGATURAN.alat[1](w, ubah); }, function (e) { P.sibuk(b, false); P.galat(e); }); } }] });
@@ -670,6 +700,7 @@
       }
       var bt = $('#al_t'); if (bt) bt.onclick = function () { simpanAlat(null); };
       $$('[data-kunci]', w).forEach(function (b) { b.onclick = function () { var a = d.alat.filter(function (x) { return x.id === b.dataset.kunci; })[0]; P.konfirmasi('Buat kunci baru?', 'Kunci lama langsung tidak berlaku; program alat harus diisi kunci baru.', 'Buat').then(function (y) { if (y) buatKunci(a.id, a.nama); }); }; });
+      $$('[data-label]', w).forEach(function (b) { b.onclick = function () { var a = d.alat.filter(function (x) { return x.id === b.dataset.label; })[0]; P.sibuk(b, true); buatLabelAlat(a).then(function (pdf) { P.sibuk(b, false); unduhPdf('Label ' + a.nama + '.pdf', pdf); }, function (e) { P.sibuk(b, false); P.galat(e); }); }; });
       $$('[data-ubah]', w).forEach(function (b) { b.onclick = function () { simpanAlat(d.alat.filter(function (x) { return x.id === b.dataset.ubah; })[0]); }; });
       var bs = $('#al_s'); if (bs) bs.onclick = function () {
         P.sibuk(bs, true);
@@ -679,5 +710,5 @@
     }, function (e) { P.gagalMuat(w, e, function () { P.PENGATURAN.alat[1](w, ubah); }); });
   }, function () { var s = P.S.sesi || {}; return s.admin || (P.hak('KEHADIRAN').cakupan === 'SEMUA' && P.bolehUbah('KEHADIRAN')); }];
 
-  P.kartuAlat = { gambarSisi: gambarSisi, siapkan: siapkan, pdfDari: pdfDari, buatFileCetak: buatFileCetak, buatPoster: buatPoster };
+  P.kartuAlat = { gambarSisi: gambarSisi, siapkan: siapkan, pdfDari: pdfDari, buatFileCetak: buatFileCetak, buatPoster: buatPoster, buatLabelAlat: buatLabelAlat };
 })(window.Portal);
