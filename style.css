@@ -538,3 +538,26 @@ input.mini-in{width:72px;padding:6px 8px;text-align:right}
 .kunci{font-size:11px;opacity:.75}
 .kartu-ins{margin:0 0 12px}.kartu-ins summary{cursor:pointer;list-style:revert}.garis-tipis{border-top:1px solid var(--garis,#e5e2da);margin:10px 0}
 .pesan.info{background:#eef4ff;border:1px solid #c9d8f5;color:#1f3a68;padding:8px 10px;border-radius:10px;font-size:13px;margin-bottom:10px}
+/* ---- aplikasi: bahasa, halaman hukum, kartu aplikasi, spanduk versi ---- */
+.pilih-bahasa{display:inline-flex;border:1px solid var(--garis,#d9d5cc);border-radius:999px;overflow:hidden;vertical-align:middle}
+.pilih-bahasa button{border:0;background:transparent;padding:4px 10px;font:inherit;font-size:12px;font-weight:700;color:inherit;cursor:pointer}
+.pilih-bahasa button.aktif{background:var(--biru,#1f3a8a);color:#fff}
+.publik-atas .pilih-bahasa{border-color:rgba(255,255,255,.4)}
+.masuk-tautan{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:center;align-items:center;font-size:12px;margin:8px 0 0}
+.masuk-tautan a{color:inherit;opacity:.8}
+.kaki-hukum{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:center;align-items:center;font-size:13px;margin:22px 0 8px}
+.kaki-hukum a{color:inherit;opacity:.85}
+.halaman-hukum{max-width:820px;margin:0 auto;line-height:1.65}
+.halaman-hukum h1{margin-top:0}.halaman-hukum h2{font-size:18px;margin:22px 0 6px}.halaman-hukum h3{font-size:15px;margin:14px 0 4px}
+.halaman-hukum ul{padding-left:20px;margin:4px 0 8px}.halaman-hukum li{margin:3px 0}.halaman-hukum p{margin:0 0 8px}
+details.faq{border:1px solid var(--garis,#e5e2da);border-radius:12px;padding:10px 12px;margin:8px 0;background:var(--kartu,#fff)}
+details.faq summary{cursor:pointer;font-weight:700}details.faq[open] summary{margin-bottom:6px}
+.bantuan-kontak{max-width:820px;margin:0 auto 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.bantuan-kontak h2{flex-basis:100%}
+.item-ap{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--garis,#e5e2da)}
+.item-ap:first-of-type{border-top:0}.item-ap>div:first-child{display:flex;flex-direction:column;gap:2px;min-width:0}
+.atau{display:flex;align-items:center;gap:10px;margin:14px 0 10px;font-size:12px;opacity:.7}.atau:before,.atau:after{content:"";flex:1;border-top:1px solid currentColor;opacity:.3}
+.bio-tombol{display:flex;align-items:center;justify-content:center;gap:8px}
+.spanduk-versi{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));z-index:60;background:#0b1f4d;color:#fff;border-radius:14px;padding:10px 12px 10px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 8px 28px rgba(0,0,0,.25);max-width:calc(100vw - 24px);font-size:14px}
+.spanduk-versi .mute{color:#cfd6e6}
+ol.langkah{padding-left:20px;line-height:1.6}ol.langkah li{margin:4px 0}
+.publik-kaki{padding:0 16px 20px}

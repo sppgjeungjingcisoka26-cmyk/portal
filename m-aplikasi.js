@@ -1,0 +1,423 @@
+/* Portal SPPG — Aplikasi: bahasa (ID/EN), halaman Syarat & Ketentuan, Kebijakan Privasi, Bantuan/FAQ,
+ * aplikasi terpasang (PWA) + pembaruan otomatis, masuk dengan sidik jari/Face ID, notifikasi Firebase.
+ * Tidak ada nama SPPG atau kunci di berkas ini: identitas dari Profil SPPG, konfigurasi Firebase dari Pengaturan. */
+(function (P) {
+  'use strict';
+  var esc = P.esc, $ = P.$, $$ = P.$$;
+
+  // ================= BAHASA =================
+  P.bahasa = function () { return P.simpan.get('bahasa') === 'en' ? 'en' : 'id'; };
+  /** Kamus Indonesia → English. Teks yang tidak ada di kamus tetap bahasa Indonesia. */
+  P.KAMUS = {
+    // menu utama
+    'Beranda': 'Home', 'Perencanaan Menu': 'Menu Planning', 'Jadwal': 'Schedule', 'Kehadiran': 'Attendance', 'Upah & Insentif': 'Wages & Incentives',
+    'Orang': 'People', 'Penerima Manfaat': 'Beneficiaries', 'Dokumen & Surat': 'Documents & Letters', 'Gudang': 'Warehouse', 'Pesanan & Nota': 'Orders & Invoices',
+    'Penilaian': 'Evaluation', 'Informasi': 'Information', 'Pengaturan': 'Settings', 'Profil Saya': 'My Profile', 'Lainnya': 'More', 'Semua menu': 'All menus',
+    'Keluar': 'Sign out', 'Akun saya': 'My account',
+    // halaman masuk
+    'Masuk': 'Sign in', 'Gunakan nomor HP dan kata sandi akun Anda.': 'Use your phone number and account password.', 'Nomor HP': 'Phone number',
+    'Bisa juga memakai NIK.': 'You can also use your NIK (ID number).', 'Kata sandi': 'Password', 'Lupa kata sandi?': 'Forgot password?',
+    'Program Makan Bergizi Gratis': 'Free Nutritious Meals Program',
+    'Portal kerja relawan dan pengelola: jadwal, kehadiran, menu, penerima manfaat, upah, dan dokumen dalam satu tempat.': 'Workspace for volunteers and managers: schedules, attendance, menus, beneficiaries, wages, and documents in one place.',
+    'Lihat website SPPG': 'View SPPG website', 'Badan Gizi Nasional': 'National Nutrition Agency',
+    'Masuk dengan sidik jari / Face ID': 'Sign in with fingerprint / Face ID', 'atau': 'or',
+    'Syarat & Ketentuan': 'Terms of Use', 'Kebijakan Privasi': 'Privacy Policy', 'Bantuan': 'Help', 'Bantuan & FAQ': 'Help & FAQ',
+    // website publik
+    'Pengaduan': 'Complaints', 'Cek dokumen': 'Verify document', 'Tentang Kami': 'About Us', 'Menu Hari Ini': 'Today\'s Menu', 'Struktur': 'Structure',
+    'porsi hari ini': 'portions today', 'satuan pendidikan': 'schools', 'Posyandu': 'Posyandu (health posts)', 'porsi bulan ini': 'portions this month', 'relawan aktif': 'active volunteers',
+    'Naungan': 'Under', 'Yayasan mitra': 'Partner foundation', 'Satuan Pendidikan': 'Schools', 'Total penerima': 'Total beneficiaries', 'penerima': 'beneficiaries', 'instansi': 'institutions',
+    'Hanya jumlah yang ditampilkan; nama dan data pribadi penerima tidak dipublikasikan.': 'Only totals are shown; names and personal data of beneficiaries are never published.',
+    'Hari layanan': 'Service day', 'Libur': 'Holiday', 'Menu hari ini belum diumumkan.': 'Today\'s menu has not been announced yet.', 'Menu minggu ini': 'This week\'s menu',
+    'Belum ada pengumuman.': 'No announcements yet.', 'Kontak': 'Contact', 'Pengaduan & saran': 'Complaints & suggestions', 'Sampaikan masukan langsung ke pengelola SPPG.': 'Send feedback directly to the SPPG management.',
+    'Kirim pengaduan': 'Send a complaint', 'Cek keaslian dokumen': 'Verify a document', 'Pindai QR pada slip atau surat dari SPPG ini.': 'Scan the QR code on a slip or letter from this SPPG.',
+    'Dari naungan hingga divisi.': 'From the parent agency down to each division.', 'Kepala SPPG': 'Head of SPPG', 'Divisi & relawan': 'Divisions & volunteers',
+    'Ketuk divisi untuk melihat nama-namanya.': 'Tap a division to see its members.', 'Belum diisi': 'Not filled in yet', 'Belum ada data.': 'No data yet.', 'porsi besar': 'large portion',
+    'Telepon dan email belum diisi.': 'Phone and email not set yet.',
+    // profil & aplikasi
+    'Data diri': 'Personal data', 'Tampilan': 'Display', 'Tema': 'Theme', 'Ukuran huruf': 'Text size', 'Animasi': 'Animation', 'Bahasa': 'Language',
+    'Mengikuti HP': 'Follow phone', 'Terang': 'Light', 'Gelap': 'Dark', 'Biasa': 'Normal', 'Besar': 'Large', 'Normal': 'Normal', 'Kurangi': 'Reduce',
+    'Simpan data diri': 'Save personal data', 'Ganti kata sandi': 'Change password', 'Kata sandi sekarang': 'Current password', 'Kata sandi baru': 'New password',
+    'Aplikasi di HP ini': 'App on this phone', 'Pasang aplikasi': 'Install app', 'Sudah terpasang sebagai aplikasi': 'Installed as an app',
+    'Aktifkan sidik jari / Face ID': 'Enable fingerprint / Face ID', 'Matikan sidik jari / Face ID': 'Turn off fingerprint / Face ID',
+    'Aktifkan notifikasi': 'Enable notifications', 'Matikan notifikasi': 'Turn off notifications', 'Kirim notifikasi uji': 'Send test notification',
+    'Perangkat yang terhubung': 'Connected devices', 'Cabut': 'Remove', 'Versi': 'Version', 'Muat ulang': 'Reload', 'Versi baru tersedia.': 'A new version is available.',
+    'Kembali': 'Back', 'Berlaku sejak': 'Effective from', 'Butuh bantuan?': 'Need help?', 'Hubungi Admin lewat WhatsApp': 'Contact Admin on WhatsApp',
+    'Pertanyaan yang sering diajukan': 'Frequently asked questions'
+  };
+  P.t = function (s) { return P.bahasa() === 'en' && P.KAMUS[s] ? P.KAMUS[s] : s; };
+  P.gantiBahasa = function (b) { if (b === 'en') P.simpan.set('bahasa', 'en'); else P.simpan.del('bahasa'); location.reload(); };
+  function tombolBahasa(kelas) {
+    var b = P.bahasa();
+    return '<span class="pilih-bahasa ' + (kelas || '') + '" role="group" aria-label="Bahasa / Language"><button type="button" data-bhs="id" class="' + (b === 'id' ? 'aktif' : '') + '">ID</button><button type="button" data-bhs="en" class="' + (b === 'en' ? 'aktif' : '') + '">EN</button></span>';
+  }
+  P.tombolBahasa = tombolBahasa;
+  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-bhs]'); if (b && b.dataset.bhs !== P.bahasa()) P.gantiBahasa(b.dataset.bhs); });
+  document.documentElement.lang = P.bahasa();
+
+  // ================= HALAMAN S&K, PRIVASI, BANTUAN =================
+  var HAL = {};
+  HAL.syarat = {
+    id: '## Tentang portal\nPortal SPPG adalah aplikasi kerja {sppg} untuk Program Makan Bergizi Gratis (MBG) di bawah Badan Gizi Nasional: jadwal, kehadiran, menu, penerima manfaat, upah dan insentif, gudang, serta dokumen. Halaman publik dapat dibuka siapa saja; fitur lainnya hanya untuk pengguna yang diberi akun. Dengan memakai portal, Anda menyetujui ketentuan ini.\n' +
+      '## Akun\n- Akun dibuat oleh Admin {sppg} untuk relawan, staf, PIC sekolah/Posyandu, dan pemasok. Satu akun untuk satu orang.\n- Jaga kerahasiaan kata sandi. Jangan meminjamkan akun, atau HP yang sudah masuk, kepada orang lain.\n- Masuk dengan sidik jari/Face ID hanya untuk HP pribadi Anda.\n- Segera hubungi Admin bila akun dipakai orang lain atau HP hilang. Admin dapat mengeluarkan sesi dan mencabut perangkat.\n' +
+      '## Kewajiban pengguna\n- Mengisi data dengan benar dan memperbaruinya bila berubah.\n- Relawan melakukan presensi sendiri dengan kartu QR miliknya; menitipkan presensi kepada orang lain tidak diperbolehkan.\n- PIC mendata penerima manfaat sesuai keadaan sebenarnya, mengonfirmasi penerimaan makanan, dan menjaga alat makan sesuai Surat Perjanjian Kerja Sama (SPK).\n- Menjaga kerahasiaan data penerima manfaat, terutama NIK dan data anak, dan hanya memakainya untuk keperluan program.\n' +
+      '## Yang tidak diperbolehkan\n- Memasukkan data palsu, atau data orang lain tanpa hak.\n- Menyalin, menyebarkan, atau menjual data pribadi dari portal.\n- Mencoba membuka bagian yang bukan hak Anda, mengganggu, atau merusak sistem.\n' +
+      '## Dokumen dan tanda tangan\nDokumen dari portal memiliki nomor dan kode verifikasi yang dapat diperiksa di halaman Cek dokumen. Tanda tangan digital di portal menandakan persetujuan pengguna yang masuk dengan akunnya sendiri. Dokumen yang memerlukan meterai atau tanda tangan basah tetap mengikuti ketentuan yang berlaku.\n' +
+      '## Upah dan insentif\nAngka upah dan insentif dihitung dari kehadiran dan tarif yang berlaku, lalu disahkan oleh pejabat yang berwenang. Bila ada perbedaan, yang berlaku adalah rekap yang sudah disahkan.\n' +
+      '## Layanan dan pembaruan\nKami berusaha agar portal selalu dapat dipakai, tetapi bisa terjadi gangguan atau pemeliharaan. Portal diperbarui berkala dan pembaruan berlaku otomatis tanpa perlu memasang ulang aplikasi.\n' +
+      '## Pelanggaran\nPelanggaran dapat mengakibatkan akun dinonaktifkan dan ditindaklanjuti sesuai aturan program dan hukum yang berlaku.\n' +
+      '## Hukum yang berlaku\nKetentuan ini tunduk pada hukum Negara Republik Indonesia. Perselisihan diselesaikan lebih dulu secara musyawarah.\n' +
+      '## Kontak\n{kontak}',
+    en: '## About the portal\nThe SPPG Portal is the work application of {sppg} for the Free Nutritious Meals Program (MBG) under the National Nutrition Agency (BGN): schedules, attendance, menus, beneficiaries, wages and incentives, warehouse, and documents. Public pages are open to everyone; other features are only for users who have been given an account. By using the portal you agree to these terms.\n' +
+      '## Accounts\n- Accounts are created by the {sppg} Admin for volunteers, staff, school/Posyandu PICs, and suppliers. One account per person.\n- Keep your password secret. Do not lend your account, or a phone that is signed in, to anyone else.\n- Use fingerprint/Face ID sign-in only on your own phone.\n- Contact the Admin immediately if someone else uses your account or your phone is lost. The Admin can sign out sessions and remove devices.\n' +
+      '## Your obligations\n- Enter correct data and update it when it changes.\n- Volunteers record their own attendance with their own QR card; asking someone else to check in for you is not allowed.\n- PICs register beneficiaries according to actual conditions, confirm meal deliveries, and look after meal containers as set out in the cooperation agreement (SPK).\n- Keep beneficiaries\' data confidential, especially ID numbers and children\'s data, and use it only for the program.\n' +
+      '## Not allowed\n- Entering false data, or someone else\'s data without the right to do so.\n- Copying, sharing, or selling personal data from the portal.\n- Trying to open areas you are not authorised to use, or disrupting or damaging the system.\n' +
+      '## Documents and signatures\nDocuments from the portal carry a number and a verification code that can be checked on the Verify document page. A digital signature in the portal indicates the approval of the user signed in with their own account. Documents that require a duty stamp or a wet signature still follow the applicable rules.\n' +
+      '## Wages and incentives\nWages and incentives are calculated from attendance and the applicable rates, then approved by the authorised official. If there is a difference, the approved summary prevails.\n' +
+      '## Service and updates\nWe aim to keep the portal available, but outages or maintenance may occur. The portal is updated regularly and updates apply automatically without reinstalling the app.\n' +
+      '## Violations\nViolations may lead to the account being deactivated and followed up under program rules and applicable law.\n' +
+      '## Governing law\nThese terms are governed by the laws of the Republic of Indonesia. Disputes are first settled by deliberation.\n' +
+      '## Contact\n{kontak}'
+  };
+  HAL.privasi = {
+    id: '## Ringkasan\n{sppg} ("kami") mengelola Portal SPPG untuk menjalankan Program Makan Bergizi Gratis di bawah Badan Gizi Nasional (BGN). Kebijakan ini menjelaskan data pribadi yang kami kumpulkan, tujuan pemakaiannya, cara melindunginya, dan hak Anda, dengan mengacu pada Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi.\n' +
+      '## Data yang kami kumpulkan\n- **Relawan, staf, PIC, dan pemasok:** nama, NIK, jenis kelamin, tempat dan tanggal lahir, nomor HP, email, alamat, kontak darurat, pendidikan dan keahlian, rekening bank untuk pembayaran, foto dan tanda tangan (bila diunggah), jadwal, catatan kehadiran (waktu pindai QR), serta penilaian kinerja.\n- **Penerima manfaat** (peserta didik, balita, ibu hamil, ibu menyusui): nama, NIK atau NISN, tanggal lahir, jenis kelamin, kelas atau kelompok, HPHT untuk ibu hamil, serta nama, NIK, dan tanggal lahir anak atau ibu/wali. Data ini diisi oleh PIC sekolah/Posyandu atau berasal dari data program BGN.\n- **Data teknis:** token masuk, jenis perangkat, kunci perangkat untuk sidik jari/Face ID, token notifikasi, dan catatan aktivitas (audit) untuk keamanan.\n' +
+      '## Untuk apa data dipakai\n- Menyalurkan makanan bergizi tepat sasaran dan menghitung porsi.\n- Menyusun dan melaporkan data penerima manfaat (BNBA) kepada BGN.\n- Mengatur jadwal, kehadiran, upah, dan insentif relawan serta PIC.\n- Membuat dokumen resmi (SPK, BAST, surat) dan memeriksa keasliannya.\n- Mengirim pemberitahuan terkait tugas Anda melalui WhatsApp atau notifikasi aplikasi.\n- Menjaga keamanan akun dan mencegah penyalahgunaan.\n' +
+      '## Dasar pemrosesan\nPelaksanaan program pemerintah (MBG), kewajiban pelaporan kepada BGN, pelaksanaan perjanjian dengan relawan, PIC, dan pemasok, serta persetujuan Anda untuk fitur pilihan (notifikasi, sidik jari/Face ID). Data anak diproses untuk kepentingan program dan diisi oleh orang tua/wali, sekolah, atau Posyandu.\n' +
+      '## Siapa yang dapat melihat\n- Akses dibatasi menurut peran: relawan melihat datanya sendiri, PIC hanya instansinya, pengelola sesuai tugasnya.\n- NIK ditampilkan tersamar, kecuali bagi Admin dan PIC instansi terkait.\n- Data dibagikan kepada BGN dan instansi pemerintah terkait sesuai kewajiban program. Kami tidak menjual atau menyewakan data pribadi.\n- Website publik hanya menampilkan jumlah, bukan nama atau data pribadi penerima.\n' +
+      '## Penyimpanan dan keamanan\nData disimpan di layanan Google (Google Sheets dan Google Drive) milik {sppg} dan diakses lewat sambungan terenkripsi (HTTPS). Kata sandi disimpan dalam bentuk acak (hash), perubahan data dicatat, dan cadangan dibuat setiap hari. Tidak ada sistem yang sepenuhnya bebas risiko; bila terjadi kegagalan pelindungan data, kami memberi tahu pihak yang terdampak sesuai ketentuan.\n' +
+      '## Lama penyimpanan\nData disimpan selama diperlukan untuk program serta kewajiban pelaporan dan arsip, lalu dihapus atau dianonimkan. Data penerima manfaat diperbarui setiap pendataan ulang.\n' +
+      '## Hak Anda\nAnda berhak mengetahui, mengakses, memperbaiki, dan memperbarui data Anda (lewat Profil Saya, PIC, atau Admin); meminta penghapusan atau pembatasan pemrosesan sesuai ketentuan; dan menarik persetujuan fitur pilihan kapan saja.\n' +
+      '## Perangkat dan peramban\nPortal menyimpan token masuk, pilihan bahasa dan tampilan, serta kunci sidik jari/Face ID di perangkat Anda. Portal tidak memakai iklan atau pelacak pihak ketiga. Bila Anda mengaktifkan notifikasi, pemberitahuan dikirim melalui Firebase Cloud Messaging (Google).\n' +
+      '## Kontak\nPertanyaan, permintaan, atau keluhan tentang data pribadi: {kontak}. Anda juga dapat memakai halaman Pengaduan.\n' +
+      '## Perubahan\nKebijakan ini dapat diperbarui. Versi terbaru selalu ada di halaman ini.',
+    en: '## Summary\n{sppg} ("we") runs the SPPG Portal to carry out the Free Nutritious Meals Program under the National Nutrition Agency (BGN). This policy explains what personal data we collect, why, how we protect it, and your rights, with reference to Indonesian Law No. 27 of 2022 on Personal Data Protection.\n' +
+      '## Data we collect\n- **Volunteers, staff, PICs, and suppliers:** name, ID number (NIK), sex, place and date of birth, phone number, email, address, emergency contact, education and skills, bank account for payments, photo and signature (if uploaded), schedules, attendance records (QR scan times), and performance evaluations.\n- **Beneficiaries** (students, toddlers, pregnant and breastfeeding mothers): name, NIK or student number (NISN), date of birth, sex, class or group, last menstrual period date for pregnant mothers, and the name, NIK, and date of birth of the child or mother/guardian. This data is entered by the school/Posyandu PIC or comes from BGN program data.\n- **Technical data:** sign-in tokens, device type, device keys for fingerprint/Face ID, notification tokens, and activity logs (audit) for security.\n' +
+      '## How we use data\n- Delivering nutritious meals to the right people and calculating portions.\n- Compiling and reporting beneficiary data (BNBA) to BGN.\n- Managing schedules, attendance, wages, and incentives for volunteers and PICs.\n- Creating official documents (agreements, handover reports, letters) and verifying them.\n- Sending notices about your tasks via WhatsApp or app notifications.\n- Keeping accounts secure and preventing misuse.\n' +
+      '## Legal basis\nCarrying out a government program (MBG), reporting obligations to BGN, performing agreements with volunteers, PICs, and suppliers, and your consent for optional features (notifications, fingerprint/Face ID). Children\'s data is processed for the program and entered by parents/guardians, schools, or Posyandu.\n' +
+      '## Who can see it\n- Access is limited by role: volunteers see their own data, PICs only their institution, managers according to their duties.\n- ID numbers are masked except for the Admin and the PIC of the institution concerned.\n- Data is shared with BGN and relevant government bodies as required by the program. We never sell or rent personal data.\n- The public website shows only totals, never beneficiaries\' names or personal data.\n' +
+      '## Storage and security\nData is stored in Google services (Google Sheets and Google Drive) owned by {sppg} and accessed over encrypted connections (HTTPS). Passwords are stored hashed, data changes are logged, and backups are made daily. No system is completely risk-free; if a personal data breach occurs we will notify those affected as required.\n' +
+      '## Retention\nData is kept as long as needed for the program and reporting/archiving obligations, then deleted or anonymised. Beneficiary data is refreshed at every re-registration.\n' +
+      '## Your rights\nYou may know, access, correct, and update your data (via My Profile, the PIC, or the Admin); request deletion or restriction of processing as permitted; and withdraw consent for optional features at any time.\n' +
+      '## Devices and browser\nThe portal stores a sign-in token, language and display choices, and the fingerprint/Face ID key on your device. It uses no advertising or third-party trackers. If you enable notifications, they are delivered through Firebase Cloud Messaging (Google).\n' +
+      '## Contact\nQuestions, requests, or complaints about personal data: {kontak}. You can also use the Complaints page.\n' +
+      '## Changes\nThis policy may be updated. The latest version is always on this page.'
+  };
+  HAL.bantuan = {
+    id: '## Masuk dan akun\n### Bagaimana cara masuk?\nGunakan nomor HP (atau NIK) dan kata sandi dari Admin. Saat pertama masuk Anda diminta mengganti kata sandi.\n### Saya lupa kata sandi\nTekan "Lupa kata sandi?" di halaman masuk, lalu hubungi Admin lewat WhatsApp. Admin memberi kata sandi sementara.\n### Bagaimana masuk dengan sidik jari atau Face ID?\nMasuk sekali dengan kata sandi, buka Profil Saya › Aplikasi di HP ini › Aktifkan sidik jari / Face ID. Berikutnya cukup tekan "Masuk dengan sidik jari / Face ID". Fitur ini berlaku per HP.\n' +
+      '## Aplikasi di HP\n### Bagaimana memasang aplikasi?\nBuka Profil Saya › Aplikasi di HP ini › Pasang aplikasi. Di iPhone: buka portal di Safari, tekan tombol Bagikan, lalu Tambah ke Layar Utama.\n### Apakah harus mengunduh ulang setiap ada pembaruan?\nTidak. Aplikasi selalu memakai versi terbaru. Bila ada versi baru saat aplikasi sedang terbuka, muncul tombol Muat ulang.\n### Bagaimana menyalakan notifikasi?\nProfil Saya › Aplikasi di HP ini › Aktifkan notifikasi, lalu izinkan. Bisa dimatikan kapan saja.\n### Bagaimana mengganti bahasa?\nPilih ID atau EN di halaman masuk, website, atau Profil Saya.\n' +
+      '## Relawan\n### Bagaimana presensi?\nTunjukkan kartu QR Anda kepada petugas keamanan untuk dipindai saat datang dan pulang.\n### Di mana melihat jadwal dan upah?\nMenu Jadwal untuk shift; menu Upah & Insentif untuk rekap dan slip yang sudah disahkan.\n' +
+      '## PIC sekolah dan Posyandu\n### Bagaimana mendata penerima manfaat?\nPenerima Manfaat › Pendataan › Tambah penerima. Pilih kelas atau kelompok; isian menyesuaikan.\n### Mengapa data tidak bisa diubah?\nPendataan sedang dikunci, jadi data hanya bisa dilihat. Admin membuka pendataan ulang bila ada perubahan, misalnya balita yang sudah lewat usia atau siswa yang lulus.\n### Bagaimana mengunduh formulir dan Excel?\nDi Pendataan: Unduh formulir (PDF) untuk ditandatangani, dan Unduh Excel untuk berkas impor BNBA.\n### Bagaimana konfirmasi penerimaan makanan?\nPenerima Manfaat › Konfirmasi penerimaan, isi jam tiba dan jumlah porsi, lalu simpan.\n' +
+      '## Lainnya\n### Bagaimana memeriksa keaslian dokumen?\nBuka Cek dokumen, lalu masukkan kode verifikasi di bagian bawah dokumen atau pindai QR-nya.\n### Ke mana menyampaikan keluhan atau saran?\nHalaman Pengaduan (tanpa akun), atau hubungi Admin.',
+    en: '## Signing in\n### How do I sign in?\nUse your phone number (or NIK) and the password from the Admin. On first sign-in you will be asked to change your password.\n### I forgot my password\nTap "Forgot password?" on the sign-in page and contact the Admin on WhatsApp. The Admin will give you a temporary password.\n### How do I sign in with fingerprint or Face ID?\nSign in once with your password, open My Profile › App on this phone › Enable fingerprint / Face ID. Next time just tap "Sign in with fingerprint / Face ID". This works per phone.\n' +
+      '## App on your phone\n### How do I install the app?\nOpen My Profile › App on this phone › Install app. On iPhone: open the portal in Safari, tap Share, then Add to Home Screen.\n### Do I have to download again for every update?\nNo. The app always uses the latest version. If a new version arrives while the app is open, a Reload button appears.\n### How do I turn on notifications?\nMy Profile › App on this phone › Enable notifications, then allow. You can turn them off at any time.\n### How do I change the language?\nChoose ID or EN on the sign-in page, the website, or My Profile.\n' +
+      '## Volunteers\n### How do I record attendance?\nShow your QR card to the security officer to be scanned when you arrive and leave.\n### Where are my schedule and wages?\nThe Schedule menu for shifts; Wages & Incentives for approved summaries and slips.\n' +
+      '## School and Posyandu PICs\n### How do I register beneficiaries?\nBeneficiaries › Registration › Add beneficiary. Choose the class or group; the form adapts.\n### Why can\'t I edit the data?\nRegistration is locked, so data can only be viewed. The Admin opens re-registration when changes are needed, for example toddlers who have aged out or students who graduated.\n### How do I download the form and Excel file?\nIn Registration: Download form (PDF) to be signed, and Download Excel for the BNBA import file.\n### How do I confirm a meal delivery?\nBeneficiaries › Confirm delivery, enter the arrival time and number of portions, then save.\n' +
+      '## Other\n### How do I verify a document?\nOpen Verify document and enter the verification code printed at the bottom of the document, or scan its QR code.\n### Where can I send complaints or suggestions?\nThe Complaints page (no account needed), or contact the Admin.'
+  };
+  HAL.judul = { syarat: 'Syarat & Ketentuan', privasi: 'Kebijakan Privasi', bantuan: 'Bantuan & FAQ' };
+  P.HALAMAN_BAWAAN = HAL;
+
+  /** Teks bertanda sederhana: ## judul, ### pertanyaan (FAQ, bisa dibuka), - butir, **tebal**. */
+  function teksHalaman(md, faq) {
+    var tebal = function (s) { return String(s || '').split('**').map(function (y, i) { return i % 2 ? '<b>' + esc(y) + '</b>' : esc(y); }).join(''); };
+    var h = '', daftar = false, tanya = null;
+    var tutupDaftar = function () { if (daftar) { h += '</ul>'; daftar = false; } };
+    var tutupTanya = function () { if (tanya !== null) { h += '</div></details>'; tanya = null; } };
+    String(md || '').replace(/\r/g, '').split('\n').forEach(function (l) {
+      if (/^## /.test(l)) { tutupDaftar(); tutupTanya(); h += '<h2>' + tebal(l.slice(3)) + '</h2>'; }
+      else if (/^### /.test(l)) { tutupDaftar(); tutupTanya(); if (faq) { tanya = l; h += '<details class="faq"><summary>' + tebal(l.slice(4)) + '</summary><div>'; } else h += '<h3>' + tebal(l.slice(4)) + '</h3>'; }
+      else if (/^[-•] /.test(l)) { if (!daftar) { h += '<ul>'; daftar = true; } h += '<li>' + tebal(l.slice(2)) + '</li>'; }
+      else if (l.trim()) { tutupDaftar(); h += '<p>' + tebal(l) + '</p>'; }
+      else tutupDaftar();
+    });
+    tutupDaftar(); tutupTanya();
+    return h;
+  }
+  P.teksHalaman = teksHalaman;
+
+  function halaman(jenis) {
+    var b = P.bahasa(), T = P.t;
+    bingkai('<div class="kerangka"></div><div class="kerangka"></div>');
+    P.api('halaman', { jenis: jenis, bahasa: b }).then(function (r) {
+      var adm = r.kontakAdmin, s = r.sppg || {};
+      var kontak = [s.nama, s.alamat, s.telepon ? 'Telp. ' + P.hpTampil(s.telepon) : '', s.email, adm ? 'Admin: ' + adm.nama + ' (WhatsApp ' + P.hpTampil(adm.hp) + ')' : ''].filter(Boolean).join(' · ');
+      var md = (r.teks || HAL[jenis][b] || HAL[jenis].id).replace(/\{sppg\}/g, s.nama || 'SPPG').replace(/\{kontak\}/g, kontak).replace(/\{yayasan\}/g, s.yayasan || '');
+      var h = '<article class="kartu halaman-hukum"><h1>' + esc(T(HAL.judul[jenis])) + '</h1>' + (r.tanggal && jenis !== 'bantuan' ? '<p class="mute kecil">' + esc(T('Berlaku sejak')) + ' ' + esc(P.tglIndo(r.tanggal)) + '</p>' : '') + teksHalaman(md, jenis === 'bantuan') + '</article>';
+      if (jenis === 'bantuan') h = '<div class="kartu bantuan-kontak"><h2 style="margin-top:0">' + esc(T('Butuh bantuan?')) + '</h2>' +
+        (adm ? '<a class="btn utama" target="_blank" rel="noopener" href="https://wa.me/' + esc(adm.hp) + '?text=' + encodeURIComponent((b === 'en' ? 'Hello ' : 'Halo ') + adm.nama + ', ' + (b === 'en' ? 'I need help with the ' : 'saya butuh bantuan tentang Portal ') + (s.nama || 'SPPG') + '.') + '">' + esc(T('Hubungi Admin lewat WhatsApp')) + '</a>' : '') +
+        '<a class="btn" href="#/adu">' + esc(T('Pengaduan')) + '</a><a class="btn" href="#/cek">' + esc(T('Cek dokumen')) + '</a></div>' + h.replace('<h1>' + esc(T(HAL.judul.bantuan)) + '</h1>', '<h1>' + esc(T('Pertanyaan yang sering diajukan')) + '</h1>');
+      $('.publik-isi').innerHTML = h + kakiHukum();
+    }, function () {
+      // Tetap tampil walau server tidak terjangkau.
+      $('.publik-isi').innerHTML = '<article class="kartu halaman-hukum"><h1>' + esc(T(HAL.judul[jenis])) + '</h1>' + teksHalaman((HAL[jenis][b] || HAL[jenis].id).replace(/\{sppg\}/g, (P.S.status || {}).nama || 'SPPG').replace(/\{kontak\}/g, 'Admin SPPG').replace(/\{yayasan\}/g, ''), jenis === 'bantuan') + '</article>' + kakiHukum();
+    });
+  }
+  function kakiHukum() {
+    var T = P.t;
+    return '<footer class="kaki-hukum"><a href="#/syarat">' + esc(T('Syarat & Ketentuan')) + '</a><a href="#/privasi">' + esc(T('Kebijakan Privasi')) + '</a><a href="#/bantuan">' + esc(T('Bantuan')) + '</a>' + tombolBahasa() + '</footer>';
+  }
+  P.kakiHukum = kakiHukum;
+  /** Bingkai halaman publik; bila sudah masuk, tombol kembali ke portal. */
+  function bingkai(isi) {
+    if (P.bingkaiPublik) return P.bingkaiPublik(isi);
+    P.app.innerHTML = '<div class="publik"><main class="publik-isi">' + isi + '</main></div>';
+  }
+  ['syarat', 'privasi', 'bantuan'].forEach(function (j) { P.PUBLIK[j] = function () { halaman(j); }; });
+
+  // ================= APLIKASI TERPASANG (PWA) =================
+  var tawaranPasang = null;
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); tawaranPasang = e; segarkanKartu(); });
+  window.addEventListener('appinstalled', function () { tawaranPasang = null; P.toast(P.t('Sudah terpasang sebagai aplikasi')); segarkanKartu(); });
+  function terpasang() { return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true; }
+  function iPhone() { return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+  P.pasangAplikasi = function () {
+    if (tawaranPasang) { tawaranPasang.prompt(); tawaranPasang.userChoice.then(function () { tawaranPasang = null; segarkanKartu(); }); return; }
+    var en = P.bahasa() === 'en';
+    P.lembar({ judul: P.t('Pasang aplikasi'), isi: iPhone() ?
+      '<ol class="langkah"><li>' + (en ? 'Open this portal in <b>Safari</b>.' : 'Buka portal ini di <b>Safari</b>.') + '</li><li>' + (en ? 'Tap the <b>Share</b> button (square with arrow).' : 'Tekan tombol <b>Bagikan</b> (kotak dengan panah ke atas).') + '</li><li>' + (en ? 'Choose <b>Add to Home Screen</b>, then <b>Add</b>.' : 'Pilih <b>Tambah ke Layar Utama</b>, lalu <b>Tambah</b>.') + '</li></ol>' :
+      '<ol class="langkah"><li>' + (en ? 'Open this portal in <b>Chrome</b>.' : 'Buka portal ini di <b>Chrome</b>.') + '</li><li>' + (en ? 'Tap the <b>⋮</b> menu at the top right.' : 'Tekan menu <b>⋮</b> di kanan atas.') + '</li><li>' + (en ? 'Choose <b>Install app</b> or <b>Add to Home screen</b>.' : 'Pilih <b>Instal aplikasi</b> atau <b>Tambahkan ke layar utama</b>.') + '</li></ol>' +
+      '<p class="kecil mute">' + (en ? 'Updates install automatically; you never need to download again.' : 'Pembaruan masuk otomatis; tidak perlu mengunduh ulang.') + '</p>' });
+  };
+
+  /** Service worker: aplikasi bisa dipasang & dibuka cepat; Firebase memakai service worker yang sama. */
+  var swDaftar = null;
+  function daftarSW() {
+    if (!('serviceWorker' in navigator) || location.protocol !== 'https:' && location.hostname !== 'localhost') return Promise.resolve(null);
+    if (swDaftar) return swDaftar;
+    var fb = (P.S.status || {}).firebase;
+    var url = 'sw.js?v=' + encodeURIComponent(P.VERSI) + (fb ? '&fb=' + encodeURIComponent(JSON.stringify(fb.config)) : '');
+    swDaftar = navigator.serviceWorker.register(url, { scope: './' }).catch(function () { return null; });
+    return swDaftar;
+  }
+  P.daftarSW = daftarSW;
+
+  /** Pembaruan otomatis: periksa versi.json saat dibuka, kembali dari latar, dan tiap 15 menit. */
+  var spandukTampil = false;
+  function periksaVersi() {
+    if (spandukTampil || !window.fetch) return;
+    fetch('versi.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) {
+      if (!v || !v.versi || bandingVersi(v.versi, P.VERSI) <= 0) return;
+      spandukTampil = true;
+      var d = document.createElement('div');
+      d.className = 'spanduk-versi'; d.setAttribute('role', 'status');
+      d.innerHTML = '<span>' + esc(P.t('Versi baru tersedia.')) + (v.catatan ? ' <span class="mute">' + esc(v.catatan) + '</span>' : '') + '</span><button class="btn kecil utama" id="sv_muat">' + esc(P.t('Muat ulang')) + '</button>';
+      document.body.appendChild(d);
+      $('#sv_muat').onclick = function () { muatUlangBersih(); };
+      if (v.wajib) setTimeout(muatUlangBersih, 4000);
+    }).catch(function () {});
+  }
+  /** Bandingkan nomor versi seperti 2026.12.24-10 dan 2026.12.24-9 secara angka. */
+  function bandingVersi(a, b) {
+    var x = String(a).split(/\D+/).map(Number), y = String(b).split(/\D+/).map(Number);
+    for (var i = 0; i < Math.max(x.length, y.length); i++) { var d = (x[i] || 0) - (y[i] || 0); if (d) return d; }
+    return 0;
+  }
+  P.bandingVersi = bandingVersi;
+  function muatUlangBersih() {
+    var lanjut = function () { location.reload(); };
+    if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) navigator.serviceWorker.getRegistration().then(function (r) { if (r) r.update().then(lanjut, lanjut); else lanjut(); }, lanjut); else lanjut();
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') periksaVersi(); });
+  setInterval(periksaVersi, 15 * 60000);
+  window.addEventListener('load', function () { setTimeout(function () { daftarSW(); periksaVersi(); }, 2500); });
+
+  // ================= SIDIK JARI / FACE ID =================
+  function b64u(buf) { var s = ''; new Uint8Array(buf).forEach(function (b) { s += String.fromCharCode(b); }); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function dariB64u(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
+  function acakBytes(n) { var a = new Uint8Array(n); crypto.getRandomValues(a); return a; }
+  function bioData() { try { return JSON.parse(P.simpan.get('bio') || 'null'); } catch (e) { return null; } }
+  P.bioBisa = function () {
+    if (!window.PublicKeyCredential || !PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) return Promise.resolve(false);
+    return PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(function () { return false; });
+  };
+  function namaPerangkat() {
+    var u = navigator.userAgent, m = u.match(/\(([^)]+)\)/), x = m ? m[1].split(';').map(function (y) { return y.trim(); }) : [];
+    var hp = x.filter(function (y) { return !/^(Linux|U|wv|K|Mobile|Android \d.*|X11)$/i.test(y) && !/^Android/.test(y); })[0] || '';
+    return ((/iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'Mac' : 'Perangkat') + (hp && !/iPhone|iPad|Windows|Macintosh/.test(hp) ? ' ' + hp : '')).slice(0, 60);
+  }
+  P.bioAktifkan = function () {
+    var s = P.S.sesi;
+    return navigator.credentials.create({ publicKey: {
+      challenge: acakBytes(32), rp: { name: 'Portal SPPG', id: location.hostname },
+      user: { id: acakBytes(16), name: s.akun.login || s.orang.nama, displayName: s.orang.nama },
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 60000, attestation: 'none'
+    } }).then(function (c) {
+      var cred = b64u(c.rawId), nama = namaPerangkat();
+      return P.api('bioDaftar', { cred_id: cred, nama: nama }).then(function (r) {
+        P.simpan.set('bio', JSON.stringify({ cred: cred, rahasia: r.rahasia, id: r.id, nama: s.orang.panggilan || s.orang.nama, login: s.akun.login }));
+        return r;
+      });
+    });
+  };
+  P.bioMatikan = function () {
+    var b = bioData(); P.simpan.del('bio');
+    return b && b.id ? P.api('perangkatHapus', { id: b.id }).catch(function () {}) : Promise.resolve();
+  };
+  /** Dipanggil dari halaman masuk. */
+  P.bioMasuk = function () {
+    var b = bioData(); if (!b) return Promise.reject({ pesan: P.bahasa() === 'en' ? 'Fingerprint/Face ID is not enabled on this phone.' : 'Sidik jari/Face ID belum diaktifkan di HP ini.' });
+    return navigator.credentials.get({ publicKey: { challenge: acakBytes(32), rpId: location.hostname, allowCredentials: [{ type: 'public-key', id: dariB64u(b.cred), transports: ['internal'] }], userVerification: 'required', timeout: 60000 } })
+      .then(function () { return P.api('bioMasuk', { cred_id: b.cred, rahasia: b.rahasia, perangkat: namaPerangkat() }); })
+      .catch(function (e) {
+        if (e && e.kode === 'MASUK') P.simpan.del('bio');
+        throw e && e.pesan ? e : { pesan: P.bahasa() === 'en' ? 'Verification was cancelled or failed. Sign in with your password.' : 'Verifikasi dibatalkan atau gagal. Masuk dengan kata sandi.' };
+      });
+  };
+  P.MASUK = P.MASUK || [];
+  P.MASUK.push(function (selesai) {
+    var b = bioData(), wadah = $('#bio_masuk');
+    if (!wadah) return;
+    if (!b) { wadah.innerHTML = ''; return; }
+    P.bioBisa().then(function (ok) {
+      if (!ok) return;
+      wadah.innerHTML = '<div class="atau"><span>' + esc(P.t('atau')) + '</span></div><button type="button" class="btn penuh besar bio-tombol" id="bio_b">' + SIDIK + ' ' + esc(P.t('Masuk dengan sidik jari / Face ID')) + '</button>' +
+        '<p class="kecil mute" style="text-align:center;margin:6px 0 0">' + esc(b.nama || '') + '</p>';
+      $('#bio_b').onclick = function () {
+        var t = this; P.sibuk(t, true);
+        P.bioMasuk().then(function (r) { selesai(r); }, function (e) { P.sibuk(t, false); var p = $('#psn'); if (p) p.innerHTML = '<div class="pesan galat" role="alert">' + esc(e.pesan) + '</div>'; if (!bioData()) wadah.innerHTML = ''; });
+      };
+    });
+  });
+  var SIDIK = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 11c0 3.5-1 6.5-3 9"/><path d="M8.5 7.5A5 5 0 0 1 17 11c0 2.5-.4 4.9-1.2 7"/><path d="M5 9.5A8 8 0 0 1 19.5 8"/><path d="M5.5 15c.4-1.3.5-2.6.5-4a6 6 0 0 1 .7-2.8"/><path d="M12 15.5c-.3 1.6-.9 3.1-1.7 4.5"/><path d="M14.7 14c-.1 2.4-.6 4.6-1.5 6.5"/></svg>';
+
+  // ================= NOTIFIKASI (FIREBASE) =================
+  var fbMuat = null;
+  function muatFirebase() {
+    if (fbMuat) return fbMuat;
+    var muat = function (src) { return new Promise(function (ok, gagal) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = function () { gagal({ pesan: 'Gagal memuat Firebase.' }); }; document.head.appendChild(s); }); };
+    var v = '10.12.2';
+    fbMuat = muat('https://www.gstatic.com/firebasejs/' + v + '/firebase-app-compat.js').then(function () { return muat('https://www.gstatic.com/firebasejs/' + v + '/firebase-messaging-compat.js'); }).then(function () {
+      var fb = (P.S.status || {}).firebase;
+      if (!window.firebase.apps.length) window.firebase.initializeApp(fb.config);
+      var m = window.firebase.messaging();
+      m.onMessage(function (p) {
+        var n = p.notification || {}, url = (p.data || {}).url || '';
+        P.toast((n.title ? n.title + ': ' : '') + (n.body || ''));
+        if (Notification.permission === 'granted') daftarSW().then(function (reg) { if (reg) reg.showNotification(n.title || 'Portal SPPG', { body: n.body || '', icon: 'ikon-192.png', badge: 'ikon-96.png', data: { url: url } }); });
+      });
+      return m;
+    });
+    return fbMuat;
+  }
+  P.notifBisa = function () { return !!((P.S.status || {}).firebase && 'Notification' in window && 'serviceWorker' in navigator && window.PushManager); };
+  P.notifAktif = function () { return P.simpan.get('notif') === 'ya' && window.Notification && Notification.permission === 'granted'; };
+  P.notifAktifkan = function () {
+    var fb = P.S.status.firebase;
+    return Notification.requestPermission().then(function (izin) {
+      if (izin !== 'granted') throw { pesan: P.bahasa() === 'en' ? 'Notification permission was not granted. Allow it in the browser/phone settings.' : 'Izin notifikasi tidak diberikan. Izinkan di pengaturan peramban/HP.' };
+      return Promise.all([muatFirebase(), daftarSW()]);
+    }).then(function (x) {
+      if (!x[1]) throw { pesan: 'Service worker tidak aktif.' };
+      return x[0].getToken({ vapidKey: fb.vapid, serviceWorkerRegistration: x[1] });
+    }).then(function (token) {
+      if (!token) throw { pesan: 'Token notifikasi tidak didapat.' };
+      P.simpan.set('notif', 'ya'); P.simpan.set('notif_token', token);
+      return P.api('notifDaftar', { token: token, nama: namaPerangkat(), asal: location.href.split('#')[0] });
+    });
+  };
+  P.notifMatikan = function () {
+    var token = P.simpan.get('notif_token'); P.simpan.del('notif'); P.simpan.del('notif_token');
+    var hapus = P.api('notifHapus', { token: token || '' }).catch(function () {});
+    if (!(P.S.status || {}).firebase) return hapus;
+    return muatFirebase().then(function (m) { return m.deleteToken().catch(function () {}); }, function () {}).then(function () { return hapus; });
+  };
+  // Perbarui token diam-diam saat aplikasi dibuka (token bisa berganti).
+  window.addEventListener('load', function () { setTimeout(function () { if (P.S.sesi && P.notifBisa() && P.notifAktif()) P.notifAktifkan().catch(function () {}); }, 6000); });
+
+  // ================= KARTU "APLIKASI DI HP INI" (Profil Saya) =================
+  var kartuWadah = null;
+  function segarkanKartu() { if (kartuWadah && document.body.contains(kartuWadah)) gambarKartu(kartuWadah); }
+  function gambarKartu(w) {
+    var T = P.t, en = P.bahasa() === 'en', bio = bioData(), fb = P.notifBisa();
+    P.bioBisa().then(function (bioOk) {
+      w.innerHTML = '<div class="kartu"><h2>' + esc(T('Aplikasi di HP ini')) + '</h2>' +
+        '<div class="item-ap"><div><b>' + esc(terpasang() ? T('Sudah terpasang sebagai aplikasi') : T('Pasang aplikasi')) + '</b><span class="kecil mute">' + (en ? 'Opens like a normal app. Updates arrive automatically; no need to download again.' : 'Terbuka seperti aplikasi biasa. Pembaruan masuk otomatis, tidak perlu unduh ulang.') + '</span></div>' +
+          (terpasang() ? '<span class="lencana hijau">✓</span>' : '<button class="btn utama" id="ap_pasang">' + esc(T('Pasang aplikasi')) + '</button>') + '</div>' +
+        '<div class="item-ap"><div><b>' + (en ? 'Fingerprint / Face ID' : 'Sidik jari / Face ID') + '</b><span class="kecil mute">' + (bioOk ? (bio ? (en ? 'On. Sign in without a password on this phone.' : 'Aktif. Masuk tanpa kata sandi di HP ini.') : (en ? 'Sign in with your fingerprint or face on this phone.' : 'Masuk memakai sidik jari atau wajah di HP ini.')) : (en ? 'Not available on this device/browser.' : 'Tidak tersedia di perangkat/peramban ini.')) + '</span></div>' +
+          (bioOk ? '<button class="btn' + (bio ? '' : ' utama') + '" id="ap_bio">' + esc(T(bio ? 'Matikan sidik jari / Face ID' : 'Aktifkan sidik jari / Face ID')) + '</button>' : '') + '</div>' +
+        '<div class="item-ap"><div><b>' + (en ? 'Notifications' : 'Notifikasi') + '</b><span class="kecil mute">' + (fb ? (P.notifAktif() ? (en ? 'On for this phone.' : 'Aktif di HP ini.') : (en ? 'Get notices about tasks, signatures, slips, and announcements.' : 'Terima pemberitahuan tugas, tanda tangan, slip, dan pengumuman.')) : (en ? 'Not set up by the Admin yet.' : 'Belum diatur Admin (Pengaturan › Aplikasi).')) + '</span></div>' +
+          (fb ? '<div class="baris" style="gap:6px">' + (P.notifAktif() ? '<button class="btn" id="ap_uji">' + esc(T('Kirim notifikasi uji')) + '</button><button class="btn" id="ap_notif">' + esc(T('Matikan notifikasi')) + '</button>' : '<button class="btn utama" id="ap_notif">' + esc(T('Aktifkan notifikasi')) + '</button>') + '</div>' : '') + '</div>' +
+        '<div class="item-ap"><div><b>' + esc(T('Bahasa')) + '</b><span class="kecil mute">Indonesia / English</span></div>' + tombolBahasa() + '</div>' +
+        '<div id="ap_prk"></div>' +
+        '<p class="kecil mute" style="margin:10px 0 0">' + esc(T('Versi')) + ' ' + esc(P.VERSI) + ' · <a href="#/bantuan">' + esc(T('Bantuan & FAQ')) + '</a> · <a href="#/syarat">' + esc(T('Syarat & Ketentuan')) + '</a> · <a href="#/privasi">' + esc(T('Kebijakan Privasi')) + '</a></p></div>';
+      var ps = $('#ap_pasang', w); if (ps) ps.onclick = P.pasangAplikasi;
+      var bb = $('#ap_bio', w); if (bb) bb.onclick = function () {
+        P.sibuk(bb, true);
+        (bio ? P.bioMatikan() : P.bioAktifkan()).then(function () { P.toast(bio ? (en ? 'Turned off.' : 'Dimatikan.') : (en ? 'Enabled. Next time sign in with your fingerprint/Face ID.' : 'Aktif. Lain kali masuk dengan sidik jari/Face ID.')); gambarKartu(w); },
+          function (e) { P.sibuk(bb, false); P.galat(e && e.pesan ? e : { pesan: (en ? 'Could not enable: ' : 'Tidak bisa diaktifkan: ') + (e && e.message || e) }); });
+      };
+      var nb = $('#ap_notif', w); if (nb) nb.onclick = function () {
+        P.sibuk(nb, true);
+        (P.notifAktif() ? P.notifMatikan() : P.notifAktifkan()).then(function () { gambarKartu(w); }, function (e) { P.sibuk(nb, false); P.galat(e && e.pesan ? e : { pesan: String(e && e.message || e) }); });
+      };
+      var ub = $('#ap_uji', w); if (ub) ub.onclick = function () { P.sibuk(ub, true); P.api('notifUji').then(function () { P.sibuk(ub, false); P.toast(en ? 'Sent. Check your phone.' : 'Terkirim. Periksa HP Anda.'); }, function (e) { P.sibuk(ub, false); P.galat(e); }); };
+      P.api('perangkatSaya').then(function (d) {
+        var el = $('#ap_prk', w); if (!el || !d.length) return;
+        el.innerHTML = '<h3 style="margin:14px 0 6px">' + esc(T('Perangkat yang terhubung')) + '</h3><div class="daftar">' + d.map(function (x) {
+          return '<div class="item"><span class="t"><b>' + esc(x.nama || '-') + '</b><span>' + (x.jenis === 'BIO' ? (en ? 'Fingerprint/Face ID' : 'Sidik jari/Face ID') : (en ? 'Notifications' : 'Notifikasi')) + (x.terakhir ? ' · ' + esc(String(x.terakhir).slice(0, 16).replace('T', ' ')) : '') + '</span></span><button class="btn kecil" data-cabut="' + esc(x.id) + '">' + esc(T('Cabut')) + '</button></div>';
+        }).join('') + '</div>';
+        $$('[data-cabut]', el).forEach(function (b) { b.onclick = function () { P.sibuk(b, true); P.api('perangkatHapus', { id: b.dataset.cabut }).then(function () { var bd = bioData(); if (bd && bd.id === b.dataset.cabut) P.simpan.del('bio'); gambarKartu(w); }, function (e) { P.sibuk(b, false); P.galat(e); }); }; });
+      }, function () {});
+    });
+  }
+  P.SAYA.push(function (main) {
+    var w = document.createElement('div'); kartuWadah = w;
+    // Tepat di bawah kartu ringkas profil, supaya mudah ditemukan.
+    var pertama = main.querySelector('.kartu');
+    if (pertama && pertama.nextSibling) main.insertBefore(w, pertama.nextSibling); else main.appendChild(w);
+    w.style.marginBottom = '14px';
+    gambarKartu(w);
+  });
+
+  // ================= PENGATURAN › APLIKASI (Admin) =================
+  P.PENGATURAN.aplikasi = ['Aplikasi & halaman', function (w, ubah) {
+    w.innerHTML = '<div class="kerangka"></div>';
+    P.api('pengaturanBaca').then(function (p) {
+      var nilai = {}; Object.keys(p.nilai || {}).forEach(function (k) { nilai[k] = p.nilai[k].nilai; });
+      var fb = (P.S.status || {}).firebase;
+      var ta = function (k, label, ket, baris) { return '<label class="f"><span>' + esc(label) + '</span><textarea id="pa_' + k + '" rows="' + (baris || 6) + '"' + (ubah ? '' : ' disabled') + ' placeholder="' + esc(ket || '') + '">' + esc(nilai[k] || '') + '</textarea></label>'; };
+      w.innerHTML =
+        '<div class="kartu"><h2 style="margin-top:0">Aplikasi di HP</h2><p class="kecil mute">Pengguna memasang portal sebagai aplikasi dari <b>Profil Saya › Aplikasi di HP ini › Pasang aplikasi</b> (Android: Chrome; iPhone: Safari › Bagikan › Tambah ke Layar Utama). ' +
+          'Pembaruan tampilan masuk otomatis: aplikasi memeriksa versi saat dibuka dan tiap 15 menit, lalu menampilkan tombol <b>Muat ulang</b>. Tidak perlu mengunduh ulang.</p>' +
+          '<div class="baris"><button class="btn utama" id="pa_pasang">Pasang di HP ini</button><a class="btn" href="#/saya">Buka Profil Saya</a></div><p class="kecil mute">Versi tampilan ' + esc(P.VERSI) + ' · server ' + esc((P.S.status || {}).versi || '-') + '</p></div>' +
+
+        '<div class="kartu" style="margin-top:14px"><h2 style="margin-top:0">Notifikasi (Firebase)</h2>' +
+          '<p>' + (fb ? '<span class="lencana hijau">Terhubung</span> Proyek <b>' + esc(fb.config.projectId) + '</b>. Pengguna mengaktifkan notifikasi di Profil Saya.' : '<span class="lencana kuning">Belum diatur</span> Notifikasi masuk ke HP walau aplikasi tertutup setelah langkah berikut selesai.') + '</p>' +
+          '<details' + (fb ? '' : ' open') + '><summary><b>Langkah membuat proyek Firebase (sekali saja)</b></summary><ol class="langkah">' +
+            '<li>Buka <a href="https://console.firebase.google.com/" target="_blank" rel="noopener">console.firebase.google.com</a> dengan akun Google SPPG, tekan <b>Create a project</b> (Google Analytics boleh dimatikan).</li>' +
+            '<li>Di halaman proyek, tekan ikon <b>&lt;/&gt; Web</b>, beri nama aplikasi (mis. Portal), tekan <b>Register app</b>. Salin isi <code>firebaseConfig = { … }</code> ke kotak <b>Konfigurasi web</b> di bawah.</li>' +
+            '<li><b>Project settings › Cloud Messaging › Web Push certificates › Generate key pair</b>. Salin kuncinya ke kotak <b>Kunci VAPID</b>.</li>' +
+            '<li>Tekan <b>Simpan</b>, lalu di Profil Saya tekan <b>Aktifkan notifikasi</b> dan <b>Kirim notifikasi uji</b>.</li>' +
+            '<li>Bila uji gagal dengan pesan izin (401/403): Apps Script perlu izin "Firebase Cloud Messaging" satu kali. Hubungi pengembang untuk menambahkan izin itu dan menyetujuinya di editor Apps Script.</li></ol></details>' +
+          ta('FIREBASE_CONFIG', 'Konfigurasi web (firebaseConfig)', '{ apiKey: "...", authDomain: "...", projectId: "...", storageBucket: "...", messagingSenderId: "...", appId: "..." }', 5) +
+          '<label class="f"><span>Kunci VAPID (Web Push certificate)</span><input id="pa_FIREBASE_VAPID" value="' + esc(nilai.FIREBASE_VAPID || '') + '"' + (ubah ? '' : ' disabled') + '></label>' +
+          (ubah ? '<button class="btn utama" id="pa_fb">Simpan Firebase</button>' : '') + '</div>' +
+
+        '<div class="kartu" style="margin-top:14px"><h2 style="margin-top:0">Halaman Syarat & Ketentuan, Kebijakan Privasi, Bantuan</h2>' +
+          '<p class="kecil mute">Halaman publik: <a href="#/syarat">Syarat & Ketentuan</a> · <a href="#/privasi">Kebijakan Privasi</a> · <a href="#/bantuan">Bantuan & FAQ</a>. Tautannya ada di halaman masuk, website, dan Profil Saya. ' +
+          'Kosongkan kotak untuk memakai teks bawaan (sudah lengkap, menyesuaikan nama dan kontak SPPG). Tanda: <code>## Judul</code>, <code>### Pertanyaan</code> (FAQ), <code>- butir</code>, <code>**tebal**</code>, <code>{sppg}</code>, <code>{kontak}</code>. Sebaiknya diperiksa yayasan/BGN sebelum diumumkan.</p>' +
+          '<label class="f"><span>Tanggal berlaku</span><input type="date" id="pa_HALAMAN_TANGGAL" value="' + esc(nilai.HALAMAN_TANGGAL || '') + '"' + (ubah ? '' : ' disabled') + '></label>' +
+          [['HALAMAN_SYARAT', 'Syarat & Ketentuan'], ['HALAMAN_PRIVASI', 'Kebijakan Privasi'], ['HALAMAN_BANTUAN', 'Bantuan & FAQ']].map(function (x) {
+            var jenis = { HALAMAN_SYARAT: 'syarat', HALAMAN_PRIVASI: 'privasi', HALAMAN_BANTUAN: 'bantuan' }[x[0]];
+            return '<details style="margin:8px 0"><summary><b>' + x[1] + '</b> ' + (nilai[x[0]] ? '<span class="lencana">diubah</span>' : '<span class="kecil mute">teks bawaan</span>') + '</summary>' +
+              ta(x[0], 'Bahasa Indonesia', 'Kosong = teks bawaan', 10) + ta(x[0] + '_EN', 'English', 'Empty = default text', 6) +
+              (ubah ? '<button class="btn kecil" data-salin="' + x[0] + '" data-j="' + jenis + '">Isi dengan teks bawaan untuk diubah</button>' : '') + '</details>';
+          }).join('') + (ubah ? '<button class="btn utama" id="pa_hal">Simpan halaman</button>' : '') + '</div>';
+      $('#pa_pasang').onclick = P.pasangAplikasi;
+      if (!ubah) return;
+      $$('[data-salin]', w).forEach(function (b) { b.onclick = function () { $('#pa_' + b.dataset.salin, w).value = HAL[b.dataset.j].id; $('#pa_' + b.dataset.salin + '_EN', w).value = HAL[b.dataset.j].en; }; });
+      var simpanNilai = function (kunci, tombol, pesan) {
+        var n = {}; kunci.forEach(function (k) { var e = $('#pa_' + k, w); if (e) n[k] = e.value; });
+        P.sibuk(tombol, true);
+        P.api('pengaturanSimpan', { nilai: n }).then(function () { P.sibuk(tombol, false); P.toast(pesan); return P.api('status'); }).then(function (st) { if (st) P.S.status = st; }, function (e) { P.sibuk(tombol, false); P.galat(e); });
+      };
+      $('#pa_fb').onclick = function () {
+        var t = $('#pa_FIREBASE_CONFIG', w).value;
+        if (t && !/projectId/.test(t)) return P.toast('Tempel seluruh isi firebaseConfig (berisi apiKey, projectId, messagingSenderId, appId).', true);
+        simpanNilai(['FIREBASE_CONFIG', 'FIREBASE_VAPID'], this, 'Firebase tersimpan. Muat ulang aplikasi, lalu aktifkan notifikasi di Profil Saya.');
+      };
+      $('#pa_hal').onclick = function () { simpanNilai(['HALAMAN_TANGGAL', 'HALAMAN_SYARAT', 'HALAMAN_SYARAT_EN', 'HALAMAN_PRIVASI', 'HALAMAN_PRIVASI_EN', 'HALAMAN_BANTUAN', 'HALAMAN_BANTUAN_EN'], this, 'Halaman tersimpan.'); };
+    }, function (e) { P.gagalMuat(w, e, function () { P.PENGATURAN.aplikasi[1](w, ubah); }); });
+  }, function () { return P.S.sesi && P.S.sesi.admin; }];
+})(window.Portal);

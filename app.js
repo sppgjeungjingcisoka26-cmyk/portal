@@ -1,7 +1,7 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '2026.12.24-8';
+  var VERSI = '2026.12.24-9';
   var API = (window.PORTAL_CONFIG || {}).API_URL || '';
   var S = { token: null, sesi: null, status: null };
   var app = document.getElementById('app');
@@ -12,6 +12,8 @@
     set: function (k, v) { try { localStorage.setItem('sppg.' + k, v); } catch (e) {} },
     del: function (k) { try { localStorage.removeItem('sppg.' + k); } catch (e) {} }
   };
+  /** Terjemahan (kamus di m-aplikasi.js). */
+  function t(s) { return window.Portal && window.Portal.t ? window.Portal.t(s) : s; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function $(sel, root) { return (root || document).querySelector(sel); }
   function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
@@ -218,9 +220,9 @@
       var st = a.status;
       S.status = st; terapkanMerk(st);
       if (!st.disiapkan) return vPenyiapan();
-      if (pub) return pub();
+      if (pub && !S.token) return pub();
       if (!S.token) return vMasuk();
-      if (!a.sesi) { keluarLokal(); return; }
+      if (!a.sesi) { if (pub) { S.token = null; simpan.del('token'); return pub(); } keluarLokal(); return; }
       if (a.beranda) isiC('beranda', {}, a.beranda);
       setSesi(a.sesi);
     }, function (e) {
@@ -240,7 +242,7 @@
   function setSesi(s) {
     S.sesi = s; terapkanMerk(s.sppg);
     if (s.akun.harusGanti) return vGantiWajib();
-    if (!location.hash || halamanPublik()) location.hash = '#/beranda'; else jalur();
+    if (!location.hash) location.hash = '#/beranda'; else jalur();
   }
 
   function keluarLokal() { S.token = null; S.sesi = null; simpan.del('token'); kosongkanC(true); vMasuk(); }
@@ -304,29 +306,30 @@
     var lg = function (src, alt, id) { return '<div class="masuk-logo"' + (id ? ' id="' + id + '"' : '') + '>' + (src ? '<img src="' + esc(src) + '" alt="' + esc(alt) + '">' : '<span>' + esc(inisial(alt)) + '</span>') + '</div>'; };
     app.innerHTML = '<div class="layar-masuk"><aside class="masuk-merek">' +
       '<div class="masuk-logo-baris">' + lg('', 'BGN', 'lg_bgn') + lg(st.logo, st.nama || 'SPPG') + '</div>' +
-      '<span class="masuk-label">Program Makan Bergizi Gratis</span>' +
+      '<span class="masuk-label">' + esc(t('Program Makan Bergizi Gratis')) + '</span>' +
       '<h1>' + esc(st.nama || 'Portal SPPG') + '</h1>' +
-      '<p>Portal kerja relawan dan pengelola: jadwal, kehadiran, menu, penerima manfaat, upah, dan dokumen dalam satu tempat.</p>' +
-      '<a class="masuk-web" href="#/info">Lihat website SPPG &rsaquo;</a></aside>' +
-      '<main class="masuk-isi"><div class="masuk-kartu">' + isi + '</div><p class="masuk-kaki">Badan Gizi Nasional · ' + esc(st.nama || 'SPPG') + '</p></main></div>';
+      '<p>' + esc(t('Portal kerja relawan dan pengelola: jadwal, kehadiran, menu, penerima manfaat, upah, dan dokumen dalam satu tempat.')) + '</p>' +
+      '<a class="masuk-web" href="#/info">' + esc(t('Lihat website SPPG')) + ' &rsaquo;</a></aside>' +
+      '<main class="masuk-isi"><div class="masuk-kartu">' + isi + '</div><p class="masuk-kaki">' + esc(t('Badan Gizi Nasional')) + ' · ' + esc(st.nama || 'SPPG') + '</p>' +
+      '<p class="masuk-tautan"><a href="#/syarat">' + esc(t('Syarat & Ketentuan')) + '</a><a href="#/privasi">' + esc(t('Kebijakan Privasi')) + '</a><a href="#/bantuan">' + esc(t('Bantuan')) + '</a>' + (window.Portal.tombolBahasa ? window.Portal.tombolBahasa() : '') + '</p></main></div>';
     logoBgn(function (src) { var el = $('#lg_bgn'); if (el) el.innerHTML = '<img src="' + esc(src) + '" alt="Badan Gizi Nasional">'; });
   }
 
   function vMasuk(loginAwal) {
-    kerangkaMasuk('<form id="fm" novalidate><h2>Masuk</h2><p class="mute">Gunakan nomor HP dan kata sandi akun Anda.</p>' +
+    kerangkaMasuk('<form id="fm" novalidate><h2>' + esc(t('Masuk')) + '</h2><p class="mute">' + esc(t('Gunakan nomor HP dan kata sandi akun Anda.')) + '</p>' +
       '<div id="psn"></div>' +
-      '<label class="f"><span>Nomor HP</span><div class="masuk-input"><span class="masuk-awal">' + SVG_TEL + '</span><input id="f_login" inputmode="tel" autocomplete="username" placeholder="08xx xxxx xxxx" value="' + esc(loginAwal || '') + '"></div><small>Bisa juga memakai NIK.</small></label>' +
-      '<label class="f"><span>Kata sandi</span><div class="masuk-input"><input id="f_sandi" type="password" autocomplete="current-password" placeholder="Kata sandi"><button type="button" class="tombol-ikon" id="lihat" aria-label="Tampilkan sandi">' + ikon('mata') + '</button></div></label>' +
-      '<div class="masuk-lupa"><button type="button" class="tautan" id="lupa">Lupa kata sandi?</button></div>' +
-      '<button class="btn utama penuh besar" id="masuk">Masuk</button></form>');
+      '<label class="f"><span>' + esc(t('Nomor HP')) + '</span><div class="masuk-input"><span class="masuk-awal">' + SVG_TEL + '</span><input id="f_login" inputmode="tel" autocomplete="username" placeholder="08xx xxxx xxxx" value="' + esc(loginAwal || '') + '"></div><small>' + esc(t('Bisa juga memakai NIK.')) + '</small></label>' +
+      '<label class="f"><span>' + esc(t('Kata sandi')) + '</span><div class="masuk-input"><input id="f_sandi" type="password" autocomplete="current-password" placeholder="' + esc(t('Kata sandi')) + '"><button type="button" class="tombol-ikon" id="lihat" aria-label="Tampilkan sandi">' + ikon('mata') + '</button></div></label>' +
+      '<div class="masuk-lupa"><button type="button" class="tautan" id="lupa">' + esc(t('Lupa kata sandi?')) + '</button></div>' +
+      '<button class="btn utama penuh besar" id="masuk">' + esc(t('Masuk')) + '</button><div id="bio_masuk"></div></form>');
+    var berhasil = function (r) { kosongkanC(true); S.token = r.token; simpan.set('token', r.token); setSesi(r.sesi); };
+    (window.Portal.MASUK || []).forEach(function (f) { try { f(berhasil); } catch (e) {} });
     $('#lihat').onclick = function () { var i = $('#f_sandi'); i.type = i.type === 'password' ? 'text' : 'password'; };
     $('#lupa').onclick = function () { vLupa($('#f_login').value); };
     $('#fm').onsubmit = function (e) {
       e.preventDefault();
       var b = $('#masuk'); sibuk(b, true);
-      api('masuk', { login: $('#f_login').value, sandi: $('#f_sandi').value, perangkat: navigator.userAgent.slice(0, 100) }).then(function (r) {
-        kosongkanC(true); S.token = r.token; simpan.set('token', r.token); setSesi(r.sesi);
-      }, function (er) { sibuk(b, false); $('#psn').innerHTML = '<div class="pesan galat" role="alert">' + esc(er.pesan) + '</div>'; });
+      api('masuk', { login: $('#f_login').value, sandi: $('#f_sandi').value, perangkat: navigator.userAgent.slice(0, 100) }).then(berhasil, function (er) { sibuk(b, false); $('#psn').innerHTML = '<div class="pesan galat" role="alert">' + esc(er.pesan) + '</div>'; });
     };
     if (!loginAwal) $('#f_login').focus(); else $('#f_sandi').focus();
   }
@@ -433,6 +436,7 @@
     if (!S.sesi) return;
     var bag = location.hash.replace(/^#\/?/, '').split('/');
     var r = bag[0] || 'beranda', sub = bag[1] || '';
+    if (!RUTE[r] && PUBLIK[r]) { PUBLIK[r](bag.slice(1).join('/')); return; } // S&K, privasi, bantuan, website juga bisa dibuka setelah masuk
     if (!RUTE[r] || !bolehLihat(r)) { location.hash = '#/beranda'; return; }
     $$('.selubung').forEach(function (e) { e.remove(); }); // lembar yang masih terbuka ditutup saat pindah halaman
     kerangka(r);
@@ -444,23 +448,23 @@
 
   function kerangka(aktif) {
     var s = S.sesi;
-    var menu = s.menu.map(function (m) { return { r: m.k.toLowerCase(), nama: m.nama }; });
+    var menu = s.menu.map(function (m) { return { r: m.k.toLowerCase(), nama: t(m.nama) }; });
     var samping = menu.map(function (m) { return '<a href="#/' + m.r + '" class="' + (m.r === aktif ? 'aktif' : '') + '">' + ikon(m.r) + esc(m.nama) + '</a>'; }).join('');
     // Bilah bawah sesuai peran: yang paling sering dipakai lebih dulu.
     var urut = s.admin ? null : s.relawan ? ['beranda', 'kehadiran', 'jadwal', 'upah'] : s.pic ? ['beranda', 'penerima', 'menu', 'upah'] : null;
     var utama = urut ? urut.map(function (k) { return menu.filter(function (m) { return m.r === k; })[0]; }).filter(Boolean) : [];
     menu.forEach(function (m) { if (utama.length < 4 && utama.indexOf(m) < 0) utama.push(m); });
     var bawah = utama.map(function (m) { return '<a href="#/' + m.r + '" class="' + (m.r === aktif ? 'aktif' : '') + '">' + ikon(m.r) + '<span>' + esc(m.nama.split(' ')[0]) + '</span></a>'; }).join('') +
-      '<button id="lainnya" class="' + (utama.some(function (m) { return m.r === aktif; }) ? '' : 'aktif') + '">' + ikon('lainnya') + '<span>Lainnya</span></button>';
-    var judul = aktif === 'saya' ? 'Profil Saya' : namaModul(aktif.toUpperCase());
+      '<button id="lainnya" class="' + (utama.some(function (m) { return m.r === aktif; }) ? '' : 'aktif') + '">' + ikon('lainnya') + '<span>' + esc(t('Lainnya')) + '</span></button>';
+    var judul = aktif === 'saya' ? t('Profil Saya') : t(namaModul(aktif.toUpperCase()));
     app.innerHTML = '<div class="app"><nav class="samping" aria-label="Menu utama"><div class="merk">' + logoHtml(s.sppg) + '<div><b>' + esc(s.sppg.nama || 'Portal SPPG') + '</b><small>' + esc(s.sppg.nomor ? 'ID SPPG: ' + s.sppg.nomor : (s.sppg.kabupaten || '')) + '</small></div></div>' + samping +
-      '<a href="#/saya" class="' + (aktif === 'saya' ? 'aktif' : '') + '">' + ikon('saya') + 'Profil Saya</a></nav>' +
+      '<a href="#/saya" class="' + (aktif === 'saya' ? 'aktif' : '') + '">' + ikon('saya') + esc(t('Profil Saya')) + '</a></nav>' +
       '<div class="isi"><header class="atas"><div class="baris" style="flex-wrap:nowrap;gap:10px"><span class="merk-hp">' + logoHtml(s.sppg) + '</span><span class="judul">' + esc(judul) + '</span></div>' +
       '<button class="avatar" id="akunku" aria-label="Akun saya">' + (s.orang.foto ? '<img src="' + esc(s.orang.foto) + '" alt="">' : inisial(s.orang.panggilan || s.orang.nama)) + '</button></header>' +
       '<main id="main"></main></div><nav class="bawah" aria-label="Menu bawah">' + bawah + '</nav></div>';
     $('#akunku').onclick = menuAkun;
     $('#lainnya').onclick = function () {
-      var l = lembar({ judul: 'Semua menu', isi: '<div class="daftar">' + menu.concat([{ r: 'saya', nama: 'Profil Saya' }]).map(function (m) {
+      var l = lembar({ judul: t('Semua menu'), isi: '<div class="daftar">' + menu.concat([{ r: 'saya', nama: t('Profil Saya') }]).map(function (m) {
         return '<a class="item" href="#/' + m.r + '">' + '<span class="inisial">' + ikon(m.r) + '</span><span class="t"><b>' + esc(m.nama) + '</b></span></a>';
       }).join('') + '</div>' });
       $$('a', l.root).forEach(function (a) { a.addEventListener('click', function () { l.tutup(); }); });
@@ -470,9 +474,10 @@
   function menuAkun() {
     var s = S.sesi;
     var l = lembar({ judul: s.orang.nama || 'Akun', isi: '<p class="mute">' + esc(s.peran.map(function (p) { return p.nama; }).join(', ')) + ' · ' + esc(hpTampil(s.akun.login)) + '</p>' +
-      '<div class="daftar"><a class="item" href="#/saya">' + ikon('saya') + '<span class="t"><b>Profil Saya</b><span>Data diri, kata sandi, tampilan</span></span></a>' +
-      '<button class="item" id="ak_keluar">' + ikon('keluar') + '<span class="t"><b>Keluar</b></span></button></div>' });
-    $('a', l.root).onclick = function () { l.tutup(); };
+      '<div class="daftar"><a class="item" href="#/saya">' + ikon('saya') + '<span class="t"><b>' + esc(t('Profil Saya')) + '</b><span>' + esc(t('Data diri, kata sandi, tampilan, aplikasi')) + '</span></span></a>' +
+      '<a class="item" href="#/bantuan">' + ikon('informasi') + '<span class="t"><b>' + esc(t('Bantuan & FAQ')) + '</b><span>' + esc(t('Syarat & Ketentuan')) + ' · ' + esc(t('Kebijakan Privasi')) + '</span></span></a>' +
+      '<button class="item" id="ak_keluar">' + ikon('keluar') + '<span class="t"><b>' + esc(t('Keluar')) + '</b></span></button></div>' });
+    $$('a', l.root).forEach(function (a) { a.onclick = function () { l.tutup(); }; });
     $('#ak_keluar').onclick = function () { l.tutup(); api('keluar').catch(function () {}); keluarLokal(); };
   }
 
@@ -986,18 +991,18 @@
       var h = '<div class="kartu" style="margin-bottom:14px"><div class="baris"><span class="avatar" style="width:56px;height:56px;font-size:20px">' + inisial(S.sesi.orang.nama) + '</span><div><h1 style="margin:0">' + esc(S.sesi.orang.nama) + '</h1><span class="mute kecil">' + esc(hpTampil(S.sesi.akun.login)) + '</span></div></div>' +
         '<div class="angka4" style="margin-top:12px">' + p.ringkas.map(function (x) { return '<div><span class="kecil mute">' + esc(x.l) + '</span><div><b>' + esc(x.v) + '</b></div></div>'; }).join('') + '</div>' +
         (kl.total ? '<div style="margin-top:12px"><div class="baris antara kecil"><span>Kelengkapan data</span><b>' + kl.terisi + ' dari ' + kl.total + '</b></div><div class="batang" style="margin-top:6px"><i style="width:' + kl.persen + '%"></i></div></div>' : '') + '</div>';
-      h += '<div class="kartu"><h2>Data diri</h2><p class="kecil mute">Kolom bertanda "lewat persetujuan" dikirim ke pengelola dulu sebelum berubah.</p>' + p.kolom.map(function (k) {
+      h += '<div class="kartu"><h2>' + esc(t('Data diri')) + '</h2><p class="kecil mute">Kolom bertanda "lewat persetujuan" dikirim ke pengelola dulu sebelum berubah.</p>' + p.kolom.map(function (k) {
         var cat = ubahLabel[k.ubah] + (k.ajuan ? ' · menunggu: ' + (k.t === 'hp' ? hpTampil(k.ajuan.nilai) : k.ajuan.nilai) : '');
         return inputKolom({ k: k.k, l: k.l, t: k.t, p: k.p, pl: k.pl, w: k.wajib }, k.nilai, null, { awalan: 's_', kunci: k.ubah === 'TIDAK', catatan: cat });
       }).join('') + '<label class="f" id="alasanw" hidden><span class="wajib">Alasan perubahan</span><textarea id="s_alasan" placeholder="Mis. ganti nomor HP, salah ketik NIK"></textarea></label>' +
-        '<div class="baris" style="justify-content:flex-end"><button class="btn utama" id="s_simpan">Simpan data diri</button></div></div>';
-      h += '<div class="kartu" style="margin-top:14px"><h2>Kata sandi</h2>' + fInput('lama', 'Kata sandi sekarang', '', { t: 'sandi' }) + fInput('baru', 'Kata sandi baru', '', { t: 'sandi', ket: 'Minimal 8 karakter, berisi huruf dan angka.' }) +
-        '<div class="baris" style="justify-content:flex-end"><button class="btn" id="s_sandi">Ganti kata sandi</button></div></div>';
-      h += '<div class="kartu" style="margin-top:14px"><h2>Tampilan</h2>' +
-        pilihSederhana('tema', 'Tema', [['', 'Mengikuti HP'], ['terang', 'Terang'], ['gelap', 'Gelap']]) +
-        pilihSederhana('huruf', 'Ukuran huruf', [['', 'Biasa'], ['besar', 'Besar']]) +
-        pilihSederhana('gerak', 'Animasi', [['', 'Normal'], ['kurangi', 'Kurangi']]) + '</div><div id="saya_rapor"></div><div id="saya_ext"></div>' +
-        '<div style="margin-top:14px"><button class="btn bahaya penuh" id="s_keluar">' + ikon('keluar') + ' Keluar</button></div>';
+        '<div class="baris" style="justify-content:flex-end"><button class="btn utama" id="s_simpan">' + esc(t('Simpan data diri')) + '</button></div></div>';
+      h += '<div class="kartu" style="margin-top:14px"><h2>' + esc(t('Kata sandi')) + '</h2>' + fInput('lama', t('Kata sandi sekarang'), '', { t: 'sandi' }) + fInput('baru', t('Kata sandi baru'), '', { t: 'sandi', ket: 'Minimal 8 karakter, berisi huruf dan angka.' }) +
+        '<div class="baris" style="justify-content:flex-end"><button class="btn" id="s_sandi">' + esc(t('Ganti kata sandi')) + '</button></div></div>';
+      h += '<div class="kartu" style="margin-top:14px"><h2>' + esc(t('Tampilan')) + '</h2>' +
+        pilihSederhana('tema', t('Tema'), [['', t('Mengikuti HP')], ['terang', t('Terang')], ['gelap', t('Gelap')]]) +
+        pilihSederhana('huruf', t('Ukuran huruf'), [['', t('Biasa')], ['besar', t('Besar')]]) +
+        pilihSederhana('gerak', t('Animasi'), [['', t('Normal')], ['kurangi', t('Kurangi')]]) + '</div><div id="saya_rapor"></div><div id="saya_ext"></div>' +
+        '<div style="margin-top:14px"><button class="btn bahaya penuh" id="s_keluar">' + ikon('keluar') + ' ' + esc(t('Keluar')) + '</button></div>';
       main.innerHTML = h;
       var asal = {}; p.kolom.forEach(function (k) { asal[k.k] = k; });
       function periksaAlasan() {
@@ -1035,7 +1040,7 @@
 
   // ---------- untuk berkas modul ----------
   window.Portal = {
-    S: S, VERSI: VERSI, api: api, esc: esc, $: $, $$: $$, inisial: inisial, tglIndo: tglIndo, hpTampil: hpTampil, toast: toast, galat: galat, sibuk: sibuk,
+    S: S, VERSI: VERSI, api: api, MASUK: [], esc: esc, $: $, $$: $$, inisial: inisial, tglIndo: tglIndo, hpTampil: hpTampil, toast: toast, galat: galat, sibuk: sibuk,
     lembar: lembar, konfirmasi: konfirmasi, ikon: ikon, IKON: IKON, fInput: fInput, tabHtml: tabHtml, pasangTab: pasangTab, kosong: kosong, gagalMuat: gagalMuat,
     inputKolom: inputKolom, bacaKolom: bacaKolom, vGenerik: vGenerik, labelPilihan: labelPilihan, namaRef: namaRef, lencanaStatus: lencanaStatus,
     hak: hak, bolehUbah: bolehUbah, jalur: jalur, RUTE: RUTE, PUBLIK: PUBLIK, logoHtml: logoHtml, terapkanMerk: terapkanMerk, vMasuk: function (x) { vMasuk(x); },
