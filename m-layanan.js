@@ -579,17 +579,87 @@
     $('#pub_masuk').onclick = function (e) { e.preventDefault(); history.replaceState(null, '', dasarUrl()); P.vMasuk(); };
   }
   P.PUBLIK.info = function () {
-    bingkaiPublik('<div class="kerangka"></div>');
+    bingkaiPublik('<div class="kerangka"></div><div class="kerangka"></div>');
     P.api('publik').then(function (r) {
-      var s = r.sppg, t = A.tglLokal();
-      $('.publik-isi').innerHTML = '<section class="kartu pahlawan"><h1>' + esc(s.nama) + '</h1><p>' + esc(s.alamat || '') + '</p><div class="angka4"><div><div class="angka">' + (r.porsiHariIni || 0).toLocaleString('id-ID') + '</div><span class="mute">porsi hari ini</span></div><div><div class="angka">' + r.instansi + '</div><span class="mute">sekolah & Posyandu</span></div>' + (r.porsiBulanIni ? '<div><div class="angka">' + r.porsiBulanIni.toLocaleString('id-ID') + '</div><span class="mute">porsi bulan ini</span></div>' : '') + (r.relawanAktif ? '<div><div class="angka">' + r.relawanAktif + '</div><span class="mute">relawan</span></div>' : '') + '</div></section>' +
-        (r.teladan && r.teladan.daftar.length ? '<h2>Relawan teladan · ' + esc(r.teladan.nama) + '</h2><div class="kartu teladan"><div class="teladan-daftar">' + r.teladan.daftar.map(function (x) { return '<div><span class="tl-inisial">' + P.inisial(x.panggilan) + '</span><b>' + esc(x.panggilan) + '</b><span>' + esc(x.divisi) + '</span></div>'; }).join('') + '</div></div>' : '') +
-        (r.pengumuman.length ? '<h2>Pengumuman</h2>' + r.pengumuman.map(function (x) { return '<div class="kartu" style="margin-bottom:10px"><b>' + esc(x.judul) + '</b><p style="white-space:pre-wrap;margin:6px 0 0">' + esc(x.isi) + '</p></div>'; }).join('') : '') +
-        '<h2>Menu minggu ini</h2>' + (r.menu.length ? '<div class="grid">' + r.menu.map(function (m) {
-          return '<div class="kartu' + (m.tanggal === t ? ' sorot' : '') + '"><b>' + esc(m.hari) + '</b> <span class="kecil mute">' + P.tglIndo(m.tanggal) + '</span><ul class="polos">' + Object.keys(m.isi).map(function (k) { return '<li>' + esc(m.isi[k].nama) + '</li>'; }).join('') + '</ul><span class="kecil mute">± ' + A.angka(m.besar.energi, 0) + ' kkal · protein ' + A.angka(m.besar.protein) + ' g (porsi besar)</span></div>';
-        }).join('') + '</div>' : '<p class="mute">Menu minggu ini belum diumumkan.</p>') +
-        (r.staf.length ? '<h2>Pengelola</h2><div class="kartu">' + r.staf.map(function (x) { return '<div class="baris antara"><span>' + esc(x.nama) + '</span><span class="mute">' + esc(x.jabatan) + '</span></div>'; }).join('') + '</div>' : '') +
-        '<div class="kartu" style="margin-top:14px"><b>Kontak</b><p class="kecil">' + esc([s.telepon ? P.hpTampil(s.telepon) : '', s.email].filter(Boolean).join(' · ') || '-') + '</p><a class="btn utama" href="#/adu">Sampaikan pengaduan atau saran</a></div>';
+      var s = r.sppg, t = A.tglLokal(), pm = r.penerima || { satdik: 0, posyandu: 0, kelompok: {}, total: 0, daftar: [] };
+      var tentang = r.tentang || {}, st = r.struktur || {}, hi = r.hariIni || { buka: true, menu: null };
+      var rb = function (n) { return (Number(n) || 0).toLocaleString('id-ID'); };
+      var logo = function (src, alt, kelas) { return src ? '<img class="' + (kelas || 'pub-logo') + '" src="' + esc(src) + '" alt="' + esc(alt) + '">' : '<span class="pub-logo pub-inisial">' + esc(P.inisial(alt)) + '</span>'; };
+      var KOMP = { KARBO: 'Karbohidrat', HEWANI: 'Lauk hewani', NABATI: 'Lauk nabati', SAYUR: 'Sayur', BUAH: 'Buah', PELENGKAP: 'Pelengkap' };
+      var isiMenu = function (m) { return '<ul class="pub-menu">' + Object.keys(m.isi).map(function (k) { return '<li><span class="mute">' + esc(KOMP[k] || k) + '</span><b>' + esc(m.isi[k].nama) + '</b></li>'; }).join('') + '</ul>'; };
+      var gizi = function (m) { return m.besar ? '<div class="pub-gizi"><span><b>' + A.angka(m.besar.energi, 0) + '</b> kkal</span><span><b>' + A.angka(m.besar.protein) + '</b> g protein</span>' + (m.besar.lemak != null ? '<span><b>' + A.angka(m.besar.lemak) + '</b> g lemak</span>' : '') + (m.besar.karbo != null ? '<span><b>' + A.angka(m.besar.karbo) + '</b> g karbohidrat</span>' : '') + '<span class="mute">porsi besar</span></div>' : ''; };
+      var orang = function (d) { return d.map(function (x) { return '<div class="pub-org"><span class="tl-inisial">' + P.inisial(x.nama) + '</span><div><b>' + esc(x.nama) + '</b><span>' + esc(x.jabatan) + '</span></div></div>'; }).join(''); };
+      var URUT_KEL = ['Peserta didik', 'Guru', 'Tenaga kependidikan', 'Balita', 'Ibu hamil', 'Ibu menyusui'];
+      var kelUrut = function (o) { return Object.keys(o || {}).sort(function (a, b) { var i = URUT_KEL.indexOf(a), j = URUT_KEL.indexOf(b); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); }); };
+      var daftarIns = function (jenis) {
+        var d = pm.daftar.filter(function (x) { return x.jenis === jenis; });
+        if (!d.length) return '<p class="mute kecil">Belum ada data.</p>';
+        return '<div class="pub-ins">' + d.map(function (x) {
+          var rinci = kelUrut(x.rincian).map(function (k) { return '<span>' + esc(k) + ' <b>' + rb(x.rincian[k]) + '</b></span>'; }).join('');
+          return '<div class="pub-ins-b"><div class="pub-ins-a"><div><b>' + esc(x.nama) + '</b><span class="mute kecil">' + esc([x.jenjang, x.desa ? 'Desa ' + x.desa : ''].filter(Boolean).join(' · ')) + '</span></div><div class="pub-ins-n"><b>' + rb(x.penerima) + '</b><span>penerima</span></div></div>' +
+            '<div class="pub-rinci">' + (rinci || '') + '<span class="mute">Porsi kecil ' + rb(x.kecil) + ' · besar ' + rb(x.besar) + '</span></div></div>';
+        }).join('') + '</div>';
+      };
+      var sumIns = function (jenis) { return pm.daftar.filter(function (x) { return x.jenis === jenis; }).reduce(function (a, x) { return a + x.penerima; }, 0); };
+      var SEK = [['tentang', 'Tentang Kami'], ['penerima', 'Penerima Manfaat'], ['menu', 'Menu Hari Ini'], ['informasi', 'Informasi'], ['struktur', 'Struktur']];
+
+      $('.publik-isi').innerHTML =
+        '<section class="kartu pahlawan pub-pahlawan"><div class="pub-logo-baris">' + logo(s.logoBgn, 'Badan Gizi Nasional') + (s.logoYayasan ? logo(s.logoYayasan, s.yayasan || 'Yayasan') : '') + logo(s.logo, s.nama) + '</div>' +
+          '<span class="pub-label">Program Makan Bergizi Gratis</span><h1>' + esc(s.nama) + '</h1><p>' + esc(s.alamat || '') + '</p>' +
+          '<div class="angka4"><div><div class="angka">' + rb(r.porsiHariIni) + '</div><span class="mute">porsi hari ini</span></div><div><div class="angka">' + rb(pm.satdik) + '</div><span class="mute">satuan pendidikan</span></div><div><div class="angka">' + rb(pm.posyandu) + '</div><span class="mute">Posyandu</span></div>' +
+          (r.porsiBulanIni ? '<div><div class="angka">' + rb(r.porsiBulanIni) + '</div><span class="mute">porsi bulan ini</span></div>' : '<div><div class="angka">' + rb(r.relawanAktif) + '</div><span class="mute">relawan aktif</span></div>') + '</div></section>' +
+        '<nav class="pub-sek-nav gulir">' + SEK.map(function (x) { return '<button data-ke="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</nav>' +
+
+        // TENTANG KAMI
+        '<section class="pub-sek" id="sek-tentang"><h2>Tentang Kami</h2><div class="pub-tentang">' +
+          '<article class="kartu"><div class="pub-tt-kepala">' + logo(s.logoBgn, 'Badan Gizi Nasional', 'pub-logo kecil') + '<div><span class="pub-label gelap">Naungan</span><h3>Badan Gizi Nasional</h3></div></div><p>' + esc(tentang.bgn || '') + '</p></article>' +
+          (s.yayasan ? '<article class="kartu"><div class="pub-tt-kepala">' + logo(s.logoYayasan, s.yayasan, 'pub-logo kecil') + '<div><span class="pub-label gelap">Yayasan mitra</span><h3>' + esc(s.yayasan) + '</h3></div></div><p>' + esc(tentang.yayasan || '') + '</p></article>' : '') +
+          '<article class="kartu"><div class="pub-tt-kepala">' + logo(s.logo, s.nama, 'pub-logo kecil') + '<div><span class="pub-label gelap">SPPG</span><h3>' + esc(s.nama) + '</h3></div></div><p>' + esc(tentang.sppg || '') + '</p>' + (s.kepala ? '<p class="kecil mute">Kepala SPPG: <b>' + esc(s.kepala) + '</b></p>' : '') + '</article>' +
+        '</div></section>' +
+
+        // PENERIMA MANFAAT
+        '<section class="pub-sek" id="sek-penerima"><h2>Penerima Manfaat</h2>' +
+          '<div class="pub-pm-ring"><div class="kartu"><span class="mute kecil">Satuan Pendidikan</span><div class="angka">' + rb(pm.satdik) + '</div><span class="kecil">' + rb(sumIns('SATDIK')) + ' penerima</span></div>' +
+          '<div class="kartu"><span class="mute kecil">Posyandu</span><div class="angka">' + rb(pm.posyandu) + '</div><span class="kecil">' + rb(sumIns('POSYANDU')) + ' penerima</span></div>' +
+          '<div class="kartu"><span class="mute kecil">Total penerima</span><div class="angka">' + rb(pm.total) + '</div><span class="kecil">' + rb(pm.satdik + pm.posyandu) + ' instansi</span></div></div>' +
+          (kelUrut(pm.kelompok).length ? '<div class="pub-kel">' + kelUrut(pm.kelompok).map(function (k) { return '<span>' + esc(k) + ' <b>' + rb(pm.kelompok[k]) + '</b></span>'; }).join('') + '</div>' : '') +
+          '<div class="pub-tab"><button class="aktif" data-tab="SATDIK">Satuan Pendidikan (' + pm.satdik + ')</button><button data-tab="POSYANDU">Posyandu (' + pm.posyandu + ')</button></div>' +
+          '<div class="kartu" id="pub_ins">' + daftarIns('SATDIK') + '</div>' +
+          '<p class="kecil mute">Hanya jumlah yang ditampilkan; nama dan data pribadi penerima tidak dipublikasikan.</p></section>' +
+
+        // MENU HARI INI
+        '<section class="pub-sek" id="sek-menu"><h2>Menu Hari Ini</h2><div class="kartu pub-hari-ini"><div class="baris antara"><b>' + esc(P.tglIndo(hi.tanggal || t)) + '</b>' + (hi.buka ? '<span class="lencana hijau">Hari layanan</span>' : '<span class="lencana">Libur</span>') + '</div>' +
+          (hi.menu ? (hi.menu.nama ? '<p class="mute kecil" style="margin:4px 0 0">' + esc(hi.menu.nama) + '</p>' : '') + isiMenu(hi.menu) + gizi(hi.menu)
+            : '<p class="pub-kosong">' + (hi.buka ? 'Menu hari ini belum diumumkan.' : 'Hari ini tidak ada layanan makan' + (hi.keterangan ? ' · ' + esc(hi.keterangan) : '') + '.') + '</p>') + '</div>' +
+          (r.menu.length ? '<h3>Menu minggu ini</h3><div class="grid">' + r.menu.map(function (m) {
+            return '<div class="kartu' + (m.tanggal === t ? ' sorot' : '') + '"><b>' + esc(m.hari) + '</b> <span class="kecil mute">' + P.tglIndo(m.tanggal) + '</span><ul class="polos">' + Object.keys(m.isi).map(function (k) { return '<li>' + esc(m.isi[k].nama) + '</li>'; }).join('') + '</ul><span class="kecil mute">± ' + A.angka(m.besar.energi, 0) + ' kkal · protein ' + A.angka(m.besar.protein) + ' g (porsi besar)</span></div>';
+          }).join('') + '</div>' : '') + '</section>' +
+
+        // INFORMASI
+        '<section class="pub-sek" id="sek-informasi"><h2>Informasi</h2>' +
+          (r.pengumuman.length ? r.pengumuman.map(function (x) { return '<div class="kartu pub-umum"><b>' + esc(x.judul) + '</b><p>' + esc(x.isi) + '</p></div>'; }).join('') : '<div class="kartu"><p class="mute" style="margin:0">Belum ada pengumuman.</p></div>') +
+          (r.teladan && r.teladan.daftar.length ? '<h3>Relawan teladan · ' + esc(r.teladan.nama) + '</h3><div class="kartu teladan"><div class="teladan-daftar">' + r.teladan.daftar.map(function (x) { return '<div><span class="tl-inisial">' + P.inisial(x.panggilan) + '</span><b>' + esc(x.panggilan) + '</b><span>' + esc(x.divisi) + '</span></div>'; }).join('') + '</div></div>' : '') +
+          '<div class="pub-kontak"><div class="kartu"><b>Kontak</b><p class="kecil">' + esc(s.alamat || '') + '</p><p class="kecil">' + esc([s.telepon ? P.hpTampil(s.telepon) : '', s.email].filter(Boolean).join(' · ') || 'Telepon dan email belum diisi.') + '</p></div>' +
+          '<div class="kartu"><b>Pengaduan & saran</b><p class="kecil mute">Sampaikan masukan langsung ke pengelola SPPG.</p><a class="btn utama" href="#/adu">Kirim pengaduan</a></div>' +
+          '<div class="kartu"><b>Cek keaslian dokumen</b><p class="kecil mute">Pindai QR pada slip atau surat dari SPPG ini.</p><a class="btn" href="#/cek">Cek dokumen</a></div></div></section>' +
+
+        // STRUKTUR: BGN → Yayasan | Mitra → Kepala SPPG → pimpinan → divisi + relawan
+        '<section class="pub-sek" id="sek-struktur"><h2>Struktur</h2><p class="mute kecil">Dari naungan hingga divisi.</p><div class="hirarki">' +
+          '<div class="tingkat"><div class="simpul naungan"><span class="pub-label">Naungan</span><div class="simpul-k">' + logo(s.logoBgn, 'BGN', 'pub-logo kecil') + '<b>Badan Gizi Nasional</b></div></div></div>' +
+          ((st.yayasan || s.yayasan || st.mitra) ? '<div class="tingkat dua">' +
+            ((st.yayasan || s.yayasan) ? '<div class="simpul mitra"><span class="pub-label">Yayasan</span><div class="simpul-k">' + logo(s.logoYayasan, st.yayasan || s.yayasan, 'pub-logo kecil') + '<b>' + esc(st.yayasan || s.yayasan) + '</b></div></div>' : '') +
+            (st.mitra ? '<div class="simpul mitra"><span class="pub-label">Mitra</span><div class="simpul-k">' + logo(s.logoMitra, st.mitra, 'pub-logo kecil') + '<b>' + esc(st.mitra) + '</b></div></div>' : '') + '</div>' : '') +
+          '<div class="tingkat"><div class="simpul sppg"><span class="pub-label">Kepala SPPG</span><div class="simpul-k">' + logo(s.logo, s.nama, 'pub-logo kecil') + '<div><b>' + esc((st.kepala || [])[0] || s.kepala || 'Belum diisi') + '</b><span class="mute kecil" style="display:block">' + esc(s.nama) + '</span></div></div></div></div>' +
+          ((st.pimpinan || []).length ? '<div class="tingkat empat">' + st.pimpinan.map(function (x) {
+            return '<div class="simpul pimpin"><span class="pub-label">' + esc(x.jabatan) + '</span>' + (x.nama.length ? x.nama.map(function (n) { return '<div class="pub-org"><span class="tl-inisial">' + P.inisial(n) + '</span><b>' + esc(n) + '</b></div>'; }).join('') : '<p class="mute kecil" style="margin:8px 0 0">Belum diisi</p>') + '</div>';
+          }).join('') + '</div>' : '') +
+          ((st.divisi || []).length ? '<div class="tingkat"><div class="simpul divisi"><span class="pub-label">Divisi & relawan</span><p class="mute kecil" style="margin:6px 0 0">Ketuk divisi untuk melihat nama-namanya.</p><div class="pub-div">' + st.divisi.map(function (x) {
+            return '<details><summary><b>' + esc(x.nama) + '</b><span>' + x.jumlah + ' orang</span></summary><ul>' + (x.relawan || []).map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul></details>';
+          }).join('') + '</div></div></div>' : '') +
+        '</div></section>';
+
+      $$('.pub-sek-nav button').forEach(function (b) { b.onclick = function () { var el = document.getElementById('sek-' + b.dataset.ke); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }; });
+      $$('.pub-tab button').forEach(function (b) { b.onclick = function () { $$('.pub-tab button').forEach(function (x) { x.classList.toggle('aktif', x === b); }); $('#pub_ins').innerHTML = daftarIns(b.dataset.tab); }; });
     }, function (e) { $('.publik-isi').innerHTML = '<div class="pesan galat">' + esc(e.pesan) + '</div>'; });
   };
   P.PUBLIK.adu = function () {
