@@ -1,7 +1,7 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '2026.12.24-9';
+  var VERSI = '2026.12.24-10';
   var API = (window.PORTAL_CONFIG || {}).API_URL || '';
   var S = { token: null, sesi: null, status: null };
   var app = document.getElementById('app');
@@ -962,24 +962,18 @@
     api('kesehatan').then(function (k) {
       var persen = Math.min(100, Math.round(k.sel * 100 / k.batasSel));
       w.innerHTML = '<div class="grid"><div class="kartu"><span class="mute">Versi server</span><div class="angka" style="font-size:22px">' + esc(k.versi) + '</div><span class="kecil mute">Tampilan ' + VERSI + (k.versi !== VERSI ? ' · <b style="color:var(--kuning)">berbeda</b>' : '') + '</span></div>' +
-        '<div class="kartu"><span class="mute">Ukuran spreadsheet</span><div class="angka" style="font-size:22px">' + persen + '%</div><div class="batang"><i style="width:' + persen + '%"></i></div><span class="kecil mute">' + k.sel.toLocaleString('id-ID') + ' dari 10 juta sel</span></div>' +
+        '<div class="kartu"><span class="mute">Ukuran Database Utama</span><div class="angka" style="font-size:22px">' + persen + '%</div><div class="batang"><i style="width:' + persen + '%"></i></div><span class="kecil mute">' + k.sel.toLocaleString('id-ID') + ' dari 10 juta sel</span></div>' +
         '<div class="kartu"><span class="mute">Cadangan terakhir</span><div style="font-weight:700;margin:6px 0">' + esc(k.cadanganTerakhir || 'Belum ada') + '</div><span class="kecil mute">' + (k.pemicu.indexOf('cadanganHarian') >= 0 ? 'Cadangan harian terpasang' : 'Jalankan pasangPemicu di editor') + '</span></div>' +
         '<div class="kartu"><span class="mute">WhatsApp</span><div style="font-weight:700;margin:6px 0">' + (k.wa ? 'Hidup' : 'Mati') + '</div></div></div>' +
         (k.galatTerakhir ? '<div class="pesan galat" style="margin-top:14px">Galat terakhir: ' + esc(k.galatTerakhir) + '</div>' : '') +
         '<div class="kartu" style="margin-top:14px"><h2>Alamat portal (domain)</h2><p class="kecil mute" style="margin:0 0 10px">Sekarang dibuka di <b>' + esc(location.origin + location.pathname) + '</b>. Domain sendiri dipasang di pengaturan DNS tempat membeli domain dan di GitHub Pages; setelah aktif, tulis alamatnya di sini agar ikut di pesan WhatsApp (akun baru, sandi sementara). Tautan QR dan dokumen otomatis mengikuti alamat yang sedang dipakai.</p>' +
           '<div class="baris"><input id="dm_url" style="flex:1;min-width:220px" placeholder="https://portal.namadomain.id" value="' + esc(k.alamatPortal || '') + '"><button class="btn" id="dm_simpan">Simpan</button></div></div>' +
-        '<div class="kartu" style="margin-top:14px"><h2>Database menu</h2>' + (k.dbMenu
-          ? '<p class="kecil mute" style="margin:0 0 10px">Bahan, hidangan, resep, paket, kalender menu, dan siklus disimpan di spreadsheet terpisah, tetap terhubung dengan portal.</p><a class="btn" target="_blank" rel="noopener" href="' + esc(k.dbMenu.url) + '">Buka spreadsheet Database Menu</a>'
-          : '<p class="kecil mute" style="margin:0 0 10px">Data perencanaan menu masih di database utama. Pisahkan agar database utama tidak penuh; portal tetap memakai data menu seperti biasa.</p><button class="btn" id="pisah_menu">Pisahkan database menu</button>') + '</div>' +
+        '<div class="kartu" style="margin-top:14px"><h2>Database</h2><p class="kecil mute" style="margin:0 0 10px">' + (k.database || []).map(function (x) { return esc(x.nama) + ' ' + Math.round(x.sel * 1000 / k.batasSel) / 10 + '%'; }).join(' · ') + '</p>' +
+          (window.Portal.PENGATURAN.database ? '<a class="btn" href="#/pengaturan/database">Kelola database</a>' : '') + '</div>' +
         '<div class="kartu gulir" style="margin-top:14px"><h2>Isi database</h2><table class="mx"><thead><tr><th>Sheet</th><th>Baris</th></tr></thead><tbody>' + k.sheet.map(function (s) {
-          return '<tr><td>' + esc(s.nama) + (s.ada ? '' : ' <span class="lencana merah">hilang</span>') + (s.db === 'MENU' ? ' <span class="lencana">menu</span>' : '') + '</td><td>' + s.baris + '</td></tr>';
+          return '<tr><td>' + esc(s.nama) + (s.ada ? '' : ' <span class="lencana merah">hilang</span>') + (s.db && s.db !== 'UTAMA' ? ' <span class="lencana">' + esc(s.db.toLowerCase()) + '</span>' : '') + '</td><td>' + s.baris + '</td></tr>';
         }).join('') + '</tbody></table></div>';
       $('#dm_simpan').onclick = function () { var b = this; sibuk(b, true); api('pengaturanSimpan', { nilai: { ALAMAT_PORTAL: $('#dm_url').value.trim().replace(/\/+$/, '') } }).then(function () { sibuk(b, false); toast('Alamat portal tersimpan.'); }, function (e) { sibuk(b, false); galat(e); }); };
-      var pm = $('#pisah_menu'); if (pm) pm.onclick = function () {
-        if (!confirm('Pindahkan data menu ke spreadsheet Database Menu terpisah? Isi menu yang sudah ada ikut dipindah.')) return;
-        var b = this; sibuk(b, true);
-        api('menuDbPisah', { mode: 'pindah' }).then(function () { toast('Database menu dipisah.'); vSistem(w); }, function (e) { sibuk(b, false); galat(e); });
-      };
     }, function (e) { gagalMuat(w, e, function () { vSistem(w); }); });
   }
 
