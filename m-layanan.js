@@ -189,7 +189,7 @@
       '<button class="btn" id="bi_x">Unduh Excel</button><button class="btn" id="bi_fm">Unduh formulir (PDF)</button>' + (semua && d.bolehUbah ? '<button class="btn" id="bi_a">Jadikan acuan</button>' : '') +
       (semua && P.bolehUbah('DOKUMEN') ? '<button class="btn" id="bi_spk">Buat SPK</button>' : '') + '</div></div>' +
       '<p class="kecil mute" style="margin:-4px 0 10px">' + (!semua ? 'Isi data setiap penerima di sini. ' : '') + '"Unduh Excel" = berkas impor BNBA (Import-3B) yang sudah terisi. "Unduh formulir" = Formulir Pendataan PM format BGN (identitas, rekap, lampiran) siap cetak dan ditandatangani.' +
-        (semua && (!ins.npsn || !ins.tgl_mulai_mbg || !ins.lat) ? ' Lengkapi data instansi (ID/NPSN, tanggal mulai MBG, titik lokasi, jam terima) di tab Instansi agar formulir terisi penuh.' : '') + '</p>' +
+        (semua && d.profil && (!d.profil.npsn || !d.profil.tgl_mulai_mbg || !d.profil.lat) ? ' Lengkapi data instansi (ID/NPSN, tanggal mulai MBG, titik lokasi, jam terima) di tab Instansi agar formulir terisi penuh.' : '') + '</p>' +
       kartuInstansi(d, iid) +
       '<div class="cari"><input id="bi_q" type="search" placeholder="Cari nama…"></div><div id="bi_d"></div>';
     function gambar() {
