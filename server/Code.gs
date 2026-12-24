@@ -24,8 +24,8 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '2026.12.24-6';
-var VERSI_SKEMA = 10;
+var VERSI = '2026.12.24-7';
+var VERSI_SKEMA = 11;
 var ZONA_BAWAAN = 'Asia/Jakarta';
 
 var META = ['sppg_id', 'dibuat_pada', 'dibuat_oleh', 'diubah_pada', 'diubah_oleh', 'dihapus'];
@@ -101,12 +101,12 @@ var SKEMA = {
     { k: 'id' }, { k: 'jenis', l: 'Jenis', t: 'p', p: ['SATDIK', 'POSYANDU'], pl: ['Satuan Pendidikan', 'Posyandu'], w: 1 },
     { k: 'jenjang', l: 'Jenjang', t: 'p', p: ['', 'PAUD_TK', 'SD_MI', 'SMP_MTS', 'SMA_SMK_MA', 'POSYANDU'],
       pl: ['-', 'PAUD/TK', 'SD/MI', 'SMP/MTs', 'SMA/SMK/MA', 'Posyandu'] },
-    { k: 'nama', l: 'Nama instansi', t: 't', w: 1 }, { k: 'npsn', l: 'NPSN / kode', t: 't' },
+    { k: 'nama', l: 'Nama instansi', t: 't', w: 1 }, { k: 'npsn', l: 'NPSN / ID Posyandu (BGN)', t: 't' },
     { k: 'provinsi', l: 'Provinsi', t: 't' }, { k: 'kabupaten', l: 'Kabupaten/kota', t: 't' },
     { k: 'kecamatan', l: 'Kecamatan', t: 't' }, { k: 'desa', l: 'Desa/kelurahan', t: 't' },
     { k: 'kode_wilayah', l: 'Kode wilayah', t: 't' }, { k: 'alamat', l: 'Alamat (jalan, RT/RW)', t: 'tp' },
     { k: 'kepala_nama', l: 'Nama kepala sekolah / ketua Posyandu', t: 't' }, { k: 'telepon', l: 'Telepon instansi', t: 'hp' },
-    { k: 'jam_terima', l: 'Jam terima makan', t: 'j' },
+    { k: 'jam_terima', l: 'Jam terima makan', t: 'j' }, { k: 'tgl_mulai_mbg', l: 'Tanggal mulai menerima MBG', t: 'd' },
     { k: 'acuan_kecil', l: 'Acuan porsi kecil per hari', t: 'n' }, { k: 'acuan_besar', l: 'Acuan porsi besar per hari', t: 'n' },
     { k: 'lat', l: 'Lintang', t: 'n' }, { k: 'lng', l: 'Bujur', t: 'n' },
     { k: 'status', l: 'Status', t: 'p', p: ['AKTIF', 'NONAKTIF'], bawaan: 'AKTIF' }
@@ -146,6 +146,7 @@ var SKEMA = {
     { k: 'id' }, { k: 'orang_id', t: 'r', ref: 'ORANG', w: 1 },
     { k: 'instansi_id', l: 'Instansi', t: 'r', ref: 'INSTANSI', w: 1 },
     { k: 'peran_pic', l: 'Peran di instansi', t: 'p', p: ['UTAMA', 'CADANGAN'], pl: ['PIC utama', 'PIC cadangan'], bawaan: 'UTAMA' },
+    { k: 'jabatan', l: 'Jabatan di instansi (mis. Guru, Kader)', t: 't' },
     { k: 'tgl_mulai', l: 'Mulai', t: 'd' },
     { k: 'status', l: 'Status', t: 'p', p: ['AKTIF', 'NONAKTIF'], bawaan: 'AKTIF' }
   ], unik: [['orang_id', 'instansi_id']] },
@@ -2077,7 +2078,7 @@ var PEJABAT_BAWAAN = [
   ['AKUNTAN', 'Akuntan', 'AKUNTAN'], ['PENGAWAS_KEUANGAN', 'Pengawas Keuangan', 'PENGAWAS_KEUANGAN'], ['PENGAWAS_GIZI', 'Pengawas Gizi', 'PENGAWAS_GIZI']
 ];
 /** Kode khusus penanda tangan yang tidak tersimpan di PEJABAT. */
-var KODE_TTD_KHUSUS = [['PIC', 'PIC / penanggung jawab instansi'], ['KEPALA_SEKOLAH', 'Kepala sekolah / ketua Posyandu'], ['DIRI', 'Orang yang bersangkutan (relawan/PIC)']];
+var KODE_TTD_KHUSUS = [['PIC', 'PIC / penanggung jawab instansi'], ['KEPALA_SEKOLAH', 'Kepala sekolah / ketua Posyandu'], ['PIHAK_KEDUA', 'Pihak kedua SPK (dipilih saat membuat)'], ['DIRI', 'Orang yang bersangkutan (relawan/PIC)']];
 function seedPejabat_(ctx) {
   PEJABAT_BAWAAN.forEach(function (x) {
     if (!baca_('PEJABAT', function (y) { return y.kode === x[0]; }).length) tambah_('PEJABAT', { kode: x[0], nama_jabatan: x[1], status: 'AKTIF' }, ctx);
@@ -2293,7 +2294,94 @@ function aPenerimaEkspor(d, ctx) {
   if (!ctx.admin && ctx.instansiIds.indexOf(d.instansi_id) < 0) throw galat_('AKSES', 'Unduhan data penerima dengan NIK lengkap hanya untuk Admin dan PIC instansi tersebut.');
   audit_(ctx, 'EKSPOR_BNBA', 'PENERIMA', d.instansi_id, '');
   var ins = cari_('INSTANSI', d.instansi_id);
-  return { instansi: ins.nama, jenis: ins.jenis, baris: baca_('PENERIMA', function (x) { return x.instansi_id === d.instansi_id; }) };
+  return { instansi: ins.nama, jenis: ins.jenis, tanggal: hariIni_(), baris: baca_('PENERIMA', function (x) { return x.instansi_id === d.instansi_id; }) };
+}
+
+/** Nama kelas/kelompok dari kode sub-kategori BNBA, mis. sd04-kelas-1 → "SD Kelas 1", pos15-balita → "Balita". */
+function namaSubkat_(kat, kode) {
+  var k = String(kode || '').toLowerCase(), sisa = k.replace(/^[a-z]+\d*-/, '');
+  if (/^pos/.test(k)) return { 'ibu-hamil': 'Ibu Hamil', 'ibu-menyusui': 'Ibu Menyusui', balita: 'Balita' }[sisa] || sisa;
+  var nm = /^kelas-/.test(sisa) ? 'Kelas ' + sisa.slice(6) : sisa === 'santri' ? 'Santri' : 'Pelajar';
+  return (String(kat || k.replace(/\d.*$/, '')).toUpperCase() + ' ' + nm).trim();
+}
+function usiaTahun_(lahir, pada) {
+  if (!/^\d{4}-\d{2}-\d{2}/.test(lahir || '')) return '';
+  var u = Number(pada.slice(0, 4)) - Number(lahir.slice(0, 4));
+  if (pada.slice(5, 10) < lahir.slice(5, 10)) u--;
+  return u;
+}
+/** HTML formulir pendataan PM (format BGN): identitas & penyaluran, rekap, lampiran per kelompok. */
+function htmlFormulirPm_(ins, baris) {
+  var e = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var p = profilSppg_(), pos = ins.jenis === 'POSYANDU', kini = hariIni_();
+  var tgl = function (t) { return /^\d{4}-\d{2}-\d{2}/.test(t || '') ? tglPanjang_(t) : (t || ''); };
+  var pic = baca_('PIC_INSTANSI', function (x) { return x.instansi_id === ins.id && x.status === 'AKTIF'; }).sort(function (a, b) { return (a.peran_pic === 'UTAMA' ? 0 : 1) - (b.peran_pic === 'UTAMA' ? 0 : 1); })[0];
+  var picO = pic ? cari_('ORANG', pic.orang_id) || {} : {};
+  var hp = function (h) { return String(h || '').replace(/^62/, '0'); };
+  var kab = ins.kabupaten || p.kabupaten || '', prov = ins.provinsi || p.provinsi || '';
+  var bar = function (a, b, tebal) { return '<tr><td style="width:40%">' + (tebal ? '<b>' + e(a) + '</b>' : e(a)) + '</td><td>' + (tebal ? '<b>' + e(b) + '</b>' : e(b)) + '</td></tr>'; };
+  var kepalaTabel = function (judul, kol) { return '<table class="t"><tr><th colspan="' + kol + '" class="s">' + e(judul) + '</th></tr>'; };
+  var css = '<style>@page{size:A4;margin:14mm 14mm 14mm 14mm}body{font-family:Arial,sans-serif;font-size:11px;color:#111;margin:0}' +
+    '.kop td{vertical-align:middle}.kop b{color:#1f3a68;font-size:14px}.garis{border-top:3px solid #1f3a68;margin:6px 0 10px}h1{font-size:15px;text-align:center;margin:0 0 14px}' +
+    'table.t{width:100%;border-collapse:collapse;margin:0 0 14px}table.t td,table.t th{border:1px solid #888;padding:3px 5px;font-size:11px}table.t th{background:#f0f0f0}th.s{background:#ecebdf!important;text-align:left;font-size:12px}' +
+    '.c{text-align:center}.hal{page-break-before:always}</style>';
+  var kop = '<table class="kop" style="width:100%"><tr><td style="width:70px"><img src="' + LOGO_BGN + '" style="height:62px"></td><td><b>BADAN GIZI NASIONAL (<i>NATIONAL NUTRITION AGENCY</i>)</b><br>' +
+    '<span style="font-size:9.5px">Jalan Kebon Sirih No. 1, RT.1 RW.7, Kebon Sirih, Kec. Menteng, Jakarta Pusat, Daerah Khusus Jakarta 10340</span></td></tr></table><div class="garis"></div>';
+  var kelompok = {}, urut = [];
+  baris.forEach(function (x) { var n = namaSubkat_(x.kategori, x.sub_kategori); if (!kelompok[n]) { kelompok[n] = []; urut.push(n); } kelompok[n].push(x); });
+  var lokasi = ins.lat && ins.lng ? ins.lat + ', ' + ins.lng : '';
+  var h = '<html><head><meta charset="utf-8">' + css + '</head><body>' + kop;
+  if (pos) {
+    var hamil = kelompok['Ibu Hamil'] || [], susui = kelompok['Ibu Menyusui'] || [], balita = kelompok['Balita'] || [];
+    h += '<h1>FORMULIR PENDATAAN PENERIMA MANFAAT MBG IBU HAMIL, IBU MENYUSUI DAN BALITA</h1>' +
+      kepalaTabel('A. IDENTITAS POSYANDU DAN INFORMASI PENYALURAN', 2) + bar('Nama Posyandu', ins.nama) + bar('ID Posyandu', ins.npsn || '') +
+      bar('Alamat Posyandu', [ins.alamat, ins.desa ? 'Desa/Kelurahan ' + ins.desa : ''].filter(Boolean).join('; ')) + bar('', [ins.kecamatan ? 'Kecamatan ' + ins.kecamatan : '', kab ? 'Kabupaten/Kota ' + kab.replace(/^(Kabupaten|Kota)\s+/i, '') : ''].filter(Boolean).join('; ')) + bar('', prov ? 'Provinsi ' + prov : '') +
+      bar('Nama Kader', picO.nama || '') + bar('Nomor HP Kader', hp(picO.hp)) + bar('SPPG Penyalur', String(p.nama || '').toUpperCase()) + bar('Tanggal Mulai Menerima MBG', tgl(ins.tgl_mulai_mbg)) +
+      bar('Titik/Lokasi Penyaluran MBG', lokasi) + bar('Waktu/Jadwal Penerimaan MBG', ins.jam_terima || '') + '</table>' +
+      kepalaTabel('B. REKAPITULASI JUMLAH PENERIMA MANFAAT', 2) + bar('Jumlah Ibu Hamil', hamil.length + ' orang') + bar('Jumlah Ibu Menyusui', susui.length + ' orang') + bar('Jumlah Balita', balita.length + ' orang') +
+      bar('Total Penerima Manfaat', baris.length + ' orang', true) + '</table>' +
+      '<p>Lampiran:</p><p style="margin-left:24px;line-height:1.9">-&nbsp;&nbsp; Lampiran A. Data Penerima Manfaat Ibu Hamil<br>-&nbsp;&nbsp; Lampiran B. Data Penerima Manfaat Ibu Menyusui<br>-&nbsp;&nbsp; Lampiran C. Data Penerima Manfaat Balita</p>' +
+      '<table style="width:100%;margin-top:26px"><tr><td style="width:50%;text-align:center;vertical-align:top"><br><br>Kader Posyandu,</td><td style="text-align:center;vertical-align:top">..................... , ........................ 20....<br>Mengetahui,<br>Kepala Desa/Lurah* ' + e(ins.desa || '') + '</td></tr>' +
+      '<tr><td style="text-align:center;padding-top:70px">(' + e(picO.nama || '..................................................') + ')' + (picO.hp ? '<br>Nomor HP: ' + e(hp(picO.hp)) : '') + '</td><td style="text-align:center;padding-top:70px;vertical-align:top">(..................................................)</td></tr></table>' +
+      '<p style="font-size:9px;margin-top:18px"><i>*Coret yang tidak perlu.</i></p>';
+    h += '<div class="hal">' + kepalaTabel('LAMPIRAN A. DATA PENERIMA MANFAAT IBU HAMIL', 5) + '<tr><th>No.</th><th>Nama Ibu Hamil</th><th>NIK</th><th>Usia Ibu Hamil</th><th>Hari Pertama Haid Terakhir (HPHT)</th></tr>' +
+      hamil.map(function (x, i) { return '<tr><td class="c">' + (i + 1) + '</td><td>' + e(x.nama_lengkap) + '</td><td>' + e(x.identity_code || x.nik) + '</td><td class="c">' + usiaTahun_(x.tanggal_lahir, kini) + '</td><td>' + e(tgl(x.hpht)) + '</td></tr>'; }).join('') + '</table></div>';
+    h += '<div class="hal">' + kepalaTabel('LAMPIRAN B. DATA PENERIMA MANFAAT IBU MENYUSUI', 5) + '<tr><th>No.</th><th>Nama Ibu</th><th>NIK</th><th>Nama Anak</th><th>Tanggal Lahir Anak</th></tr>' +
+      susui.map(function (x, i) { return '<tr><td class="c">' + (i + 1) + '</td><td>' + e(x.nama_lengkap) + '</td><td>' + e(x.identity_code || x.nik) + '</td><td>' + e(x.nama_anak) + '</td><td>' + e(tgl(x.tanggal_lahir_anak)) + '</td></tr>'; }).join('') + '</table></div>';
+    h += '<div class="hal">' + kepalaTabel('LAMPIRAN C. DATA PENERIMA MANFAAT BALITA', 5) + '<tr><th>No.</th><th>Nama Balita</th><th>NIK</th><th>Tanggal Lahir Balita</th><th>Nama Ibu/Wali</th></tr>' +
+      balita.map(function (x, i) { return '<tr><td class="c">' + (i + 1) + '</td><td>' + e(x.nama_lengkap) + '</td><td>' + e(x.identity_code || x.nik) + '</td><td>' + e(tgl(x.tanggal_lahir)) + '</td><td>' + e(x.nama_ibu) + '</td></tr>'; }).join('') + '</table></div>';
+  } else {
+    var kecil = baris.filter(function (x) { return porsiDariPenerima_(x) === 'KECIL'; }).length;
+    h += '<h1>FORMULIR PENDATAAN PENERIMA MANFAAT MBG PESERTA DIDIK</h1>' +
+      kepalaTabel('A. IDENTITAS SATUAN PENDIDIKAN DAN INFORMASI PENYALURAN', 2) + bar('Nama Satuan Pendidikan', ins.nama) + bar('NPSN', ins.npsn || '') +
+      bar('Alamat Satuan Pendidikan', [ins.alamat, ins.desa ? 'Desa/Kelurahan ' + ins.desa : ''].filter(Boolean).join('; ')) + bar('', [ins.kecamatan ? 'Kecamatan ' + ins.kecamatan : '', kab ? 'Kabupaten/Kota ' + kab.replace(/^(Kabupaten|Kota)\s+/i, '') : ''].filter(Boolean).join('; ')) + bar('', prov ? 'Provinsi ' + prov : '') +
+      bar('Nama Kepala Sekolah', ins.kepala_nama || '') + bar('Nama PIC', picO.nama || '') + bar('Nomor HP PIC', hp(picO.hp)) + bar('SPPG Penyalur', String(p.nama || '').toUpperCase()) +
+      bar('Tanggal Mulai Menerima MBG', tgl(ins.tgl_mulai_mbg)) + bar('Titik/Lokasi Penyaluran MBG', lokasi) + bar('Waktu/Jadwal Penerimaan MBG', ins.jam_terima || '') + '</table>' +
+      kepalaTabel('B. REKAPITULASI JUMLAH PENERIMA MANFAAT', 4) + '<tr><th>Kelas</th><th>Laki-laki</th><th>Perempuan</th><th>Jumlah</th></tr>' +
+      urut.map(function (n) { var b = kelompok[n], l = b.filter(function (x) { return x.gender === 'L'; }).length; return '<tr><td>' + e(n) + '</td><td class="c">' + l + '</td><td class="c">' + (b.length - l) + '</td><td class="c">' + b.length + '</td></tr>'; }).join('') +
+      '<tr><td><b>Total Penerima Manfaat</b></td><td class="c"><b>' + baris.filter(function (x) { return x.gender === 'L'; }).length + '</b></td><td class="c"><b>' + baris.filter(function (x) { return x.gender !== 'L'; }).length + '</b></td><td class="c"><b>' + baris.length + ' orang</b></td></tr>' +
+      '<tr><td>Porsi kecil / porsi besar</td><td colspan="3">' + kecil + ' porsi kecil · ' + (baris.length - kecil) + ' porsi besar</td></tr></table>' +
+      '<p>Lampiran:</p><p style="margin-left:24px">-&nbsp;&nbsp; Lampiran A. Data Penerima Manfaat Peserta Didik</p>' +
+      '<table style="width:100%;margin-top:26px"><tr><td style="width:50%;text-align:center;vertical-align:top"><br><br>PIC Satuan Pendidikan,</td><td style="text-align:center;vertical-align:top">..................... , ........................ 20....<br>Mengetahui,<br>Kepala ' + e(ins.nama) + '</td></tr>' +
+      '<tr><td style="text-align:center;padding-top:70px">(' + e(picO.nama || '..................................................') + ')' + (picO.hp ? '<br>Nomor HP: ' + e(hp(picO.hp)) : '') + '</td><td style="text-align:center;padding-top:70px;vertical-align:top">(' + e(ins.kepala_nama || '..................................................') + ')</td></tr></table>';
+    h += '<div class="hal">' + kepalaTabel('LAMPIRAN A. DATA PENERIMA MANFAAT PESERTA DIDIK', 6) + '<tr><th>No.</th><th>Nama Peserta Didik</th><th>NISN / Nomor Induk</th><th>L/P</th><th>Tanggal Lahir</th><th>Kelas</th></tr>' +
+      urut.reduce(function (a, n) { return a.concat(kelompok[n]); }, []).map(function (x, i) { return '<tr><td class="c">' + (i + 1) + '</td><td>' + e(x.nama_lengkap) + '</td><td>' + e(x.identity_code) + '</td><td class="c">' + e(x.gender) + '</td><td>' + e(tgl(x.tanggal_lahir)) + '</td><td>' + e(namaSubkat_(x.kategori, x.sub_kategori)) + '</td></tr>'; }).join('') + '</table></div>';
+  }
+  return h + '</body></html>';
+}
+/** Formulir pendataan PM (PDF) per instansi dari data Pendataan. Admin atau PIC instansi tersebut. */
+function aPenerimaFormulir(d, ctx) {
+  bolehInstansi_(ctx, d.instansi_id, 'LIHAT');
+  if (!ctx.admin && ctx.instansiIds.indexOf(d.instansi_id) < 0) throw galat_('AKSES', 'Formulir pendataan (berisi NIK) hanya untuk Admin dan PIC instansi tersebut.');
+  var ins = cari_('INSTANSI', d.instansi_id);
+  if (!ins) throw galat_('TIDAK_ADA', 'Instansi tidak ditemukan.');
+  var baris = baca_('PENERIMA', function (x) { return x.instansi_id === ins.id && x.menerima !== 'TIDAK'; })
+    .sort(function (a, b) { return String(a.nama_lengkap).localeCompare(String(b.nama_lengkap)); });
+  audit_(ctx, 'FORMULIR_PM', 'PENERIMA', ins.id, '');
+  var html = htmlFormulirPm_(ins, baris);
+  if (d.html) return { html: html };
+  var blob = Utilities.newBlob(html, 'text/html', 'formulir.html').getAs('application/pdf');
+  return { nama: 'Formulir Pendataan PM - ' + String(ins.nama).replace(/[^\w\- ]+/g, '').slice(0, 60) + '.pdf', data: Utilities.base64Encode(blob.getBytes()) };
 }
 
 /** Acuan porsi kecil/besar dari data BNBA. pratinjau=true tidak menyimpan. */
@@ -4211,9 +4299,24 @@ var TEMPLATE_BAWAAN = [
   { jenis: 'PKS_RELAWAN', nama: 'Perjanjian Kerja Sama Relawan', kode: 'PKS-R', judul: 'PERJANJIAN KERJA SAMA RELAWAN',
     isi: 'Pihak Pertama: {{kepala}}, Kepala {{sppg}}.\nPihak Kedua: {{nama}}, NIK {{nik}}, alamat {{alamat}}.\n\nPasal 1. Pihak Kedua bertugas sebagai {{jabatan}} pada divisi {{divisi}}.\nPasal 2. Masa kerja sama {{mulai}} sampai {{selesai}}.\nPasal 3. Pihak Kedua menerima insentif harian sesuai tarif yang berlaku untuk setiap hari hadir.\nPasal 4. Pihak Kedua wajib mematuhi jadwal, SOP, dan keamanan pangan, serta menjaga kerahasiaan data.\nPasal 5. Perjanjian dapat diakhiri oleh salah satu pihak dengan pemberitahuan 7 hari.',
     ttd: 'Pihak Pertama:KEPALA_SPPG|Pihak Kedua:DIRI' },
-  { jenis: 'PKS_PIC', nama: 'Perjanjian Kerja Sama PIC Instansi', kode: 'PKS-P', judul: 'PERJANJIAN KERJA SAMA PENERIMA MANFAAT',
-    isi: 'Pihak Pertama: {{kepala}}, Kepala {{sppg}}.\nPihak Kedua: {{nama}}, penanggung jawab {{instansi}}.\n\nPasal 1. Pihak Pertama menyalurkan makanan bergizi pada hari operasional untuk penerima manfaat {{instansi}}.\nPasal 2. Pihak Kedua menerima makanan, mengonfirmasi penerimaan di portal, menjaga dan mengembalikan ompreng, serta memutakhirkan data penerima.\nPasal 3. Pihak Kedua menerima insentif sesuai ketentuan yang berlaku.\nPasal 4. Masa kerja sama {{mulai}} sampai {{selesai}}.',
-    ttd: 'Pihak Pertama:KEPALA_SPPG|Pihak Kedua:DIRI|Mengetahui:KEPALA_SEKOLAH' },
+  { jenis: 'PKS_PIC', nama: 'Surat Perjanjian Kerja Sama (SPK) Instansi', kode: 'SPK',
+    judul: 'SURAT PERJANJIAN KERJA SAMA\nSATUAN PELAYANAN PEMENUHAN GIZI (SPPG) DENGAN {{jenis_kapital}}\nTERKAIT PROGRAM PEMBERIAN MAKANAN BERGIZI GRATIS (MBG)',
+    isi: 'Pada hari **{{hari}}** tanggal **{{tanggal_terbilang}}** bulan **{{bulan}}** tahun **{{tahun_terbilang}}** telah dibuat dan disepakati perjanjian kerja sama antara:\n\n' +
+      '|Nama|**{{kepala_kapital}}**\n|Jabatan|{{jabatan_kepala}}\n|Alamat|{{alamat_sppg}}\n\n' +
+      'Dalam hal ini bertindak untuk dan atas nama **{{sppg}}** yang selanjutnya disebut sebagai **Pihak Pertama**.\n\n' +
+      '|Nama|{{nama_pihak2}}\n|Jabatan|{{jabatan_pihak2}}\n|Nama {{jenis}}|{{instansi}}\n|Alamat|{{alamat_instansi_lengkap}}\n\n' +
+      'Dalam hal ini bertindak untuk dan atas nama {{jenis}} yang selanjutnya disebut sebagai **Pihak Kedua**.\n\n' +
+      'Kedua belah pihak sepakat untuk mengikatkan diri dalam perjanjian kerja sama dengan ketentuan sebagai berikut:\n\n' +
+      '1. Pihak Pertama akan mengirimkan paket makan bergizi gratis kepada Pihak Kedua terhitung mulai {{mulai}} sampai {{selesai}} sebagai tahap peninjauan dan berlaku selama 5 tahun dengan perpanjangan setiap 1 tahun.\n' +
+      '2. Pihak Kedua akan menerima paket makan bergizi gratis dan membagikannya kepada {{penerima}}.\n' +
+      '3. Jumlah paket makan bergizi disesuaikan dengan data yang telah diberikan oleh Pihak Kedua.\n' +
+      '4. Pihak Kedua diwajibkan mengembalikan alat dan tempat makan setelah {{penerima_singkat}} selesai makan sesuai dengan jumlah paket makan bergizi yang dikirimkan.\n' +
+      '5. Apabila terdapat kerusakan dan atau kehilangan alat makan (tutup dan tray tempat makan), Pihak Kedua diwajibkan untuk mengganti atau membayar seharga satu paket tempat makan (Rp80.000,00/pcs) sesuai dengan jumlah kerusakan atau kehilangan.\n' +
+      '6. Apabila terjadi Kejadian Luar Biasa, seperti keracunan, ketidaklengkapan paket makanan, atau kondisi lain yang dapat mengganggu kelancaran pelaksanaan program ini, Pihak Kedua berkomitmen untuk menjaga kerahasiaan informasi hingga Pihak Pertama menemukan solusi terbaik untuk menyelesaikan masalah tersebut. Kedua belah pihak sepakat untuk saling berkomunikasi dan bekerja sama dalam mencari solusi terbaik demi kelangsungan program ini.\n\n' +
+      'Demikian surat perjanjian kerja sama ini dibuat dengan penuh kesadaran dan tanggung jawab. Selanjutnya surat perjanjian ini akan bersifat mengikat selama masa berlakunya.\n\n' +
+      'Jika terjadi perselisihan selama masa perjanjian, akan diselesaikan secara mufakat. Jalur hukum akan ditempuh apabila kedua belah pihak tidak menemui titik mufakat.',
+    ttd: 'Pihak Pertama,:KEPALA_SPPG|Pihak Kedua,:PIHAK_KEDUA',
+    isiLama: 'Pihak Pertama: {{kepala}}, Kepala {{sppg}}.\nPihak Kedua: {{nama}}, penanggung jawab {{instansi}}.\n\nPasal 1. Pihak Pertama menyalurkan makanan bergizi pada hari operasional untuk penerima manfaat {{instansi}}.\nPasal 2. Pihak Kedua menerima makanan, mengonfirmasi penerimaan di portal, menjaga dan mengembalikan ompreng, serta memutakhirkan data penerima.\nPasal 3. Pihak Kedua menerima insentif sesuai ketentuan yang berlaku.\nPasal 4. Masa kerja sama {{mulai}} sampai {{selesai}}.' },
   { jenis: 'BA_ORGANOLEPTIK', nama: 'Berita Acara Uji Organoleptik', kode: 'BAUO', judul: 'BERITA ACARA UJI ORGANOLEPTIK',
     isi: 'Pada hari ini {{hari}}, tanggal {{tanggal_panjang}}, telah dilakukan uji organoleptik (rupa, aroma, rasa, tekstur) atas menu yang akan didistribusikan oleh {{sppg}}:\n\nMenu: {{menu}}\nJumlah: {{porsi_total}} porsi ({{porsi_kecil}} kecil, {{porsi_besar}} besar)\n\nHasil: {{isi}}\n\nMakanan dinyatakan layak didistribusikan.',
     ttd: 'Ahli Gizi:AHLI_GIZI|Pengawas Gizi:PENGAWAS_GIZI|Mengetahui:KEPALA_SPPG' },
@@ -4231,6 +4334,11 @@ function seedTemplate_(ctx) {
   TEMPLATE_BAWAAN.forEach(function (t) {
     var ada = baca_('TEMPLATE_DOKUMEN', function (x) { return x.jenis === t.jenis; })[0];
     if (ada) {
+      // Template bawaan lama yang belum pernah diubah pengguna → ganti dengan versi baru.
+      if (t.isiLama && String(ada.isi || '').replace(/\r/g, '') === t.isiLama) {
+        ubah_('TEMPLATE_DOKUMEN', ada.id, { nama: t.nama, kode: t.kode, judul: t.judul, isi: t.isi, penanda_tangan: t.ttd }, ctx, true);
+        return;
+      }
       var lama = TTD_LAMA[ada.penanda_tangan];
       if (lama && (lama === t.jenis || (lama === '*PKS' && /^PKS_/.test(t.jenis)))) ubah_('TEMPLATE_DOKUMEN', ada.id, { penanda_tangan: t.ttd }, ctx, true);
       return;
@@ -4243,6 +4351,42 @@ var BULAN_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 
 var HARI_ID = ['', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 var ROMAWI = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 function tglPanjang_(t) { return Number(t.slice(8, 10)) + ' ' + BULAN_ID[Number(t.slice(5, 7)) - 1] + ' ' + t.slice(0, 4); }
+
+/** Angka → kata (Indonesia), mis. 2026 → "Dua Ribu Dua Puluh Enam". */
+function terbilang_(n) {
+  n = Math.floor(Math.abs(Number(n) || 0));
+  var s = ['', 'Satu', 'Dua', 'Tiga', 'Empat', 'Lima', 'Enam', 'Tujuh', 'Delapan', 'Sembilan', 'Sepuluh', 'Sebelas'];
+  if (n < 12) return s[n];
+  if (n < 20) return s[n - 10] + ' Belas';
+  if (n < 100) return (s[Math.floor(n / 10)] + ' Puluh ' + s[n % 10]).trim();
+  if (n < 200) return ('Seratus ' + terbilang_(n - 100)).trim();
+  if (n < 1000) return (s[Math.floor(n / 100)] + ' Ratus ' + terbilang_(n % 100)).trim();
+  if (n < 2000) return ('Seribu ' + terbilang_(n - 1000)).trim();
+  if (n < 1000000) return (terbilang_(Math.floor(n / 1000)) + ' Ribu ' + terbilang_(n % 1000)).trim();
+  return (terbilang_(Math.floor(n / 1000000)) + ' Juta ' + terbilang_(n % 1000000)).trim();
+}
+/** Bagian tanggal untuk kalimat pembuka perjanjian: hari, tanggal & tahun terbilang, bulan. */
+function tanggalTerbilang_(t) {
+  return { hari: HARI_ID[hariKe_(t)], tanggal_terbilang: terbilang_(Number(t.slice(8, 10))), bulan: BULAN_ID[Number(t.slice(5, 7)) - 1], tahun_terbilang: terbilang_(Number(t.slice(0, 4))) };
+}
+/** Isian otomatis SPK dari data instansi dan profil SPPG (Pihak Pertama = Kepala SPPG, Pihak Kedua = kepala instansi / PIC). */
+function dataSpk_(ins, p, kepala) {
+  var pos = ins.jenis === 'POSYANDU';
+  var nmKepala = kepala ? kepala.nama : (p.kepala_nama || '');
+  var pic = baca_('PIC_INSTANSI', function (x) { return x.instansi_id === ins.id && x.peran_pic === 'UTAMA' && x.status === 'AKTIF'; })[0];
+  var nama2 = ins.kepala_nama || (pic ? namaOrang_(pic.orang_id) : '');
+  var jab2 = ins.kepala_nama ? (pos ? 'Ketua Posyandu' : 'Kepala Sekolah') : (pic ? (pic.jabatan || 'PIC') : '');
+  return {
+    jenis: pos ? 'Posyandu' : 'Sekolah', jenis_kapital: pos ? 'POSYANDU' : 'SEKOLAH',
+    penerima: pos ? 'seluruh penerima manfaat (ibu hamil, ibu menyusui, dan balita)' : 'seluruh siswa', penerima_singkat: pos ? 'penerima manfaat' : 'siswa',
+    kepala_kapital: String(nmKepala || '').toUpperCase(),
+    jabatan_kepala: 'Kepala Satuan Pelayanan Pemenuhan Gizi (SPPG) ' + String(p.nama || '').replace(/^SPPG\s+/i, '') + (p.yayasan ? ', ' + p.yayasan : ''),
+    alamat_sppg: kopAlamat_(p),
+    alamat_instansi_lengkap: [ins.alamat, ins.desa ? 'Desa ' + ins.desa : '', ins.kecamatan ? 'Kec. ' + ins.kecamatan : '', ins.kabupaten || p.kabupaten || '', ins.provinsi || p.provinsi || ''].filter(Boolean).join(', '),
+    nama_pihak2: nama2, jabatan_pihak2: jab2,
+    mulai: ins.tgl_mulai_mbg ? tglPanjang_(ins.tgl_mulai_mbg) : ''
+  };
+}
 
 function nomorBaru_(kode, t) {
   var tahun = t.slice(0, 4), props = PropertiesService.getScriptProperties(), key = 'NOMOR_' + kode + '_' + tahun;
@@ -4276,6 +4420,12 @@ function penandaDariKode_(kode, ctxDok) {
     hasil.jabatan = pk ? 'PIC ' + ((cari_('INSTANSI', ctxDok.instansi_id) || {}).nama || '') : '';
     return hasil;
   }
+  if (kode === 'PIHAK_KEDUA') {
+    var dd = ctxDok.data || {};
+    hasil.nama = dd.nama_pihak2 || ''; hasil.jabatan = dd.ttd_pihak2 || 'Penanggung Jawab';
+    if (dd.pihak2_orang_id && cari_('ORANG', dd.pihak2_orang_id)) hasil.orang_id = dd.pihak2_orang_id;
+    return hasil;
+  }
   if (kode === 'PIC' || kode === 'KEPALA_SEKOLAH') {
     var ins = ctxDok.instansi_id ? cari_('INSTANSI', ctxDok.instansi_id) : null;
     if (!ins) return hasil;
@@ -4291,7 +4441,7 @@ function penandaDariKode_(kode, ctxDok) {
   }
   var pj = baca_('PEJABAT', function (y) { return y.kode === kode && y.status !== 'NONAKTIF'; })[0];
   if (pj) {
-    hasil.jabatan = pj.nama_jabatan + (kode === 'KEPALA_SPPG' && p.nama ? ' ' + p.nama : '');
+    hasil.jabatan = pj.nama_jabatan + (kode === 'KEPALA_SPPG' && p.nama ? ' ' + (/SPPG$/i.test(pj.nama_jabatan) ? String(p.nama).replace(/^SPPG\s+/i, '') : p.nama) : '');
     if (pj.orang_id && cari_('ORANG', pj.orang_id)) { hasil.orang_id = pj.orang_id; hasil.nama = namaOrang_(pj.orang_id); }
     else hasil.nama = pj.nama || (kode === 'KEPALA_SPPG' ? p.kepala_nama || '' : '');
     if (hasil.nama) return hasil;
@@ -4342,8 +4492,12 @@ function buatDokumen_(d, ctx) {
     var ins = cari_('INSTANSI', d.instansi_id) || {};
     data.instansi = ins.nama; data.alamat_instansi = [ins.alamat, ins.desa, ins.kecamatan].filter(Boolean).join(', ');
     if (!d.orang_id) { var pic = baca_('PIC_INSTANSI', function (x) { return x.instansi_id === ins.id && x.peran_pic === 'UTAMA' && x.status === 'AKTIF'; })[0]; if (pic) data.nama = namaOrang_(pic.orang_id); }
+    var spk = dataSpk_(ins, p, kepala);
+    Object.keys(spk).forEach(function (k) { if (data[k] === undefined || data[k] === '') data[k] = spk[k]; });
   }
-  Object.keys(d.data || {}).forEach(function (k) { data[k] = d.data[k]; });
+  var tb = tanggalTerbilang_(t);
+  Object.keys(tb).forEach(function (k) { if (data[k] === undefined) data[k] = tb[k]; });
+  Object.keys(d.data || {}).forEach(function (k) { if (d.data[k] !== '' && d.data[k] != null) data[k] = d.data[k]; });
   var nomor = nomorBaru_(tpl.kode || 'DOK', t);
   var dok = tambah_('DOKUMEN', { template_id: tpl.id, jenis: tpl.jenis, nomor: nomor, tanggal: t, judul: isiTemplate_(tpl.judul, data), perihal: d.perihal || '', tujuan: d.tujuan || '',
     instansi_id: d.instansi_id || '', orang_id: d.orang_id || '', isi: isiTemplate_(tpl.isi, data), data: JSON.stringify(data).slice(0, 20000), lampiran: JSON.stringify(d.lampiran || []),
@@ -4499,7 +4653,8 @@ function aOrangPilihan(d, ctx) {
   var ket = {};
   var div = peta_('DIVISI'), ins = peta_('INSTANSI');
   baca_('STAF', function (x) { return x.status === 'AKTIF'; }).forEach(function (x) { ket[x.orang_id] = x.jabatan_staf || 'Staf'; });
-  baca_('PIC_INSTANSI', function (x) { return x.status === 'AKTIF'; }).forEach(function (x) { if (!ket[x.orang_id]) ket[x.orang_id] = 'PIC ' + ((ins[x.instansi_id] || {}).nama || ''); });
+  var picInfo = {};
+  baca_('PIC_INSTANSI', function (x) { return x.status === 'AKTIF'; }).forEach(function (x) { (picInfo[x.orang_id] = picInfo[x.orang_id] || []).push({ instansi_id: x.instansi_id, jabatan: x.jabatan || '', utama: x.peran_pic === 'UTAMA' }); if (!ket[x.orang_id]) ket[x.orang_id] = 'PIC ' + ((ins[x.instansi_id] || {}).nama || ''); });
   baca_('RELAWAN', function (x) { return x.status === 'AKTIF' || x.status === 'MENDAFTAR'; }).forEach(function (x) { if (!ket[x.orang_id]) ket[x.orang_id] = 'Relawan ' + ((div[x.divisi_id] || {}).nama || ''); });
   baca_('AKUN', function (x) { return x.status === 'AKTIF'; }).forEach(function (a) {
     if (ket[a.orang_id]) return;
@@ -4509,7 +4664,7 @@ function aOrangPilihan(d, ctx) {
   var relawanIds = {}; baca_('RELAWAN', function (x) { return x.status === 'AKTIF' || x.status === 'MENDAFTAR'; }).forEach(function (x) { relawanIds[x.orang_id] = (div[x.divisi_id] || {}).nama || ''; });
   return Object.keys(ket).map(function (id) {
     var rl = relawanIds[id] !== undefined;
-    return { id: id, nama: namaOrang_(id), ket: rl && !/^Relawan/.test(ket[id]) ? 'Relawan ' + relawanIds[id] + ' · ' + ket[id] : ket[id], relawan: rl };
+    return { id: id, nama: namaOrang_(id), ket: rl && !/^Relawan/.test(ket[id]) ? 'Relawan ' + relawanIds[id] + ' · ' + ket[id] : ket[id], relawan: rl, pic: picInfo[id] || null };
   }).filter(function (x) { return x.nama; })
     .sort(function (a, b) { return a.nama.localeCompare(b.nama); });
 }
@@ -4694,11 +4849,37 @@ function modelWord_(v, nama) {
       kode_pos: p.kode_pos || '', telepon: p.telepon || '', email: p.email || '', logo_url: p.logo_url || '', logo_yayasan_url: p.logo_yayasan_url || '' },
     kota: (v.sppg.alamat || '').split(',').slice(-2, -1)[0] || '',
     dokumen: { judul: v.dokumen.judul, nomor: v.dokumen.nomor, tujuan: v.dokumen.tujuan, perihal: v.dokumen.perihal, jenis: v.dokumen.jenis, isi: v.dokumen.isi, tanggal_panjang: v.dokumen.tanggal_panjang, kode: v.dokumen.kode, status: v.dokumen.status },
-    pihak: v.pihak.map(function (x) { return { sebagai: x.sebagai, nama: x.nama, jabatan: x.jabatan, gambar: x.gambar || '', waktu: x.waktu || '', cara: x.cara || '' }; }) };
+    pihak: v.pihak.map(function (x) { return { sebagai: x.sebagai, nama: x.nama, jabatan: x.jabatan, gambar: x.gambar || '', waktu: x.waktu || '', cara: x.cara || '', kode: x.kode || '' }; }) };
 }
 function aDokumenWord(d, ctx) {
   var v = aDokumenLihat(d, ctx);
   return modelWord_(v, (v.dokumen.judul || 'Dokumen').replace(/[^\w\- ]+/g, '').slice(0, 60) + ' ' + String(v.dokumen.nomor || '').replace(/\//g, '-') + '.docx');
+}
+
+/**
+ * Isi dokumen dengan tanda sederhana (dipakai PDF, layar, dan Word):
+ *  **tebal** · baris "|Label|Nilai" = tabel label ":" nilai · "1. teks" = daftar bernomor menggantung · baris kosong = jeda.
+ */
+function uraiIsi_(teks) {
+  var blok = [];
+  String(teks || '').replace(/\r/g, '').split('\n').forEach(function (l) {
+    var m;
+    if (/^\|/.test(l)) { var c = l.slice(1).split('|'); var b = { jenis: 'baris', label: c[0], nilai: c.slice(1).join('|') }; var akhir = blok[blok.length - 1]; if (akhir && akhir.jenis === 'tabel') akhir.baris.push(b); else blok.push({ jenis: 'tabel', baris: [b] }); }
+    else if ((m = l.match(/^(\d+)\.\s+(.*)$/))) blok.push({ jenis: 'no', no: m[1], teks: m[2] });
+    else if (!l.trim()) blok.push({ jenis: 'jeda' });
+    else blok.push({ jenis: 'p', teks: l });
+  });
+  return blok;
+}
+function isiHtml_(teks) {
+  var e = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var tebal = function (s) { return String(s || '').split('**').map(function (x, i) { return i % 2 ? '<b>' + e(x) + '</b>' : e(x); }).join(''); };
+  return uraiIsi_(teks).map(function (b) {
+    if (b.jenis === 'tabel') return '<table style="border-collapse:collapse;margin:0 0 6px">' + b.baris.map(function (r) { return '<tr><td style="vertical-align:top;padding:1px 6px 1px 0;width:110px;line-height:1.5">' + tebal(r.label) + '</td><td style="vertical-align:top;padding:1px 4px;line-height:1.5">:</td><td style="vertical-align:top;padding:1px 0;line-height:1.5">' + tebal(r.nilai) + '</td></tr>'; }).join('') + '</table>';
+    if (b.jenis === 'no') return '<table style="border-collapse:collapse;margin:0 0 4px;width:100%"><tr><td style="vertical-align:top;width:22px;line-height:1.5">' + e(b.no) + '.</td><td style="vertical-align:top;text-align:justify;line-height:1.5">' + tebal(b.teks) + '</td></tr></table>';
+    if (b.jenis === 'jeda') return '<div style="height:6px"></div>';
+    return '<p style="text-align:justify;white-space:normal">' + tebal(b.teks) + '</p>';
+  }).join('');
 }
 
 function htmlDokumen_(v) {
@@ -4706,16 +4887,16 @@ function htmlDokumen_(v) {
   var dok = v.dokumen, s = v.sppg;
   var ttd = v.pihak.map(function (p) {
     return '<td style="width:' + Math.floor(100 / Math.max(v.pihak.length, 1)) + '%;text-align:center;vertical-align:top;padding:8px">' + e(p.sebagai) + '<div style="height:80px;margin:6px 0">' +
-      (p.gambar ? '<img src="' + p.gambar + '" style="height:76px">' : '') + '</div><b><u>' + e(p.nama || '……………………') + '</u></b><br><span style="font-size:11px">' + e(p.jabatan || '') + '</span>' +
+      (p.gambar ? '<img src="' + p.gambar + '" style="height:76px">' : p.kode === 'PIHAK_KEDUA' ? '<div style="display:inline-block;margin-top:14px;border:1px dashed #999;color:#888;font-size:9px;padding:6px 8px">Meterai<br>Rp10.000</div>' : '') + '</div><b><u>' + e(p.nama || '……………………') + '</u></b><br><span style="font-size:11px">' + e(p.jabatan || '') + '</span>' +
       (p.waktu ? '<br><span style="font-size:10px;color:#555">' + (p.cara === 'BASAH' ? 'Tanda tangan basah, dicatat ' : 'Ditandatangani digital ') + e(p.waktu) + '</span>' : '') + '</td>';
   }).join('');
   var kop = v.kop || '';
   return '<html><head><meta charset="utf-8"><style>@page{size:A4;margin:15mm 18mm 15mm 18mm}body{font-family:Arial,sans-serif;font-size:12px;color:#111;margin:0}h1{font-size:15px;text-align:center;margin:14px 0 2px}' +
     '.no{text-align:center;margin-bottom:14px}.kop{border-bottom:3px double #111;padding-bottom:8px;text-align:center}.kop b{font-size:16px}p{margin:0 0 8px;white-space:pre-wrap;line-height:1.5}</style></head><body>' +
     (kop || '<div class="kop">' + (s.logo ? '<img src="' + e(s.logo) + '" style="height:48px"><br>' : '') + '<b>' + e(s.nama) + '</b><br>' + e(s.alamat) + (s.telepon ? ' · Telp. ' + e(s.telepon) : '') + (s.id_sppg ? '<br>ID SPPG ' + e(s.id_sppg) : '') + '</div>') +
-    '<h1>' + e(dok.judul) + '</h1><div class="no">Nomor: ' + e(dok.nomor) + '</div>' +
+    '<h1>' + String(dok.judul || '').split('\n').map(function (j, i) { return i ? '<span style="font-size:12px;display:block;margin-top:2px">' + e(j) + '</span>' : /\n/.test(dok.judul) ? '<u>' + e(j) + '</u>' : e(j); }).join('') + '</h1><div class="no">Nomor: ' + e(dok.nomor) + '</div>' +
     (dok.tujuan ? '<p>Kepada Yth. ' + e(dok.tujuan) + '</p>' : '') + (dok.perihal && dok.jenis === 'SURAT_KELUAR' ? '<p>Perihal: ' + e(dok.perihal) + '</p>' : '') +
-    '<p>' + e(dok.isi) + '</p><p style="text-align:right;margin-top:14px">' + e((s.alamat || '').split(',').slice(-2, -1)[0] || '') + ', ' + e(dok.tanggal_panjang) + '</p>' +
+    isiHtml_(dok.isi) + '<p style="text-align:right;margin-top:14px">' + e((s.alamat || '').split(',').slice(-2, -1)[0] || '') + ', ' + e(dok.tanggal_panjang) + '</p>' +
     '<table style="width:100%;border-collapse:collapse;margin-top:8px"><tr>' + ttd + '</tr></table>' +
     '<p style="margin-top:24px;font-size:10px;color:#555">Kode verifikasi: ' + e(dok.kode) + ' · Status: ' + e(dok.status) + '</p></body></html>';
 }
@@ -4971,7 +5152,7 @@ function publik_() {
   A('porsiData', 'PENERIMA', 'LIHAT', aPorsiData); A('porsiSimpan', 'PENERIMA', 'UBAH', aPorsiSimpan);
   A('penerimaDaftar', 'PENERIMA', 'LIHAT', aPenerimaDaftar); A('penerimaSimpan', 'PENERIMA', 'UBAH', aPenerimaSimpan);
   A('penerimaHapus', 'PENERIMA', 'UBAH', aPenerimaHapus); A('penerimaImpor', 'PENERIMA', 'UBAH', aPenerimaImpor);
-  A('penerimaEkspor', 'PENERIMA', 'LIHAT', aPenerimaEkspor); A('acuanDariBnba', 'PENERIMA', 'UBAH', aAcuanDariBnba);
+  A('penerimaEkspor', 'PENERIMA', 'LIHAT', aPenerimaEkspor); A('penerimaFormulir', 'PENERIMA', 'LIHAT', aPenerimaFormulir); A('acuanDariBnba', 'PENERIMA', 'UBAH', aAcuanDariBnba);
   A('imporOrang', 'ORANG', 'UBAH', aImporOrang); A('imporInstansi', 'PENERIMA', 'UBAH', aImporInstansi);
   A('menuData', 'MENU', 'LIHAT', aMenuData); A('hidanganSimpan', 'MENU', 'UBAH', aHidanganSimpan); A('paketSimpan', 'MENU', 'UBAH', aPaketSimpan);
   A('polaSimpan', 'MENU', 'UBAH', aPolaSimpan); A('kalenderMenu', 'MENU', 'LIHAT', aKalenderMenu); A('menuTetapkan', 'MENU', 'UBAH', aMenuTetapkan);
