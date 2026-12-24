@@ -1,12 +1,13 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '1.20.0';
+  var VERSI = '1.20.1';
   /** Catatan pembaruan (tampil di Pengaturan › Sistem › Tentang sistem). Tambahkan baris baru di atas setiap rilis. */
   var RILIS = [
     ['1.20', '25 Des 2026', ['SIPRES program 1.2: layar angka 4 digit TM1637 (jam, jumlah hadir, In/Out/Err) dan jendela 31 × 14 mm di stiker bungkus',
       'Kesehatan alat di Pengaturan (sinyal Wi-Fi, lama menyala, memori, suhu chip) dan perintah jarak jauh: uji bunyi, kirim antrean, nyalakan ulang',
-      'Pembaruan program alat lewat Wi-Fi dari Portal (program umum tanpa kunci, diperiksa MD5, gagal = program lama tetap jalan)']],
+      'Pembaruan program alat lewat Wi-Fi dari Portal (program umum tanpa kunci, diperiksa MD5, gagal = program lama tetap jalan)',
+      '1.20.1: uji notifikasi yang gagal karena izin Firebase kini menampilkan langkah menyetujui izin, bukan galat merah']],
     ['1.19', '25 Des 2026', ['Wi-Fi alat diisi langsung saat mengunduh program (tidak dikirim ke server); Wi-Fi alat bisa diganti dari HP lewat hotspot SIPRES-01-SETUP',
       'Pembaruan database otomatis: riwayat perubahan, dirapikan tiap malam, periksa & bersihkan bagian usang (cadangan dulu)', 'Halaman Tentang sistem + catatan pembaruan; Bantuan & kebijakan memuat kartu petugas dan SIPRES']],
     ['1.18', '25 Des 2026', ['Kartu petugas RFID + QR: desain dari Pengaturan, cetak PDF, blokir, ganti, kartu sementara, riwayat', 'Alat absen SIPRES-01: pasangkan kartu, absen offline, notifikasi alat mati, stiker bungkus & label alat',

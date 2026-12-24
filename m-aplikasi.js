@@ -2,6 +2,19 @@
  * aplikasi terpasang (PWA) + pembaruan otomatis, masuk dengan sidik jari/Face ID, notifikasi Firebase.
  * Tidak ada nama SPPG atau kunci di berkas ini: identitas dari Profil SPPG, konfigurasi Firebase dari Pengaturan. */
 (function (P) {
+  var LANGKAH_IZIN = 'buka editor Apps Script (script.google.com, proyek Portal SPPG) di komputer › di kotak fungsi sebelah tombol Debug pilih <b>izinkanAkses</b> › tekan <b>Jalankan</b> › <b>Tinjau izin</b> › pilih akun SPPG › <b>Izinkan</b>. Tidak perlu Terapkan ulang.';
+  /** Galat notifikasi uji: izin Firebase belum disetujui ditampilkan sebagai langkah, bukan galat merah. */
+  function galatNotif(e, en) {
+    var pesan = String((e && e.pesan) || '');
+    if (!(e && e.kode === 'FCM' && /scope|izin|401|403|PERMISSION/i.test(pesan))) return P.galat(e);
+    var admin = (P.S.sesi || {}).admin;
+    P.lembar({ judul: en ? 'Notification permission not approved yet' : 'Izin notifikasi belum disetujui',
+      isi: '<p>' + (en ? 'Firebase is set up, but the Google account that owns the portal has not yet approved the "Firebase Cloud Messaging" permission. This is done once.' : 'Firebase sudah terhubung, tetapi akun Google pemilik portal belum menyetujui izin "Firebase Cloud Messaging". Cukup sekali.') + '</p>' +
+        (admin ? '<ol class="langkah"><li>' + LANGKAH_IZIN.split(' › ').join('</li><li>') + '</li></ol><p class="kecil mute">' + (en ? 'Then press "Send test notification" again.' : 'Sesudah itu tekan lagi "Kirim notifikasi uji".') + '</p>'
+          : '<p class="kecil mute">' + (en ? 'Please tell the Admin.' : 'Mohon sampaikan ke Admin.') + '</p>') +
+        '<details><summary class="kecil">' + (en ? 'Technical detail' : 'Detail teknis') + '</summary><p class="kecil mute">' + P.esc(pesan) + '</p></details>',
+      tombol: [{ label: en ? 'Close' : 'Tutup', klik: function (x) { x.tutup(); } }] });
+  }
   'use strict';
   var esc = P.esc, $ = P.$, $$ = P.$$;
 
@@ -405,7 +418,7 @@
         P.sibuk(nb, true);
         (P.notifAktif() ? P.notifMatikan() : P.notifAktifkan()).then(function () { gambarKartu(w); }, function (e) { P.sibuk(nb, false); P.galat(e && e.pesan ? e : { pesan: String(e && e.message || e) }); });
       };
-      var ub = $('#ap_uji', w); if (ub) ub.onclick = function () { P.sibuk(ub, true); P.api('notifUji').then(function () { P.sibuk(ub, false); P.toast(en ? 'Sent. Check your phone.' : 'Terkirim. Periksa HP Anda.'); }, function (e) { P.sibuk(ub, false); P.galat(e); }); };
+      var ub = $('#ap_uji', w); if (ub) ub.onclick = function () { P.sibuk(ub, true); P.api('notifUji').then(function () { P.sibuk(ub, false); P.toast(en ? 'Sent. Check your phone.' : 'Terkirim. Periksa HP Anda.'); }, function (e) { P.sibuk(ub, false); galatNotif(e, en); }); };
       P.api('perangkatSaya').then(function (d) {
         var el = $('#ap_prk', w); if (!el || !d.length) return;
         el.innerHTML = '<h3 style="margin:14px 0 6px">' + esc(T('Perangkat yang terhubung')) + '</h3><div class="daftar">' + d.map(function (x) {
@@ -443,7 +456,7 @@
             '<li>Di halaman proyek, tekan ikon <b>&lt;/&gt; Web</b>, beri nama aplikasi (mis. Portal), tekan <b>Register app</b>. Salin isi <code>firebaseConfig = { … }</code> ke kotak <b>Konfigurasi web</b> di bawah.</li>' +
             '<li><b>Project settings › Cloud Messaging › Web Push certificates › Generate key pair</b>. Salin kuncinya ke kotak <b>Kunci VAPID</b>.</li>' +
             '<li>Tekan <b>Simpan</b>, lalu di Profil Saya tekan <b>Aktifkan notifikasi</b> dan <b>Kirim notifikasi uji</b>.</li>' +
-            '<li>Bila uji gagal dengan pesan izin (401/403): Apps Script perlu izin "Firebase Cloud Messaging" satu kali. Hubungi pengembang untuk menambahkan izin itu dan menyetujuinya di editor Apps Script.</li></ol></details>' +
+            '<li>Bila uji gagal dengan pesan izin ("insufficient authentication scopes", 401/403): pemilik akun Google SPPG menyetujui izin sekali — ' + LANGKAH_IZIN + '</li></ol></details>' +
           ta('FIREBASE_CONFIG', 'Konfigurasi web (firebaseConfig)', '{ apiKey: "...", authDomain: "...", projectId: "...", storageBucket: "...", messagingSenderId: "...", appId: "..." }', 5) +
           '<label class="f"><span>Kunci VAPID (Web Push certificate)</span><input id="pa_FIREBASE_VAPID" value="' + esc(nilai.FIREBASE_VAPID || '') + '"' + (ubah ? '' : ' disabled') + '></label>' +
           (ubah ? '<button class="btn utama" id="pa_fb">Simpan Firebase</button>' : '') + '</div>' +
