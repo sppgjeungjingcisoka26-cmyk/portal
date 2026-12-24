@@ -130,7 +130,7 @@
               .then(function () { l.tutup(); P.toast(st === 'LIBUR' ? 'Hari libur tersimpan. Jadwal yang libur dibatalkan, yang tetap masuk dijadwalkan.' : 'Tersimpan.'); jHari(w); }, function (e) { P.sibuk(bt, false); P.galat(e); });
           } }] });
         // Server lama belum mengenal pengecualian: sembunyikan agar tidak menyangka Keamanan tetap masuk.
-        var serverBaru = String(P.S.versiServer || '') >= '2026.12.21-7';
+        var vs = String(P.S.versiServer || ''), serverBaru = !vs || /^\d{1,3}\./.test(vs) || vs >= '2026.12.21-7'; // versi bergaya 1.x.y = server baru
         if (!serverBaru) $('#ho_tetap', lb.root).innerHTML = '<p class="pesan info">Pilihan "tetap masuk saat libur" aktif setelah server portal diperbarui. Sementara ini, jangan simpan libur untuk tanggal yang masih ada petugas masuk.</p>';
         var atur = function () { $('#ho_tetap', lb.root).hidden = $('#ho_s', lb.root).value !== 'LIBUR'; };
         $('#ho_s', lb.root).onchange = atur; atur();

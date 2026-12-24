@@ -13,22 +13,45 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Portal SPPG">
 <link rel="preload" href="lib/plus-jakarta-sans.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=2026.12.24-10">
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<link rel="stylesheet" href="style.css?v=1.17.0">
+<script>
+/* Tampilan pengguna diterapkan sebelum halaman tampil (tanpa kedip). Dipakai juga oleh app.js. */
+window.__WARNA_AKSEN = { biru: '#1e40af', hijau: '#15803d', toska: '#0f766e', ungu: '#6d28d9', merahmuda: '#be185d', merah: '#b91c1c', oranye: '#c2410c', cokelat: '#92400e', abu: '#475569' };
+window.__tampilan = function () {
+  var g = function (k) { try { return localStorage.getItem('sppg.' + k) || ''; } catch (e) { return ''; } };
+  var r = document.documentElement, d = r.dataset, t = g('tema');
+  if (t === 'terang' || t === 'krem') d.theme = 'light'; else if (t === 'gelap' || t === 'hitam') d.theme = 'dark'; else delete d.theme;
+  d.varian = t === 'hitam' || t === 'krem' ? t : '';
+  var h = g('huruf'); d.huruf = /^(kecil|besar|sangat)$/.test(h) ? h : 'biasa';
+  d.jenis = g('jenis') || 'jakarta'; d.padat = g('padat') === 'ya' ? 'ya' : 'tidak';
+  d.sudut = g('sudut') || 'bulat'; d.kontras = g('kontras') === 'tinggi' ? 'tinggi' : 'biasa';
+  d.gerak = g('gerak') === 'kurangi' ? 'kurang' : 'normal';
+  var a = window.__WARNA_AKSEN[g('aksen')] || (/^#[0-9a-f]{6}$/i.test(g('aksen')) ? g('aksen') : '');
+  if (a) { d.aksen = '1'; r.style.setProperty('--utama', a); r.style.setProperty('--utama-gelap', 'color-mix(in srgb,' + a + ' 55%,#000)'); }
+  else { delete d.aksen; r.style.removeProperty('--utama-gelap'); }
+  r.lang = g('bahasa') === 'en' ? 'en' : 'id';
+};
+window.__tampilan();
+try { if (localStorage.getItem('sppg.bahasa') === 'en') document.write('<script src="bahasa-en.js?v=1.17.0"><\/script>'); } catch (e) {}
+</script>
 </head>
 <body>
 <div id="app"><div class="layar-tengah"><div class="panel-masuk"><div class="kerangka"></div><div class="kerangka"></div></div></div></div>
 <noscript>Portal membutuhkan JavaScript. Aktifkan JavaScript di peramban Anda.</noscript>
-<script src="config.js?v=2026.12.24-10"></script>
-<script src="app.js?v=2026.12.24-10"></script>
-<script src="m-dasar.js?v=2026.12.24-10"></script>
-<script src="m-menu.js?v=2026.12.24-10"></script>
-<script src="m-kerja.js?v=2026.12.24-10"></script>
-<script src="m-upah.js?v=2026.12.24-10"></script>
-<script src="kop-surat.js?v=2026.12.24-10"></script>
-<script src="m-layanan.js?v=2026.12.24-10"></script>
-<script src="m-relawan.js?v=2026.12.24-10"></script>
-<script src="m-dapur.js?v=2026.12.24-10"></script>
-<script src="m-aplikasi.js?v=2026.12.24-10"></script>
-<script src="m-database.js?v=2026.12.24-10"></script>
+<script src="config.js?v=1.17.0"></script>
+<script src="app.js?v=1.17.0"></script>
+<script src="m-dasar.js?v=1.17.0"></script>
+<script src="m-menu.js?v=1.17.0"></script>
+<script src="m-kerja.js?v=1.17.0"></script>
+<script src="m-upah.js?v=1.17.0"></script>
+<script src="kop-surat.js?v=1.17.0"></script>
+<script src="m-layanan.js?v=1.17.0"></script>
+<script src="m-relawan.js?v=1.17.0"></script>
+<script src="m-dapur.js?v=1.17.0"></script>
+<script src="m-aplikasi.js?v=1.17.0"></script>
+<script src="m-database.js?v=1.17.0"></script>
+<script src="m-tampilan.js?v=1.17.0"></script>
 </body>
 </html>

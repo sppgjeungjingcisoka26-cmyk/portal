@@ -1,5 +1,6 @@
 /* Portal SPPG — service worker: aplikasi bisa dipasang dan dibuka cepat.
- * Strategi "jaringan dulu": selalu memakai versi terbaru bila ada sinyal; simpanan hanya cadangan saat offline.
+ * Berkas aplikasi berversi (?v=) diambil dari simpanan HP (langsung tampil); halaman utama tetap dicek ke jaringan
+ * (maks. 3 detik) agar versi baru cepat sampai. Data portal (Apps Script) tidak pernah disimpan di sini.
  * Notifikasi Firebase memakai service worker ini (konfigurasi dikirim lewat parameter ?fb=, diatur Admin di Pengaturan). */
 var PARAM = new URL(self.location.href).searchParams;
 var CACHE = 'portal-' + (PARAM.get('v') || '0');
@@ -17,12 +18,28 @@ self.addEventListener('fetch', function (e) {
   var req = e.request;
   if (req.method !== 'GET') return;
   var u = new URL(req.url);
-  if (u.origin !== self.location.origin || /versi\.json$/.test(u.pathname)) return; // API (Apps Script) dan pemeriksa versi tidak disimpan
-  e.respondWith(fetch(req).then(function (r) {
-    if (r && r.ok && r.type === 'basic') { var c = r.clone(); caches.open(CACHE).then(function (x) { x.put(req, c); }); }
-    return r;
-  }).catch(function () {
-    return caches.match(req, { ignoreSearch: req.mode === 'navigate' }).then(function (m) { return m || (req.mode === 'navigate' ? caches.match('./') : undefined); });
+  if (u.origin !== self.location.origin || /versi\.json$/.test(u.pathname) || /sw\.js$/.test(u.pathname)) return; // API (Apps Script) dan pemeriksa versi tidak disimpan
+  var simpanKe = function (r) { if (r && r.ok && r.type === 'basic') { var c = r.clone(); caches.open(CACHE).then(function (x) { x.put(req, c); }); } return r; };
+  // 1) Berkas berversi & pustaka: simpanan dulu (cepat), jaringan bila belum ada.
+  if (u.searchParams.has('v') || /\/lib\/|\.(png|woff2|svg|ico)$/.test(u.pathname)) {
+    e.respondWith(caches.match(req).then(function (m) { return m || fetch(req).then(simpanKe); }));
+    return;
+  }
+  // 2) Halaman utama: jaringan dulu (maks. 3 detik), lalu simpanan.
+  if (req.mode === 'navigate') {
+    e.respondWith(new Promise(function (ok) {
+      var selesai = false, cadangan = function () { if (selesai) return; caches.match(req, { ignoreSearch: true }).then(function (m) { if (selesai) return; if (m) { selesai = true; ok(m); } }); };
+      var t = setTimeout(cadangan, 3000);
+      fetch(req).then(function (r) { clearTimeout(t); simpanKe(r); if (!selesai) { selesai = true; ok(r); } }, function () {
+        clearTimeout(t); caches.match(req, { ignoreSearch: true }).then(function (m) { if (!selesai) { selesai = true; ok(m || caches.match('./')); } });
+      });
+    }));
+    return;
+  }
+  // 3) Lainnya: simpanan langsung, diperbarui diam-diam.
+  e.respondWith(caches.match(req).then(function (m) {
+    var jar = fetch(req).then(simpanKe).catch(function () { return m; });
+    return m || jar;
   }));
 });
 

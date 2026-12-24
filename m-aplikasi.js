@@ -44,7 +44,55 @@
     'Kembali': 'Back', 'Berlaku sejak': 'Effective from', 'Butuh bantuan?': 'Need help?', 'Hubungi Admin lewat WhatsApp': 'Contact Admin on WhatsApp',
     'Pertanyaan yang sering diajukan': 'Frequently asked questions'
   };
-  P.t = function (s) { return P.bahasa() === 'en' && P.KAMUS[s] ? P.KAMUS[s] : s; };
+  // Kamus lengkap (bahasa-en.js) dimuat di <head> hanya bila bahasa aplikasi = English.
+  var KAMUS_PENUH = P.KAMUS;
+  if (P.bahasa() === 'en' && window.KAMUS_EN) { KAMUS_PENUH = {}; Object.keys(window.KAMUS_EN).forEach(function (k) { KAMUS_PENUH[k] = window.KAMUS_EN[k]; }); Object.keys(P.KAMUS).forEach(function (k) { KAMUS_PENUH[k] = P.KAMUS[k]; }); }
+  var POLA = window.POLA_EN || [];
+  var BULAN = { Jan: 'Jan', Feb: 'Feb', Mar: 'Mar', Apr: 'Apr', Mei: 'May', Jun: 'Jun', Jul: 'Jul', Agu: 'Aug', Sep: 'Sep', Okt: 'Oct', Nov: 'Nov', Des: 'Dec',
+    Januari: 'January', Februari: 'February', Maret: 'March', April: 'April', Juni: 'June', Juli: 'July', Agustus: 'August', September: 'September', Oktober: 'October', November: 'November', Desember: 'December' };
+  var HARI = { Senin: 'Monday', Selasa: 'Tuesday', Rabu: 'Wednesday', Kamis: 'Thursday', Jumat: 'Friday', Sabtu: 'Saturday', Minggu: 'Sunday' };
+  /** Terjemahan satu teks utuh: kamus, lalu pola (angka, sapaan), lalu tanggal. null bila tidak dikenal. */
+  function terjemah(k) {
+    if (KAMUS_PENUH[k]) return KAMUS_PENUH[k];
+    for (var i = 0; i < POLA.length; i++) if (POLA[i][0].test(k)) return k.replace(POLA[i][0], POLA[i][1]);
+    var tg = k.replace(/\b(\d{1,2}) (Jan|Feb|Mar|Apr|Mei|Jun|Jul|Agu|Sep|Okt|Nov|Des|Januari|Februari|Maret|April|Juni|Juli|Agustus|September|Oktober|November|Desember|Mei)\b/g, function (m, d, b) { return d + ' ' + BULAN[b]; })
+      .replace(/\b(Senin|Selasa|Rabu|Kamis|Jumat|Sabtu|Minggu)(?=,| \d)/g, function (m, h) { return HARI[h]; });
+    return tg !== k ? tg : null;
+  }
+  P.t = function (s) { return P.bahasa() === 'en' ? (terjemah(s) || s) : s; };
+  if (P.bahasa() === 'en') {
+    // Seluruh tampilan diterjemahkan otomatis: teks, placeholder, judul tombol. Data yang diketik orang tidak tersentuh (kecuali cocok persis dengan kamus).
+    var LEWATI = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, CODE: 1, PRE: 1, NOSCRIPT: 1 };
+    var ATR = ['placeholder', 'title', 'aria-label'];
+    var teksNode = function (n) {
+      var v = n.nodeValue, k = v && v.trim(); if (!k || k.length > 400 || !/[A-Za-z]/.test(k)) return;
+      var p = n.parentNode; if (!p || LEWATI[p.nodeName] || (p.closest && p.closest('[translate=no],.no-tr,[contenteditable=true]'))) return;
+      // Potongan kalimat (diapit teks tebal/tautan) tidak diterjemahkan sendiri agar tidak tercampur dua bahasa.
+      var sb = n.nextSibling, sp = n.previousSibling;
+      if (sp && /^[a-z(·,.;]/.test(k)) return;
+      if (sb && sb.nodeType === 1 && /^(B|STRONG|A|I|EM|SPAN)$/.test(sb.nodeName) && !/[:.!?)]$/.test(k) && /\s/.test(k)) return;
+      var tr = terjemah(k); if (tr && tr !== k) n.nodeValue = v.replace(k, tr);
+    };
+    var elemen = function (el) {
+      if (LEWATI[el.nodeName] || (el.closest && el.closest('[translate=no],.no-tr'))) return;
+      ATR.forEach(function (a) { var v = el.getAttribute && el.getAttribute(a); if (v) { var tr = terjemah(v.trim()); if (tr && tr !== v) el.setAttribute(a, tr); } });
+      if (el.nodeName === 'INPUT' && (el.type === 'button' || el.type === 'submit') && el.value) { var tv = terjemah(el.value); if (tv) el.value = tv; }
+      var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, null), x;
+      while ((x = w.nextNode())) { if (x.nodeType === 3) teksNode(x); else ATR.forEach(function (a) { var v = x.getAttribute(a); if (v) { var tr = terjemah(v.trim()); if (tr && tr !== v) x.setAttribute(a, tr); } }); }
+    };
+    P.terjemahDom = elemen;
+    var mulaiAmati = function () {
+      elemen(document.body);
+      new MutationObserver(function (ms) {
+        ms.forEach(function (m) {
+          if (m.type === 'characterData') return teksNode(m.target);
+          if (m.type === 'attributes') { var v = m.target.getAttribute(m.attributeName), tr = v && terjemah(v.trim()); if (tr && tr !== v) m.target.setAttribute(m.attributeName, tr); return; }
+          m.addedNodes.forEach(function (n) { if (n.nodeType === 3) teksNode(n); else if (n.nodeType === 1) elemen(n); });
+        });
+      }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATR });
+    };
+    if (document.body) mulaiAmati(); else document.addEventListener('DOMContentLoaded', mulaiAmati);
+  }
   P.gantiBahasa = function (b) { if (b === 'en') P.simpan.set('bahasa', 'en'); else P.simpan.del('bahasa'); location.reload(); };
   function tombolBahasa(kelas) {
     var b = P.bahasa();

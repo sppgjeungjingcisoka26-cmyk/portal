@@ -1,7 +1,7 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '2026.12.24-10';
+  var VERSI = '1.17.0';
   var API = (window.PORTAL_CONFIG || {}).API_URL || '';
   var S = { token: null, sesi: null, status: null };
   var app = document.getElementById('app');
@@ -181,15 +181,16 @@
 
   // ---------- tampilan pengguna ----------
   function terapkanPreferensi() {
+    // Logika yang sama dipakai di <head> index.html (sebelum halaman tampil, tanpa kedip).
+    if (window.__tampilan) return window.__tampilan();
     var r = document.documentElement;
     var tema = simpan.get('tema'); if (tema === 'terang' || tema === 'gelap') r.dataset.theme = tema === 'terang' ? 'light' : 'dark'; else delete r.dataset.theme;
-    r.dataset.huruf = simpan.get('huruf') === 'besar' ? 'besar' : 'biasa';
-    r.dataset.gerak = simpan.get('gerak') === 'kurangi' ? 'kurang' : 'normal';
   }
   function terapkanMerk(sppg) {
     if (!sppg) return;
     var w = String(sppg.warna || '');
-    if (/^#[0-9a-f]{6}$/i.test(w)) document.documentElement.style.setProperty('--utama', w);
+    S.warnaSppg = /^#[0-9a-f]{6}$/i.test(w) ? w : S.warnaSppg;
+    if (/^#[0-9a-f]{6}$/i.test(w) && !document.documentElement.dataset.aksen) document.documentElement.style.setProperty('--utama', w);
     if (sppg.nama) document.title = sppg.nama + ' · Portal';
     if (sppg.logo) { var ic = document.querySelector('link[rel=icon]') || document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'icon' })); if (ic.href !== sppg.logo) ic.href = sppg.logo; }
   }
@@ -407,7 +408,7 @@
   // ---------- kerangka aplikasi ----------
   var RUTE = {
     beranda: vBeranda, menu: segera, jadwal: segera, kehadiran: segera, upah: segera, orang: vOrang, penerima: vPenerima,
-    dokumen: segera, gudang: segera, penilaian: segera, informasi: segera, pengaturan: vPengaturan, saya: vSaya
+    dokumen: segera, gudang: segera, penilaian: segera, informasi: segera, pengaturan: vPengaturan, saya: function (main, sub) { if (sub === 'tampilan' && window.Portal.vTampilan) return window.Portal.vTampilan(main); vSaya(main); }
   };
   /** Halaman tanpa masuk: #/daftar/<token>, #/cek/<kode>, #/info, #/adu */
   var PUBLIK = {};
@@ -475,6 +476,7 @@
     var s = S.sesi;
     var l = lembar({ judul: s.orang.nama || 'Akun', isi: '<p class="mute">' + esc(s.peran.map(function (p) { return p.nama; }).join(', ')) + ' · ' + esc(hpTampil(s.akun.login)) + '</p>' +
       '<div class="daftar"><a class="item" href="#/saya">' + ikon('saya') + '<span class="t"><b>' + esc(t('Profil Saya')) + '</b><span>' + esc(t('Data diri, kata sandi, tampilan, aplikasi')) + '</span></span></a>' +
+      '<a class="item" href="#/saya/tampilan"><span style="font-size:20px;width:24px;text-align:center">🎨</span><span class="t"><b>' + esc(t('Tampilan & bahasa')) + '</b><span>' + esc(t('Tema, warna, ukuran huruf, bahasa')) + '</span></span></a>' +
       '<a class="item" href="#/bantuan">' + ikon('informasi') + '<span class="t"><b>' + esc(t('Bantuan & FAQ')) + '</b><span>' + esc(t('Syarat & Ketentuan')) + ' · ' + esc(t('Kebijakan Privasi')) + '</span></span></a>' +
       '<button class="item" id="ak_keluar">' + ikon('keluar') + '<span class="t"><b>' + esc(t('Keluar')) + '</b></span></button></div>' });
     $$('a', l.root).forEach(function (a) { a.onclick = function () { l.tutup(); }; });
@@ -809,7 +811,7 @@
     var tabs = [['profil', 'Profil SPPG'], ['divisi', 'Divisi'], ['jabatan', 'Jabatan'], ['shift', 'Shift']];
     var ext = window.Portal.PENGATURAN || {};
     Object.keys(ext).forEach(function (k) { if (!ext[k][2] || ext[k][2]()) tabs.push([k, ext[k][0]]); });
-    tabs = tabs.concat([['peran', 'Peran & hak akses'], ['isian', 'Isian data diri'], ['wa', 'WhatsApp'], ['sistem', 'Sistem']]);
+    tabs = tabs.concat([['peran', 'Peran & hak akses'], ['isian', 'Isian data diri'], ['wa', 'WhatsApp'], ['tampilan', 'Tampilan & bahasa'], ['sistem', 'Sistem']]);
     sub = tabs.some(function (t) { return t[0] === sub; }) ? sub : 'profil';
     main.innerHTML = tabHtml(tabs, sub, 'pengaturan') + '<div id="wadah"></div>';
     pasangTab(main);
@@ -821,6 +823,7 @@
     if (sub === 'peran') return vPeran(w, ubah);
     if (sub === 'isian') return vIsian(w, ubah);
     if (sub === 'sistem') return vSistem(w);
+    if (sub === 'tampilan' && window.Portal.vTampilan) return window.Portal.vTampilan(w, true);
     w.innerHTML = '<div class="kerangka"></div><div class="kerangka"></div>';
     api('pengaturanBaca').then(function (p) {
       if (sub === 'wa') return vWa(w, p, ubah);
@@ -961,7 +964,7 @@
     w.innerHTML = '<div class="kerangka"></div>';
     api('kesehatan').then(function (k) {
       var persen = Math.min(100, Math.round(k.sel * 100 / k.batasSel));
-      w.innerHTML = '<div class="grid"><div class="kartu"><span class="mute">Versi server</span><div class="angka" style="font-size:22px">' + esc(k.versi) + '</div><span class="kecil mute">Tampilan ' + VERSI + (k.versi !== VERSI ? ' · <b style="color:var(--kuning)">berbeda</b>' : '') + '</span></div>' +
+      w.innerHTML = '<div class="grid"><div class="kartu"><span class="mute">Versi</span><div class="angka" style="font-size:22px">' + esc(k.versi) + '</div><span class="kecil mute">Server ' + esc(k.versi) + (k.rilis ? ' · rilis ' + esc(k.rilis) : '') + ' · aplikasi ' + VERSI + (k.versi !== VERSI ? ' · <b style="color:var(--kuning)">berbeda</b>' : '') + '</span></div>' +
         '<div class="kartu"><span class="mute">Ukuran Database Utama</span><div class="angka" style="font-size:22px">' + persen + '%</div><div class="batang"><i style="width:' + persen + '%"></i></div><span class="kecil mute">' + k.sel.toLocaleString('id-ID') + ' dari 10 juta sel</span></div>' +
         '<div class="kartu"><span class="mute">Cadangan terakhir</span><div style="font-weight:700;margin:6px 0">' + esc(k.cadanganTerakhir || 'Belum ada') + '</div><span class="kecil mute">' + (k.pemicu.indexOf('cadanganHarian') >= 0 ? 'Cadangan harian terpasang' : 'Jalankan pasangPemicu di editor') + '</span></div>' +
         '<div class="kartu"><span class="mute">WhatsApp</span><div style="font-weight:700;margin:6px 0">' + (k.wa ? 'Hidup' : 'Mati') + '</div></div></div>' +
@@ -992,10 +995,7 @@
         '<div class="baris" style="justify-content:flex-end"><button class="btn utama" id="s_simpan">' + esc(t('Simpan data diri')) + '</button></div></div>';
       h += '<div class="kartu" style="margin-top:14px"><h2>' + esc(t('Kata sandi')) + '</h2>' + fInput('lama', t('Kata sandi sekarang'), '', { t: 'sandi' }) + fInput('baru', t('Kata sandi baru'), '', { t: 'sandi', ket: 'Minimal 8 karakter, berisi huruf dan angka.' }) +
         '<div class="baris" style="justify-content:flex-end"><button class="btn" id="s_sandi">' + esc(t('Ganti kata sandi')) + '</button></div></div>';
-      h += '<div class="kartu" style="margin-top:14px"><h2>' + esc(t('Tampilan')) + '</h2>' +
-        pilihSederhana('tema', t('Tema'), [['', t('Mengikuti HP')], ['terang', t('Terang')], ['gelap', t('Gelap')]]) +
-        pilihSederhana('huruf', t('Ukuran huruf'), [['', t('Biasa')], ['besar', t('Besar')]]) +
-        pilihSederhana('gerak', t('Animasi'), [['', t('Normal')], ['kurangi', t('Kurangi')]]) + '</div><div id="saya_rapor"></div><div id="saya_ext"></div>' +
+      h += '<a class="kartu item-tampilan" href="#/saya/tampilan" style="margin-top:14px"><span class="ikon-tampilan">🎨</span><span class="t"><b>' + esc(t('Tampilan & bahasa')) + '</b><span class="kecil mute">' + esc(t('Tema, warna, ukuran huruf, kepadatan, bahasa aplikasi')) + '</span></span><span class="mute">›</span></a><div id="saya_rapor"></div><div id="saya_ext"></div>' +
         '<div style="margin-top:14px"><button class="btn bahaya penuh" id="s_keluar">' + ikon('keluar') + ' ' + esc(t('Keluar')) + '</button></div>';
       main.innerHTML = h;
       var asal = {}; p.kolom.forEach(function (k) { asal[k.k] = k; });
