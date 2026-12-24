@@ -146,15 +146,24 @@
       kop = para(run(p.nama, { b: 1, pt: 14 }), { rata: 'center' }) + para(run(K.kopAlamat(p), { pt: 9 }), { rata: 'center', sesudah: 200 });
     }
     // ----- isi -----
-    var isi = para(run(d.judul, { b: 1, pt: 13 }), { rata: 'center', sebelum: 120 }) + (d.nomor ? para(run('Nomor: ' + d.nomor, { pt: 11 }), { rata: 'center', sesudah: 200 }) : '') +
+    var judulBaris = String(d.judul || '').split('\n'), banyak = judulBaris.length > 1;
+    var tebalRun = function (t) { return String(t || '').split('**').map(function (y, i) { return y ? run(y, { pt: 11, b: i % 2 }) : ''; }).join('') || run('', { pt: 11 }); };
+    var blokIsi = (A.uraiIsi ? A.uraiIsi(d.isi) : String(d.isi || '').split('\n').map(function (l) { return { jenis: 'p', teks: l }; })).map(function (bk) {
+      if (bk.jenis === 'tabel') return '<w:tbl><w:tblPr><w:tblW w:w="' + twip(lebarIsi) + '" w:type="dxa"/><w:tblLayout w:type="fixed"/>' + tblTanpaGaris + '<w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="60" w:type="dxa"/></w:tblCellMar></w:tblPr>' +
+        bk.baris.map(function (r) { return '<w:tr>' + sel(32, para(tebalRun(r.label), { baris: 300 }), { vAlign: 'top' }) + sel(5, para(run(':', { pt: 11 }), { baris: 300 }), { vAlign: 'top' }) + sel(lebarIsi - 37, para(tebalRun(r.nilai), { baris: 300 }), { vAlign: 'top' }) + '</w:tr>'; }).join('') + '</w:tbl>' + para('', { sesudah: 60 });
+      if (bk.jenis === 'no') return '<w:p><w:pPr><w:spacing w:before="0" w:after="60" w:line="300" w:lineRule="auto"/><w:ind w:left="397" w:hanging="397"/><w:jc w:val="both"/></w:pPr>' + run(bk.no + '.\t', { pt: 11 }) + tebalRun(bk.teks) + '</w:p>';
+      if (bk.jenis === 'jeda') return para('', { sesudah: 60 });
+      return para(tebalRun(bk.teks), { sesudah: 60, baris: 300, rata: 'both' });
+    }).join('');
+    var isi = judulBaris.map(function (j, i) { return para(run(j, { b: 1, pt: i ? 11.5 : 13, u: banyak && !i }), { rata: 'center', sebelum: i ? 0 : 120 }); }).join('') + (d.nomor ? para(run('Nomor: ' + d.nomor, { pt: 11 }), { rata: 'center', sesudah: 200 }) : '') +
       (d.tujuan ? para(run('Kepada Yth. ' + d.tujuan, { pt: 11 }), { sesudah: 120 }) : '') + (d.perihal && d.jenis === 'SURAT_KELUAR' ? para(run('Perihal: ' + d.perihal, { pt: 11 }), { sesudah: 120 }) : '') +
-      String(d.isi || '').split('\n').map(function (l) { return para(run(l, { pt: 11 }), { sesudah: 60, baris: 300, rata: 'both' }); }).join('') +
+      blokIsi +
       para(run((m.kota ? m.kota.trim() + ', ' : '') + (d.tanggal_panjang || ''), { pt: 11 }), { rata: 'right', sebelum: 240, sesudah: 120 });
     var ph = m.pihak || [];
     if (ph.length) {
       var lb = lebarIsi / ph.length;
       isi += '<w:tbl><w:tblPr><w:tblW w:w="' + twip(lebarIsi) + '" w:type="dxa"/><w:tblLayout w:type="fixed"/>' + tblTanpaGaris + '</w:tblPr><w:tr>' + ph.map(function (q) {
-        return sel(lb, para(run(q.sebagai, { pt: 10.5 }), { rata: 'center' }) + para(q.gambar ? gbr(q.gambar, 0, 20) : run(' ', { pt: 30 }), { rata: 'center', sebelum: 60, sesudah: 60 }) +
+        return sel(lb, para(run(q.sebagai, { pt: 10.5 }), { rata: 'center' }) + para(q.gambar ? gbr(q.gambar, 0, 20) : q.kode === 'PIHAK_KEDUA' ? run('Meterai Rp10.000', { pt: 8, warna: '#888888' }) + '<w:r><w:br/></w:r>' + run(' ', { pt: 18 }) : run(' ', { pt: 30 }), { rata: 'center', sebelum: 60, sesudah: 60 }) +
           para(run(q.nama || '……………………', { b: 1, u: 1, pt: 11 }), { rata: 'center' }) + (q.jabatan ? para(run(q.jabatan, { pt: 9.5 }), { rata: 'center' }) : '') +
           (q.waktu ? para(run((q.cara === 'BASAH' ? 'Tanda tangan basah, dicatat ' : 'Ditandatangani digital ') + q.waktu, { pt: 8, warna: '#555555' }), { rata: 'center' }) : ''), { vAlign: 'top' });
       }).join('') + '</w:tr></w:tbl>';
