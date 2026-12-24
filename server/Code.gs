@@ -24,7 +24,8 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '2026.12.24-10';
+var VERSI = '1.17.0';
+var VERSI_RILIS = '2026-12-25';
 var VERSI_SKEMA = 14;
 var ZONA_BAWAAN = 'Asia/Jakarta';
 
@@ -311,6 +312,7 @@ function jalankan1_(masuk) {
   var def = AKSI[masuk.aksi];
   if (!def) throw galat_('AKSI', 'Permintaan tidak dikenal. Muat ulang aplikasi.');
   pastikanSkema_();
+  ambilCacheBanyak_(TABEL_KONTEKS);
   var ctx = { akun: null, data: masuk.data || {}, token: def.publik ? masuk.token : null };
   if (!def.publik) {
     ctx = sesiDariToken_(masuk.token);
@@ -318,8 +320,9 @@ function jalankan1_(masuk) {
     if (def.modul) butuh_(ctx, def.modul, def.tingkat);
   }
   aktifkanArsipBila_(ctx.data);
-  if (def.massal) return massal_(function () { return def.fn(ctx.data, ctx); });
-  return def.fn(ctx.data, ctx);
+  var hasil = def.massal ? massal_(function () { return def.fn(ctx.data, ctx); }) : def.fn(ctx.data, ctx);
+  if (SETELAH[masuk.aksi]) { try { SETELAH[masuk.aksi](ctx.data, ctx, hasil); } catch (e) { console.warn('setelah ' + masuk.aksi + ': ' + e); } }
+  return hasil;
 }
 
 function galat_(kode, pesan) {
@@ -345,10 +348,15 @@ function keluaran_(obj) {
 
 var _memo = {};
 
+/** Script Properties dibaca sekali per permintaan (hanya untuk pembacaan di jalur cepat). */
+function propCepat_(k) {
+  if (!_memo.__props) { try { _memo.__props = PropertiesService.getScriptProperties().getProperties(); } catch (e) { _memo.__props = {}; } }
+  return _memo.__props[k] == null ? null : _memo.__props[k];
+}
 function db_() {
   if (_memo.__db) return _memo.__db;
   var props = PropertiesService.getScriptProperties();
-  var id = props.getProperty('DB_ID');
+  var id = propCepat_('DB_ID');
   var ss = null;
   if (id) ss = SpreadsheetApp.openById(id);
   else {
@@ -386,7 +394,7 @@ function kelompokTabel_(nama) {
 function dbKelompok_(k) {
   var kunci = '__dbK:' + k;
   if (_memo[kunci] !== undefined) return _memo[kunci];
-  var id = PropertiesService.getScriptProperties().getProperty(KELOMPOK_DB[k].prop);
+  var id = propCepat_(KELOMPOK_DB[k].prop) || PropertiesService.getScriptProperties().getProperty(KELOMPOK_DB[k].prop);
   _memo[kunci] = id ? SpreadsheetApp.openById(id) : null;
   return _memo[kunci];
 }
@@ -458,8 +466,8 @@ function kolomSheet_(nama) {
 
 /** Membuat sheet yang belum ada dan menambah kolom yang kurang di ujung kanan. Hanya saat versi skema berubah. */
 function pastikanSkema_(paksa) {
+  if (!paksa && propCepat_('VERSI_SKEMA') === String(VERSI_SKEMA)) return;
   var props = PropertiesService.getScriptProperties();
-  if (!paksa && props.getProperty('VERSI_SKEMA') === String(VERSI_SKEMA)) return;
   denganKunci_(function () {
     var ss = db_();
     Object.keys(SKEMA).forEach(function (nama) {
@@ -550,8 +558,29 @@ function genSemua_() {
   return g;
 }
 
+/** Tabel yang hampir selalu dibaca (sesi, hak akses, profil): diambil dari cache dalam 2 panggilan, bukan 2 per tabel. */
+var TABEL_KONTEKS = ['AKUN', 'ORANG', 'AKUN_PERAN', 'PERAN', 'HAK', 'RELAWAN', 'STAF', 'PIC_INSTANSI', 'PENGATURAN', 'PROFIL_SPPG', 'DIVISI', 'JABATAN', 'SHIFT', 'INSTANSI', 'HARI_OPERASIONAL'];
+function ambilCacheBanyak_(daftar) {
+  if (_memo.__tanpaCache) return;
+  try {
+    var g = genSemua_(), cache = CacheService.getScriptCache(), awal = {};
+    daftar.forEach(function (n) { if (SKEMA[n] && !TANPA_CACHE[n] && g['G:' + n] && !_memo['C:' + n]) awal[n] = 'D:' + VERSI_SKEMA + ':' + n + ':' + g['G:' + n]; });
+    var nama = Object.keys(awal); if (!nama.length) return;
+    var jumlah = cache.getAll(nama.map(function (n) { return awal[n]; })) || {}, ks = [];
+    nama.forEach(function (n) { var j = Number(jumlah[awal[n]] || 0); for (var i = 0; i < j; i++) ks.push(awal[n] + ':' + i); });
+    if (!ks.length) return;
+    var bag = cache.getAll(ks) || {};
+    nama.forEach(function (n) {
+      var j = Number(jumlah[awal[n]] || 0), teks = ''; if (!j) return;
+      for (var i = 0; i < j; i++) { var x = bag[awal[n] + ':' + i]; if (x == null) return; teks += x; }
+      try { _memo['C:' + n] = JSON.parse(teks); } catch (e) {}
+    });
+  } catch (e) {}
+}
+
 function ambilCacheTabel_(nama) {
   if (TANPA_CACHE[nama] || _memo.__tanpaCache) return null;
+  if (_memo['C:' + nama]) { var c0 = _memo['C:' + nama]; delete _memo['C:' + nama]; return c0; }
   try {
     var g0 = genSemua_(), gen = g0['G:' + nama];
     if (!gen) {
@@ -5354,6 +5383,87 @@ function akunOrang_(orangIds) {
   return baca_('AKUN', function (a) { return a.status === 'AKTIF' && o[a.orang_id]; }).map(function (a) { return a.id; });
 }
 
+/** Akun penyetuju izin/cuti seseorang: Admin, Asisten Lapangan, dan Koordinator divisinya. */
+function penyetujuKehadiran_(orangId) {
+  var rel = baca_('RELAWAN', function (r) { return r.orang_id === orangId; })[0] || {};
+  var koor = akunPeran_(['KOORDINATOR']).filter(function (aid) {
+    var a = cari_('AKUN', aid), r = a && baca_('RELAWAN', function (x) { return x.orang_id === a.orang_id; })[0];
+    return r && r.divisi_id && r.divisi_id === rel.divisi_id;
+  });
+  return akunPeran_(['ADMIN', 'ASLAP']).concat(koor).filter(function (x, i, arr) { return arr.indexOf(x) === i; });
+}
+function akunPembuat_(baris) { return baris && baris.dibuat_oleh ? [baris.dibuat_oleh] : []; }
+var JENIS_IZIN = { IZIN: 'Izin', SAKIT: 'Sakit', CUTI: 'Cuti', TUKAR: 'Tukar shift' };
+
+/** Notifikasi otomatis setelah aksi berhasil (semua diam bila Firebase belum diatur). */
+var SETELAH = {
+  pengajuanKirim: function (d, ctx, h) {
+    beritahu_(penyetujuKehadiran_(ctx.akun.orang_id).filter(function (x) { return x !== ctx.akun.id; }), 'Pengajuan ' + (JENIS_IZIN[d.jenis] || 'izin').toLowerCase() + ' baru',
+      (ctx.orang.nama || '') + ' · ' + tglPanjang_(d.dari) + (d.sampai && d.sampai !== d.dari ? ' – ' + tglPanjang_(d.sampai) : ''), '#/kehadiran/pengajuan');
+  },
+  pengajuanPutus: function (d, ctx) {
+    var p = cari_('PENGAJUAN', d.id); if (!p) return;
+    beritahu_(akunOrang_([p.orang_id]), 'Pengajuan ' + (JENIS_IZIN[p.jenis] || 'izin').toLowerCase() + (d.setuju ? ' disetujui' : ' ditolak'), tglPanjang_(p.dari) + (p.sampai !== p.dari ? ' – ' + tglPanjang_(p.sampai) : '') + (d.catatan ? ' · ' + d.catatan : ''), '#/kehadiran/saya');
+    if (d.setuju && p.jenis === 'TUKAR' && p.rekan_id) beritahu_(akunOrang_([p.rekan_id]), 'Anda menggantikan shift', namaOrang_(p.orang_id) + ' · ' + tglPanjang_(p.dari), '#/jadwal');
+  },
+  jadwalUbah: function (d, ctx) {
+    var j = d.id ? cari_('JADWAL', d.id) : null; if (!j || j.orang_id === ctx.akun.orang_id) return;
+    beritahu_(akunOrang_([j.orang_id]), 'Jadwal Anda berubah', tglPanjang_(j.tanggal) + (j.status !== 'TERJADWAL' ? ' · ' + j.status.toLowerCase().replace(/_/g, ' ') : ''), '#/jadwal');
+  },
+  jadwalBuat: function (d, ctx, h) {
+    if (d.pratinjau || !h || !h.dibuat) return;
+    var o = {}; baca_('JADWAL', function (j) { return j.tanggal >= d.dari && j.tanggal <= (d.sampai || d.dari) && j.status === 'TERJADWAL'; }).forEach(function (j) { o[j.orang_id] = 1; });
+    beritahu_(akunOrang_(Object.keys(o)), 'Jadwal baru tersedia', tglPanjang_(d.dari) + ' – ' + tglPanjang_(d.sampai || d.dari), '#/jadwal');
+  },
+  profilSimpan: function (d, ctx) {
+    var n = baca_('AJUAN_UBAH_DATA', function (x) { return x.orang_id === ctx.akun.orang_id && x.status === 'MENUNGGU'; }).length;
+    if (n) beritahu_(akunPeran_(['ADMIN']), 'Ajuan ubah data diri', (ctx.orang.nama || '') + ' mengajukan ' + n + ' perubahan.', '#/orang/ajuan');
+  },
+  ajuanPutus: function (d, ctx) {
+    var aj = cari_('AJUAN_UBAH_DATA', d.id); if (!aj) return;
+    beritahu_(akunOrang_([aj.orang_id]), 'Ajuan data diri ' + (d.setuju ? 'disetujui' : 'ditolak'), 'Kolom ' + aj.kolom.replace(/_/g, ' ') + (d.catatan ? ' · ' + d.catatan : ''), '#/saya');
+  },
+  menuAjukan: function (d, ctx, h) {
+    beritahu_(akunPeran_([adaAkunPeran_('PENGAWAS_GIZI') ? 'PENGAWAS_GIZI' : 'KEPALA']), 'Menu menunggu ' + (adaAkunPeran_('PENGAWAS_GIZI') ? 'tinjauan' : 'persetujuan'),
+      (h && h.diajukan ? h.diajukan + ' hari · ' : '') + tglPanjang_(d.dari) + ' – ' + tglPanjang_(d.sampai), '#/menu');
+  },
+  menuTinjau: function (d, ctx) {
+    if (d.kembalikan) beritahu_(akunPeran_(['AHLI_GIZI']), 'Menu dikembalikan Pengawas Gizi', String(d.catatan || '').slice(0, 140), '#/menu');
+    else beritahu_(akunPeran_(['KEPALA']), 'Menu menunggu persetujuan', 'Sudah ditinjau Pengawas Gizi.', '#/menu');
+  },
+  menuPutus: function (d, ctx, h) {
+    if (h && h.diputus) beritahu_(akunPeran_(['AHLI_GIZI']), 'Menu ' + (d.setuju ? 'disetujui' : 'ditolak'), h.diputus + ' hari · ' + tglPanjang_(d.dari) + ' – ' + tglPanjang_(d.sampai) + (d.catatan ? ' · ' + d.catatan : ''), '#/menu');
+  },
+  notaUnggah: function (d, ctx, h) {
+    beritahu_(akunPeran_(['AKUNTAN', 'GUDANG']).filter(function (x) { return x !== ctx.akun.id; }), 'Nota pemasok baru', (h && h.nama) || '', '#/gudang');
+  },
+  notaPeriksa: function (d, ctx) {
+    var n = cari_('NOTA_PEMASOK', d.id), pm = n && cari_('PEMASOK', n.pemasok_id); if (!pm || !pm.orang_id) return;
+    beritahu_(akunOrang_([pm.orang_id]), 'Nota ' + (d.status === 'DITOLAK' ? 'ditolak' : d.status === 'DIPERIKSA' ? 'sudah diperiksa' : 'diperbarui'), (n.nama_berkas || '') + (d.catatan ? ' · ' + d.catatan : ''), '#/gudang');
+  },
+  koreksiAjukan: function (d, ctx) { beritahu_(akunPeran_(['AKUNTAN']), 'Permintaan koreksi slip', (ctx.orang.nama || '') + ': ' + String(d.pesan || '').slice(0, 120), '#/upah'); },
+  koreksiJawab: function (d, ctx) {
+    var k = cari_('KOREKSI_UPAH', d.id); if (!k) return;
+    beritahu_(akunOrang_([k.orang_id]), 'Koreksi slip ' + (d.status === 'SELESAI' ? 'selesai' : 'ditolak'), String(d.jawaban || '').slice(0, 140), '#/upah');
+  },
+  penerimaanSimpan: function (d, ctx) {
+    var buruk = d.kondisi === 'KURANG' || d.kondisi === 'RUSAK' || d.sisa === 'BANYAK' || (d.rasa && angka_(d.rasa) <= 2);
+    var ins = cari_('INSTANSI', d.instansi_id) || {};
+    if (buruk) beritahu_(akunPeran_(['ADMIN', 'KEPALA', 'ASLAP']), 'Perlu perhatian: ' + (ins.nama || 'penerimaan'), 'Kondisi ' + String(d.kondisi || '-').toLowerCase() + (d.sisa ? ', sisa ' + d.sisa.toLowerCase() : '') + (d.catatan ? ' · ' + String(d.catatan).slice(0, 80) : ''), '#/penerima');
+  },
+  suratMinta: function (d, ctx) { beritahu_(akunPeran_(['ADMIN']), 'Permintaan surat', (ctx.orang.nama || '') + ' · ' + (SURAT_RELAWAN[d.jenis] || d.jenis), '#/dokumen'); },
+  suratBuatRelawan: function (d, ctx) {
+    var pm = d.id ? cari_('PERMINTAAN_SURAT', d.id) : null; if (!pm) return;
+    beritahu_(akunOrang_([pm.orang_id]), d.tolak ? 'Permintaan surat ditolak' : 'Surat Anda sedang diproses', SURAT_RELAWAN[pm.jenis] + (d.catatan ? ' · ' + d.catatan : ''), '#/saya');
+  },
+  dokumenTandaTangan: function (d, ctx) {
+    var p = cari_('DOKUMEN_PIHAK', d.pihak_id), dok = p && cari_('DOKUMEN', p.dokumen_id); if (!dok) return;
+    if (dok.status === 'SELESAI') beritahu_(akunPembuat_(dok).filter(function (x) { return x !== ctx.akun.id; }), 'Dokumen sudah lengkap ditandatangani', dok.judul + ' (' + dok.nomor + ')', '#/dokumen');
+  },
+  daftarKirim: function (d) { var o = d.orang || {}; beritahu_(akunPeran_(['ADMIN']), 'Pendaftaran relawan baru', String(o.nama || '').slice(0, 80), '#/orang/pendaftaran'); },
+  pendataanAtur: function () {}
+};
+
 /** Kirim notifikasi ke HP (Firebase Cloud Messaging). Diam bila Firebase belum diatur. Tidak pernah menggagalkan aksi utama. */
 function beritahu_(akunIds, judul, isi, tautan) {
   try {
@@ -5465,8 +5575,8 @@ var AKSES_SARAN = {
   NOTA: { AKUNTAN: 'lihat', PENGAWAS_KEUANGAN: 'lihat', GUDANG: 'lihat' }
 };
 
-function infoArsip_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('ARSIP_INFO') || '{}'); } catch (e) { return {}; } }
-function simpanInfoArsip_(o) { PropertiesService.getScriptProperties().setProperty('ARSIP_INFO', JSON.stringify(o)); }
+function infoArsip_() { try { return JSON.parse(propCepat_('ARSIP_INFO') || '{}'); } catch (e) { return {}; } }
+function simpanInfoArsip_(o) { PropertiesService.getScriptProperties().setProperty('ARSIP_INFO', JSON.stringify(o)); _memo.__props = null; }
 function folderDb_() { return ambilFolder_('DB_FOLDER_ID', 'Database', ambilFolder_('FOLDER_ID', 'Portal SPPG', null)); }
 function folderArsip_() { return ambilFolder_('ARSIP_FOLDER_ID', 'Arsip', ambilFolder_('FOLDER_ID', 'Portal SPPG', null)); }
 
@@ -5720,7 +5830,7 @@ var KET_KOLOM = {
   dokumen_id: 'Dokumen — kode dari lembar DOKUMEN.', bahan_id: 'Bahan — kode dari lembar BAHAN.', hidangan_id: 'Hidangan — kode dari lembar HIDANGAN.', paket_id: 'Paket — kode dari lembar PAKET.',
   peran_id: 'Peran — kode dari lembar PERAN.', tanggal: 'Tanggal, tulis YYYY-MM-DD (mis. 2027-01-06).', waktu: 'Tanggal & jam, YYYY-MM-DD HH:mm:ss.', status: 'Status baris.', catatan: 'Catatan bebas.'
 };
-var BATAS_RAPI_MS = 240000;
+var BATAS_RAPI_MS = 200000;
 var KOLOM_SISTEM = ['id', 'sppg_id', 'dibuat_pada', 'dibuat_oleh', 'diubah_pada', 'diubah_oleh'];
 
 function hurufKolom_(n) { var s = ''; while (n > 0) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
@@ -5756,10 +5866,14 @@ function rapikanDb_(x) {
     })]);
     // Isi: teks biasa (mencegah tanggal/angka berubah sendiri), lebar kolom
     sh.getRange(2, 1, Math.max(mr - 1, 1), lc).setNumberFormat('@').setVerticalAlignment('top');
-    kepala.forEach(function (k, i) {
+    // Lebar kolom: kolom berurutan dengan lebar sama diatur sekaligus (lebih cepat).
+    var lebarKol = kepala.map(function (k) {
       var c = kol[k] || {}, w = KOLOM_SISTEM.indexOf(k) >= 0 || k === 'dihapus' ? 120 : c.t === 'tp' ? 240 : c.t === 'd' ? 100 : c.t === 'n' || c.t === 'b' ? 80 : c.t === 'p' ? 120 : /_id$/.test(k) ? 110 : 150;
-      if (k === 'id') w = 110;
-      sh.setColumnWidth(i + 1, w);
+      return k === 'id' ? 110 : w;
+    });
+    for (var a0 = 0; a0 < lebarKol.length;) { var b0 = a0; while (b0 + 1 < lebarKol.length && lebarKol[b0 + 1] === lebarKol[a0]) b0++; sh.setColumnWidths(a0 + 1, b0 - a0 + 1, lebarKol[a0]); a0 = b0 + 1; }
+    kepala.forEach(function (k, i) {
+      var c = kol[k] || {};
       // Pilihan (peringatan saja; portal tetap bisa menulis nilai lain)
       var pil = c.p ? c.p.filter(function (v) { return v !== ''; }) : c.t === 'b' ? ['YA'] : null;
       if (pil && pil.length && mr > 1) sh.getRange(2, i + 1, mr - 1, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(pil, true).setAllowInvalid(true).setHelpText('Pilih: ' + pil.join(', ')).build());
@@ -5771,7 +5885,13 @@ function rapikanDb_(x) {
     // Perlindungan (peringatan): judul dan kolom sistem
     sh.getProtections(SpreadsheetApp.ProtectionType.RANGE).forEach(function (p) { if (String(p.getDescription()).indexOf(PENANDA) === 0) p.remove(); });
     hdr.protect().setDescription(PENANDA + ': judul kolom — jangan diubah').setWarningOnly(true);
-    kepala.forEach(function (k, i) { if (KOLOM_SISTEM.indexOf(k) >= 0 && mr > 1) sh.getRange(2, i + 1, mr - 1, 1).protect().setDescription(PENANDA + ': kolom sistem ' + k).setWarningOnly(true); });
+    // Kolom sistem yang berurutan dilindungi sebagai satu rentang (peringatan saja).
+    for (var a1 = 0; a1 < kepala.length; a1++) {
+      if (KOLOM_SISTEM.indexOf(kepala[a1]) < 0 || mr < 2) continue;
+      var b1 = a1; while (b1 + 1 < kepala.length && KOLOM_SISTEM.indexOf(kepala[b1 + 1]) >= 0) b1++;
+      sh.getRange(2, a1 + 1, mr - 1, b1 - a1 + 1).protect().setDescription(PENANDA + ': kolom sistem').setWarningOnly(true);
+      a1 = b1;
+    }
     sh.setTabColor(warna);
   });
   if (berhenti) { props.setProperty(kunciSisa, JSON.stringify(sudah)); return { nama: x.nama, lanjut: true, selesai: sudah.length, total: lembar.length }; }
@@ -6335,7 +6455,7 @@ function aKesehatan() {
   });
   var props = PropertiesService.getScriptProperties(), sm = dbMenu_();
   return {
-    versi: VERSI, versiSkema: VERSI_SKEMA, sheet: sheet, sel: selSs_(db_()), batasSel: 10000000, dbMenu: sm ? { url: sm.getUrl(), sel: selSs_(sm) } : null,
+    versi: VERSI, rilis: VERSI_RILIS, versiSkema: VERSI_SKEMA, sheet: sheet, sel: selSs_(db_()), batasSel: 10000000, dbMenu: sm ? { url: sm.getUrl(), sel: selSs_(sm) } : null,
     database: dbs.filter(function (x) { return x.ss; }).map(function (x) { return { kunci: x.kunci, nama: x.nama, sel: selSs_(x.ss), url: x.ss.getUrl() }; }),
     alamatPortal: nilaiPengaturan_('ALAMAT_PORTAL'),
     cadanganTerakhir: props.getProperty('CADANGAN_TERAKHIR') || '', galatTerakhir: props.getProperty('GALAT_TERAKHIR') || '', arsipTerakhir: infoArsip_().terakhir || '',
