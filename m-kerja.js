@@ -159,7 +159,7 @@
     if (h.cakupan !== 'DIRI') tabs.push(['papan', 'Papan hari ini']);
     if (kelola) tabs.push(['pengajuan', 'Pengajuan']);
     if (h.cakupan !== 'DIRI') tabs.push(['rekap', 'Rekap']);
-    if (kelola && h.cakupan === 'SEMUA') tabs.push(['kartu', 'Kartu identitas']);
+    if (kelola && h.cakupan === 'SEMUA') tabs.push(['kartu', 'Kartu petugas']);
     if (s.relawan && !tabs.some(function (t) { return t[0] === 'pengajuan'; })) tabs.push(['pengajuan', 'Ajukan']);
     if (!tabs.length) tabs.push(['papan', 'Papan']);
     sub = tabs.some(function (t) { return t[0] === sub; }) ? sub : tabs[0][0];
@@ -200,6 +200,13 @@
   }
 
   function kKartuSaya(w) {
+    if (P.vKartuSaya) return P.vKartuSaya(w, sesi().relawan ? absenHp : null, function () {
+      if (!sesi().relawan) return;
+      P.api('shiftSaya').then(function (sj) {
+        var t = A.tglLokal(), j = sj.jadwal.filter(function (x) { return x.tanggal >= t; }).slice(0, 3);
+        if ($('#qr_jd')) $('#qr_jd').innerHTML = j.length ? '<div class="kartu" style="margin-top:14px"><b>Shift terdekat</b>' + j.map(function (x) { return '<div class="baris antara kecil" style="margin-top:6px"><span>' + A.namaHari(x.tanggal) + ' ' + jam(x.mulai) + '–' + jam(x.selesai) + '</span>' + A.lencanaHadir(x.status) + '</div>'; }).join('') + '</div>' : '';
+      }, function () {});
+    });
     w.innerHTML = '<div class="kerangka" style="height:220px"></div>';
     P.api('kartuData', { saya: true }).then(function (r) {
       var k = r.kartu[0];
@@ -456,6 +463,7 @@
 
   // ---------- Kartu QR (cetak) ----------
   function kKartu(w) {
+    if (P.vKartuPetugas) return P.vKartuPetugas(w);
     w.innerHTML = '<div class="kerangka"></div>';
     P.api('kartuData', {}).then(function (r) {
       var fDiv = '', q = '', pilih = {};
@@ -482,8 +490,9 @@
   P.DETAIL_ORANG.push(function (x, jenis, segar) {
     if (jenis !== 'RELAWAN' || P.hak('ORANG').cakupan !== 'SEMUA') return [];
     return [
-      { label: 'Kartu absen', klik: function (l) {
+      { label: 'Kartu petugas', klik: function (l) {
         l.tutup();
+        if (P.bukaKartuOrang) return P.bukaKartuOrang(x.orang_id);
         P.api('kartuData', { orang_id: x.orang_id }).then(function (r) {
           var k = r.kartu[0]; if (!k) return P.toast('Relawan belum aktif.', true);
           var lb = P.lembar({ judul: 'Kartu absen', isi: '<div class="kartu-tunggal">' + A.kartuHtml(k, r.sppg, 'kq0') + '</div>', tombol: [

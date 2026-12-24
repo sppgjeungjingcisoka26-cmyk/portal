@@ -1,7 +1,7 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '1.17.0';
+  var VERSI = '1.18.0';
   var API = (window.PORTAL_CONFIG || {}).API_URL || '';
   var S = { token: null, sesi: null, status: null };
   var app = document.getElementById('app');
@@ -174,6 +174,7 @@
     pengaturan: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 4.1V4a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
     saya: 'M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM3 22a9 9 0 0 1 18 0',
     lainnya: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+    lonceng: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',
     x: 'M6 6l12 12M18 6 6 18', tambah: 'M12 5v14M5 12h14', keluar: 'M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3',
     lokasi: 'M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z', mata: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'
   };
@@ -292,6 +293,12 @@
     return '<label class="f"><span class="' + (o.wajib ? 'wajib' : '') + '">' + esc(label) + '</span>' + input + (o.ket ? '<small>' + esc(o.ket) + '</small>' : '') + '</label>';
   }
 
+  /** Kredit pembuat di kaki semua halaman: tahun dan versi mengikuti sistem. */
+  function kredit() {
+    var th = new Date().getFullYear(); try { var ts = (S.status && S.status.tanggal) || ''; if (/^\d{4}/.test(ts)) th = Number(ts.slice(0, 4)); } catch (e) {}
+    return '<footer class="kredit"><span>Developed &amp; Designed by <b>Fatur Rizky Fahriansyah</b></span><span>Copyright &copy; ' + th + '. All Rights Reserved. &middot; V.' + esc(VERSI) + '</span></footer>';
+  }
+
   // ---------- masuk, lupa sandi, ganti sandi ----------
   // Logo BGN untuk halaman masuk: diambil sekali lalu disimpan di peramban.
   function logoBgn(cb) {
@@ -312,7 +319,7 @@
       '<p>' + esc(t('Portal kerja relawan dan pengelola: jadwal, kehadiran, menu, penerima manfaat, upah, dan dokumen dalam satu tempat.')) + '</p>' +
       '<a class="masuk-web" href="#/info">' + esc(t('Lihat website SPPG')) + ' &rsaquo;</a></aside>' +
       '<main class="masuk-isi"><div class="masuk-kartu">' + isi + '</div><p class="masuk-kaki">' + esc(t('Badan Gizi Nasional')) + ' · ' + esc(st.nama || 'SPPG') + '</p>' +
-      '<p class="masuk-tautan"><a href="#/syarat">' + esc(t('Syarat & Ketentuan')) + '</a><a href="#/privasi">' + esc(t('Kebijakan Privasi')) + '</a><a href="#/bantuan">' + esc(t('Bantuan')) + '</a>' + (window.Portal.tombolBahasa ? window.Portal.tombolBahasa() : '') + '</p></main></div>';
+      '<p class="masuk-tautan"><a href="#/syarat">' + esc(t('Syarat & Ketentuan')) + '</a><a href="#/privasi">' + esc(t('Kebijakan Privasi')) + '</a><a href="#/bantuan">' + esc(t('Bantuan')) + '</a>' + (window.Portal.tombolBahasa ? window.Portal.tombolBahasa() : '') + '</p>' + kredit() + '</main></div>';
     logoBgn(function (src) { var el = $('#lg_bgn'); if (el) el.innerHTML = '<img src="' + esc(src) + '" alt="Badan Gizi Nasional">'; });
   }
 
@@ -458,18 +465,56 @@
     var bawah = utama.map(function (m) { return '<a href="#/' + m.r + '" class="' + (m.r === aktif ? 'aktif' : '') + '">' + ikon(m.r) + '<span>' + esc(m.nama.split(' ')[0]) + '</span></a>'; }).join('') +
       '<button id="lainnya" class="' + (utama.some(function (m) { return m.r === aktif; }) ? '' : 'aktif') + '">' + ikon('lainnya') + '<span>' + esc(t('Lainnya')) + '</span></button>';
     var judul = aktif === 'saya' ? t('Profil Saya') : t(namaModul(aktif.toUpperCase()));
-    app.innerHTML = '<div class="app"><nav class="samping" aria-label="Menu utama"><div class="merk">' + logoHtml(s.sppg) + '<div><b>' + esc(s.sppg.nama || 'Portal SPPG') + '</b><small>' + esc(s.sppg.nomor ? 'ID SPPG: ' + s.sppg.nomor : (s.sppg.kabupaten || '')) + '</small></div></div>' + samping +
+    var idSppg = s.sppg.nomor ? 'ID SPPG: ' + s.sppg.nomor : (s.sppg.kabupaten || '');
+    var duaLogo = '<span class="lg-duo"><span class="logo-bulat ada-logo lg-bgn"></span>' + logoHtml(s.sppg) + '</span>';
+    app.innerHTML = '<div class="app"><nav class="samping" aria-label="Menu utama"><div class="merk">' + duaLogo + '<div><b>' + esc(s.sppg.nama || 'Portal SPPG') + '</b><small>' + esc(idSppg) + '</small></div></div>' + samping +
       '<a href="#/saya" class="' + (aktif === 'saya' ? 'aktif' : '') + '">' + ikon('saya') + esc(t('Profil Saya')) + '</a></nav>' +
-      '<div class="isi"><header class="atas"><div class="baris" style="flex-wrap:nowrap;gap:10px"><span class="merk-hp">' + logoHtml(s.sppg) + '</span><span class="judul">' + esc(judul) + '</span></div>' +
-      '<button class="avatar" id="akunku" aria-label="Akun saya">' + (s.orang.foto ? '<img src="' + esc(s.orang.foto) + '" alt="">' : inisial(s.orang.panggilan || s.orang.nama)) + '</button></header>' +
-      '<main id="main"></main></div><nav class="bawah" aria-label="Menu bawah">' + bawah + '</nav></div>';
+      '<div class="isi"><header class="atas"><div class="atas-kiri"><a class="merk-hp" href="#/beranda" aria-label="Beranda">' + duaLogo + '<span class="merk-t"><b>' + esc(s.sppg.nama || 'Portal SPPG') + '</b><small>' + esc(idSppg) + '</small></span></a><span class="judul">' + esc(judul) + '</span></div>' +
+      '<div class="atas-kanan"><button class="lonceng" id="lonceng" aria-label="' + esc(t('Notifikasi')) + '">' + ikon('lonceng') + '<i class="titik" hidden></i></button>' +
+      '<button class="avatar" id="akunku" aria-label="Akun saya">' + (s.orang.foto ? '<img src="' + esc(s.orang.foto) + '" alt="">' : inisial(s.orang.panggilan || s.orang.nama)) + '</button></div></header>' +
+      '<main id="main"></main>' + kredit() + '</div><nav class="bawah" aria-label="Menu bawah">' + bawah + '</nav></div>';
+    logoBgn(function (src) { $$('.lg-bgn').forEach(function (el) { el.innerHTML = '<img src="' + esc(src) + '" alt="Badan Gizi Nasional">'; }); });
     $('#akunku').onclick = menuAkun;
+    $('#lonceng').onclick = bukaLonceng;
+    isiLonceng();
     $('#lainnya').onclick = function () {
-      var l = lembar({ judul: t('Semua menu'), isi: '<div class="daftar">' + menu.concat([{ r: 'saya', nama: t('Profil Saya') }]).map(function (m) {
-        return '<a class="item" href="#/' + m.r + '">' + '<span class="inisial">' + ikon(m.r) + '</span><span class="t"><b>' + esc(m.nama) + '</b></span></a>';
-      }).join('') + '</div>' });
+      var isi = '<div class="menu-semua"><div class="ms-merk">' + duaLogo + '<div><b>' + esc(s.sppg.nama || 'Portal SPPG') + '</b><small>' + esc(idSppg) + '</small></div></div><nav>' +
+        menu.map(function (m) { return '<a href="#/' + m.r + '" class="' + (m.r === aktif ? 'aktif' : '') + '">' + ikon(m.r) + '<span>' + esc(m.nama) + '</span></a>'; }).join('') +
+        '<a href="#/saya" class="' + (aktif === 'saya' ? 'aktif' : '') + '">' + ikon('saya') + '<span>' + esc(t('Profil Saya')) + '</span></a>' +
+        '<button type="button" id="ms_keluar">' + ikon('keluar') + '<span>' + esc(t('Keluar')) + '</span></button></nav>' + kredit() + '</div>';
+      var l = lembar({ judul: t('Semua menu'), isi: isi });
+      $('.lembar', l.root).classList.add('lembar-menu');
+      logoBgn(function (src) { $$('.lg-bgn', l.root).forEach(function (el) { el.innerHTML = '<img src="' + esc(src) + '" alt="Badan Gizi Nasional">'; }); });
       $$('a', l.root).forEach(function (a) { a.addEventListener('click', function () { l.tutup(); }); });
+      $('#ms_keluar', l.root).onclick = function () { l.tutup(); api('keluar').catch(function () {}); keluarLokal(); };
     };
+  }
+
+  // ---------- lonceng notifikasi: perlu tindakan + pengumuman ----------
+  function pengumumanDibaca() { try { return JSON.parse(simpan.get('pgmDibaca') || '[]'); } catch (e) { return []; } }
+  function isiLonceng(data) {
+    var tampil = function (r) {
+      var b = $('#lonceng'); if (!b || !r) return;
+      var dibaca = pengumumanDibaca(), n = (r.tindakan || []).reduce(function (x, a) { return x + (Number(a.jumlah) || 0); }, 0) + (r.pengumuman || []).filter(function (p) { return dibaca.indexOf(p.id) < 0; }).length;
+      var t0 = $('.titik', b); t0.hidden = !n; t0.textContent = n > 99 ? '99+' : n;
+      b.setAttribute('aria-label', t('Notifikasi') + (n ? ' (' + n + ')' : ''));
+    };
+    if (data) return tampil(data);
+    api('infoSaya').then(tampil, function () {});
+  }
+  function bukaLonceng() {
+    var l = lembar({ judul: t('Notifikasi'), isi: '<div class="kerangka"></div>' });
+    api('infoSaya').then(function (r) {
+      var dibaca = pengumumanDibaca(), td = r.tindakan || [], pg = r.pengumuman || [];
+      var h = '<div class="notif-daftar">';
+      h += '<h3>' + esc(t('Perlu tindakan')) + '</h3>' + (td.length ? td.map(function (a) { return '<a class="notif-item" href="' + esc(a.ke) + '"><span class="notif-angka">' + esc(a.jumlah) + '</span><span>' + esc(t(a.label)) + '</span><span class="mute">›</span></a>'; }).join('') : '<p class="mute kecil">' + esc(t('Tidak ada yang perlu ditindaklanjuti.')) + '</p>');
+      h += '<h3>' + esc(t('Pengumuman')) + '</h3>' + (pg.length ? pg.slice(0, 8).map(function (p) { return '<div class="notif-item pgm' + (dibaca.indexOf(p.id) < 0 ? ' baru' : '') + '"><span class="notif-titik"></span><span><b>' + esc(p.judul) + '</b><span class="kecil mute">' + esc(tglIndo(p.tanggal)) + (p.penting ? ' · ' + esc(t('Penting')) : '') + '</span><span class="kecil">' + esc(String(p.isi || '').slice(0, 220)) + '</span></span></div>'; }).join('') : '<p class="mute kecil">' + esc(t('Belum ada pengumuman.')) + '</p>');
+      h += '<a class="btn penuh" href="#/saya" style="margin-top:12px">' + esc(t('Atur notifikasi di HP ini')) + '</a></div>';
+      l.bd.innerHTML = h;
+      $$('a', l.root).forEach(function (a) { a.addEventListener('click', function () { l.tutup(); }); });
+      simpan.set('pgmDibaca', JSON.stringify(pg.map(function (p) { return p.id; }).concat(dibaca).slice(0, 200)));
+      isiLonceng(r);
+    }, function (e) { l.bd.innerHTML = '<p class="mute">' + esc(e.pesan || 'Notifikasi belum bisa dimuat.') + '</p>'; });
   }
 
   function menuAkun() {
@@ -1035,7 +1080,7 @@
   // ---------- untuk berkas modul ----------
   window.Portal = {
     S: S, VERSI: VERSI, api: api, MASUK: [], esc: esc, $: $, $$: $$, inisial: inisial, tglIndo: tglIndo, hpTampil: hpTampil, toast: toast, galat: galat, sibuk: sibuk,
-    lembar: lembar, konfirmasi: konfirmasi, ikon: ikon, IKON: IKON, fInput: fInput, tabHtml: tabHtml, pasangTab: pasangTab, kosong: kosong, gagalMuat: gagalMuat,
+    lembar: lembar, konfirmasi: konfirmasi, kredit: kredit, ikon: ikon, IKON: IKON, fInput: fInput, tabHtml: tabHtml, pasangTab: pasangTab, kosong: kosong, gagalMuat: gagalMuat,
     inputKolom: inputKolom, bacaKolom: bacaKolom, vGenerik: vGenerik, labelPilihan: labelPilihan, namaRef: namaRef, lencanaStatus: lencanaStatus,
     hak: hak, bolehUbah: bolehUbah, jalur: jalur, RUTE: RUTE, PUBLIK: PUBLIK, logoHtml: logoHtml, terapkanMerk: terapkanMerk, vMasuk: function (x) { vMasuk(x); },
     simpan: simpan, app: app, BERANDA: [], SAYA: [], PENGATURAN: {}, ORANG: {}, AKSI: {}, DETAIL_ORANG: []

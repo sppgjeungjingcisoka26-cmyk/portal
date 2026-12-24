@@ -202,7 +202,7 @@
   }
   function kakiHukum() {
     var T = P.t;
-    return '<footer class="kaki-hukum"><a href="#/syarat">' + esc(T('Syarat & Ketentuan')) + '</a><a href="#/privasi">' + esc(T('Kebijakan Privasi')) + '</a><a href="#/bantuan">' + esc(T('Bantuan')) + '</a>' + tombolBahasa() + '</footer>';
+    return '<footer class="kaki-hukum"><a href="#/syarat">' + esc(T('Syarat & Ketentuan')) + '</a><a href="#/privasi">' + esc(T('Kebijakan Privasi')) + '</a><a href="#/bantuan">' + esc(T('Bantuan')) + '</a>' + tombolBahasa() + '</footer>' + (P.kredit ? P.kredit() : '');
   }
   P.kakiHukum = kakiHukum;
   /** Bingkai halaman publik; bila sudah masuk, tombol kembali ke portal. */
@@ -388,7 +388,7 @@
           (fb ? '<div class="baris" style="gap:6px">' + (P.notifAktif() ? '<button class="btn" id="ap_uji">' + esc(T('Kirim notifikasi uji')) + '</button><button class="btn" id="ap_notif">' + esc(T('Matikan notifikasi')) + '</button>' : '<button class="btn utama" id="ap_notif">' + esc(T('Aktifkan notifikasi')) + '</button>') + '</div>' : '') + '</div>' +
         '<div class="item-ap"><div><b>' + esc(T('Bahasa')) + '</b><span class="kecil mute">Indonesia / English</span></div>' + tombolBahasa() + '</div>' +
         '<div id="ap_prk"></div>' +
-        '<p class="kecil mute" style="margin:10px 0 0">' + esc(T('Versi')) + ' ' + esc(P.VERSI) + ' · <a href="#/bantuan">' + esc(T('Bantuan & FAQ')) + '</a> · <a href="#/syarat">' + esc(T('Syarat & Ketentuan')) + '</a> · <a href="#/privasi">' + esc(T('Kebijakan Privasi')) + '</a></p></div>';
+        '<p class="kecil mute baris-tautan"><span>' + esc(T('Versi')) + ' ' + esc(P.VERSI) + '</span><a href="#/bantuan">' + esc(T('Bantuan & FAQ')) + '</a><a href="#/syarat">' + esc(T('Syarat & Ketentuan')) + '</a><a href="#/privasi">' + esc(T('Kebijakan Privasi')) + '</a></p></div>';
       var ps = $('#ap_pasang', w); if (ps) ps.onclick = P.pasangAplikasi;
       var bb = $('#ap_bio', w); if (bb) bb.onclick = function () {
         P.sibuk(bb, true);

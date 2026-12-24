@@ -824,8 +824,8 @@
   function T(s) { return P.t ? P.t(s) : s; }
   function bingkaiPublik(isi) {
     var st = P.S.status || {}, masuk = !!P.S.sesi;
-    P.app.innerHTML = '<div class="publik"><header class="publik-atas">' + P.logoHtml({ nama: st.nama, logo: st.logo }) + '<b>' + esc(st.nama || 'Portal SPPG') + '</b><nav><a href="#/info">' + esc(T('Beranda')) + '</a><a href="#/adu">' + esc(T('Pengaduan')) + '</a><a href="#/cek">' + esc(T('Cek dokumen')) + '</a><a href="#/bantuan">' + esc(T('Bantuan')) + '</a>' +
-      (masuk ? '<a href="#/beranda">Portal &rsaquo;</a>' : '<a href="#/" id="pub_masuk">' + esc(T('Masuk')) + '</a>') + (P.tombolBahasa ? P.tombolBahasa('kecil') : '') + '</nav></header><main class="publik-isi">' + isi + '</main>' +
+    P.app.innerHTML = '<div class="publik"><header class="publik-atas">' + P.logoHtml({ nama: st.nama, logo: st.logo }) + '<b class="pub-nama">' + esc(st.nama || 'Portal SPPG') + '</b>' + (P.tombolBahasa ? '<span class="pub-bahasa">' + P.tombolBahasa('kecil') + '</span>' : '') + '<nav><a href="#/info">' + esc(T('Beranda')) + '</a><a href="#/adu">' + esc(T('Pengaduan')) + '</a><a href="#/cek">' + esc(T('Cek dokumen')) + '</a><a href="#/bantuan">' + esc(T('Bantuan')) + '</a>' +
+      (masuk ? '<a href="#/beranda" class="pub-portal">Portal &rsaquo;</a>' : '<a href="#/" id="pub_masuk" class="pub-portal">' + esc(T('Masuk')) + '</a>') + '</nav></header><main class="publik-isi">' + isi + '</main>' +
       '<div class="publik-kaki">' + (P.kakiHukum ? P.kakiHukum() : '') + '</div></div>';
     var pm = $('#pub_masuk'); if (pm) pm.onclick = function (e) { e.preventDefault(); history.replaceState(null, '', dasarUrl()); P.vMasuk(); };
   }

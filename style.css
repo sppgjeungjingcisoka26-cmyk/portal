@@ -596,3 +596,106 @@ ol.langkah{padding-left:20px;line-height:1.6}ol.langkah li{margin:4px 0}
 .tp-tema .mini{height:54px;border-radius:8px;border:1px solid #0002;display:grid;grid-template-rows:12px 1fr;overflow:hidden}
 .tp-tema .mini i{display:block}.tp-tema .mini span{margin:6px;border-radius:5px}
 .tp-pratinjau{border:1.5px dashed var(--garis);border-radius:var(--r);padding:14px;margin-top:6px}
+/* ---- Kartu petugas RFID + QR ---- */
+.kp-sisi{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.kp-sisi img{width:100%;height:auto;display:block;border-radius:10px;box-shadow:0 1px 0 rgba(0,0,0,.05),0 8px 24px rgba(30,10,60,.16)}
+.kp-saya{max-width:560px;margin:8px auto 12px}
+.kp-ringkas{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));margin:10px 0}
+.kp-angka{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:12px 14px;border-radius:14px;border:1px solid var(--garis);background:var(--kartu);cursor:pointer;color:inherit;text-decoration:none;font:inherit}
+.kp-angka b{font-size:22px;line-height:1.1}.kp-angka span{font-size:13px;color:var(--mute);line-height:1.3}
+.kp-angka.bahaya{border-color:color-mix(in srgb,var(--merah) 45%,var(--garis));background:color-mix(in srgb,var(--merah) 6%,var(--kartu))}
+.kotak-info{padding:10px 12px;border-radius:12px;background:var(--lembut);margin:8px 0;font-size:14px}
+.kotak-info.bahaya{background:color-mix(in srgb,var(--merah) 9%,var(--kartu));color:var(--merah)}
+.teks-merah{color:var(--merah)}
+.kp-daftar{display:flex;flex-direction:column;gap:8px}
+.kp-baris{display:flex;align-items:stretch;gap:0;border:1px solid var(--garis);border-radius:14px;background:var(--kartu);overflow:hidden}
+.kp-cek{display:flex;align-items:center;justify-content:center;padding:0 12px;border-right:1px solid var(--garis);cursor:pointer}
+.kp-cek input{width:22px;min-height:22px;margin:0}
+.kp-isi{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:10px 14px;border:0;background:none;text-align:left;cursor:pointer;font:inherit;color:inherit}
+.kp-isi>span:last-child{display:flex;flex-wrap:wrap;gap:4px}
+.kp-aksi{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));margin-top:8px}
+.kp-aksi .btn{justify-content:flex-start;text-align:left;white-space:normal;line-height:1.25;padding:8px 14px}
+.kp-bar{height:10px;border-radius:6px;background:var(--lembut);overflow:hidden;margin:10px 0}.kp-bar i{display:block;height:100%;width:0;background:var(--utama);transition:width .3s}
+.kp-tunggu{text-align:center}
+.kp-gelombang{width:84px;height:84px;margin:6px auto 12px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--utama) 12%,var(--kartu));animation:kpDenyut 1.6s ease-in-out infinite}
+.kp-gelombang .ikon{width:40px;height:40px}
+@keyframes kpDenyut{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--utama) 35%,transparent)}50%{box-shadow:0 0 0 14px transparent}}
+.kp-atur{display:grid;gap:14px;grid-template-columns:1fr}
+.kp-atur-kiri{display:flex;flex-direction:column;gap:14px}
+@media (min-width:1000px){.kp-atur{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}.kp-lengket{position:sticky;top:76px}}
+.kp-atur-kanan .kp-sisi{grid-template-columns:1fr}
+.kp-alat{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--garis)}
+.kp-alat>div:first-child{flex:1 1 240px}
+.kp-kode{display:grid;gap:8px;margin:10px 0}.kp-kode div{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:12px;background:var(--lembut)}
+.kp-kode span{font-size:12px;color:var(--mute);font-weight:650}.kp-kode code{font-size:15px;word-break:break-all;user-select:all}
+@media (prefers-reduced-motion:reduce){.kp-gelombang{animation:none}}
+/* ---- Kepala aplikasi: dua logo, nama & ID SPPG, lonceng ---- */
+.atas-kiri{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.atas-kanan{display:flex;align-items:center;gap:10px;flex:none}
+.lg-duo{display:inline-flex;align-items:center;flex:none}
+.lg-duo .logo-bulat{width:38px;height:38px;margin:0;border-radius:50%;background:#fff;display:grid;place-items:center;overflow:hidden;box-shadow:0 0 0 2px var(--kartu)}
+.lg-duo .logo-bulat img{width:100%;height:100%;object-fit:contain}
+.lg-duo .logo-bulat+.logo-bulat{margin-left:-8px}
+.lg-duo .lg-bgn:empty{display:none}
+.samping .merk .lg-duo .logo-bulat{width:40px;height:40px;box-shadow:0 0 0 2px var(--utama-gelap)}
+.atas .merk-hp{text-decoration:none;color:inherit;min-width:0}
+.merk-t{display:flex;flex-direction:column;min-width:0;line-height:1.2}
+.merk-t b{font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.01em}
+.merk-t small{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lonceng{position:relative;width:var(--tinggi);height:var(--tinggi);border-radius:50%;border:1.5px solid var(--garis);background:var(--kartu);display:grid;place-items:center;cursor:pointer;color:var(--ink);padding:0}
+.lonceng .ikon{width:22px;height:22px}
+.lonceng .titik{position:absolute;top:-3px;right:-3px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:var(--merah);color:#fff;font-size:11px;font-style:normal;font-weight:800;line-height:19px;text-align:center;box-shadow:0 0 0 2px var(--kartu)}
+@media (max-width:900px){
+  .atas .judul{display:none}
+  .atas .merk-hp{display:flex;align-items:center;gap:9px}
+  .atas .merk-hp .lg-duo .logo-bulat{width:34px;height:34px;border-radius:50%}
+  .lonceng,.atas .avatar{width:40px;height:40px}
+}
+@media (max-width:360px){.merk-t b{font-size:13.5px}.lg-duo .logo-bulat+.logo-bulat{margin-left:-12px}}
+.notif-daftar h3{margin:12px 0 8px;font-size:15px}
+.notif-item{display:flex;gap:12px;align-items:center;padding:12px;border-radius:14px;border:1px solid var(--garis);margin-bottom:8px;text-decoration:none;color:inherit;background:var(--kartu)}
+.notif-item>span:nth-child(2){flex:1;display:flex;flex-direction:column;gap:2px}
+.notif-angka{min-width:34px;height:34px;border-radius:10px;background:color-mix(in srgb,var(--utama) 12%,var(--kartu));color:var(--utama);font-weight:800;display:grid;place-items:center}
+.notif-item.pgm{align-items:flex-start}.notif-titik{width:9px;height:9px;border-radius:50%;margin-top:6px;background:var(--garis);flex:none}.notif-item.baru .notif-titik{background:var(--merah)}
+/* ---- Semua menu (HP) bergaya bilah samping laptop ---- */
+.lembar.lembar-menu{background:linear-gradient(180deg,var(--utama-gelap),color-mix(in srgb,var(--utama-gelap) 80%,var(--utama)));color:#e6edf3}
+.lembar.lembar-menu .kp{border-bottom-color:rgba(255,255,255,.12)}.lembar.lembar-menu .kp h2{color:#fff}
+.lembar.lembar-menu .kp::before{background:rgba(255,255,255,.3)!important}
+.lembar.lembar-menu .tombol-ikon{background:rgba(255,255,255,.12);color:#fff}
+.menu-semua .ms-merk{display:flex;align-items:center;gap:12px;padding:4px 6px 14px;border-bottom:1px solid rgba(255,255,255,.12);margin-bottom:10px}
+.menu-semua .ms-merk b{display:block;color:#fff;line-height:1.25}.menu-semua .ms-merk small{opacity:.75}
+.menu-semua .ms-merk .lg-duo .logo-bulat{box-shadow:0 0 0 2px var(--utama-gelap)}
+.menu-semua nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.menu-semua nav a,.menu-semua nav button{display:flex;align-items:center;gap:10px;padding:12px;border-radius:13px;color:inherit;text-decoration:none;font:inherit;font-weight:600;font-size:15px;background:rgba(255,255,255,.06);border:0;text-align:left;cursor:pointer;line-height:1.25}
+.menu-semua nav a .ikon,.menu-semua nav button .ikon{flex:none;width:22px;height:22px}
+.menu-semua nav a.aktif{background:rgba(255,255,255,.18);color:#fff;box-shadow:inset 3px 0 0 var(--aksen)}
+.menu-semua nav a:active,.menu-semua nav button:active{background:rgba(255,255,255,.14)}
+.menu-semua nav button{color:#fecaca}
+.menu-semua .kredit{color:rgba(255,255,255,.65);border-top-color:rgba(255,255,255,.12)}
+@media (max-width:340px){.menu-semua nav{grid-template-columns:1fr}}
+/* ---- Kredit pembuat (kaki semua halaman) ---- */
+.kredit{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;font-size:12px;line-height:1.5;color:var(--mute);padding:16px 16px 18px;border-top:1px solid var(--garis);margin-top:8px}
+.kredit b{font-weight:700;color:inherit}
+.isi>.kredit{margin:0 20px}
+@media (max-width:900px){main{padding-bottom:14px}.isi>.kredit{margin:0 14px;padding-bottom:calc(96px + env(safe-area-inset-bottom))}}
+.masuk-isi .kredit{border-top:0;margin-top:4px}
+.publik-kaki .kredit,.publik-isi .kredit{border-top:0}
+/* ---- Kepala website publik: satu baris nama + bahasa, menu bisa digeser ---- */
+.publik-atas{flex-wrap:wrap;row-gap:4px}
+.publik-atas .pub-nama{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.publik-atas .pub-bahasa{flex:none;order:2}
+.publik-atas nav{order:3}
+.publik-atas .pub-bahasa .pilih-bahasa{margin:0}
+@media (min-width:901px){.publik-atas .pub-nama{flex:0 1 auto}.publik-atas nav{order:2;margin-left:auto}.publik-atas .pub-bahasa{order:3}}
+@media (max-width:900px){
+  .publik-atas{padding:8px 12px 0}
+  .publik-atas nav{width:100%;margin:0 -12px;padding:0 6px 4px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;justify-content:flex-start;gap:2px;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+  .publik-atas nav::-webkit-scrollbar{display:none}
+  .publik-atas nav a{flex:none;white-space:nowrap;padding:9px 10px;font-size:14px}
+  .pub-sek-nav,.pub-sek-nav.gulir{top:94px}
+}
+.pub-sek-nav{-webkit-mask-image:linear-gradient(90deg,#000 90%,transparent);mask-image:linear-gradient(90deg,#000 90%,transparent)}
+.baris-tautan{display:flex;flex-wrap:wrap;gap:4px 14px;margin:10px 0 0}
+.lg-duo .logo-bulat:not(.ada-logo),.lg-duo .logo-bulat:not(:has(img)){color:var(--utama-gelap);font-weight:800;font-size:13px}
+.merk-t b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14.5px;line-height:1.2}
+@media (max-width:900px){.merk-t b{font-size:14px}}

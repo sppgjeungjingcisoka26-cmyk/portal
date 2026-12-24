@@ -307,6 +307,6 @@
     tglLokal: tglLokal, geser: geser, senin: senin, namaHari: namaHari, HARI: HARI, rp: rp, angka: angka, muatSkrip: muatSkrip, muatJson: muatJson,
     bacaBerkas: bacaBerkas, unduhBase64: unduhBase64, unduhBlob: unduhBlob, unduhBerkas: unduhBerkas, bacaExcel: bacaExcel, tulisExcel: tulisExcel, xlsx: xlsx,
     qrSvg: qrSvg, tabel: tabel, kepalaHal: kepalaHal, pilihTanggal: pilihTanggal, pilihSelect: pilihSelect, lencana: lencana, lencanaHadir: lencanaHadir,
-    STATUS_HADIR: STATUS_HADIR, pilihPeriode: pilihPeriode, tombolTambahPeriode: tombolTambahPeriode, kartuHtml: kartuHtml, isiQrKartu: isiQrKartu
+    STATUS_HADIR: STATUS_HADIR, pilihPeriode: pilihPeriode, tombolTambahPeriode: tombolTambahPeriode, kartuHtml: kartuHtml, isiQrKartu: isiQrKartu, warnaDivisi: warnaDivisi
   };
 })(window.Portal);
