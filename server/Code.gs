@@ -24,8 +24,8 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '2026.12.24-8';
-var VERSI_SKEMA = 12;
+var VERSI = '2026.12.24-9';
+var VERSI_SKEMA = 13;
 var ZONA_BAWAAN = 'Asia/Jakarta';
 
 var META = ['sppg_id', 'dibuat_pada', 'dibuat_oleh', 'diubah_pada', 'diubah_oleh', 'dihapus'];
@@ -109,6 +109,8 @@ var SKEMA = {
     { k: 'jam_terima', l: 'Jam terima makan', t: 'j' }, { k: 'tgl_mulai_mbg', l: 'Tanggal mulai menerima MBG', t: 'd' },
     { k: 'acuan_kecil', l: 'Acuan porsi kecil per hari', t: 'n' }, { k: 'acuan_besar', l: 'Acuan porsi besar per hari', t: 'n' },
     { k: 'lat', l: 'Lintang', t: 'n' }, { k: 'lng', l: 'Bujur', t: 'n' },
+    { k: 'pendataan', l: 'Status pendataan', t: 'p', p: ['', 'DIBUKA', 'DIKUNCI'], pl: ['Dibuka', 'Dibuka', 'Dikunci'] },
+    { k: 'pendataan_sampai', l: 'Pendataan dibuka sampai', t: 'd' }, { k: 'pendataan_ket', l: 'Keterangan pendataan', t: 't' },
     { k: 'status', l: 'Status', t: 'p', p: ['AKTIF', 'NONAKTIF'], bawaan: 'AKTIF' }
   ], unik: [['nama']], tampil: ['nama', 'jenis', 'jenjang', 'desa', 'status'] },
   ORANG: { awalan: 'ORG', kolom: [
@@ -231,7 +233,13 @@ var PENGATURAN_BAWAAN = {
   ALAMAT_PORTAL: ['', 'Alamat portal (domain sendiri), mis. https://portal.namadomain.id — dipakai di pesan WhatsApp'],
   LUPA_SANDI_CARA: ['KEDUANYA', 'Cara lupa kata sandi: ADMIN (hubungi Admin), OTOMATIS (kode lewat WhatsApp MPWA), KEDUANYA'],
   WA_BATAS_HARIAN: ['200', 'Batas pesan WhatsApp per hari'],
-  SESI_HARI: ['30', 'Lama masuk tetap berlaku (hari)']
+  SESI_HARI: ['30', 'Lama masuk tetap berlaku (hari)'],
+  HALAMAN_SYARAT: ['', 'Syarat & Ketentuan (kosong = teks bawaan)'], HALAMAN_SYARAT_EN: ['', 'Terms of Use (English, kosong = bawaan)'],
+  HALAMAN_PRIVASI: ['', 'Kebijakan Privasi (kosong = teks bawaan)'], HALAMAN_PRIVASI_EN: ['', 'Privacy Policy (English, kosong = bawaan)'],
+  HALAMAN_BANTUAN: ['', 'Bantuan/FAQ tambahan (kosong = teks bawaan)'], HALAMAN_BANTUAN_EN: ['', 'Help/FAQ (English, kosong = bawaan)'],
+  HALAMAN_TANGGAL: ['', 'Tanggal berlaku S&K dan Kebijakan Privasi (YYYY-MM-DD)'],
+  FIREBASE_CONFIG: ['', 'Konfigurasi web Firebase (JSON dari Project settings › Your apps)'],
+  FIREBASE_VAPID: ['', 'Kunci VAPID Web Push (Cloud Messaging › Web Push certificates)']
 };
 
 // =====================================================================
@@ -1040,6 +1048,7 @@ function aStatus() {
   var r = { versi: VERSI, disiapkan: siap, nama: p.nama || '', logo: p.logo_url || '', warna: p.warna || '',
     lupaSandiAktif: wa && cara !== 'ADMIN', lupaCara: cara, waAktif: wa };
   if (siap) { try { r.kontakAdmin = kontakAdmin_(p); } catch (e) { r.kontakAdmin = null; } }
+  if (siap) { var fb = firebaseKonfig_(); if (fb) r.firebase = fb; }
   return r;
 }
 
@@ -1306,7 +1315,12 @@ function aSimpan(d, ctx) {
     var data = d.data || {};
     var bersih = {};
     s.kolom.forEach(function (k) { if (k.k !== 'id' && data[k.k] !== undefined) bersih[k.k] = data[k.k]; });
-    return data.id ? ubah_(d.entitas, data.id, bersih, ctx) : tambah_(d.entitas, bersih, ctx);
+    var hasil = data.id ? ubah_(d.entitas, data.id, bersih, ctx) : tambah_(d.entitas, bersih, ctx);
+    if (d.entitas === 'PENGUMUMAN' && !data.id && hasil.status !== 'NONAKTIF' && hasil.sasaran !== 'PUBLIK') {
+      var sas = { RELAWAN: ['RELAWAN'], PIC: ['PIC'] }[hasil.sasaran];
+      beritahu_(sas ? akunPeran_(sas) : hasil.sasaran === 'PENGELOLA' ? akunPeran_(null, ['RELAWAN', 'PIC', 'PEMASOK']) : akunPeran_(), (hasil.penting === 'YA' ? 'Penting: ' : '') + hasil.judul, String(hasil.isi || '').slice(0, 140), '#/beranda');
+    }
+    return hasil;
   });
 }
 
@@ -1933,8 +1947,7 @@ skema_('PENERIMA', { awalan: 'PNR', kolom: [
   { k: 'type_identity_anak', l: 'Jenis identitas anak', t: 'p', p: ['', 'nik'] }, { k: 'identity_code_anak', l: 'NIK anak', t: 't' },
   { k: 'tanggal_lahir_anak', l: 'Tanggal lahir anak', t: 'd' }, { k: 'nama_ibu', l: 'Nama ibu (balita)', t: 't' },
   { k: 'type_identity_ibu', l: 'Jenis identitas ibu', t: 'p', p: ['', 'nik'] }, { k: 'identity_code_ibu', l: 'NIK ibu', t: 't' },
-  { k: 'menerima', l: 'Menerima makanan', t: 'b', bawaan: 'YA' },
-  { k: 'terkunci', l: 'Data resmi BGN (identitas terkunci)', t: 'b' }
+  { k: 'menerima', l: 'Menerima makanan', t: 'b', bawaan: 'YA' }
 ], unik: [['instansi_id', 'identity_code']] });
 
 skema_('PERIODE', { awalan: 'PRD', modul: 'JADWAL', judul: 'Periode kerja', kolom: [
@@ -2065,6 +2078,11 @@ skema_('PENGUMUMAN', { awalan: 'PGM', modul: 'INFORMASI', judul: 'Pengumuman', k
   { k: 'sasaran', l: 'Untuk', t: 'p', p: ['SEMUA', 'RELAWAN', 'PIC', 'PENGELOLA', 'PUBLIK'], pl: ['Semua pengguna', 'Relawan', 'PIC', 'Pengelola', 'Publik (website)'], bawaan: 'SEMUA' },
   { k: 'mulai', l: 'Tampil mulai', t: 'd' }, { k: 'selesai', l: 'Tampil sampai', t: 'd' }, { k: 'penting', l: 'Penting', t: 'b' }, STATUS_AKTIF
 ], tampil: ['judul', 'sasaran', 'mulai', 'status'], judulKolom: 'judul' });
+skema_('PERANGKAT_APP', { awalan: 'PRA', kolom: [
+  { k: 'id' }, { k: 'akun_id', t: 'r', ref: 'AKUN', w: 1 }, { k: 'jenis', t: 'p', p: ['BIO', 'NOTIF'], w: 1 }, { k: 'kunci', t: 't', w: 1 },
+  { k: 'rahasia_hash', t: 't' }, { k: 'nama', t: 't' }, { k: 'asal', t: 't' }, { k: 'terakhir', t: 't' },
+  { k: 'status', t: 'p', p: ['AKTIF', 'NONAKTIF'], bawaan: 'AKTIF' }
+]});
 skema_('PENGADUAN', { awalan: 'ADU', kolom: [
   { k: 'id' }, { k: 'nama', t: 't' }, { k: 'kontak', t: 't' }, { k: 'isi', t: 'tp', w: 1 },
   { k: 'status', t: 'p', p: ['BARU', 'DIPROSES', 'SELESAI'], bawaan: 'BARU' }, { k: 'tanggapan', t: 'tp' }
@@ -2210,7 +2228,8 @@ function aPenerimaDaftar(d, ctx) {
     var p = semua.filter(function (y) { return y.instansi_id === x.id && y.menerima === 'YA'; });
     var kecil = p.filter(function (y) { return porsiDariPenerima_(y) === 'KECIL'; }).length;
     return { id: x.id, nama: x.nama, jenis: x.jenis, jumlah: p.length, kecil: kecil, besar: p.length - kecil,
-      acuan_kecil: angka_(x.acuan_kecil), acuan_besar: angka_(x.acuan_besar) };
+      acuan_kecil: angka_(x.acuan_kecil), acuan_besar: angka_(x.acuan_besar),
+      terbuka: pendataanTerbuka_(x), pendataan: x.pendataan || '', pendataan_sampai: x.pendataan_sampai || '' };
   });
   var baris = [];
   if (d.instansi_id) {
@@ -2230,9 +2249,12 @@ function aPenerimaDaftar(d, ctx) {
     profil = { nama: ins1.nama, jenis: ins1.jenis, jenjang: ins1.jenjang, npsn: ins1.npsn || '', alamat: ins1.alamat || '', desa: ins1.desa || '', kecamatan: ins1.kecamatan || '', kabupaten: ins1.kabupaten || '', provinsi: ins1.provinsi || '',
       tgl_mulai_mbg: ins1.tgl_mulai_mbg || '', lat: ins1.lat || '', lng: ins1.lng || '', kepala_nama: ins1.kepala_nama || '', telepon: ins1.telepon || '', jam_terima: ins1.jam_terima || '',
       pic: pics.map(function (x) { return { nama: namaOrang_(x.orang_id), jabatan: JABATAN_PIC[x.jabatan] || '', utama: x.peran_pic === 'UTAMA' }; }),
+      terbuka: pendataanTerbuka_(ins1), pendataan: ins1.pendataan || '', pendataan_sampai: ins1.pendataan_sampai || '', pendataan_ket: ins1.pendataan_ket || '',
       saya: saya ? { jabatan: saya.jabatan || '' } : null, jabatanPilihan: Object.keys(JABATAN_PIC).map(function (k) { return [k, JABATAN_PIC[k]]; }) };
   }
-  return { instansi: ringkas, baris: baris, profil: profil, def: defUntukLayar_('PENERIMA'), bolehUbah: TINGKAT[ctx.hak.PENERIMA.tingkat] >= 2, admin: !!ctx.admin };
+  var bolehUbah = TINGKAT[ctx.hak.PENERIMA.tingkat] >= 2;
+  if (bolehUbah && profil && ctx.hak.PENERIMA.cakupan !== 'SEMUA' && !ctx.admin) bolehUbah = profil.terbuka;
+  return { instansi: ringkas, baris: baris, profil: profil, def: defUntukLayar_('PENERIMA'), bolehUbah: bolehUbah, pengelola: ctx.hak.PENERIMA.cakupan === 'SEMUA' && TINGKAT[ctx.hak.PENERIMA.tingkat] >= 2, admin: !!ctx.admin };
 }
 
 var JABATAN_KEPALA = ['KEPALA_SEKOLAH', 'KETUA_POSYANDU'];
@@ -2267,8 +2289,6 @@ var BNBA_SUBKAT = [['ma09-kelas-10', 'MA', 'Kelas 10'], ['ma09-kelas-11', 'MA', 
   ['sem14-siswa', 'SEM', 'Pelajar'], ['slb12-siswa', 'SLB', 'Pelajar'], ['sma08-kelas-10', 'SMA', 'Kelas 10'], ['sma08-kelas-11', 'SMA', 'Kelas 11'], ['sma08-kelas-12', 'SMA', 'Kelas 12'],
   ['smk10-kelas-10', 'SMK', 'Kelas 10'], ['smk10-kelas-11', 'SMK', 'Kelas 11'], ['smk10-kelas-12', 'SMK', 'Kelas 12'], ['smk10-kelas-13', 'SMK', 'Kelas 13'], ['smp06-kelas-7', 'SMP', 'Kelas 7'], ['smp06-kelas-8', 'SMP', 'Kelas 8'], ['smp06-kelas-9', 'SMP', 'Kelas 9'],
   ['tk02-siswa', 'TK', 'Pelajar'], ['pos15-ibu-hamil', 'POS', 'Ibu Hamil'], ['pos15-ibu-menyusui', 'POS', 'Ibu Menyusui'], ['pos15-balita', 'POS', 'Balita']];
-/** Kolom identitas yang terkunci bila data berasal dari BGN (hanya Admin yang bisa mengubah). */
-var PENERIMA_TERKUNCI = ['nama_lengkap', 'tanggal_lahir', 'gender', 'nik', 'type', 'identity_code', 'kategori', 'terkunci', 'instansi_id'];
 function bersihPenerima_(r) {
   var o = {};
   SKEMA.PENERIMA.kolom.forEach(function (k) { if (k.k !== 'id' && r[k.k] !== undefined && r[k.k] !== null) o[k.k] = String(r[k.k]).trim(); });
@@ -2296,23 +2316,49 @@ function bersihPenerima_(r) {
   return o;
 }
 
+/** Pendataan terbuka? '' / DIBUKA = terbuka (kecuali lewat batas tanggal), DIKUNCI = tertutup. */
+function pendataanTerbuka_(ins) {
+  if (!ins) return false;
+  if (ins.pendataan === 'DIKUNCI') return false;
+  if (ins.pendataan === 'DIBUKA' && ins.pendataan_sampai && hariIni_() > ins.pendataan_sampai) return false;
+  return true;
+}
+/** PIC hanya boleh mengubah data penerima saat pendataan instansinya dibuka. Admin selalu boleh. */
+function cekPendataan_(ctx, iid) {
+  if (ctx.admin || ctx.hak.PENERIMA.cakupan === 'SEMUA') return;
+  var ins = cari_('INSTANSI', iid);
+  if (!pendataanTerbuka_(ins)) throw galat_('AKSES', 'Pendataan ' + (ins ? ins.nama : '') + ' sedang dikunci. Data hanya bisa dilihat. Hubungi Admin bila perlu pendataan ulang.');
+}
+/** Admin membuka (pendataan ulang) atau mengunci pendataan: per instansi atau sekaligus per jenis. */
+function aPendataanAtur(d, ctx) {
+  if (ctx.hak.PENERIMA.cakupan !== 'SEMUA' || TINGKAT[ctx.hak.PENERIMA.tingkat] < 2) throw galat_('AKSES', 'Hanya pengelola yang bisa membuka atau mengunci pendataan.');
+  var status = d.status === 'DIKUNCI' ? 'DIKUNCI' : 'DIBUKA';
+  return denganKunci_(function () {
+    var ins = baca_('INSTANSI', function (x) { return x.status === 'AKTIF' && ((d.instansi_ids || []).indexOf(x.id) >= 0 || (d.jenis && (d.jenis === 'SEMUA' || x.jenis === d.jenis))); });
+    ins.forEach(function (x) { ubah_('INSTANSI', x.id, { pendataan: status, pendataan_sampai: status === 'DIBUKA' ? (d.sampai || '') : '', pendataan_ket: d.keterangan || '' }, ctx); });
+    if (status === 'DIBUKA') {
+      var ids = ins.map(function (x) { return x.id; });
+      var orang = baca_('PIC_INSTANSI', function (x) { return x.status === 'AKTIF' && ids.indexOf(x.instansi_id) >= 0; }).map(function (x) { return x.orang_id; });
+      beritahu_(akunOrang_(orang), 'Pendataan ulang dibuka', 'Perbarui data penerima manfaat' + (d.sampai ? ' sampai ' + tglPanjang_(d.sampai) : '') + '.', '#/penerima/bnba');
+    }
+    audit_(ctx, 'PENDATAAN_' + status, 'INSTANSI', '', { jumlah: ins.length, jenis: d.jenis || '', sampai: d.sampai || '' });
+    return { diubah: ins.length };
+  });
+}
+
 function aPenerimaSimpan(d, ctx) {
   var r = bersihPenerima_(d.data || {});
   var iid = r.instansi_id || (d.data && d.data.id && (cari_('PENERIMA', d.data.id) || {}).instansi_id);
   bolehInstansi_(ctx, iid, 'UBAH');
+  cekPendataan_(ctx, iid);
   return denganKunci_(function () {
     if (d.data.id) {
       var lama = cari_('PENERIMA', d.data.id);
       if (!lama || lama.instansi_id !== iid) throw galat_('TIDAK_ADA', 'Data tidak ditemukan.');
       Object.keys(r).forEach(function (k) { if (/^••••/.test(r[k])) delete r[k]; });
-      if (!ctx.admin) {
-        if (lama.terkunci === 'YA') PENERIMA_TERKUNCI.forEach(function (k) { delete r[k]; });
-        else delete r.terkunci;
-      }
       return ubah_('PENERIMA', d.data.id, r, ctx);
     }
     r.instansi_id = iid;
-    if (!ctx.admin) r.terkunci = '';
     return tambah_('PENERIMA', r, ctx);
   });
 }
@@ -2321,13 +2367,14 @@ function aPenerimaHapus(d, ctx) {
   var lama = cari_('PENERIMA', d.id);
   if (!lama) throw galat_('TIDAK_ADA', 'Data tidak ditemukan.');
   bolehInstansi_(ctx, lama.instansi_id, 'UBAH');
-  if (lama.terkunci === 'YA' && !ctx.admin) throw galat_('AKSES', 'Data resmi BGN tidak bisa dihapus PIC. Ubah "Menerima makanan" menjadi Tidak, atau minta Admin.');
+  cekPendataan_(ctx, lama.instansi_id);
   return denganKunci_(function () { return hapusLunak_('PENERIMA', d.id, ctx); });
 }
 
 /** Impor dari templat BNBA (sudah dibaca di HP/komputer). pratinjau=true hanya memeriksa. */
 function aPenerimaImpor(d, ctx) {
   bolehInstansi_(ctx, d.instansi_id, 'UBAH');
+  cekPendataan_(ctx, d.instansi_id);
   return denganKunci_(function () { return massal_(function () {
     var hasil = { baru: 0, diperbarui: 0, galat: [] };
     (d.baris || []).slice(0, 3000).forEach(function (mentah, i) {
@@ -2335,19 +2382,19 @@ function aPenerimaImpor(d, ctx) {
         var r = bersihPenerima_(mentah);
         if (!r.nama_lengkap) return;
         r.instansi_id = d.instansi_id;
-        r.terkunci = ctx.admin && d.resmi !== false ? 'YA' : '';
         var ada = r.identity_code && baca_('PENERIMA', function (x) { return x.instansi_id === d.instansi_id && x.identity_code === r.identity_code; })[0];
         if (d.pratinjau) {
           SKEMA.PENERIMA.kolom.forEach(function (k) { if (k.k !== 'id' && r[k.k] !== undefined) rapikanNilai_(k, r[k.k]); });
           if (ada) hasil.diperbarui++; else hasil.baru++;
           return;
         }
-        if (ada && ada.terkunci === 'YA' && !ctx.admin) PENERIMA_TERKUNCI.forEach(function (k) { if (k !== 'instansi_id') delete r[k]; });
         if (ada) { ubah_('PENERIMA', ada.id, r, ctx, true); hasil.diperbarui++; }
         else { tambah_('PENERIMA', r, ctx); hasil.baru++; }
       } catch (e) { hasil.galat.push({ baris: i + 1, nama: mentah.nama_lengkap || '', pesan: e.message }); }
     });
     if (!d.pratinjau) audit_(ctx, 'IMPOR_BNBA', 'PENERIMA', d.instansi_id, { baru: hasil.baru, diperbarui: hasil.diperbarui, galat: hasil.galat.length });
+    // Setelah Admin mengimpor data, pendataan instansi itu dikunci (dibuka lagi saat pendataan ulang).
+    if (!d.pratinjau && ctx.hak.PENERIMA.cakupan === 'SEMUA' && hasil.baru + hasil.diperbarui > 0 && d.kunci !== false) ubah_('INSTANSI', d.instansi_id, { pendataan: 'DIKUNCI', pendataan_sampai: '', pendataan_ket: '' }, ctx, true);
     return hasil;
   }); });
 }
@@ -3719,7 +3766,11 @@ function aUpahStatus(d, ctx) {
 
 /** Pemberitahuan WhatsApp untuk langkah berikutnya dalam alur upah (bila WhatsApp aktif). */
 function beritahuAlurUpah_(aksi, per) {
-  if (!waAktif_() || !per) return;
+  if (!per) return;
+  if (aksi === 'KUNCI') beritahu_(akunPeran_([adaAkunPeran_('PENGAWAS_KEUANGAN') ? 'PENGAWAS_KEUANGAN' : 'KEPALA']), 'Rekap upah menunggu', 'Rekap ' + per.nama + ' sudah dikunci dan menunggu tindakan Anda.', '#/upah');
+  if (aksi === 'PERIKSA') beritahu_(akunPeran_(['KEPALA']), 'Rekap upah menunggu persetujuan', 'Rekap ' + per.nama + ' sudah diperiksa.', '#/upah');
+  if (aksi === 'SETUJU') beritahu_(akunOrang_(baca_('REKAP_TERKUNCI', function (x) { return x.periode_id === per.id; }).map(function (x) { return x.orang_id; })), 'Slip sudah disahkan', 'Slip ' + per.nama + ' bisa dilihat di Upah › Slip saya.', '#/upah');
+  if (!waAktif_()) return;
   var kirimKePeran = function (kode, pesan) {
     var pr = baca_('PERAN', function (p) { return p.kode === kode; })[0]; if (!pr) return;
     baca_('AKUN_PERAN', function (x) { return x.peran_id === pr.id; }).forEach(function (x) { var a = cari_('AKUN', x.akun_id); var o = a && cari_('ORANG', a.orang_id); if (o && o.hp) kirimWa_(o.hp, pesan); });
@@ -4574,6 +4625,7 @@ function buatDokumen_(d, ctx) {
   }) : pihakDariTemplate_(tpl.penanda_tangan, d);
   pihak.forEach(function (x, i) {
     var o = x.orang_id ? cari_('ORANG', x.orang_id) : null;
+    if (o) beritahu_(akunOrang_([o.id]), 'Perlu tanda tangan', dok.judul + ' (' + dok.nomor + ')', '#/dokumen/ttd');
     tambah_('DOKUMEN_PIHAK', { dokumen_id: dok.id, urutan: String(i + 1), sebagai: x.sebagai || 'Penanda tangan', orang_id: o ? o.id : '', nama: o ? o.nama : (x.nama || ''),
       jabatan: x.jabatan || '', kode: x.kode || '', status: 'MENUNGGU' }, ctx);
   });
@@ -5098,6 +5150,7 @@ function aPengaduanKirim(d) {
   cache.put('adu', String(n + 1), 3600);
   return denganKunci_(function () {
     var x = tambah_('PENGADUAN', { nama: String(d.nama || '').slice(0, 80), kontak: String(d.kontak || '').slice(0, 80), isi: isi.slice(0, 2000), status: 'BARU' }, { akun: null });
+    beritahu_(akunPeran_(['ADMIN']), 'Pengaduan baru', isi.slice(0, 120), '#/informasi/pengaduan');
     return { tiket: x.id };
   });
 }
@@ -5212,13 +5265,148 @@ function publik_() {
     teladan: (function () { try { var x = aRelawanTeladan({}); return { nama: x.nama, daftar: x.daftar.map(function (y) { return { panggilan: y.panggilan, divisi: y.divisi }; }) }; } catch (e) { return null; } })() };
 }
 
+// ---------- 13.15b Aplikasi: halaman publik (S&K, privasi, bantuan), masuk biometrik, notifikasi Firebase ----------
+/** Teks halaman S&K / privasi / bantuan yang diubah Admin (kosong = teks bawaan di aplikasi). Publik. */
+function aHalaman(d) {
+  var jenis = { syarat: 'HALAMAN_SYARAT', privasi: 'HALAMAN_PRIVASI', bantuan: 'HALAMAN_BANTUAN' }[d.jenis];
+  if (!jenis) throw galat_('ISIAN', 'Halaman tidak dikenal.');
+  var p = profilSppg_(), en = d.bahasa === 'en';
+  var teks = String(nilaiPengaturan_(jenis + (en ? '_EN' : '')) || '');
+  var kontak = null; try { kontak = kontakAdmin_(p); } catch (e) {}
+  return { teks: teks, tanggal: String(nilaiPengaturan_('HALAMAN_TANGGAL') || ''), sppg: { nama: p.nama || '', alamat: kopAlamat_(p), telepon: p.telepon || '', email: p.email || '', yayasan: p.yayasan || '' }, kontakAdmin: kontak };
+}
+
+/** Konfigurasi Firebase untuk peramban (bukan rahasia): null bila belum diisi lengkap. */
+function firebaseKonfig_() {
+  var t = String(nilaiPengaturan_('FIREBASE_CONFIG') || '').trim(), v = String(nilaiPengaturan_('FIREBASE_VAPID') || '').trim();
+  if (!t || !v) return null;
+  try {
+    var m = t.match(/\{[\s\S]*\}/); var o = JSON.parse(m ? m[0].replace(/([{,]\s*)([A-Za-z_]\w*)\s*:/g, '$1"$2":').replace(/'/g, '"') : t);
+    if (!o.apiKey || !o.projectId || !o.messagingSenderId || !o.appId) return null;
+    return { config: { apiKey: o.apiKey, authDomain: o.authDomain || '', projectId: o.projectId, storageBucket: o.storageBucket || '', messagingSenderId: o.messagingSenderId, appId: o.appId }, vapid: v };
+  } catch (e) { return null; }
+}
+
+/** Akun aktif menurut kode peran (kosong = semua akun aktif); kecuali = daftar kode peran yang dikecualikan. */
+function akunPeran_(kode, kecuali) {
+  var peran = {}; baca_('PERAN').forEach(function (p) { peran[p.id] = p.kode; });
+  var punya = {}; baca_('AKUN_PERAN').forEach(function (x) { (punya[x.akun_id] = punya[x.akun_id] || []).push(peran[x.peran_id]); });
+  return baca_('AKUN', function (a) { return a.status === 'AKTIF'; }).filter(function (a) {
+    var pk = punya[a.id] || [];
+    if (kode && kode.length && !pk.some(function (k) { return kode.indexOf(k) >= 0; })) return false;
+    if (kecuali && pk.length && pk.every(function (k) { return kecuali.indexOf(k) >= 0; })) return false;
+    return true;
+  }).map(function (a) { return a.id; });
+}
+function akunOrang_(orangIds) {
+  var o = {}; (orangIds || []).forEach(function (id) { o[id] = 1; });
+  return baca_('AKUN', function (a) { return a.status === 'AKTIF' && o[a.orang_id]; }).map(function (a) { return a.id; });
+}
+
+/** Kirim notifikasi ke HP (Firebase Cloud Messaging). Diam bila Firebase belum diatur. Tidak pernah menggagalkan aksi utama. */
+function beritahu_(akunIds, judul, isi, tautan) {
+  try {
+    var fb = firebaseKonfig_(); if (!fb || !akunIds || !akunIds.length) return 0;
+    var mau = {}; akunIds.forEach(function (id) { mau[id] = 1; });
+    var tujuan = baca_('PERANGKAT_APP', function (x) { return x.jenis === 'NOTIF' && x.status === 'AKTIF' && mau[x.akun_id]; });
+    if (!tujuan.length) return 0;
+    return kirimFcm_(fb, tujuan, judul, isi, tautan).terkirim;
+  } catch (e) { console.warn('beritahu_: ' + e); return 0; }
+}
+function kirimFcm_(fb, perangkat, judul, isi, tautan) {
+  var url = 'https://fcm.googleapis.com/v1/projects/' + encodeURIComponent(fb.config.projectId) + '/messages:send';
+  var oauth = ScriptApp.getOAuthToken(), sppg = profilSppg_().nama || 'Portal SPPG';
+  var minta = perangkat.map(function (x) {
+    var link = (x.asal || '') + (tautan || '#/beranda');
+    var pesan = { token: x.kunci, notification: { title: String(judul || sppg).slice(0, 80), body: String(isi || '').slice(0, 200) }, data: { url: link, sppg: sppg } };
+    if (/^https:\/\//.test(link)) pesan.webpush = { fcm_options: { link: link } };
+    return { url: url, method: 'post', contentType: 'application/json', headers: { Authorization: 'Bearer ' + oauth }, payload: JSON.stringify({ message: pesan }), muteHttpExceptions: true };
+  });
+  var jawab = UrlFetchApp.fetchAll(minta), hasil = { terkirim: 0, gagal: [] };
+  jawab.forEach(function (r, i) {
+    var kode = r.getResponseCode(), teks = r.getContentText() || '';
+    if (kode === 200) { hasil.terkirim++; return; }
+    if (kode === 404 || /UNREGISTERED|registration-token-not-registered/i.test(teks)) ubah_('PERANGKAT_APP', perangkat[i].id, { status: 'NONAKTIF' }, { akun: null }, true);
+    hasil.gagal.push({ kode: kode, pesan: (teks.match(/"message":\s*"([^"]+)"/) || [])[1] || teks.slice(0, 160) });
+  });
+  return hasil;
+}
+function aNotifDaftar(d, ctx) {
+  var token = String(d.token || '').trim();
+  if (token.length < 20) throw galat_('ISIAN', 'Token notifikasi tidak valid.');
+  return denganKunci_(function () {
+    var ada = baca_('PERANGKAT_APP', function (x) { return x.jenis === 'NOTIF' && x.kunci === token; })[0];
+    var data = { akun_id: ctx.akun.id, jenis: 'NOTIF', kunci: token, nama: String(d.nama || '').slice(0, 80), asal: String(d.asal || '').slice(0, 200), terakhir: sekarang_(), status: 'AKTIF' };
+    if (ada) ubah_('PERANGKAT_APP', ada.id, data, ctx, true); else tambah_('PERANGKAT_APP', data, ctx);
+    return true;
+  });
+}
+function aNotifHapus(d, ctx) {
+  return denganKunci_(function () {
+    baca_('PERANGKAT_APP', function (x) { return x.jenis === 'NOTIF' && x.akun_id === ctx.akun.id && (!d.token || x.kunci === d.token); }).forEach(function (x) { ubah_('PERANGKAT_APP', x.id, { status: 'NONAKTIF' }, ctx, true); });
+    return true;
+  });
+}
+function aNotifUji(d, ctx) {
+  var fb = firebaseKonfig_();
+  if (!fb) throw galat_('ISIAN', 'Firebase belum diatur. Isi konfigurasi di Pengaturan › Aplikasi.');
+  var tujuan = baca_('PERANGKAT_APP', function (x) { return x.jenis === 'NOTIF' && x.status === 'AKTIF' && x.akun_id === ctx.akun.id; });
+  if (!tujuan.length) throw galat_('ISIAN', 'Notifikasi belum diaktifkan di HP ini. Buka Profil Saya › Aplikasi di HP ini › Aktifkan notifikasi.');
+  var h = kirimFcm_(fb, tujuan, 'Uji notifikasi', 'Notifikasi ' + (profilSppg_().nama || 'portal') + ' sudah berfungsi.', '#/saya');
+  if (!h.terkirim && h.gagal.length) throw galat_('FCM', 'Gagal mengirim: ' + h.gagal[0].pesan + (h.gagal[0].kode === 401 || h.gagal[0].kode === 403 ? ' — izin Firebase Cloud Messaging belum diberikan untuk Apps Script (lihat langkah 5 di Pengaturan › Aplikasi).' : ''));
+  return h;
+}
+
+/** Masuk dengan sidik jari/Face ID: perangkat menyimpan kunci rahasia yang hanya dibuka setelah verifikasi biometrik di HP. */
+function aBioDaftar(d, ctx) {
+  var cred = String(d.cred_id || '').trim();
+  if (cred.length < 16) throw galat_('ISIAN', 'Data sidik jari/Face ID tidak valid.');
+  return denganKunci_(function () {
+    var rahasia = acak_(48, 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789');
+    baca_('PERANGKAT_APP', function (x) { return x.jenis === 'BIO' && x.kunci === cred; }).forEach(function (x) { ubah_('PERANGKAT_APP', x.id, { status: 'NONAKTIF' }, ctx, true); });
+    var x = tambah_('PERANGKAT_APP', { akun_id: ctx.akun.id, jenis: 'BIO', kunci: cred, rahasia_hash: hashSandi_(rahasia, 'bio'), nama: String(d.nama || '').slice(0, 80), terakhir: sekarang_(), status: 'AKTIF' }, ctx);
+    audit_(ctx, 'BIO_AKTIF', 'PERANGKAT_APP', x.id, '');
+    return { id: x.id, rahasia: rahasia };
+  });
+}
+function aBioMasuk(d) {
+  var cred = String(d.cred_id || ''), rahasia = String(d.rahasia || '');
+  if (!cred || !rahasia) throw galat_('MASUK', 'Data perangkat tidak lengkap. Masuk dengan kata sandi.');
+  var cache = CacheService.getScriptCache(), ck = 'bio:' + hashSandi_(cred, 'c').slice(0, 20), n = Number(cache.get(ck) || 0);
+  if (n >= 10) throw galat_('TERKUNCI', 'Terlalu banyak percobaan. Masuk dengan kata sandi.');
+  return denganKunci_(function () {
+    var x = baca_('PERANGKAT_APP', function (y) { return y.jenis === 'BIO' && y.kunci === cred && y.status === 'AKTIF'; })[0];
+    if (!x || hashSandi_(rahasia, 'bio') !== x.rahasia_hash) { cache.put(ck, String(n + 1), 900); throw galat_('MASUK', 'Sidik jari/Face ID di HP ini sudah tidak berlaku. Masuk dengan kata sandi, lalu aktifkan lagi.'); }
+    var akun = cari_('AKUN', x.akun_id);
+    if (!akun || akun.status !== 'AKTIF') throw galat_('MASUK', 'Akun ini tidak aktif. Hubungi Admin.');
+    ubah_('PERANGKAT_APP', x.id, { terakhir: sekarang_() }, { akun: akun }, true);
+    ubah_('AKUN', akun.id, { terakhir_masuk: sekarang_() }, { akun: akun }, true);
+    var token = buatSesi_(akun, 'Biometrik · ' + String(d.perangkat || x.nama || '').slice(0, 90));
+    audit_({ akun: akun }, 'MASUK_BIO', 'AKUN', akun.id, '');
+    var ctx = { akun: cari_('AKUN', akun.id), tokenHash: '' };
+    lengkapiKonteks_(ctx);
+    return { token: token, sesi: ringkasSesi_(ctx) };
+  });
+}
+function aPerangkatSaya(d, ctx) {
+  return baca_('PERANGKAT_APP', function (x) { return x.akun_id === ctx.akun.id && x.status === 'AKTIF'; }).map(function (x) { return { id: x.id, jenis: x.jenis, nama: x.nama, terakhir: x.terakhir, dibuat: x.dibuat_pada }; });
+}
+function aPerangkatHapus(d, ctx) {
+  return denganKunci_(function () {
+    var x = cari_('PERANGKAT_APP', d.id);
+    if (!x || (x.akun_id !== ctx.akun.id && !ctx.admin)) throw galat_('TIDAK_ADA', 'Perangkat tidak ditemukan.');
+    ubah_('PERANGKAT_APP', x.id, { status: 'NONAKTIF' }, ctx, true);
+    return true;
+  });
+}
+
 // ---------- 13.16 Daftar aksi tambahan ----------
 (function () {
   var A = function (nama, modul, tingkat, fn, publik) { AKSI[nama] = { modul: modul, tingkat: tingkat, fn: fn, publik: publik ? 1 : 0 }; };
   A('porsiData', 'PENERIMA', 'LIHAT', aPorsiData); A('porsiSimpan', 'PENERIMA', 'UBAH', aPorsiSimpan);
   A('penerimaDaftar', 'PENERIMA', 'LIHAT', aPenerimaDaftar); A('penerimaSimpan', 'PENERIMA', 'UBAH', aPenerimaSimpan);
   A('penerimaHapus', 'PENERIMA', 'UBAH', aPenerimaHapus); A('penerimaImpor', 'PENERIMA', 'UBAH', aPenerimaImpor);
-  A('penerimaEkspor', 'PENERIMA', 'LIHAT', aPenerimaEkspor); A('penerimaFormulir', 'PENERIMA', 'LIHAT', aPenerimaFormulir); A('instansiPicSimpan', 'PENERIMA', 'UBAH', aInstansiPicSimpan); A('acuanDariBnba', 'PENERIMA', 'UBAH', aAcuanDariBnba);
+  A('penerimaEkspor', 'PENERIMA', 'LIHAT', aPenerimaEkspor); A('penerimaFormulir', 'PENERIMA', 'LIHAT', aPenerimaFormulir); A('instansiPicSimpan', 'PENERIMA', 'UBAH', aInstansiPicSimpan); A('pendataanAtur', 'PENERIMA', 'UBAH', aPendataanAtur); A('acuanDariBnba', 'PENERIMA', 'UBAH', aAcuanDariBnba);
   A('imporOrang', 'ORANG', 'UBAH', aImporOrang); A('imporInstansi', 'PENERIMA', 'UBAH', aImporInstansi);
   A('menuData', 'MENU', 'LIHAT', aMenuData); A('hidanganSimpan', 'MENU', 'UBAH', aHidanganSimpan); A('paketSimpan', 'MENU', 'UBAH', aPaketSimpan);
   A('polaSimpan', 'MENU', 'UBAH', aPolaSimpan); A('kalenderMenu', 'MENU', 'LIHAT', aKalenderMenu); A('menuTetapkan', 'MENU', 'UBAH', aMenuTetapkan);
@@ -5245,6 +5433,9 @@ function publik_() {
   A('daftarInfo', null, null, aDaftarInfo, true); A('daftarKode', null, null, aDaftarKode, true); A('daftarKirim', null, null, aDaftarKirim, true);
   A('daftarTautan', 'ORANG', 'UBAH', aDaftarTautan); A('akunMassal', 'ORANG', 'UBAH', aAkunMassal); A('imporLama', null, null, aImporLama);
   A('labIsi', null, null, aLabIsi); A('labHapus', null, null, aLabHapus); A('labStatus', null, null, aLabStatus);
+  A('halaman', null, null, aHalaman, true); A('bioMasuk', null, null, aBioMasuk, true); A('bioDaftar', null, null, aBioDaftar);
+  A('perangkatSaya', null, null, aPerangkatSaya); A('perangkatHapus', null, null, aPerangkatHapus);
+  A('notifDaftar', null, null, aNotifDaftar); A('notifHapus', null, null, aNotifHapus); A('notifUji', null, null, aNotifUji);
   A('infoSaya', null, null, aInfoSaya); A('pengaduanKirim', null, null, aPengaduanKirim, true); A('pengaduanDaftar', 'INFORMASI', 'LIHAT', aPengaduanDaftar);
   A('pengaduanTanggapi', 'INFORMASI', 'UBAH', aPengaduanTanggapi); A('publik', null, null, aPublik, true); A('verifikasi', null, null, aVerifikasi, true);
   A('upahPenyesuaian', 'UPAH', 'UBAH', aUpahPenyesuaian); A('slipLihat', null, null, aSlipLihat); A('slipSaya', null, null, aSlipSaya);
