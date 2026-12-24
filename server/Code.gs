@@ -7019,6 +7019,8 @@ function cadangkanSemua_(arsipTahun) {
 function catatPembaruanDb_(props, ubah) {
   try {
     var r = []; try { r = JSON.parse(props.getProperty('RIWAYAT_SKEMA') || '[]'); } catch (e) {}
+    var kosong = !ubah.tabel.length && !Object.keys(ubah.kolom).length;
+    if (kosong && r[0] && r[0].skema === VERSI_SKEMA) return; // dua permintaan bersamaan saat migrasi: catat sekali saja
     r.unshift({ skema: VERSI_SKEMA, versi: VERSI, waktu: sekarang_(), tabel: ubah.tabel, kolom: ubah.kolom });
     props.setProperty('RIWAYAT_SKEMA', JSON.stringify(r.slice(0, 15)));
     if (ubah.tabel.length || Object.keys(ubah.kolom).length) props.setProperty('RAPI_PERLU', 'YA');
@@ -7110,6 +7112,22 @@ function izinkanAkses() {
   DriveApp.getRootFolder().getName();
   Logger.log('Izin aktif. Token ' + (t ? 'tersedia' : 'kosong') + '. Notifikasi Firebase siap dipakai bila konfigurasi sudah diisi di Pengaturan.');
   return true;
+}
+
+/** Jalankan dari editor bila uji notifikasi gagal: menampilkan izin yang benar-benar ada di token dan mencoba kirim uji (validate_only, tidak sampai ke HP). */
+function cekIzinNotifikasi() {
+  var t = ScriptApp.getOAuthToken();
+  var info = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?access_token=' + encodeURIComponent(t), { muteHttpExceptions: true });
+  var izin = (JSON.parse(info.getContentText() || '{}').scope || '').split(' ');
+  Logger.log('Izin di token (' + izin.length + '):\n' + izin.join('\n'));
+  Logger.log('firebase.messaging: ' + (izin.indexOf('https://www.googleapis.com/auth/firebase.messaging') >= 0 ? 'ADA' : 'TIDAK ADA'));
+  var fb = firebaseKonfig_();
+  if (!fb) { Logger.log('Firebase belum diatur di Pengaturan.'); return; }
+  var dev = baca_('PERANGKAT_APP', function (x) { return x.jenis === 'NOTIF' && x.status === 'AKTIF'; })[0];
+  if (!dev) { Logger.log('Belum ada HP yang mengaktifkan notifikasi.'); return; }
+  var r = UrlFetchApp.fetch('https://fcm.googleapis.com/v1/projects/' + encodeURIComponent(fb.config.projectId) + '/messages:send', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + t, 'X-Goog-User-Project': fb.config.projectId }, payload: JSON.stringify({ validate_only: true, message: { token: dev.kunci, notification: { title: 'Cek', body: 'Cek' } } }) });
+  Logger.log('Uji FCM (proyek ' + fb.config.projectId + '): ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 600));
 }
 
 /** Perbaikan skema manual dari editor bila ada sheet yang terhapus. */
