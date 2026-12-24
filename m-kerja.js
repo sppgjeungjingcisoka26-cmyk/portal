@@ -11,13 +11,12 @@
   function vJadwal(main, sub) {
     var h = P.hak('JADWAL');
     if (h.cakupan === 'DIRI') return vShiftSaya(main);
-    var tabs = [['minggu', 'Jadwal minggu'], ['buat', 'Buat jadwal'], ['libur', 'Libur giliran'], ['hari', 'Hari operasional'], ['periode', 'Periode']];
+    var tabs = [['minggu', 'Jadwal minggu'], ['buat', 'Buat jadwal'], ['libur', 'Libur giliran'], ['hari', 'Hari operasional']];
     if (!P.bolehUbah('JADWAL')) tabs = tabs.slice(0, 1);
     sub = tabs.some(function (t) { return t[0] === sub; }) ? sub : 'minggu';
     main.innerHTML = P.tabHtml(tabs, sub, 'jadwal') + '<div id="wadah"></div>';
     P.pasangTab(main);
     var w = $('#wadah');
-    if (sub === 'periode') return P.vGenerik(w, 'PERIODE', 'Periode untuk rekap upah dan penilaian (mis. per bulan).');
     ({ minggu: jMinggu, buat: jBuat, libur: jLibur, hari: jHari })[sub](w);
   }
 
@@ -437,10 +436,21 @@
     P.api('rekapKehadiran', r0).then(function (b) {
       var K = ['HADIR', 'TERLAMBAT', 'ALFA', 'IZIN', 'SAKIT', 'CUTI', 'LIBUR_GILIRAN', 'LUPA_PULANG'];
       $('#kr_h').innerHTML = '<div class="baris" style="justify-content:flex-end;margin-bottom:8px"><button class="btn" id="kr_x">Unduh Excel</button></div>' +
-        A.tabel(['Nama', 'Divisi', 'Jadwal', 'Hadir', 'Telat', 'Alfa', 'Izin/Sakit/Cuti', 'Libur', 'Lupa pulang', '%'], b.map(function (x) {
-          return [esc(x.nama), esc(x.divisi), x.jadwal, x.HADIR, x.TERLAMBAT, x.ALFA ? '<b class="merah-teks">' + x.ALFA + '</b>' : 0, x.IZIN + x.SAKIT + x.CUTI, x.LIBUR_GILIRAN, x.LUPA_PULANG, '<b>' + x.persen + '%</b>'];
-        }), { kosong: 'Tidak ada jadwal pada rentang ini.' });
-      $('#kr_x').onclick = function () { A.tulisExcel('Rekap kehadiran ' + r0.dari + ' sd ' + r0.sampai + '.xlsx', [{ nama: 'Rekap', kepala: ['Nama', 'Divisi', 'Jadwal'].concat(K, ['Persen hadir']), baris: b.map(function (x) { return [x.nama, x.divisi, x.jadwal].concat(K.map(function (k) { return x[k]; }), [x.persen]); }) }]).catch(P.galat); };
+        (function () {
+          var uang = b.some(function (x) { return x.insentif !== undefined; });
+          var kep = ['Nama', 'Divisi', 'Jadwal', 'Hadir', 'Telat', 'Alfa', 'Izin/Sakit/Cuti', 'Libur', 'Lupa pulang', '%'].concat(uang ? ['Hari dibayar', 'Insentif/hari', 'Total insentif'] : []);
+          var baris = b.map(function (x) {
+            return [esc(x.nama), esc(x.divisi), x.jadwal, x.HADIR, x.TERLAMBAT, x.ALFA ? '<b class="merah-teks">' + x.ALFA + '</b>' : 0, x.IZIN + x.SAKIT + x.CUTI, x.LIBUR_GILIRAN, x.LUPA_PULANG, '<b>' + x.persen + '%</b>']
+              .concat(uang ? [x.hariBayar, x.tarif ? A.rp(x.tarif) : '<span class="lencana kuning">tarif kosong</span>', '<b>' + A.rp(x.insentif) + '</b>'] : []);
+          });
+          if (uang && b.length) {
+            var tot = b.reduce(function (a, x) { return a + (x.insentif || 0); }, 0), hb = b.reduce(function (a, x) { return a + (x.hariBayar || 0); }, 0);
+            baris.push({ attr: ' class="total"', sel: ['<b>Total</b>', '', '', '', '', '', '', '', '', '', '<b>' + hb + '</b>', '', '<b>' + A.rp(tot) + '</b>'] });
+          }
+          return (uang ? '<p class="kecil mute">Insentif dihitung dari hari dibayar (hadir/terlambat) × tarif harian sesuai divisi dan jabatan pada tanggal itu. Rekap resmi dan slip ada di Upah & Insentif.</p>' : '') +
+            A.tabel(kep, baris, { kosong: 'Tidak ada jadwal pada rentang ini.' });
+        })();
+      $('#kr_x').onclick = function () { A.tulisExcel('Rekap kehadiran ' + r0.dari + ' sd ' + r0.sampai + '.xlsx', [{ nama: 'Rekap', kepala: ['Nama', 'Divisi', 'Jadwal'].concat(K, ['Persen hadir']).concat(b.some(function (x) { return x.insentif !== undefined; }) ? ['Hari dibayar', 'Insentif per hari', 'Total insentif'] : []), baris: b.map(function (x) { return [x.nama, x.divisi, x.jadwal].concat(K.map(function (k) { return x[k]; }), [x.persen]).concat(x.insentif !== undefined ? [x.hariBayar, x.tarif, x.insentif] : []); }) }]).catch(P.galat); };
     }, function (e) { P.gagalMuat($('#kr_h'), e, function () { kRekap(w); }); });
   }
 
@@ -510,7 +520,7 @@
     w.innerHTML = '<div class="kerangka"></div>';
     P.api('daftar', { entitas: 'PERIODE' }).then(function (pr) {
       var per = pr.baris.slice().sort(function (a, b) { return a.mulai < b.mulai ? 1 : -1; });
-      if (!per.length) { w.innerHTML = P.kosong('Belum ada periode', 'Penilaian dibuat per periode. Buat periode di Jadwal › Periode.'); return; }
+      if (!per.length) { w.innerHTML = P.kosong('Belum ada periode', 'Penilaian dibuat per periode. Buat periode di Upah & Insentif › Periode.'); return; }
       var pid = nRelawan.p || per[0].id;
       w.innerHTML = '<div class="baris">' + A.pilihSelect('nr_p', 'Periode', per, pid) + '</div><div id="nr_h"><div class="kerangka"></div></div>';
       $('#nr_p').onchange = function () { nRelawan.p = this.value; nRelawan(w); };

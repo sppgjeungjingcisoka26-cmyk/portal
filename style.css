@@ -521,3 +521,4 @@ code{background:var(--lembut);padding:1px 5px;border-radius:5px;font-size:13px}
   .kartu{box-shadow:none!important;border:1px solid #ccc!important;break-inside:avoid}
   body{background:#fff}
 }
+table.mx tr.total td{background:var(--lembut);font-weight:700}

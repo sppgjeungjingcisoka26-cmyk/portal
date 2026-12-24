@@ -37,7 +37,29 @@
     if (sub === 'tarif') return uTarif(w);
     if (sub === 'pita') return P.vGenerik(w, 'PITA_PM', 'Persen tarif menurut jumlah penerima manfaat (PM) hari itu, mis. ≤1.000 PM = 80%. Kosongkan bila tarif tidak mengikuti PM.');
     if (sub === 'insentif') return uInsentif(w);
-    if (sub === 'periode') return P.vGenerik(w, 'PERIODE', 'Periode rekap (mis. dua minggu). Alurnya: dikunci Akuntan → diperiksa Pengawas Keuangan → disetujui Kepala SPPG → dibayar.');
+    if (sub === 'periode') {
+      w.innerHTML = '<div class="kartu" style="margin-bottom:14px"><h2 style="margin-top:0">Apa itu periode?</h2><p class="kecil" style="margin:0 0 8px">Periode adalah rentang tanggal untuk <b>menghitung dan membayar</b> insentif relawan dan PIC, serta untuk penilaian kinerja. Satu daftar periode ini dipakai bersama di Upah, Rekap, dan Penilaian — cukup dibuat di sini.</p>' +
+        '<p class="kecil mute" style="margin:0 0 10px">Alurnya: Terbuka → dikunci Akuntan → diperiksa Pengawas Keuangan → disetujui Kepala SPPG → dibayar. Menu dan jadwal tidak memakai periode.</p>' +
+        '<div class="baris">' + A.pilihSelect('pr_j', 'Buat otomatis', [['BULAN', 'Per bulan'], ['DUA', 'Per dua minggu (1–15, 16–akhir)']], 'BULAN') +
+        A.pilihTanggal('pr_m', A.tglLokal().slice(0, 8) + '01', 'Mulai bulan') + '<label class="f mini"><span>Berapa bulan</span><input id="pr_n" inputmode="numeric" value="3"></label>' +
+        '<button class="btn" id="pr_buat" style="align-self:flex-end">Buat periode</button></div></div><div id="pr_daftar"></div>';
+      P.vGenerik($('#pr_daftar'), 'PERIODE', 'Daftar periode.');
+      $('#pr_buat').onclick = function () {
+        var b = this, jenis = $('#pr_j').value, n = Math.max(1, Math.min(12, Number($('#pr_n').value) || 1)), m0 = $('#pr_m').value.slice(0, 7), daftar = [];
+        var BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+        for (var i = 0; i < n; i++) {
+          var y = Number(m0.slice(0, 4)), mo = Number(m0.slice(5, 7)) - 1 + i; y += Math.floor(mo / 12); mo = mo % 12;
+          var mm = String(mo + 1).padStart(2, '0'), akhir = new Date(y, mo + 1, 0).getDate(), nm = BLN[mo] + ' ' + y;
+          if (jenis === 'BULAN') daftar.push({ nama: 'Periode ' + nm, mulai: y + '-' + mm + '-01', selesai: y + '-' + mm + '-' + akhir });
+          else { daftar.push({ nama: 'Periode 1–15 ' + nm, mulai: y + '-' + mm + '-01', selesai: y + '-' + mm + '-15' }); daftar.push({ nama: 'Periode 16–' + akhir + ' ' + nm, mulai: y + '-' + mm + '-16', selesai: y + '-' + mm + '-' + akhir }); }
+        }
+        P.sibuk(b, true);
+        var hasil = { ok: 0, lewat: 0 };
+        daftar.reduce(function (pr, x) { return pr.then(function () { return P.api('simpan', { entitas: 'PERIODE', data: { nama: x.nama, mulai: x.mulai, selesai: x.selesai, status: 'TERBUKA' } }).then(function () { hasil.ok++; }, function () { hasil.lewat++; }); }); }, Promise.resolve())
+          .then(function () { P.sibuk(b, false); P.toast(hasil.ok + ' periode dibuat' + (hasil.lewat ? ', ' + hasil.lewat + ' sudah ada' : '') + '.'); P.vGenerik($('#pr_daftar'), 'PERIODE', 'Daftar periode.'); });
+      };
+      return;
+    }
     uRekap(w);
   }
 

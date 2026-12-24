@@ -1,7 +1,7 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '2026.12.24-4';
+  var VERSI = '2026.12.24-5';
   var API = (window.PORTAL_CONFIG || {}).API_URL || '';
   var S = { token: null, sesi: null, status: null };
   var app = document.getElementById('app');
@@ -341,13 +341,13 @@
     function gambar(pesan) {
       var h = '<h2>Lupa kata sandi</h2>';
       if (tahap === 0) {
-        h += '<p class="mute">Admin SPPG akan mengatur ulang kata sandi Anda dan memberi kata sandi sementara.</p>' +
+        h += '<p class="mute">' + (st.lupaCara === 'OTOMATIS' ? 'Kode atur ulang dikirim otomatis ke WhatsApp nomor Anda.' : st.lupaSandiAktif ? 'Hubungi Admin, atau minta kode atur ulang otomatis ke WhatsApp Anda.' : 'Admin SPPG akan mengatur ulang kata sandi Anda dan memberi kata sandi sementara.') + '</p>' +
           '<label class="f"><span>Nomor HP akun Anda</span><div class="masuk-input"><span class="masuk-awal">' + SVG_TEL + '</span><input id="f_login" inputmode="tel" placeholder="08xx xxxx xxxx" value="' + esc(login) + '"></div></label>' +
-          (adm ? '<div class="masuk-admin"><div class="masuk-admin-k"><span class="tl-inisial">' + esc(inisial(adm.nama)) + '</span><div><b>' + esc(adm.nama) + '</b><span>Admin SPPG</span></div></div>' +
+          (st.lupaCara === 'OTOMATIS' ? '' : adm ? '<div class="masuk-admin"><div class="masuk-admin-k"><span class="tl-inisial">' + esc(inisial(adm.nama)) + '</span><div><b>' + esc(adm.nama) + '</b><span>Admin SPPG</span></div></div>' +
               '<a class="btn wa penuh" id="ke_wa" target="_blank" rel="noopener" href="#">' + SVG_WA + ' WhatsApp Admin</a>' +
               '<a class="btn penuh" href="tel:+' + esc(adm.hp) + '">' + SVG_TEL + ' Telepon Admin</a></div>'
             : '<div class="pesan info">Hubungi Admin SPPG secara langsung untuk mengatur ulang kata sandi.</div>') +
-          (st.lupaSandiAktif ? '<div class="masuk-atau"><span>atau</span></div><button class="btn penuh" id="kode">Kirim kode ke WhatsApp saya</button>' : '');
+          (st.lupaSandiAktif ? (st.lupaCara === 'OTOMATIS' ? '' : '<div class="masuk-atau"><span>atau</span></div>') + '<button class="btn ' + (st.lupaCara === 'OTOMATIS' ? 'utama ' : '') + 'penuh" id="kode">Kirim kode ke WhatsApp saya</button>' : '');
       } else if (tahap === 1) {
         h += '<p class="mute">Kode 6 angka akan dikirim ke WhatsApp nomor Anda.</p><div id="psn"></div>' + fInput('login', 'Nomor HP terdaftar', login, { t: 'hp' }) + '<button class="btn utama penuh" id="ok">Kirim kode</button>';
       } else {
@@ -378,7 +378,7 @@
         }
       };
     }
-    if (adm) gambar();
+    if (adm && st.lupaCara) gambar();
     else {
       kerangkaMasuk('<div class="kerangka"></div><div class="kerangka"></div>');
       api('status', {}).then(function (r) { S.status = Object.assign(S.status || {}, r); st = S.status; adm = st.kontakAdmin; gambar(); }, function () { gambar(); });
@@ -933,6 +933,7 @@
       '<label class="f"><span>Nomor pengirim</span><input id="w_peng" inputmode="tel" value="' + esc(hpTampil(n.WA_PENGIRIM.nilai)) + '"' + (ubah ? '' : ' disabled') + '></label>' +
       '<label class="f"><span>Kunci API ' + (p.wa.kunciTerisi ? '<span class="lencana hijau">terisi</span>' : '<span class="lencana kuning">kosong</span>') + '</span><input id="w_kunci" type="password" autocomplete="off" placeholder="' + (p.wa.kunciTerisi ? 'Isi hanya untuk mengganti' : 'Tempel kunci API') + '"' + (ubah ? '' : ' disabled') + '></label>' +
       '<label class="f"><span>Batas pesan per hari</span><input id="w_batas" inputmode="numeric" value="' + esc(n.WA_BATAS_HARIAN.nilai) + '"' + (ubah ? '' : ' disabled') + '></label>' +
+      '<label class="f"><span>Cara lupa kata sandi</span><select id="w_lupa"' + (ubah ? '' : ' disabled') + '>' + [['KEDUANYA', 'Keduanya: hubungi Admin atau kode otomatis'], ['OTOMATIS', 'Otomatis: kode lewat WhatsApp (MPWA)'], ['ADMIN', 'Hubungi Admin saja']].map(function (o) { return '<option value="' + o[0] + '"' + ((n.LUPA_SANDI_CARA ? n.LUPA_SANDI_CARA.nilai : 'KEDUANYA') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select><small>Otomatis hanya berjalan bila WhatsApp tersambung dan saklar Hidup; bila tidak, pengguna diarahkan menghubungi Admin. Saat Admin mengatur ulang sandi, sandi sementara bisa langsung dikirim ke WhatsApp pengguna.</small></label>' +
       '<label class="f"><span>Saklar</span><select id="w_aktif"' + (ubah ? '' : ' disabled') + '><option value="TIDAK">Mati</option><option value="YA"' + (n.WA_AKTIF.nilai === 'YA' ? ' selected' : '') + '>Hidup</option></select><small>Nyalakan setelah uji kirim berhasil.</small></label>' +
       (ubah ? '<div class="baris" style="justify-content:flex-end"><button class="btn utama" id="w_simpan">Simpan</button></div>' : '') + '</div>' +
       (ubah ? '<div class="kartu" style="margin-top:14px"><h2>Uji kirim</h2><p class="kecil mute">Kirim pesan uji ke nomor Anda sendiri. Bisa dilakukan saat saklar masih mati.</p><div class="baris"><input id="w_uji" inputmode="tel" placeholder="08…" style="flex:1"><button class="btn" id="w_kirim">Kirim</button></div></div>' : '');
@@ -942,8 +943,8 @@
       var kunci = $('#w_kunci').value.trim();
       var langkah = kunci ? api('rahasiaSimpan', { waKunci: kunci }) : Promise.resolve();
       langkah.then(function () {
-        return api('pengaturanSimpan', { nilai: { WA_URL: $('#w_url').value, WA_PENGIRIM: $('#w_peng').value, WA_BATAS_HARIAN: $('#w_batas').value, WA_AKTIF: $('#w_aktif').value } });
-      }).then(function (r) { sibuk(b, false); toast('Tersimpan.'); S.status.lupaSandiAktif = r.wa.aktif; vWa(w, r, ubah); }, function (e) { sibuk(b, false); galat(e); });
+        return api('pengaturanSimpan', { nilai: { WA_URL: $('#w_url').value, WA_PENGIRIM: $('#w_peng').value, WA_BATAS_HARIAN: $('#w_batas').value, WA_AKTIF: $('#w_aktif').value, LUPA_SANDI_CARA: $('#w_lupa').value } });
+      }).then(function (r) { sibuk(b, false); toast('Tersimpan.'); S.status.lupaSandiAktif = r.wa.aktif && $('#w_lupa').value !== 'ADMIN'; S.status.lupaCara = r.wa.aktif ? $('#w_lupa').value : 'ADMIN'; vWa(w, r, ubah); }, function (e) { sibuk(b, false); galat(e); });
     };
     $('#w_kirim').onclick = function () {
       var b = this; sibuk(b, true);
@@ -960,12 +961,15 @@
         '<div class="kartu"><span class="mute">Cadangan terakhir</span><div style="font-weight:700;margin:6px 0">' + esc(k.cadanganTerakhir || 'Belum ada') + '</div><span class="kecil mute">' + (k.pemicu.indexOf('cadanganHarian') >= 0 ? 'Cadangan harian terpasang' : 'Jalankan pasangPemicu di editor') + '</span></div>' +
         '<div class="kartu"><span class="mute">WhatsApp</span><div style="font-weight:700;margin:6px 0">' + (k.wa ? 'Hidup' : 'Mati') + '</div></div></div>' +
         (k.galatTerakhir ? '<div class="pesan galat" style="margin-top:14px">Galat terakhir: ' + esc(k.galatTerakhir) + '</div>' : '') +
+        '<div class="kartu" style="margin-top:14px"><h2>Alamat portal (domain)</h2><p class="kecil mute" style="margin:0 0 10px">Sekarang dibuka di <b>' + esc(location.origin + location.pathname) + '</b>. Domain sendiri dipasang di pengaturan DNS tempat membeli domain dan di GitHub Pages; setelah aktif, tulis alamatnya di sini agar ikut di pesan WhatsApp (akun baru, sandi sementara). Tautan QR dan dokumen otomatis mengikuti alamat yang sedang dipakai.</p>' +
+          '<div class="baris"><input id="dm_url" style="flex:1;min-width:220px" placeholder="https://portal.namadomain.id" value="' + esc(k.alamatPortal || '') + '"><button class="btn" id="dm_simpan">Simpan</button></div></div>' +
         '<div class="kartu" style="margin-top:14px"><h2>Database menu</h2>' + (k.dbMenu
           ? '<p class="kecil mute" style="margin:0 0 10px">Bahan, hidangan, resep, paket, kalender menu, dan siklus disimpan di spreadsheet terpisah, tetap terhubung dengan portal.</p><a class="btn" target="_blank" rel="noopener" href="' + esc(k.dbMenu.url) + '">Buka spreadsheet Database Menu</a>'
           : '<p class="kecil mute" style="margin:0 0 10px">Data perencanaan menu masih di database utama. Pisahkan agar database utama tidak penuh; portal tetap memakai data menu seperti biasa.</p><button class="btn" id="pisah_menu">Pisahkan database menu</button>') + '</div>' +
         '<div class="kartu gulir" style="margin-top:14px"><h2>Isi database</h2><table class="mx"><thead><tr><th>Sheet</th><th>Baris</th></tr></thead><tbody>' + k.sheet.map(function (s) {
           return '<tr><td>' + esc(s.nama) + (s.ada ? '' : ' <span class="lencana merah">hilang</span>') + (s.db === 'MENU' ? ' <span class="lencana">menu</span>' : '') + '</td><td>' + s.baris + '</td></tr>';
         }).join('') + '</tbody></table></div>';
+      $('#dm_simpan').onclick = function () { var b = this; sibuk(b, true); api('pengaturanSimpan', { nilai: { ALAMAT_PORTAL: $('#dm_url').value.trim().replace(/\/+$/, '') } }).then(function () { sibuk(b, false); toast('Alamat portal tersimpan.'); }, function (e) { sibuk(b, false); galat(e); }); };
       var pm = $('#pisah_menu'); if (pm) pm.onclick = function () {
         if (!confirm('Pindahkan data menu ke spreadsheet Database Menu terpisah? Isi menu yang sudah ada ikut dipindah.')) return;
         var b = this; sibuk(b, true);
