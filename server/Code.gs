@@ -24,8 +24,8 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '2026.12.24-9';
-var VERSI_SKEMA = 13;
+var VERSI = '2026.12.24-10';
+var VERSI_SKEMA = 14;
 var ZONA_BAWAAN = 'Asia/Jakarta';
 
 var META = ['sppg_id', 'dibuat_pada', 'dibuat_oleh', 'diubah_pada', 'diubah_oleh', 'dihapus'];
@@ -238,6 +238,7 @@ var PENGATURAN_BAWAAN = {
   HALAMAN_PRIVASI: ['', 'Kebijakan Privasi (kosong = teks bawaan)'], HALAMAN_PRIVASI_EN: ['', 'Privacy Policy (English, kosong = bawaan)'],
   HALAMAN_BANTUAN: ['', 'Bantuan/FAQ tambahan (kosong = teks bawaan)'], HALAMAN_BANTUAN_EN: ['', 'Help/FAQ (English, kosong = bawaan)'],
   HALAMAN_TANGGAL: ['', 'Tanggal berlaku S&K dan Kebijakan Privasi (YYYY-MM-DD)'],
+  ARSIP_OTOMATIS: ['YA', 'Arsip otomatis tiap malam: presensi/jadwal/izin > 90 hari (periode sudah disahkan), penerimaan > 90 hari, dokumen selesai & catatan perubahan > 180 hari (YA/TIDAK)'],
   FIREBASE_CONFIG: ['', 'Konfigurasi web Firebase (JSON dari Project settings › Your apps)'],
   FIREBASE_VAPID: ['', 'Kunci VAPID Web Push (Cloud Messaging › Web Push certificates)']
 };
@@ -316,6 +317,7 @@ function jalankan1_(masuk) {
     ctx.data = masuk.data || {};
     if (def.modul) butuh_(ctx, def.modul, def.tingkat);
   }
+  aktifkanArsipBila_(ctx.data);
   if (def.massal) return massal_(function () { return def.fn(ctx.data, ctx); });
   return def.fn(ctx.data, ctx);
 }
@@ -361,17 +363,49 @@ function db_() {
 /** Tabel perencanaan menu yang boleh disimpan di spreadsheet terpisah ("Database Menu"). */
 var TABEL_MENU = ['BAHAN', 'HARGA_BAHAN', 'HIDANGAN', 'HIDANGAN_BAHAN', 'POLA_MENU', 'TARGET_GIZI', 'PAKET', 'PAKET_ISI', 'MENU_HARIAN', 'SIKLUS_MENU', 'TUGAS_HIDANGAN'];
 
-function dbMenu_() {
-  if (_memo.__dbMenu !== undefined) return _memo.__dbMenu;
-  var id = PropertiesService.getScriptProperties().getProperty('DB_MENU_ID');
-  _memo.__dbMenu = id ? SpreadsheetApp.openById(id) : null;
-  return _memo.__dbMenu;
+/**
+ * Pembagian database (spreadsheet) menurut sifat data. Tabel yang tidak tercantum ada di Database Utama.
+ * Sebuah kelompok baru dipakai setelah dipisah (Script Property-nya terisi); sebelum itu tabelnya tetap di Utama.
+ */
+var KELOMPOK_DB = {
+  MENU: { prop: 'DB_MENU_ID', nama: 'Database Menu', warna: '#2e7d32', tabel: TABEL_MENU,
+    isi: 'Perencanaan menu: bahan & gizi, hidangan & resep, paket, kalender menu, siklus, target gizi, harga bahan.' },
+  PENERIMA: { prop: 'DB_PENERIMA_ID', nama: 'Database Penerima Manfaat', warna: '#ad1457', tabel: ['PENERIMA', 'PORSI_HARIAN', 'PENERIMAAN', 'LIBUR_INSTANSI'],
+    isi: 'Data penerima manfaat (BNBA, berisi NIK anak/ibu), porsi harian, konfirmasi penerimaan PIC, libur instansi.' },
+  OPERASIONAL: { prop: 'DB_OPERASIONAL_ID', nama: 'Database Operasional', warna: '#e65100',
+    tabel: ['JADWAL', 'SCAN', 'SCAN_DITOLAK', 'KOREKSI', 'PENGAJUAN', 'REKAP_TERKUNCI', 'KOREKSI_UPAH', 'PENILAIAN_RELAWAN', 'TUGAS_SELESAI',
+      'MUTASI_STOK', 'PESANAN_BAHAN', 'NOTA_PEMASOK', 'DOKUMEN', 'DOKUMEN_PIHAK', 'BERKAS', 'PERMINTAAN_SURAT', 'PENGADUAN', 'AUDIT'],
+    isi: 'Kegiatan harian yang cepat bertambah: jadwal, presensi, izin, rekap upah, penilaian, gudang & nota, dokumen, pengaduan, catatan perubahan (audit).' }
+};
+var DB_UTAMA = { nama: 'Database Utama', warna: '#1f3a68', isi: 'Data induk & pengaturan: profil SPPG, pengaturan, orang, relawan, staf, PIC, akun & peran, divisi, jabatan, shift, instansi, tarif, periode, template, pejabat.' };
+var _kelompokTabel = null;
+function kelompokTabel_(nama) {
+  if (!_kelompokTabel) { _kelompokTabel = {}; Object.keys(KELOMPOK_DB).forEach(function (k) { KELOMPOK_DB[k].tabel.forEach(function (t) { _kelompokTabel[t] = k; }); }); }
+  return _kelompokTabel[nama] || '';
 }
+function dbKelompok_(k) {
+  var kunci = '__dbK:' + k;
+  if (_memo[kunci] !== undefined) return _memo[kunci];
+  var id = PropertiesService.getScriptProperties().getProperty(KELOMPOK_DB[k].prop);
+  _memo[kunci] = id ? SpreadsheetApp.openById(id) : null;
+  return _memo[kunci];
+}
+function dbMenu_() { return dbKelompok_('MENU'); }
 
-/** Spreadsheet tempat sebuah tabel disimpan: tabel menu → Database Menu (bila sudah dipisah), selain itu database utama. */
+/** Spreadsheet tempat sebuah tabel disimpan: kelompoknya (bila sudah dipisah), selain itu database utama. */
 function dbUntuk_(nama) {
-  if (TABEL_MENU.indexOf(nama) >= 0) { var m = dbMenu_(); if (m) return m; }
+  var k = kelompokTabel_(nama);
+  if (k) { var m = dbKelompok_(k); if (m) return m; }
   return db_();
+}
+/** Grid sheet ditambah bila baris yang akan ditulis melewati batas (lembar dirampingkan tiap malam). */
+function pastikanKolom_(sh, sampai) {
+  var mc = sh.getMaxColumns();
+  if (sampai > mc) sh.insertColumnsAfter(mc, sampai - mc);
+}
+function pastikanBaris_(sh, sampai) {
+  var maks = sh.getMaxRows();
+  if (sampai > maks) sh.insertRowsAfter(maks, sampai - maks + 200);
 }
 
 /**
@@ -434,6 +468,7 @@ function pastikanSkema_(paksa) {
       var sh = ssT.getSheetByName(nama);
       if (!sh) {
         sh = ssT.insertSheet(nama);
+        pastikanKolom_(sh, kol.length);
         sh.getRange(1, 1, 1, kol.length).setValues([kol]).setFontWeight('bold');
         sh.setFrozenRows(1);
         sh.getRange(1, 1, Math.max(sh.getMaxRows(), 2), kol.length).setNumberFormat('@');
@@ -443,6 +478,7 @@ function pastikanSkema_(paksa) {
       var ada = sh.getRange(1, 1, 1, lebar).getValues()[0].map(String);
       var kurang = kol.filter(function (k) { return ada.indexOf(k) < 0; });
       if (kurang.length) {
+        pastikanKolom_(sh, lebar + kurang.length);
         sh.getRange(1, lebar + 1, 1, kurang.length).setValues([kurang]).setFontWeight('bold');
         sh.getRange(1, lebar + 1, sh.getMaxRows(), kurang.length).setNumberFormat('@');
       }
@@ -450,7 +486,9 @@ function pastikanSkema_(paksa) {
     var awal = ss.getSheetByName('Sheet1') || ss.getSheetByName('Lembar1');
     if (awal && ss.getSheets().length > 1 && awal.getLastRow() === 0) ss.deleteSheet(awal);
     props.setProperty('VERSI_SKEMA', String(VERSI_SKEMA));
-    _memo = { __db: ss, __dbMenu: _memo.__dbMenu, __kotor: _memo.__kotor };
+    var simpanMemo = { __db: ss, __kotor: _memo.__kotor };
+    Object.keys(_memo).forEach(function (k) { if (/^__dbK:/.test(k)) simpanMemo[k] = _memo[k]; });
+    _memo = simpanMemo;
     kosongkanCache();
     if (sudahDisiapkan_()) { var c0 = { akun: null }; seedPeran_(c0); seedPengaturan_(c0); seedAturanKolom_(c0); seedTemplate_(c0); seedPejabat_(c0); }
   });
@@ -559,6 +597,7 @@ function tulisAntre_() {
   Object.keys(a).forEach(function (nama) {
     var q = a[nama]; if (!q.baris.length) return;
     var sh = nama === 'AUDIT' ? kepalaSaja_(nama).sh : bacaSemua_(nama).sh;
+    pastikanBaris_(sh, q.mulai + q.baris.length - 1);
     var rg = sh.getRange(q.mulai, 1, q.baris.length, q.lebar);
     rg.setNumberFormat('@');
     rg.setValues(q.baris);
@@ -602,6 +641,7 @@ function saatSheetDiubah() { kosongkanCache(); }
 /** Baris yang belum dihapus. */
 function baca_(nama, saring) {
   var b = bacaSemua_(nama).baris.filter(function (o) { return !o.dihapus; });
+  if (_memo.__arsip && TABEL_ARSIP[nama]) b = b.concat(bacaArsip_(nama));
   return saring ? b.filter(saring) : b;
 }
 
@@ -736,6 +776,7 @@ function tambah_(nama, data, ctx) {
 function ubah_(nama, id, patch, ctx, tanpaAudit) {
   var lama = cari_(nama, id);
   if (!lama) throw galat_('TIDAK_ADA', 'Data tidak ditemukan atau sudah dihapus.');
+  if (lama._arsip) throw galat_('ARSIP', 'Data ini sudah diarsipkan dan hanya bisa dilihat.');
   var baru = {};
   Object.keys(lama).forEach(function (k) { baru[k] = lama[k]; });
   var berubah = {};
@@ -756,6 +797,7 @@ function ubah_(nama, id, patch, ctx, tanpaAudit) {
 function hapusLunak_(nama, id, ctx) {
   var lama = cari_(nama, id);
   if (!lama) throw galat_('TIDAK_ADA', 'Data tidak ditemukan atau sudah dihapus.');
+  if (lama._arsip) throw galat_('ARSIP', 'Data ini sudah diarsipkan dan hanya bisa dilihat.');
   lama.dihapus = sekarang_();
   lama.diubah_oleh = idAkun_(ctx);
   tulisBaris_(nama, lama, lama._r);
@@ -779,6 +821,7 @@ function tulisBaris_(nama, obj, nomorBaris) {
     antre[nama].baris[nomorBaris - antre[nama].mulai] = baris;
   } else {
     r = nomorBaris || (sh.getLastRow() + 1);
+    pastikanBaris_(sh, r);
     var rg = sh.getRange(r, 1, 1, kepala.length);
     rg.setNumberFormat('@');
     rg.setValues([baris]);
@@ -1077,35 +1120,42 @@ function aMerek() { return { logoBgn: LOGO_BGN }; }
  * mode 'pindah' = isi lama ikut dipindah; 'kosong' = mulai bersih. Sebelumnya dibuat salinan cadangan database utama.
  * Portal tetap memakai data menu seperti biasa (beranda, Chef, website, kebutuhan bahan).
  */
-function aMenuDbPisah(d, ctx) {
+function aMenuDbPisah(d, ctx) { d.kelompok = 'MENU'; return aDbPisah(d, ctx); }
+/** Memindah tabel satu kelompok ke spreadsheet sendiri (cadangan dibuat dulu). mode 'pindah' = bawa datanya. */
+function aDbPisah(d, ctx) {
+  var k = d.kelompok, K = KELOMPOK_DB[k];
+  if (!K) throw galat_('ISIAN', 'Kelompok database tidak dikenal.');
   var props = PropertiesService.getScriptProperties();
-  if (props.getProperty('DB_MENU_ID')) { var ada = dbMenu_(); return { sudah: true, url: ada.getUrl() }; }
-  var mode = d.mode === 'pindah' ? 'pindah' : 'kosong';
+  if (props.getProperty(K.prop)) { var ada = dbKelompok_(k); return { sudah: true, url: ada.getUrl() }; }
+  var mode = d.mode === 'kosong' ? 'kosong' : 'pindah';
   return denganKunci_(function () {
     var ss = db_(), nama = profilSppg_().nama || 'Portal SPPG';
-    var folder = ambilFolder_('FOLDER_ID', 'Portal SPPG', null);
-    var cad = ambilFolder_('CADANGAN_ID', 'Cadangan', folder);
-    DriveApp.getFileById(ss.getId()).makeCopy(nama + ' sebelum pisah menu ' + Utilities.formatDate(new Date(), zona_(), 'yyyy-MM-dd HHmm'), cad);
-    var baru = SpreadsheetApp.create(nama + ' - Database Menu');
+    var folder = folderDb_();
+    var cad = ambilFolder_('CADANGAN_ID', 'Cadangan', ambilFolder_('FOLDER_ID', 'Portal SPPG', null));
+    DriveApp.getFileById(ss.getId()).makeCopy(nama + ' sebelum pisah ' + K.nama.replace(/^Database /, '') + ' ' + Utilities.formatDate(new Date(), zona_(), 'yyyy-MM-dd HHmm'), cad);
+    var baru = SpreadsheetApp.create(nama + ' - ' + K.nama);
     DriveApp.getFileById(baru.getId()).moveTo(folder);
-    var pindah = {};
-    TABEL_MENU.forEach(function (t) {
+    try { baru.setSpreadsheetTimeZone(ZONA_BAWAAN); } catch (e) {}
+    var pindah = {}, TABEL = K.tabel;
+    TABEL.forEach(function (t) {
       var kol = kolomSheet_(t), lama = ss.getSheetByName(t), sh = baru.insertSheet(t);
       var nilai = mode === 'pindah' && lama ? lama.getDataRange().getValues() : [kol];
       if (mode !== 'pindah' || !lama) nilai = [kol];
       var lebar = nilai[0].length;
-      sh.getRange(1, 1, Math.max(sh.getMaxRows(), nilai.length + 1), lebar).setNumberFormat('@');
+      pastikanBaris_(sh, nilai.length + 1);
+      pastikanKolom_(sh, lebar);
+      sh.getRange(1, 1, sh.getMaxRows(), lebar).setNumberFormat('@');
       sh.getRange(1, 1, nilai.length, lebar).setValues(nilai.map(function (r) { return r.map(teks_); }));
       sh.getRange(1, 1, 1, lebar).setFontWeight('bold'); sh.setFrozenRows(1);
       pindah[t] = nilai.length - 1;
     });
     var awal = baru.getSheetByName('Sheet1') || baru.getSheetByName('Lembar1');
     if (awal) baru.deleteSheet(awal);
-    props.setProperty('DB_MENU_ID', baru.getId());
-    TABEL_MENU.forEach(function (t) { var lama = ss.getSheetByName(t); if (lama) ss.deleteSheet(lama); });
-    _memo = { __db: ss, __dbMenu: baru };
+    TABEL.forEach(function (t) { var lama = ss.getSheetByName(t); if (lama) ss.deleteSheet(lama); });
+    props.setProperty(K.prop, baru.getId());
+    _memo = { __db: ss }; _memo['__dbK:' + k] = baru;
     kosongkanCache();
-    audit_(ctx, 'PISAH_DB_MENU', 'MENU', '', { mode: mode });
+    audit_(ctx, 'PISAH_DB_' + k, 'PENGATURAN', '', { mode: mode });
     return { url: baru.getUrl(), mode: mode, baris: pindah };
   });
 }
@@ -5037,6 +5087,7 @@ function aVerifikasi(d) {
       status: ps.status, sppg: profilSppg_().nama, penanda: [] };
   }
   var x = baca_('DOKUMEN', function (y) { return y.kode_verifikasi === kode; })[0];
+  if (!x && Object.keys(infoArsip_().tahun || {}).length) { _memo.__arsip = true; x = baca_('DOKUMEN', function (y) { return y.kode_verifikasi === kode; })[0]; }
   if (!x) return { asli: false };
   return { asli: true, jenis: x.jenis, nomor: x.nomor, tanggal: x.tanggal, judul: x.judul, status: x.status, sppg: profilSppg_().nama,
     penanda: baca_('DOKUMEN_PIHAK', function (p) { return p.dokumen_id === x.id; }).map(function (p) { return { sebagai: p.sebagai, nama: p.nama, waktu: p.waktu }; }) };
@@ -5320,7 +5371,7 @@ function kirimFcm_(fb, perangkat, judul, isi, tautan) {
     var link = (x.asal || '') + (tautan || '#/beranda');
     var pesan = { token: x.kunci, notification: { title: String(judul || sppg).slice(0, 80), body: String(isi || '').slice(0, 200) }, data: { url: link, sppg: sppg } };
     if (/^https:\/\//.test(link)) pesan.webpush = { fcm_options: { link: link } };
-    return { url: url, method: 'post', contentType: 'application/json', headers: { Authorization: 'Bearer ' + oauth }, payload: JSON.stringify({ message: pesan }), muteHttpExceptions: true };
+    return { url: url, method: 'post', contentType: 'application/json', headers: { Authorization: 'Bearer ' + oauth, 'X-Goog-User-Project': fb.config.projectId }, payload: JSON.stringify({ message: pesan }), muteHttpExceptions: true };
   });
   var jawab = UrlFetchApp.fetchAll(minta), hasil = { terkirim: 0, gagal: [] };
   jawab.forEach(function (r, i) {
@@ -5400,6 +5451,477 @@ function aPerangkatHapus(d, ctx) {
   });
 }
 
+// ---------- 13.15c Database: kelompok spreadsheet, folder Drive, kerapian, ringkasan, arsip otomatis ----------
+/** Tabel yang diarsipkan otomatis dan kolom tanggalnya (KOREKSI ikut JADWAL, DOKUMEN_PIHAK ikut DOKUMEN). */
+var TABEL_ARSIP = { JADWAL: 'tanggal', SCAN: 'waktu', SCAN_DITOLAK: 'waktu', KOREKSI: '', PENGAJUAN: 'sampai', PENERIMAAN: 'tanggal', DOKUMEN: 'tanggal', DOKUMEN_PIHAK: '', AUDIT: 'waktu' };
+var ARSIP_HARI = { KEHADIRAN: 90, PENERIMAAN: 90, DOKUMEN: 180, AUDIT: 180 };
+/** Saran akses spreadsheet/folder untuk staf (kode peran → 'lihat' / 'ubah'). Admin selalu pemilik. */
+var AKSES_SARAN = {
+  UTAMA: { KEPALA: 'lihat' },
+  MENU: { KEPALA: 'lihat', AHLI_GIZI: 'lihat', PENGAWAS_GIZI: 'lihat', CHEF: 'lihat' },
+  PENERIMA: { KEPALA: 'lihat' },
+  OPERASIONAL: { KEPALA: 'lihat', AKUNTAN: 'lihat', PENGAWAS_KEUANGAN: 'lihat' },
+  ARSIP: { KEPALA: 'lihat', AKUNTAN: 'lihat' },
+  NOTA: { AKUNTAN: 'lihat', PENGAWAS_KEUANGAN: 'lihat', GUDANG: 'lihat' }
+};
+
+function infoArsip_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('ARSIP_INFO') || '{}'); } catch (e) { return {}; } }
+function simpanInfoArsip_(o) { PropertiesService.getScriptProperties().setProperty('ARSIP_INFO', JSON.stringify(o)); }
+function folderDb_() { return ambilFolder_('DB_FOLDER_ID', 'Database', ambilFolder_('FOLDER_ID', 'Portal SPPG', null)); }
+function folderArsip_() { return ambilFolder_('ARSIP_FOLDER_ID', 'Arsip', ambilFolder_('FOLDER_ID', 'Portal SPPG', null)); }
+
+/** Spreadsheet arsip per tahun (dibuat bila belum ada). */
+function dbArsip_(tahun, buat) {
+  var kunci = '__dbA:' + tahun;
+  if (_memo[kunci]) return _memo[kunci];
+  var info = infoArsip_(), id = (info.tahun || {})[tahun];
+  if (id) { try { _memo[kunci] = SpreadsheetApp.openById(id); return _memo[kunci]; } catch (e) {} }
+  if (!buat) return null;
+  var ss = SpreadsheetApp.create((profilSppg_().nama || 'Portal SPPG') + ' - Arsip ' + tahun);
+  DriveApp.getFileById(ss.getId()).moveTo(folderArsip_());
+  try { ss.setSpreadsheetTimeZone(ZONA_BAWAAN); } catch (e) {}
+  info.tahun = info.tahun || {}; info.tahun[tahun] = ss.getId(); simpanInfoArsip_(info);
+  _memo[kunci] = ss;
+  return ss;
+}
+/** Baris arsip (hanya dibaca). Dipakai bila permintaan menyentuh tanggal lama. */
+function bacaArsip_(nama) {
+  var kunci = 'TA:' + nama;
+  if (_memo[kunci]) return _memo[kunci];
+  var hasil = [], info = infoArsip_();
+  Object.keys(info.tahun || {}).sort().forEach(function (th) {
+    var ss = dbArsip_(th, false), sh = ss && ss.getSheetByName(nama);
+    if (!sh || sh.getLastRow() < 2) return;
+    var v = sh.getDataRange().getValues(), kepala = v[0].map(String);
+    for (var i = 1; i < v.length; i++) {
+      if (v[i].join('') === '') continue;
+      var o = { _r: -1, _arsip: th };
+      for (var j = 0; j < kepala.length; j++) o[kepala[j]] = teks_(v[i][j]);
+      if (!o.dihapus) hasil.push(o);
+    }
+  });
+  _memo[kunci] = hasil;
+  return hasil;
+}
+/** Aktifkan pembacaan arsip bila permintaan menyebut tanggal yang lebih tua dari batas arsip. */
+function aktifkanArsipBila_(d) {
+  var info = infoArsip_(); if (!info.batas || !d) return;
+  var t = String(d.dari || d.tanggal || d.mulai || '').slice(0, 10);
+  if (!t && d.periode_id) { try { var p = cari_('PERIODE', d.periode_id); t = p ? p.mulai : ''; } catch (e) {} }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) return;
+  var min = Object.keys(info.batas).map(function (k) { return info.batas[k]; }).sort()[0];
+  if (min && t < min) _memo.__arsip = true;
+}
+/** Cari data, dan bila tidak ada, cari juga di arsip (mis. dokumen lama, cek keaslian). */
+function cariDenganArsip_(nama, id) {
+  var x = cari_(nama, id);
+  if (x || _memo.__arsip || !TABEL_ARSIP[nama] || !Object.keys(infoArsip_().tahun || {}).length) return x;
+  _memo.__arsip = true;
+  return cari_(nama, id);
+}
+
+/** Memindah baris lama ke spreadsheet Arsip <tahun>. Berjalan tiap malam setelah cadangan; aman diulang. */
+function arsipkan_() {
+  var kini = hariIni_(), geser = function (h) { var t = new Date(kini + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() - h); return t.toISOString().slice(0, 10); };
+  var bKeh = geser(ARSIP_HARI.KEHADIRAN), bPnm = geser(ARSIP_HARI.PENERIMAAN), bDok = geser(ARSIP_HARI.DOKUMEN), bAud = geser(ARSIP_HARI.AUDIT);
+  // Kehadiran tidak diarsipkan selama periode upahnya belum disahkan.
+  baca_('PERIODE').forEach(function (p) { if (!sudahFinal_(p.status) && p.mulai && p.mulai < bKeh) bKeh = p.mulai; });
+  var hasil = {}, batas = { JADWAL: bKeh, SCAN: bKeh, SCAN_DITOLAK: bKeh, PENGAJUAN: bKeh, KOREKSI: bKeh, PENERIMAAN: bPnm, DOKUMEN: bDok, DOKUMEN_PIHAK: bDok, AUDIT: bAud };
+  var tglBaris = {
+    JADWAL: function (r) { return r.tanggal; }, SCAN: function (r) { return String(r.waktu).slice(0, 10); }, SCAN_DITOLAK: function (r) { return String(r.waktu).slice(0, 10); },
+    PENGAJUAN: function (r) { return r.status === 'MENUNGGU' ? '' : r.sampai || r.dari; }, PENERIMAAN: function (r) { return r.tanggal; },
+    DOKUMEN: function (r) { return r.status === 'SELESAI' || r.status === 'BATAL' ? r.tanggal : ''; }, AUDIT: function (r) { return String(r.waktu).slice(0, 10); }
+  };
+  var jadwalPindah = {}, dokPindah = {}, adaJadwal = null;
+  // Koreksi yang jadwalnya sudah diarsipkan pada malam sebelumnya ikut pindah.
+  var jadwalLama_ = function (id) {
+    if (!adaJadwal) { adaJadwal = {}; var js = dbUntuk_('JADWAL').getSheetByName('JADWAL'); if (js && js.getLastRow() > 1) js.getRange(2, 1, js.getLastRow() - 1, 1).getValues().forEach(function (r) { adaJadwal[r[0]] = 1; }); }
+    if (adaJadwal[id]) return '';
+    var x = bacaArsip_('JADWAL').filter(function (j) { return j.id === id; })[0];
+    return x ? x.tanggal : '';
+  };
+  ['JADWAL', 'SCAN', 'SCAN_DITOLAK', 'PENGAJUAN', 'PENERIMAAN', 'DOKUMEN', 'KOREKSI', 'DOKUMEN_PIHAK', 'AUDIT'].forEach(function (nama) {
+    var sh = dbUntuk_(nama).getSheetByName(nama); if (!sh || sh.getLastRow() < 2) return;
+    var v = sh.getDataRange().getValues(), kepala = v[0].map(String), idx = {}; kepala.forEach(function (k, i) { idx[k] = i; });
+    var tetap = [v[0]], pindah = {};
+    for (var i = 1; i < v.length; i++) {
+      var r = {}; kepala.forEach(function (k, j) { r[k] = teks_(v[i][j]); });
+      if (v[i].join('') === '') continue;
+      var t = '';
+      if (nama === 'KOREKSI') t = jadwalPindah[r.jadwal_id] || jadwalLama_(r.jadwal_id);
+      else if (nama === 'DOKUMEN_PIHAK') t = dokPindah[r.dokumen_id] || '';
+      else { t = tglBaris[nama](r); if (!(t && /^\d{4}-\d{2}-\d{2}/.test(t) && t < batas[nama])) t = ''; }
+      if (t) {
+        (pindah[t.slice(0, 4)] = pindah[t.slice(0, 4)] || []).push(v[i].map(teks_));
+        if (nama === 'JADWAL') jadwalPindah[r.id] = t;
+        if (nama === 'DOKUMEN') dokPindah[r.id] = t;
+      } else tetap.push(v[i].map(teks_));
+    }
+    var n = 0;
+    Object.keys(pindah).forEach(function (th) {
+      var a = dbArsip_(th, true), ash = a.getSheetByName(nama);
+      if (!ash) { ash = a.insertSheet(nama); pastikanKolom_(ash, kepala.length); ash.getRange(1, 1, 1, kepala.length).setValues([kepala]); ash.setFrozenRows(1); }
+      var mulai = ash.getLastRow() + 1, b = pindah[th];
+      pastikanBaris_(ash, mulai + b.length);
+      var rg = ash.getRange(mulai, 1, b.length, kepala.length); rg.setNumberFormat('@'); rg.setValues(b);
+      n += b.length;
+      var awal = a.getSheetByName('Sheet1') || a.getSheetByName('Lembar1'); if (awal && a.getSheets().length > 1) a.deleteSheet(awal);
+    });
+    if (n) {
+      sh.getRange(1, 1, sh.getMaxRows(), kepala.length).clearContent();
+      sh.getRange(1, 1, tetap.length, kepala.length).setValues(tetap);
+      hasil[nama] = n;
+    }
+  });
+  // Sesi yang sudah kedaluwarsa dibuang (tidak perlu arsip).
+  var ssh = db_().getSheetByName('SESI');
+  if (ssh && ssh.getLastRow() > 1) {
+    var sv = ssh.getDataRange().getValues(), sk = sv[0].map(String), ie = sk.indexOf('kedaluwarsa'), ia = sk.indexOf('aktif'), sekarangIso = new Date().toISOString();
+    var sTetap = sv.filter(function (r, i) { return i === 0 || (String(r[ie]) > sekarangIso && r[ia] !== 'TIDAK'); });
+    if (sTetap.length < sv.length) {
+      ssh.getRange(1, 1, ssh.getMaxRows(), sk.length).clearContent();
+      ssh.getRange(1, 1, sTetap.length, sk.length).setValues(sTetap.map(function (r) { return r.map(teks_); }));
+      hasil.SESI_DIHAPUS = sv.length - sTetap.length;
+    }
+  }
+  var info = infoArsip_(); info.batas = {}; Object.keys(batas).forEach(function (k) { info.batas[k] = batas[k]; });
+  info.terakhir = sekarang_(); info.hasilTerakhir = hasil; simpanInfoArsip_(info);
+  Object.keys(_memo).forEach(function (k) { if (/^TA:/.test(k)) delete _memo[k]; });
+  kosongkanCache();
+  return hasil;
+}
+
+/** Daftar spreadsheet portal: utama, kelompok, arsip. */
+function daftarDb_() {
+  var d = [{ kunci: 'UTAMA', nama: DB_UTAMA.nama, isi: DB_UTAMA.isi, warna: DB_UTAMA.warna, ss: db_() }];
+  Object.keys(KELOMPOK_DB).forEach(function (k) { var K = KELOMPOK_DB[k]; d.push({ kunci: k, nama: K.nama, isi: K.isi, warna: K.warna, ss: dbKelompok_(k), belum: !dbKelompok_(k), tabel: K.tabel }); });
+  Object.keys(infoArsip_().tahun || {}).sort().forEach(function (th) { d.push({ kunci: 'ARSIP', tahun: th, nama: 'Arsip ' + th, warna: '#6d4c41', isi: 'Data lama (presensi, jadwal, penerimaan, dokumen selesai, catatan perubahan) tahun ' + th + '. Hanya dibaca.', ss: dbArsip_(th, false) }); });
+  return d;
+}
+function selSs_(ss) { return ss.getSheets().reduce(function (a, s) { return a + s.getMaxRows() * s.getMaxColumns(); }, 0); }
+
+/** Halaman Pengaturan › Database (Admin). */
+function aDbInfo(d, ctx) {
+  if (!ctx.admin) throw galat_('AKSES', 'Hanya Admin.');
+  var props = PropertiesService.getScriptProperties(), info = infoArsip_();
+  var akses = function (ss) {
+    try { var f = DriveApp.getFileById(ss.getId()); return { ubah: f.getEditors().map(function (u) { return u.getEmail(); }), lihat: f.getViewers().map(function (u) { return u.getEmail(); }) }; } catch (e) { return null; }
+  };
+  var db = daftarDb_().map(function (x) {
+    var o = { kunci: x.kunci, tahun: x.tahun || '', nama: x.nama, isi: x.isi, warna: x.warna, belum: !!x.belum, saran: saranAkses_(x.kunci) };
+    if (x.ss) {
+      var sheets = x.ss.getSheets(), sel = selSs_(x.ss);
+      o.url = x.ss.getUrl(); o.sel = sel; o.persen = Math.round(sel / 10000000 * 1000) / 10;
+      o.lembar = sheets.filter(function (s) { return SKEMA[s.getName()]; }).map(function (s) { return { nama: s.getName(), baris: Math.max(s.getLastRow() - 1, 0) }; });
+      o.akses = akses(x.ss);
+    } else o.lembar = (x.tabel || []).map(function (t) { return { nama: t, baris: null }; });
+    return o;
+  });
+  var folder = function (kunci, nama, isi, idProp, saran) {
+    var id = props.getProperty(idProp); if (!id) return null;
+    try { var f = DriveApp.getFolderById(id); return { kunci: kunci, nama: f.getName(), isi: isi, url: f.getUrl(), saran: saran ? saranAkses_(saran) : [] }; } catch (e) { return null; }
+  };
+  var nota = null; try { var fn = folderNota_(); nota = { kunci: 'NOTA', nama: fn.getName(), isi: 'Invoice & nota pemasok yang diunggah lewat portal.', url: fn.getUrl(), saran: saranAkses_('NOTA') }; } catch (e) {}
+  var drive = [folder('INDUK', 'Portal SPPG', 'Folder induk semua berkas portal.', 'FOLDER_ID'),
+    folder('DB', 'Database', 'Semua spreadsheet database portal.', 'DB_FOLDER_ID'),
+    folder('ARSIP', 'Arsip', 'Spreadsheet arsip per tahun (dibuat otomatis).', 'ARSIP_FOLDER_ID', 'ARSIP'),
+    folder('CADANGAN', 'Cadangan', 'Salinan otomatis tiap malam 23.30 (14 terakhir per database). Hanya Admin.', 'CADANGAN_ID'),
+    folder('BERKAS', 'Berkas (foto & dokumen)', 'Foto presensi/penerimaan, lampiran surat, pindaian tanda tangan basah. Hanya Admin.', 'BERKAS_ID'), nota].filter(Boolean);
+  return { db: db, drive: drive, cadanganTerakhir: props.getProperty('CADANGAN_TERAKHIR') || '', arsip: { terakhir: info.terakhir || '', batas: info.batas || {}, hasil: info.hasilTerakhir || {} },
+    rapiTerakhir: props.getProperty('RAPI_TERAKHIR') || '', batasSel: 10000000 };
+}
+function saranAkses_(kunci) {
+  var s = AKSES_SARAN[kunci] || {}, nama = {}; baca_('PERAN').forEach(function (p) { nama[p.kode] = p.nama; });
+  return Object.keys(s).map(function (k) { return { peran: k, nama: nama[k] || k, tingkat: s[k] }; });
+}
+
+/** Aksi Pengaturan › Database: segarkan, rampingkan, rapikan, cadangkan, arsipkan, pisah, bagikan. */
+function aDbAksi(d, ctx) {
+  if (!ctx.admin) throw galat_('AKSES', 'Hanya Admin.');
+  var a = d.aksi;
+  if (a === 'segarkan') { kosongkanCache(); return { pesan: 'Data portal disegarkan dari spreadsheet.' }; }
+  if (a === 'cadangkan') { cadangkanSemua_(); return { pesan: 'Cadangan dibuat di folder Cadangan.' }; }
+  if (a === 'pisah') return aDbPisah({ kelompok: d.kelompok, mode: 'pindah' }, ctx);
+  if (a === 'arsipkan') return denganKunci_(function () { return { hasil: arsipkan_() }; });
+  if (a === 'rampingkan') return { sel: rampingkanSemua_() };
+  if (a === 'rapikan') {
+    var x = daftarDb_().filter(function (y) { return y.ss && (y.kunci === d.kelompok && (!d.tahun || y.tahun === d.tahun)); })[0];
+    if (!x) throw galat_('ISIAN', 'Database belum ada.');
+    var h = rapikanDb_(x);
+    if (!h.lanjut) PropertiesService.getScriptProperties().setProperty('RAPI_TERAKHIR', sekarang_());
+    return h;
+  }
+  if (a === 'bagikan') return bagikanDb_(d, ctx);
+  throw galat_('ISIAN', 'Aksi tidak dikenal.');
+}
+
+/** Membagikan spreadsheet/folder kepada staf sesuai saran (lihat), memakai email di data diri mereka. */
+function bagikanDb_(d, ctx) {
+  var target = null;
+  if (d.folder === 'NOTA') target = folderNota_();
+  else if (d.folder === 'ARSIP') target = folderArsip_();
+  else { var x = daftarDb_().filter(function (y) { return y.ss && y.kunci === d.kelompok && (!d.tahun || y.tahun === d.tahun); })[0]; target = x && DriveApp.getFileById(x.ss.getId()); }
+  if (!target) throw galat_('ISIAN', 'Database/folder belum ada.');
+  var saran = AKSES_SARAN[d.folder || d.kelompok] || {}, hasil = { dibagikan: [], tanpaEmail: [] };
+  Object.keys(saran).forEach(function (kode) {
+    akunPeran_([kode]).forEach(function (aid) {
+      var a = cari_('AKUN', aid), o = a && cari_('ORANG', a.orang_id); if (!o) return;
+      if (!o.email || !/@/.test(o.email)) { hasil.tanpaEmail.push(o.nama); return; }
+      try { if (saran[kode] === 'ubah') target.addEditor(o.email); else target.addViewer(o.email); hasil.dibagikan.push(o.nama + ' (' + o.email + ')'); } catch (e) { hasil.tanpaEmail.push(o.nama + ' — ' + e.message); }
+    });
+  });
+  audit_(ctx, 'BAGIKAN_DB', 'PENGATURAN', d.folder || d.kelompok, { jumlah: hasil.dibagikan.length });
+  return hasil;
+}
+
+/** Hapus baris/kolom kosong berlebih (sisakan 200 baris cadangan). Mengembalikan jumlah sel sebelum & sesudah. */
+function rampingkanSs_(ss) {
+  var sebelum = selSs_(ss);
+  ss.getSheets().forEach(function (sh) {
+    var lr = Math.max(sh.getLastRow(), 1), lc = Math.max(sh.getLastColumn(), 1), mr = sh.getMaxRows(), mc = sh.getMaxColumns();
+    var nama = sh.getName(), lebar = SKEMA[nama] ? kolomSheet_(nama).length : lc;
+    lc = Math.max(lc, lebar);
+    var simpan = lr + (SKEMA[nama] ? 200 : 20);
+    if (mr > simpan) sh.deleteRows(simpan + 1, mr - simpan);
+    if (mc > lc + (SKEMA[nama] ? 0 : 2)) sh.deleteColumns(lc + 1 + (SKEMA[nama] ? 0 : 2), mc - lc - (SKEMA[nama] ? 0 : 2));
+  });
+  return { sebelum: sebelum, sesudah: selSs_(ss) };
+}
+function rampingkanSemua_() {
+  var h = {};
+  daftarDb_().forEach(function (x) { if (x.ss) h[x.nama] = rampingkanSs_(x.ss); });
+  return h;
+}
+
+var KET_TABEL = {
+  PROFIL_SPPG: 'Identitas SPPG (nama, alamat, kepala, logo, lokasi dapur).', PENGATURAN: 'Pengaturan portal (kunci → nilai).', DIVISI: 'Divisi relawan dan aturannya.',
+  JABATAN: 'Jabatan relawan (dasar tarif).', SHIFT: 'Jam kerja per divisi.', INSTANSI: 'Sekolah & Posyandu penerima, identitas BGN, acuan porsi, status pendataan.',
+  ORANG: 'Data diri semua orang (relawan, staf, PIC, pemasok).', RELAWAN: 'Keanggotaan relawan: divisi, jabatan, status.', STAF: 'Staf: jabatan dan asal (BGN/relawan kantor/yayasan).',
+  PIC_INSTANSI: 'PIC tiap instansi dan jabatannya.', AKUN: 'Akun masuk (nomor HP, sandi teracak).', PERAN: 'Daftar peran.', HAK: 'Hak akses tiap peran per modul.',
+  AKUN_PERAN: 'Peran yang dimiliki tiap akun.', SESI: 'Sesi masuk yang aktif.', ATURAN_KOLOM: 'Aturan isian data diri (wajib/boleh ubah).', AJUAN_UBAH_DATA: 'Ajuan perubahan data diri.',
+  AUDIT: 'Catatan setiap perubahan data (siapa, kapan, apa).', BAHAN: 'Bahan makanan dan kandungan gizi per 100 g.', PEMASOK: 'Pemasok bahan.', PESANAN_BAHAN: 'Jumlah bahan yang dipesan per hari.',
+  NOTA_PEMASOK: 'Invoice/nota pemasok yang diunggah.', HARGA_BAHAN: 'Riwayat harga bahan.', HIDANGAN: 'Hidangan (resep) per komponen.', HIDANGAN_BAHAN: 'Bahan & takaran tiap hidangan (porsi kecil/besar).',
+  POLA_MENU: 'Pola menu mingguan.', TARGET_GIZI: 'Target gizi minimal per porsi.', PAGU: 'Pagu (anggaran) bahan per porsi.', PAKET: 'Paket menu satu hari.', PAKET_ISI: 'Hidangan dalam tiap paket.',
+  MENU_HARIAN: 'Kalender menu per tanggal.', HARI_OPERASIONAL: 'Hari layanan dan libur.', PORSI_HARIAN: 'Perubahan porsi per instansi per hari (libur sekolah, dll.).',
+  PENERIMA: 'Data penerima manfaat (BNBA) per instansi — berisi NIK, rahasia.', PERIODE: 'Periode upah dan status pengesahannya.', JADWAL: 'Jadwal shift relawan per tanggal.',
+  SCAN: 'Presensi (pindai QR) datang & pulang.', SCAN_DITOLAK: 'Pindaian yang ditolak.', KOREKSI: 'Koreksi kehadiran.', PENGAJUAN: 'Izin, sakit, cuti, tukar shift.',
+  TARIF: 'Tarif harian relawan.', PITA_PM: 'Standar pita penerima manfaat.', TARIF_INSENTIF: 'Tarif insentif PIC.', REKAP_TERKUNCI: 'Rekap upah/insentif yang dikunci & slip.',
+  SIKLUS_MENU: 'Siklus menu berulang.', TUGAS_HIDANGAN: 'Kartu kerja hidangan.', TUGAS_SELESAI: 'Tugas dapur yang selesai.', LIBUR_INSTANSI: 'Libur & kegiatan instansi.',
+  PERMINTAAN_SURAT: 'Permintaan surat dari relawan.', KOREKSI_UPAH: 'Koreksi upah.', PENILAIAN_RELAWAN: 'Penilaian kinerja relawan.', PENERIMAAN: 'Konfirmasi penerimaan makanan oleh PIC.',
+  MUTASI_STOK: 'Keluar-masuk stok gudang.', TEMPLATE_DOKUMEN: 'Template surat & dokumen.', DOKUMEN: 'Dokumen & surat (BAST, surat jalan, SPK, ...).', DOKUMEN_PIHAK: 'Penanda tangan tiap dokumen.',
+  TTD_ORANG: 'Gambar tanda tangan.', BERKAS: 'Daftar berkas yang diunggah (isi di folder Berkas).', PENDAFTARAN: 'Pendaftaran relawan mandiri.', PENGUMUMAN: 'Pengumuman.',
+  PERANGKAT_APP: 'Perangkat sidik jari/Face ID & notifikasi.', PENGADUAN: 'Pengaduan publik.', PEJABAT: 'Pejabat penanda tangan menurut jabatan.'
+};
+var KET_KOLOM = {
+  id: 'Kode unik baris. Jangan diubah.', sppg_id: 'Kode SPPG (otomatis).', dibuat_pada: 'Waktu dibuat (otomatis).', dibuat_oleh: 'Akun pembuat (otomatis).', diubah_pada: 'Waktu terakhir diubah (otomatis).',
+  diubah_oleh: 'Akun pengubah terakhir (otomatis).', dihapus: 'Terisi waktu = baris dianggap terhapus. Untuk menghapus, isi kolom ini (jangan hapus barisnya).',
+  orang_id: 'Orang — kode dari lembar ORANG.', akun_id: 'Akun — kode dari lembar AKUN.', instansi_id: 'Instansi — kode dari lembar INSTANSI.', divisi_id: 'Divisi — kode dari lembar DIVISI.',
+  jabatan_id: 'Jabatan — kode dari lembar JABATAN.', shift_id: 'Shift — kode dari lembar SHIFT.', periode_id: 'Periode — kode dari lembar PERIODE.', jadwal_id: 'Jadwal — kode dari lembar JADWAL.',
+  dokumen_id: 'Dokumen — kode dari lembar DOKUMEN.', bahan_id: 'Bahan — kode dari lembar BAHAN.', hidangan_id: 'Hidangan — kode dari lembar HIDANGAN.', paket_id: 'Paket — kode dari lembar PAKET.',
+  peran_id: 'Peran — kode dari lembar PERAN.', tanggal: 'Tanggal, tulis YYYY-MM-DD (mis. 2027-01-06).', waktu: 'Tanggal & jam, YYYY-MM-DD HH:mm:ss.', status: 'Status baris.', catatan: 'Catatan bebas.'
+};
+var BATAS_RAPI_MS = 240000;
+var KOLOM_SISTEM = ['id', 'sppg_id', 'dibuat_pada', 'dibuat_oleh', 'diubah_pada', 'diubah_oleh'];
+
+function hurufKolom_(n) { var s = ''; while (n > 0) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+
+/** Merapikan satu spreadsheet: lembar data, Petunjuk, Ringkasan. Tidak mengubah isi data. */
+function rapikanDb_(x) {
+  var ss = x.ss, warna = x.warna, PENANDA = 'Portal SPPG';
+  try { ss.setSpreadsheetTimeZone(ZONA_BAWAAN); } catch (e) {}
+  // Berkas besar dirapikan bertahap (batas 6 menit Apps Script): lembar yang sudah selesai dicatat, panggilan berikutnya melanjutkan.
+  var props = PropertiesService.getScriptProperties(), kunciSisa = 'RAPI_SISA:' + x.kunci + (x.tahun || ''), mulaiW = Date.now(), berhenti = false;
+  var sudah = []; try { sudah = JSON.parse(props.getProperty(kunciSisa) || '[]'); } catch (e) {}
+  var ram = sudah.length ? null : rampingkanSs_(ss);
+  var lembar = ss.getSheets().filter(function (s) { return SKEMA[s.getName()]; });
+  lembar.forEach(function (sh) {
+    var nama = sh.getName();
+    if (berhenti || sudah.indexOf(nama) >= 0) return;
+    if (Date.now() - mulaiW > BATAS_RAPI_MS) { berhenti = true; return; }
+    sudah.push(nama);
+    var def = SKEMA[nama], lc = Math.max(sh.getLastColumn(), 1), mr = sh.getMaxRows();
+    var kepala = sh.getRange(1, 1, 1, lc).getValues()[0].map(String), kol = {};
+    def.kolom.forEach(function (c) { kol[c.k] = c; });
+    // Judul kolom
+    var hdr = sh.getRange(1, 1, 1, lc);
+    hdr.setFontWeight('bold').setFontColor('#ffffff').setBackground(warna).setWrap(true).setVerticalAlignment('middle');
+    sh.setFrozenRows(1); sh.setFrozenColumns(1); sh.setRowHeight(1, 36);
+    hdr.setNotes([kepala.map(function (k) {
+      var c = kol[k] || {}, t = (c.l ? c.l + '. ' : '') + (KET_KOLOM[k] || '');
+      if (c.p) t += ' Pilihan: ' + c.p.filter(function (v) { return v !== ''; }).join(', ') + '.';
+      if (c.ref && !KET_KOLOM[k]) t += ' Kode dari lembar ' + c.ref + '.';
+      if (c.t === 'd' && !KET_KOLOM[k]) t += ' Tanggal YYYY-MM-DD.';
+      if (c.t === 'b') t += ' Isi YA atau kosong.';
+      return (t || k).trim();
+    })]);
+    // Isi: teks biasa (mencegah tanggal/angka berubah sendiri), lebar kolom
+    sh.getRange(2, 1, Math.max(mr - 1, 1), lc).setNumberFormat('@').setVerticalAlignment('top');
+    kepala.forEach(function (k, i) {
+      var c = kol[k] || {}, w = KOLOM_SISTEM.indexOf(k) >= 0 || k === 'dihapus' ? 120 : c.t === 'tp' ? 240 : c.t === 'd' ? 100 : c.t === 'n' || c.t === 'b' ? 80 : c.t === 'p' ? 120 : /_id$/.test(k) ? 110 : 150;
+      if (k === 'id') w = 110;
+      sh.setColumnWidth(i + 1, w);
+      // Pilihan (peringatan saja; portal tetap bisa menulis nilai lain)
+      var pil = c.p ? c.p.filter(function (v) { return v !== ''; }) : c.t === 'b' ? ['YA'] : null;
+      if (pil && pil.length && mr > 1) sh.getRange(2, i + 1, mr - 1, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(pil, true).setAllowInvalid(true).setHelpText('Pilih: ' + pil.join(', ')).build());
+    });
+    // Warna selang-seling
+    sh.getBandings().forEach(function (b) { b.remove(); });
+    var band = sh.getRange(1, 1, mr, lc).applyRowBanding(SpreadsheetApp.BandingTheme.LIGHT_GREY, true, false);
+    band.setHeaderRowColor(warna).setFirstRowColor('#ffffff').setSecondRowColor('#f4f6fa');
+    // Perlindungan (peringatan): judul dan kolom sistem
+    sh.getProtections(SpreadsheetApp.ProtectionType.RANGE).forEach(function (p) { if (String(p.getDescription()).indexOf(PENANDA) === 0) p.remove(); });
+    hdr.protect().setDescription(PENANDA + ': judul kolom — jangan diubah').setWarningOnly(true);
+    kepala.forEach(function (k, i) { if (KOLOM_SISTEM.indexOf(k) >= 0 && mr > 1) sh.getRange(2, i + 1, mr - 1, 1).protect().setDescription(PENANDA + ': kolom sistem ' + k).setWarningOnly(true); });
+    sh.setTabColor(warna);
+  });
+  if (berhenti) { props.setProperty(kunciSisa, JSON.stringify(sudah)); return { nama: x.nama, lanjut: true, selesai: sudah.length, total: lembar.length }; }
+  props.deleteProperty(kunciSisa);
+  // Petunjuk & Ringkasan
+  var pet = buatPetunjuk_(ss, x, lembar);
+  var ring = buatRingkasan_(ss, x);
+  // Urutan: Petunjuk, Ringkasan, lalu urutan skema
+  var urut = Object.keys(SKEMA), pos = 1;
+  [pet, ring].concat(lembar.slice().sort(function (a, b) { return urut.indexOf(a.getName()) - urut.indexOf(b.getName()); })).forEach(function (sh) {
+    if (!sh) return; ss.setActiveSheet(sh); ss.moveActiveSheet(pos++);
+  });
+  if (pet) ss.setActiveSheet(pet);
+  try { DriveApp.getFileById(ss.getId()).moveTo(x.kunci === 'ARSIP' ? folderArsip_() : folderDb_()); } catch (e) {}
+  return { nama: x.nama, lembar: lembar.length, sel: ram };
+}
+
+function lembarBaru_(ss, nama) {
+  var sh = ss.getSheetByName(nama);
+  if (sh) { sh.getCharts().forEach(function (c) { sh.removeChart(c); }); sh.clear(); try { sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).clearDataValidations(); } catch (e) {} }
+  else sh = ss.insertSheet(nama);
+  sh.setTabColor('#455a64');
+  return sh;
+}
+function buatPetunjuk_(ss, x, lembar) {
+  var sh = lembarBaru_(ss, '📖 Petunjuk'), baris = [];
+  baris.push([x.nama + ' — ' + (profilSppg_().nama || 'Portal SPPG'), '', '']);
+  baris.push([x.isi, '', '']);
+  baris.push(['', '', '']);
+  baris.push(['Aturan bila mengubah langsung di spreadsheet', '', '']);
+  ['Sebaiknya ubah data lewat portal: tercatat di catatan perubahan dan langsung tampil.',
+    'Jangan ubah judul kolom (baris 1), nama lembar, kolom id, atau kolom sistem (dibuat_/diubah_). Jangan sisipkan atau hapus kolom.',
+    'Untuk menghapus data, isi kolom "dihapus" dengan tanggal hari ini — jangan menghapus barisnya.',
+    'Tanggal ditulis YYYY-MM-DD, jam HH:mm. Pilihan ikuti daftar (ada tanda segitiga merah bila tidak sesuai).',
+    'Setelah mengubah langsung, tekan "Segarkan data" di portal (Pengaturan › Database) agar langsung tampil.',
+    'Lembar "📊 Ringkasan" berisi rumus & grafik; dibuat ulang otomatis — jangan mengisi data di sana.'].forEach(function (t, i) { baris.push([(i + 1) + '.', t, '']); });
+  baris.push(['', '', '']);
+  baris.push(['Lembar', 'Isi', 'Jumlah baris']);
+  var awalTabel = baris.length;
+  lembar.forEach(function (s) { baris.push([s.getName(), KET_TABEL[s.getName()] || '', String(Math.max(s.getLastRow() - 1, 0))]); });
+  pastikanBaris_(sh, baris.length + 2);
+  sh.getRange(1, 1, baris.length, 3).setValues(baris);
+  sh.getRange(1, 1).setFontSize(16).setFontWeight('bold').setFontColor(x.warna);
+  sh.getRange(2, 1).setFontColor('#555555');
+  sh.getRange(4, 1).setFontWeight('bold').setFontSize(12);
+  sh.getRange(awalTabel, 1, 1, 3).setFontWeight('bold').setFontColor('#ffffff').setBackground(x.warna);
+  if (lembar.length) sh.getRange(awalTabel + 1, 1, lembar.length, 1).setFontWeight('bold');
+  sh.setColumnWidth(1, 210); sh.setColumnWidth(2, 640); sh.setColumnWidth(3, 110);
+  sh.getRange(1, 1, baris.length, 3).setWrap(true).setVerticalAlignment('top');
+  sh.setFrozenRows(0); sh.setFrozenColumns(0);
+  return sh;
+}
+
+/** Lembar Ringkasan: rumus (COUNTIFS/FILTER) dan grafik dari lembar di berkas yang sama. */
+function buatRingkasan_(ss, x) {
+  var sh = lembarBaru_(ss, '📊 Ringkasan');
+  var K = function (tabel, kolom) { var s = ss.getSheetByName(tabel); if (!s) return null; var h = s.getRange(1, 1, 1, Math.max(s.getLastColumn(), 1)).getValues()[0].map(String), i = h.indexOf(kolom); return i < 0 ? null : "'" + tabel + "'!" + hurufKolom_(i + 1) + '2:' + hurufKolom_(i + 1); };
+  var judul = function (r, c, t) { sh.getRange(r, c).setValue(t).setFontWeight('bold').setFontSize(12).setFontColor(x.warna); };
+  var kepala = function (r, c, arr) { sh.getRange(r, c, 1, arr.length).setValues([arr]).setFontWeight('bold').setFontColor('#ffffff').setBackground(x.warna); };
+  var grafik = function (jenis, rg, r, c, t) {
+    try { sh.insertChart(sh.newChart().setChartType(jenis).addRange(rg).setPosition(r, c, 0, 0).setOption('title', t).setOption('legend', { position: 'bottom' }).setOption('width', 560).setOption('height', 300).build()); } catch (e) {}
+  };
+  pastikanBaris_(sh, 200);
+  sh.getRange(1, 1).setValue('Ringkasan ' + x.nama).setFontSize(16).setFontWeight('bold').setFontColor(x.warna);
+  sh.getRange(2, 1).setValue('Dihitung otomatis dengan rumus dari lembar di berkas ini. Diperbarui ' + sekarang_() + '.').setFontColor('#666666');
+  var r = 4, aktif = '"AKTIF"';
+  if (x.kunci === 'UTAMA') {
+    var dId = K('DIVISI', 'id'), dNm = K('DIVISI', 'nama'), dSt = K('DIVISI', 'status'), rDv = K('RELAWAN', 'divisi_id'), rSt = K('RELAWAN', 'status'), rHp = K('RELAWAN', 'dihapus');
+    judul(r, 1, 'Relawan aktif per divisi'); kepala(r + 1, 1, ['Kode', 'Divisi', 'Relawan aktif']);
+    if (dId && dNm && rDv) {
+      sh.getRange(r + 2, 1).setFormula('=IFERROR(FILTER({' + dId + ',' + dNm + '},' + dSt + '=' + aktif + ',' + dId + '<>""),"")');
+      sh.getRange(r + 2, 3).setFormula('=ARRAYFORMULA(IF(A' + (r + 2) + ':A' + (r + 31) + '="",,COUNTIFS(' + rDv + ',A' + (r + 2) + ':A' + (r + 31) + ',' + rSt + ',' + aktif + ',' + rHp + ',"")))');
+      grafik(Charts.ChartType.BAR, sh.getRange(r + 1, 2, 31, 2), r, 5, 'Relawan aktif per divisi');
+    }
+    r += 34;
+    var iJn = K('INSTANSI', 'jenis'), iSt = K('INSTANSI', 'status'), iPd = K('INSTANSI', 'pendataan');
+    judul(r, 1, 'Instansi penerima'); kepala(r + 1, 1, ['Jenis', 'Aktif', 'Pendataan dikunci']);
+    if (iJn) [['Satuan pendidikan', 'SATDIK'], ['Posyandu', 'POSYANDU']].forEach(function (j, i) {
+      sh.getRange(r + 2 + i, 1).setValue(j[0]);
+      sh.getRange(r + 2 + i, 2).setFormula('=COUNTIFS(' + iJn + ',"' + j[1] + '",' + iSt + ',' + aktif + ')');
+      if (iPd) sh.getRange(r + 2 + i, 3).setFormula('=COUNTIFS(' + iJn + ',"' + j[1] + '",' + iSt + ',' + aktif + ',' + iPd + ',"DIKUNCI")');
+    });
+    r += 6;
+    var aSt = K('AKUN', 'status');
+    judul(r, 1, 'Akun'); kepala(r + 1, 1, ['Keterangan', 'Jumlah', '']);
+    sh.getRange(r + 2, 1, 2, 1).setValues([['Akun aktif'], ['Orang terdata']]);
+    if (aSt) sh.getRange(r + 2, 2).setFormula('=COUNTIF(' + aSt + ',' + aktif + ')');
+    var oId = K('ORANG', 'id'); if (oId) sh.getRange(r + 3, 2).setFormula('=COUNTA(' + oId + ')');
+  } else if (x.kunci === 'MENU') {
+    var hKo = K('HIDANGAN', 'komponen'), hSt = K('HIDANGAN', 'status');
+    judul(r, 1, 'Hidangan per komponen'); kepala(r + 1, 1, ['Komponen', 'Jumlah hidangan', '']);
+    KOMPONEN.forEach(function (k, i) { sh.getRange(r + 2 + i, 1).setValue(k.nama); if (hKo) sh.getRange(r + 2 + i, 2).setFormula('=COUNTIFS(' + hKo + ',"' + k.k + '"' + (hSt ? ',' + hSt + ',' + aktif : '') + ')'); });
+    grafik(Charts.ChartType.COLUMN, sh.getRange(r + 1, 1, KOMPONEN.length + 1, 2), r, 5, 'Hidangan per komponen');
+    r += Math.max(KOMPONEN.length + 4, 18);
+    var mTg = K('MENU_HARIAN', 'tanggal'), mSt = K('MENU_HARIAN', 'status'), mHp = K('MENU_HARIAN', 'dihapus');
+    judul(r, 1, 'Kalender menu per bulan'); kepala(r + 1, 1, ['Bulan', 'Hari bermenu', 'Disetujui']);
+    sh.getRange(r + 2, 1).setFormula('=ARRAYFORMULA(TEXT(EDATE(DATE(YEAR(TODAY()),MONTH(TODAY()),1),SEQUENCE(6,1,-2)),"yyyy-mm"))');
+    if (mTg) {
+      sh.getRange(r + 2, 2).setFormula('=ARRAYFORMULA(COUNTIFS(' + mTg + ',A' + (r + 2) + ':A' + (r + 7) + '&"*",' + mHp + ',""))');
+      sh.getRange(r + 2, 3).setFormula('=ARRAYFORMULA(COUNTIFS(' + mTg + ',A' + (r + 2) + ':A' + (r + 7) + '&"*",' + mSt + ',"DISETUJUI",' + mHp + ',""))');
+      grafik(Charts.ChartType.COLUMN, sh.getRange(r + 1, 1, 7, 3), r, 5, 'Hari bermenu per bulan');
+    }
+  } else if (x.kunci === 'PENERIMA') {
+    var pIn = K('PENERIMA', 'instansi_id'), pSub = K('PENERIMA', 'sub_kategori'), pTr = K('PENERIMA', 'menerima'), pHp = K('PENERIMA', 'dihapus');
+    judul(r, 1, 'Penerima manfaat per kelompok'); kepala(r + 1, 1, ['Kelompok', 'Jumlah', '']);
+    [['Peserta didik', ''], ['Balita', '*balita'], ['Ibu hamil', '*ibu-hamil'], ['Ibu menyusui', '*menyusui']].forEach(function (g, i) {
+      sh.getRange(r + 2 + i, 1).setValue(g[0]);
+      if (!pSub) return;
+      var dasar = pTr + ',"YA",' + pHp + ',""';
+      sh.getRange(r + 2 + i, 2).setFormula(g[1] ? '=COUNTIFS(' + pSub + ',"' + g[1] + '",' + dasar + ')' : '=COUNTIFS(' + dasar + ')-SUM(B' + (r + 3) + ':B' + (r + 5) + ')');
+    });
+    grafik(Charts.ChartType.PIE, sh.getRange(r + 1, 1, 5, 2), r, 5, 'Penerima per kelompok');
+    r += 18;
+    // Nama instansi berada di Database Utama: daftar ditulis sebagai nilai, jumlah memakai rumus.
+    var ins = baca_('INSTANSI', function (i) { return i.status === 'AKTIF'; }).map(function (i) { return [i.id, i.nama]; });
+    judul(r, 1, 'Penerima per instansi'); kepala(r + 1, 1, ['Kode', 'Instansi', 'Penerima']);
+    if (ins.length) {
+      sh.getRange(r + 2, 1, ins.length, 2).setValues(ins);
+      if (pIn) sh.getRange(r + 2, 3).setFormula('=ARRAYFORMULA(IF(A' + (r + 2) + ':A' + (r + 1 + ins.length) + '="",,COUNTIFS(' + pIn + ',A' + (r + 2) + ':A' + (r + 1 + ins.length) + ',' + pTr + ',"YA",' + pHp + ',"")))');
+      grafik(Charts.ChartType.BAR, sh.getRange(r + 1, 2, ins.length + 1, 2), r, 5, 'Penerima per instansi');
+    }
+    r += Math.max(ins.length + 4, 18);
+    var nTg = K('PENERIMAAN', 'tanggal'), nHp = K('PENERIMAAN', 'dihapus');
+    judul(r, 1, 'Konfirmasi penerimaan 30 hari terakhir'); kepala(r + 1, 1, ['Tanggal', 'Instansi konfirmasi', '']);
+    sh.getRange(r + 2, 1).setFormula('=ARRAYFORMULA(TEXT(SEQUENCE(30,1,TODAY()-29),"yyyy-mm-dd"))');
+    if (nTg) sh.getRange(r + 2, 2).setFormula('=ARRAYFORMULA(COUNTIFS(' + nTg + ',A' + (r + 2) + ':A' + (r + 31) + ',' + nHp + ',""))');
+    grafik(Charts.ChartType.LINE, sh.getRange(r + 1, 1, 31, 2), r, 5, 'Konfirmasi penerimaan per hari');
+  } else if (x.kunci === 'OPERASIONAL') {
+    var jTg = K('JADWAL', 'tanggal'), jSt = K('JADWAL', 'status'), jHp = K('JADWAL', 'dihapus'), sJn = K('SCAN', 'jenis'), sWk = K('SCAN', 'waktu');
+    judul(r, 1, 'Kehadiran 30 hari terakhir'); kepala(r + 1, 1, ['Tanggal', 'Terjadwal', 'Hadir (pindai masuk)']);
+    sh.getRange(r + 2, 1).setFormula('=ARRAYFORMULA(TEXT(SEQUENCE(30,1,TODAY()-29),"yyyy-mm-dd"))');
+    if (jTg) sh.getRange(r + 2, 2).setFormula('=ARRAYFORMULA(COUNTIFS(' + jTg + ',A' + (r + 2) + ':A' + (r + 31) + ',' + jSt + ',"TERJADWAL",' + jHp + ',""))');
+    if (sWk) sh.getRange(r + 2, 3).setFormula('=ARRAYFORMULA(COUNTIFS(' + sWk + ',A' + (r + 2) + ':A' + (r + 31) + '&"*",' + sJn + ',"MASUK"))');
+    grafik(Charts.ChartType.LINE, sh.getRange(r + 1, 1, 31, 3), r, 5, 'Terjadwal vs hadir');
+    r += 34;
+    judul(r, 1, 'Perlu tindakan'); kepala(r + 1, 1, ['Hal', 'Jumlah', '']);
+    var hal = [['Dokumen menunggu tanda tangan', 'DOKUMEN', 'status', 'MENUNGGU_TTD'], ['Pengajuan izin/cuti menunggu', 'PENGAJUAN', 'status', 'MENUNGGU'],
+      ['Pengaduan baru', 'PENGADUAN', 'status', 'BARU'], ['Nota pemasok belum diperiksa', 'NOTA_PEMASOK', 'status', 'BARU'], ['Permintaan surat baru', 'PERMINTAAN_SURAT', 'status', 'BARU']];
+    hal.forEach(function (h, i) { sh.getRange(r + 2 + i, 1).setValue(h[0]); var c = K(h[1], h[2]), hp = K(h[1], 'dihapus'); if (c) sh.getRange(r + 2 + i, 2).setFormula('=COUNTIFS(' + c + ',"' + h[3] + '"' + (hp ? ',' + hp + ',""' : '') + ')'); });
+    r += hal.length + 4;
+    judul(r, 1, 'Ukuran tabel'); kepala(r + 1, 1, ['Lembar', 'Baris', '']);
+    KELOMPOK_DB.OPERASIONAL.tabel.forEach(function (t, i) { sh.getRange(r + 2 + i, 1).setValue(t); if (ss.getSheetByName(t)) sh.getRange(r + 2 + i, 2).setFormula('=MAX(COUNTA(\'' + t + '\'!A:A)-1,0)'); });
+  } else {
+    judul(r, 1, 'Isi arsip'); kepala(r + 1, 1, ['Lembar', 'Baris', '']);
+    ss.getSheets().filter(function (s) { return SKEMA[s.getName()]; }).forEach(function (s, i) { sh.getRange(r + 2 + i, 1).setValue(s.getName()); sh.getRange(r + 2 + i, 2).setFormula('=MAX(COUNTA(\'' + s.getName() + '\'!A:A)-1,0)'); });
+  }
+  sh.setColumnWidth(1, 230); sh.setColumnWidth(2, 220); sh.setColumnWidth(3, 150);
+  return sh;
+}
+
 // ---------- 13.16 Daftar aksi tambahan ----------
 (function () {
   var A = function (nama, modul, tingkat, fn, publik) { AKSI[nama] = { modul: modul, tingkat: tingkat, fn: fn, publik: publik ? 1 : 0 }; };
@@ -5433,6 +5955,7 @@ function aPerangkatHapus(d, ctx) {
   A('daftarInfo', null, null, aDaftarInfo, true); A('daftarKode', null, null, aDaftarKode, true); A('daftarKirim', null, null, aDaftarKirim, true);
   A('daftarTautan', 'ORANG', 'UBAH', aDaftarTautan); A('akunMassal', 'ORANG', 'UBAH', aAkunMassal); A('imporLama', null, null, aImporLama);
   A('labIsi', null, null, aLabIsi); A('labHapus', null, null, aLabHapus); A('labStatus', null, null, aLabStatus);
+  A('dbInfo', 'PENGATURAN', 'LIHAT', aDbInfo); A('dbAksi', 'PENGATURAN', 'UBAH', aDbAksi);
   A('halaman', null, null, aHalaman, true); A('bioMasuk', null, null, aBioMasuk, true); A('bioDaftar', null, null, aBioDaftar);
   A('perangkatSaya', null, null, aPerangkatSaya); A('perangkatHapus', null, null, aPerangkatHapus);
   A('notifDaftar', null, null, aNotifDaftar); A('notifHapus', null, null, aNotifHapus); A('notifUji', null, null, aNotifUji);
@@ -5805,17 +6328,17 @@ function aLabStatus(d, ctx) {
 // =====================================================================
 
 function aKesehatan() {
-  var ss = db_(), sm = dbMenu_();
+  var dbs = daftarDb_();
   var sheet = Object.keys(SKEMA).map(function (n) {
     var sh = dbUntuk_(n).getSheetByName(n);
-    return { nama: n, ada: !!sh, baris: sh ? Math.max(sh.getLastRow() - 1, 0) : 0, db: TABEL_MENU.indexOf(n) >= 0 && sm ? 'MENU' : 'UTAMA' };
+    return { nama: n, ada: !!sh, baris: sh ? Math.max(sh.getLastRow() - 1, 0) : 0, db: kelompokTabel_(n) && dbKelompok_(kelompokTabel_(n)) ? kelompokTabel_(n) : 'UTAMA' };
   });
-  var sel = ss.getSheets().reduce(function (a, s) { return a + s.getMaxRows() * s.getMaxColumns(); }, 0);
-  var selMenu = sm ? sm.getSheets().reduce(function (a, s) { return a + s.getMaxRows() * s.getMaxColumns(); }, 0) : 0;
-  var props = PropertiesService.getScriptProperties();
+  var props = PropertiesService.getScriptProperties(), sm = dbMenu_();
   return {
-    versi: VERSI, versiSkema: VERSI_SKEMA, sheet: sheet, sel: sel, batasSel: 10000000, dbMenu: sm ? { url: sm.getUrl(), sel: selMenu } : null, alamatPortal: nilaiPengaturan_('ALAMAT_PORTAL'),
-    cadanganTerakhir: props.getProperty('CADANGAN_TERAKHIR') || '', galatTerakhir: props.getProperty('GALAT_TERAKHIR') || '',
+    versi: VERSI, versiSkema: VERSI_SKEMA, sheet: sheet, sel: selSs_(db_()), batasSel: 10000000, dbMenu: sm ? { url: sm.getUrl(), sel: selSs_(sm) } : null,
+    database: dbs.filter(function (x) { return x.ss; }).map(function (x) { return { kunci: x.kunci, nama: x.nama, sel: selSs_(x.ss), url: x.ss.getUrl() }; }),
+    alamatPortal: nilaiPengaturan_('ALAMAT_PORTAL'),
+    cadanganTerakhir: props.getProperty('CADANGAN_TERAKHIR') || '', galatTerakhir: props.getProperty('GALAT_TERAKHIR') || '', arsipTerakhir: infoArsip_().terakhir || '',
     pemicu: ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); }),
     wa: waAktif_()
   };
@@ -5827,22 +6350,38 @@ function catatGalat_(err) {
   } catch (e) {}
 }
 
-/** Menyalin spreadsheet ke folder Cadangan setiap malam; menyimpan 14 salinan terakhir. */
-function cadanganHarian() {
-  var ss = db_(), sm = dbMenu_();
+/** Menyalin semua spreadsheet database ke folder Cadangan; menyimpan 14 salinan terakhir per database. */
+function cadangkanSemua_(arsipTahun) {
   var nama = (profilSppg_().nama || 'Portal SPPG');
   var folder = ambilFolder_('CADANGAN_ID', 'Cadangan', ambilFolder_('FOLDER_ID', 'Portal SPPG', null));
   var cap = Utilities.formatDate(new Date(), zona_(), 'yyyy-MM-dd HHmm');
-  DriveApp.getFileById(ss.getId()).makeCopy(nama + ' ' + cap, folder);
-  if (sm) DriveApp.getFileById(sm.getId()).makeCopy(nama + ' (Menu) ' + cap, folder);
-  var utama = [], menu = [];
-  var f = folder.getFiles();
-  while (f.hasNext()) { var x0 = f.next(); (/\(Menu\)/.test(x0.getName()) ? menu : utama).push(x0); }
-  [utama, menu].forEach(function (berkas) {
+  daftarDb_().forEach(function (x) {
+    if (!x.ss) return;
+    if (x.kunci === 'ARSIP' && (arsipTahun || []).indexOf(x.tahun) < 0) return;
+    var label = x.kunci === 'UTAMA' ? '' : ' (' + (x.kunci === 'ARSIP' ? 'Arsip ' + x.tahun : x.kunci === 'MENU' ? 'Menu' : x.kunci === 'PENERIMA' ? 'Penerima' : 'Operasional') + ')';
+    DriveApp.getFileById(x.ss.getId()).makeCopy(nama + label + ' ' + cap, folder);
+  });
+  var grup = {}, f = folder.getFiles();
+  while (f.hasNext()) { var x0 = f.next(), m = /\(([^)]+)\)/.exec(x0.getName()), k = m ? m[1] : ''; (grup[k] = grup[k] || []).push(x0); }
+  Object.keys(grup).forEach(function (k) {
+    var berkas = grup[k];
     berkas.sort(function (a, b) { return b.getDateCreated() - a.getDateCreated(); });
     berkas.slice(14).forEach(function (x) { x.setTrashed(true); });
   });
   PropertiesService.getScriptProperties().setProperty('CADANGAN_TERAKHIR', sekarang_());
+}
+
+/** Pemicu malam 23.30: cadangan semua database, lalu arsip otomatis dan merampingkan lembar. */
+function cadanganHarian() {
+  cadangkanSemua_();
+  try {
+    if (nilaiPengaturan_('ARSIP_OTOMATIS') !== 'TIDAK') {
+      var hasil = denganKunci_(function () { return arsipkan_(); });
+      var tahun = {}; Object.keys(hasil || {}).length && Object.keys(infoArsip_().tahun || {}).forEach(function (t) { tahun[t] = 1; });
+      if (Object.keys(tahun).length) cadangkanSemua_(Object.keys(tahun));
+    }
+    rampingkanSemua_();
+  } catch (e) { catatGalat_(e); }
 }
 
 /** Jalankan sekali dari editor setelah Penyiapan Awal: memasang cadangan harian 23.30. */
@@ -5850,6 +6389,15 @@ function pasangPemicu() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'cadanganHarian') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('cadanganHarian').timeBased().everyDays(1).atHour(23).nearMinute(30).inTimezone(ZONA_BAWAAN).create();
   Logger.log('Pemicu cadangan harian terpasang (23.30 WIB).');
+  return true;
+}
+
+/** Jalankan sekali dari editor setelah izin (scope) berubah, mis. notifikasi Firebase: memunculkan layar izin Google lalu menguji token. */
+function izinkanAkses() {
+  var t = ScriptApp.getOAuthToken();
+  SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('DB_ID')).getName();
+  DriveApp.getRootFolder().getName();
+  Logger.log('Izin aktif. Token ' + (t ? 'tersedia' : 'kosong') + '. Notifikasi Firebase siap dipakai bila konfigurasi sudah diisi di Pengaturan.');
   return true;
 }
 
