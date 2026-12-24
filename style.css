@@ -535,3 +535,6 @@ table.gizi-kb tr:last-child td{border-bottom:0}
 .segmen{display:inline-flex;gap:4px;flex-wrap:wrap}
 input.mini-in{width:72px;padding:6px 8px;text-align:right}
 .aksi-ins{display:flex;gap:4px;flex-wrap:wrap}.aksi-ins .btn{padding:4px 8px;font-size:12px}
+.kunci{font-size:11px;opacity:.75}
+.kartu-ins{margin:0 0 12px}.kartu-ins summary{cursor:pointer;list-style:revert}.garis-tipis{border-top:1px solid var(--garis,#e5e2da);margin:10px 0}
+.pesan.info{background:#eef4ff;border:1px solid #c9d8f5;color:#1f3a68;padding:8px 10px;border-radius:10px;font-size:13px;margin-bottom:10px}

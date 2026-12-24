@@ -190,15 +190,17 @@
       (semua && P.bolehUbah('DOKUMEN') ? '<button class="btn" id="bi_spk">Buat SPK</button>' : '') + '</div></div>' +
       '<p class="kecil mute" style="margin:-4px 0 10px">' + (!semua ? 'Isi data setiap penerima di sini. ' : '') + '"Unduh Excel" = berkas impor BNBA (Import-3B) yang sudah terisi. "Unduh formulir" = Formulir Pendataan PM format BGN (identitas, rekap, lampiran) siap cetak dan ditandatangani.' +
         (semua && (!ins.npsn || !ins.tgl_mulai_mbg || !ins.lat) ? ' Lengkapi data instansi (ID/NPSN, tanggal mulai MBG, titik lokasi, jam terima) di tab Instansi agar formulir terisi penuh.' : '') + '</p>' +
+      kartuInstansi(d, iid) +
       '<div class="cari"><input id="bi_q" type="search" placeholder="Cari nama…"></div><div id="bi_d"></div>';
     function gambar() {
       var b = d.baris.filter(function (x) { return !q || x.nama_lengkap.toLowerCase().indexOf(q) >= 0; });
       $('#bi_d').innerHTML = A.tabel(['Nama', 'Lahir', 'JK', 'Identitas', 'Sub-kategori', 'Porsi', ''], b.map(function (x) {
-        return [esc(x.nama_lengkap), P.tglIndo(x.tanggal_lahir), esc(x.gender), esc((x.type || '').toUpperCase() + ' ' + (x.identity_code || '')), esc(namaSubkat(x.sub_kategori)), A.lencana(x.porsi === 'KECIL' ? 'Kecil' : 'Besar', x.porsi === 'KECIL' ? 'biru' : '') + (x.menerima === 'YA' ? '' : ' ' + A.lencana('tidak menerima')), d.bolehUbah ? '<button class="tautan" data-p="' + esc(x.id) + '">Ubah</button>' : ''];
+        return [esc(x.nama_lengkap) + (x.terkunci === 'YA' ? ' <span class="kunci" title="Data resmi BGN: identitas terkunci">🔒</span>' : ''), P.tglIndo(x.tanggal_lahir), esc(x.gender), esc((x.type || '').toUpperCase() + ' ' + (x.identity_code || '')), esc(namaSubkat(x.sub_kategori)), A.lencana(x.porsi === 'KECIL' ? 'Kecil' : 'Besar', x.porsi === 'KECIL' ? 'biru' : '') + (x.menerima === 'YA' ? '' : ' ' + A.lencana('tidak menerima')), d.bolehUbah ? '<button class="tautan" data-p="' + esc(x.id) + '">Ubah</button>' : ''];
       }), { kosong: semua ? 'Belum ada data. Tambah penerima atau unggah Excel sesuai templat resmi.' : 'Belum ada data. Tekan "Tambah penerima" untuk mulai mendata.' });
       $$('[data-p]', w).forEach(function (e) { e.onclick = function () { formPenerima(d, iid, d.baris.filter(function (x) { return x.id === e.dataset.p; })[0], function () { pBnba(w); }); }; });
     }
     var kb = $('#bi_kembali'); if (kb) kb.onclick = function () { pBnba.i = ''; pBnba(w); };
+    pasangKartuInstansi(w, d, iid, function () { pBnba(w); });
     $('#bi_q').oninput = function () { q = this.value.toLowerCase(); gambar(); };
     var t = $('#bi_t'); if (t) t.onclick = function () { formPenerima(d, iid, null, function () { pBnba(w); }); };
     var a = $('#bi_a'); if (a) a.onclick = function () { acuanBnba(a, function () { pBnba(w); }, iid); };
@@ -208,17 +210,48 @@
     var spk = $('#bi_spk'); if (spk) spk.onclick = function () { dBuat.pre = { jenis: 'PKS_PIC', instansi: iid }; location.hash = '#/dokumen/buat'; };
     gambar();
   }
+  var JAB_KEPALA = ['KEPALA_SEKOLAH', 'KETUA_POSYANDU'];
+  /** Kartu data instansi: bagian terkunci (diatur Admin / data BGN) dan bagian yang dilengkapi PIC. */
+  function kartuInstansi(d, iid) {
+    var f = d.profil; if (!f) return '';
+    var pos = f.jenis === 'POSYANDU', saya = f.saya;
+    var kunci = function (l, v) { return '<tr><td>' + esc(l) + '</td><td>' + (v ? esc(v) : '<span class="mute">belum diisi</span>') + ' <span class="kunci" title="Diatur Admin">🔒</span></td></tr>'; };
+    var alamat = [f.alamat, f.desa ? 'Desa ' + f.desa : '', f.kecamatan ? 'Kec. ' + f.kecamatan : '', f.kabupaten].filter(Boolean).join(', ');
+    var h = '<details class="kartu kartu-ins"' + (saya && !saya.jabatan ? ' open' : '') + '><summary><b>Data ' + (pos ? 'Posyandu' : 'sekolah') + '</b>' + (saya && !saya.jabatan ? ' ' + A.lencana('Lengkapi jabatan Anda', 'kuning') : '') + '</summary>' +
+      '<p class="kecil mute">🔒 = data resmi, hanya Admin yang dapat mengubah. Bagian bawah dilengkapi PIC.</p><table class="isi-label">' +
+      kunci(pos ? 'ID Posyandu' : 'NPSN', f.npsn) + kunci('Alamat', alamat) + kunci('Tanggal mulai MBG', f.tgl_mulai_mbg ? P.tglIndo(f.tgl_mulai_mbg) : '') + kunci('Titik lokasi', f.lat && f.lng ? f.lat + ', ' + f.lng : '') +
+      '<tr><td>PIC</td><td>' + (f.pic.map(function (p) { return esc(p.nama) + (p.jabatan ? ' (' + esc(p.jabatan) + ')' : ''); }).join(', ') || '-') + '</td></tr></table>';
+    if (saya || d.admin) {
+      var jab = saya ? saya.jabatan : '', kep = JAB_KEPALA.indexOf(jab) >= 0;
+      h += '<div class="garis-tipis"></div>' + (saya ? '<label class="f"><span class="wajib">Jabatan Anda di ' + (pos ? 'Posyandu' : 'sekolah') + '</span><select id="ki_j"><option value="">Pilih</option>' +
+          f.jabatanPilihan.filter(function (o) { return pos ? ['KETUA_POSYANDU', 'KADER', 'LAINNYA'].indexOf(o[0]) >= 0 : ['KETUA_POSYANDU', 'KADER'].indexOf(o[0]) < 0; }).map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === jab ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>' : '') +
+        '<label class="f" id="ki_kw"' + (kep ? ' hidden' : '') + '><span' + (pos ? '' : ' class="wajib"') + '>Nama ' + (pos ? 'ketua Posyandu' : 'kepala sekolah') + '</span><input id="ki_k" value="' + esc(f.kepala_nama) + '"></label>' +
+        '<div class="baris"><label class="f" style="flex:1"><span>Telepon ' + (pos ? 'Posyandu' : 'sekolah') + '</span><input id="ki_t" inputmode="tel" value="' + esc(f.telepon) + '"></label>' +
+        '<label class="f" style="flex:1"><span>Jam terima makanan</span><input id="ki_jt" type="time" value="' + esc(f.jam_terima) + '"></label></div><button class="btn utama" id="ki_s">Simpan data ' + (pos ? 'Posyandu' : 'sekolah') + '</button>';
+    }
+    return h + '</details>';
+  }
+  function pasangKartuInstansi(w, d, iid, segar) {
+    var j = $('#ki_j', w), s = $('#ki_s', w);
+    if (j) j.onchange = function () { $('#ki_kw', w).hidden = JAB_KEPALA.indexOf(j.value) >= 0; };
+    if (s) s.onclick = function () {
+      P.sibuk(s, true);
+      P.api('instansiPicSimpan', { instansi_id: iid, jabatan: j ? j.value : '', kepala_nama: $('#ki_k', w).value, telepon: $('#ki_t', w).value, jam_terima: $('#ki_jt', w).value })
+        .then(function () { P.toast('Data tersimpan.'); segar(); }, function (e) { P.sibuk(s, false); P.galat(e); });
+    };
+  }
   function bersihBaris(baris) {
     // Lewati baris petunjuk templat (baris 2) dan baris kosong.
     return baris.filter(function (b) { return b.nama_lengkap && !/^tuliskan|^klik/i.test(b.nama_lengkap); });
   }
   function imporBnba(file, iid, segar) {
     if (!file) return;
-    A.bacaExcel(file).then(function (baris) {
+    A.bacaExcel(file, { tanggal: ['tanggal_lahir', 'hpht', 'tanggal_lahir_anak'] }).then(function (baris) {
       baris = bersihBaris(baris);
       if (!baris.length) throw { pesan: 'Tidak ada baris data. Pastikan memakai templat resmi dan kolom nama_lengkap terisi.' };
       return P.api('penerimaImpor', { instansi_id: iid, baris: baris, pratinjau: true }).then(function (r) {
         P.lembar({ judul: 'Pratinjau impor', isi: '<p>' + baris.length + ' baris terbaca: <b>' + r.baru + '</b> baru, <b>' + r.diperbarui + '</b> diperbarui.</p>' +
+          '<p class="kecil mute">Data dari Excel yang diunggah Admin ditandai <b>Resmi BGN</b>: nama, tanggal lahir, jenis kelamin, dan NIK/NISN terkunci untuk PIC.</p>' +
           (r.galat.length ? '<div class="pesan galat">' + r.galat.length + ' baris bermasalah (dilewati):<br>' + r.galat.slice(0, 8).map(teksGalat).join('<br>') + (r.galat.length > 8 ? '<br>…' : '') + '</div>' : ''),
           tombol: [{ label: 'Impor', kelas: 'utama', klik: function (l, b) { P.sibuk(b, true); P.api('penerimaImpor', { instansi_id: iid, baris: baris }).then(function (h) { l.tutup(); P.toast(h.baru + ' baru, ' + h.diperbarui + ' diperbarui.'); segar(); }, function (e) { P.sibuk(b, false); P.galat(e); }); } }] });
       });
@@ -255,16 +288,19 @@
     var daftar = pos ? SUBKAT.posyandu : SUBKAT.sekolah, kat = [];
     daftar.forEach(function (y) { if (kat.indexOf(y[1]) < 0) kat.push(y[1]); });
     x = x || {};
+    var kunci = x.terkunci === 'YA' && !d.admin, dis = kunci ? ' disabled' : '';
     var katAwal = x.kategori ? String(x.kategori).toUpperCase() : (pos ? 'POS' : '');
     var opsi = function (arr, nilai, kosong) { return (kosong ? '<option value="">' + esc(kosong) + '</option>' : '') + arr.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(nilai || '').toLowerCase() === String(o[0]).toLowerCase() ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); };
-    var isi = '<label class="f"><span class="wajib">Nama lengkap (huruf kapital)</span><input id="pn_nama" value="' + esc(x.nama_lengkap || '') + '" style="text-transform:uppercase"></label>' +
-      '<div class="baris"><label class="f" style="flex:1"><span class="wajib">Tanggal lahir</span><input type="date" id="pn_lahir" value="' + esc(x.tanggal_lahir || '') + '"></label>' +
-      '<label class="f" style="flex:1"><span class="wajib">Jenis kelamin</span><select id="pn_jk">' + opsi([['L', 'Laki-laki'], ['P', 'Perempuan']], x.gender, 'Pilih') + '</select></label></div>' +
-      (pos ? '' : '<label class="f"><span class="wajib">Jenjang</span><select id="pn_kat">' + opsi(kat.map(function (k) { return [k, k]; }), katAwal, 'Pilih jenjang') + '</select></label>') +
+    var isi = (kunci ? '<div class="pesan info">🔒 Data resmi BGN. Nama, tanggal lahir, jenis kelamin, jenjang, dan nomor identitas hanya bisa diubah Admin. Anda tetap bisa mengubah kelas/kelompok, data ibu/anak, dan status menerima.</div>' : '') +
+      '<label class="f"><span class="wajib">Nama lengkap (huruf kapital)' + (kunci ? ' 🔒' : '') + '</span><input id="pn_nama" value="' + esc(x.nama_lengkap || '') + '" style="text-transform:uppercase"' + dis + '></label>' +
+      '<div class="baris"><label class="f" style="flex:1"><span class="wajib">Tanggal lahir' + (kunci ? ' 🔒' : '') + '</span><input type="date" id="pn_lahir" value="' + esc(x.tanggal_lahir || '') + '"' + dis + '></label>' +
+      '<label class="f" style="flex:1"><span class="wajib">Jenis kelamin' + (kunci ? ' 🔒' : '') + '</span><select id="pn_jk"' + dis + '>' + opsi([['L', 'Laki-laki'], ['P', 'Perempuan']], x.gender, 'Pilih') + '</select></label></div>' +
+      (pos ? '' : '<label class="f"><span class="wajib">Jenjang' + (kunci ? ' 🔒' : '') + '</span><select id="pn_kat"' + dis + '>' + opsi(kat.map(function (k) { return [k, k]; }), katAwal, 'Pilih jenjang') + '</select></label>') +
       '<label class="f"><span class="wajib">' + (pos ? 'Kelompok' : 'Kelas') + '</span><select id="pn_sub"></select></label>' +
-      '<div class="baris"><label class="f" style="flex:1"><span class="wajib">Jenis identitas</span><select id="pn_tipe">' + opsi(pos ? [['nik', 'NIK']] : [['nisn', 'NISN'], ['student-id', 'Nomor induk siswa']], x.type || (pos ? 'nik' : 'nisn')) + '</select></label>' +
-      '<label class="f" style="flex:1"><span class="wajib">Nomor identitas</span><input id="pn_id" inputmode="numeric" value="' + esc(x.identity_code || '') + '"></label></div>' +
-      (pos ? '' : '<label class="f"><span>NIK (bila ada, 16 angka)</span><input id="pn_nik" inputmode="numeric" maxlength="16" placeholder="' + (x.nik ? 'tersimpan' : '') + '"></label>') +
+      '<div class="baris"><label class="f" style="flex:1"><span class="wajib">Jenis identitas' + (kunci ? ' 🔒' : '') + '</span><select id="pn_tipe"' + dis + '>' + opsi(pos ? [['nik', 'NIK']] : [['nisn', 'NISN'], ['student-id', 'Nomor induk siswa']], x.type || (pos ? 'nik' : 'nisn')) + '</select></label>' +
+      '<label class="f" style="flex:1"><span class="wajib">Nomor identitas' + (kunci ? ' 🔒' : '') + '</span><input id="pn_id" inputmode="numeric" value="' + esc(x.identity_code || '') + '"' + dis + '></label></div>' +
+      (pos || kunci ? '' : '<label class="f"><span>NIK (bila ada, 16 angka)</span><input id="pn_nik" inputmode="numeric" maxlength="16" placeholder="' + (x.nik ? 'tersimpan' : '') + '"></label>') +
+      (d.admin && x.id ? '<label class="f centang"><input type="checkbox" id="pn_kunci"' + (x.terkunci === 'YA' ? ' checked' : '') + '><span>Data resmi BGN (kunci identitas untuk PIC)</span></label>' : '') +
       (pos ? '<div id="pn_hamil" hidden><label class="f"><span class="wajib">HPHT (hari pertama haid terakhir)</span><input type="date" id="pn_hpht" value="' + esc(x.hpht || '') + '"></label></div>' +
         '<div id="pn_susui" hidden><label class="f"><span class="wajib">Nama anak</span><input id="pn_nanak" value="' + esc(x.nama_anak || '') + '" style="text-transform:uppercase"></label>' +
           '<div class="baris"><label class="f" style="flex:1"><span class="wajib">NIK anak</span><input id="pn_nikanak" inputmode="numeric" maxlength="16" value="' + esc(x.identity_code_anak || '') + '"></label>' +
@@ -273,13 +309,14 @@
           '<label class="f"><span class="wajib">NIK ibu</span><input id="pn_nikibu" inputmode="numeric" maxlength="16" value="' + esc(x.identity_code_ibu || '') + '"></label></div>' : '') +
       '<label class="f"><span>Menerima makanan</span><select id="pn_terima">' + opsi([['YA', 'Ya'], ['TIDAK', 'Tidak']], x.menerima || 'YA') + '</select></label>';
     var l = P.lembar({ judul: x.id ? 'Ubah data penerima' : 'Tambah penerima', isi: isi,
-      tombol: [x.id ? { label: 'Hapus', kelas: 'bahaya', klik: function (l2) { P.konfirmasi('Hapus penerima?', x.nama_lengkap + ' dihapus dari data.', 'Hapus', true).then(function (ya) { if (!ya) return; P.api('penerimaHapus', { id: x.id }).then(function () { l2.tutup(); segar(); }, P.galat); }); } } : null,
+      tombol: [x.id && !kunci ? { label: 'Hapus', kelas: 'bahaya', klik: function (l2) { P.konfirmasi('Hapus penerima?', x.nama_lengkap + ' dihapus dari data.', 'Hapus', true).then(function (ya) { if (!ya) return; P.api('penerimaHapus', { id: x.id }).then(function () { l2.tutup(); segar(); }, P.galat); }); } } : null,
         { label: 'Simpan', kelas: 'utama', klik: function (l2, b) {
           var q = function (id) { var e = $('#' + id, l2.root); return e ? e.value.trim() : ''; };
           var sub = q('pn_sub'), subObj = daftar.filter(function (y) { return y[0] === sub; })[0];
           var data = { instansi_id: iid, nama_lengkap: q('pn_nama').toUpperCase(), tanggal_lahir: q('pn_lahir'), gender: q('pn_jk'), type: q('pn_tipe'), identity_code: q('pn_id'),
             kategori: subObj ? subObj[1] : '', sub_kategori: sub, menerima: q('pn_terima') };
           if (x.id) data.id = x.id;
+          if ($('#pn_kunci', l2.root)) data.terkunci = $('#pn_kunci', l2.root).checked ? 'YA' : '';
           if (!pos && q('pn_nik')) data.nik = q('pn_nik');
           if (pos) { data.nik = q('pn_id'); var jenisP = sub.replace(/^pos\d+-/, '');
             data.hpht = jenisP === 'ibu-hamil' ? q('pn_hpht') : '';

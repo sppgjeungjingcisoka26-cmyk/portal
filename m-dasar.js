@@ -131,10 +131,16 @@
           try {
             var wb = X.read(r.result, { type: 'array', cellDates: false, raw: false });
             var sh = wb.Sheets[opsi.lembar && wb.Sheets[opsi.lembar] ? opsi.lembar : wb.SheetNames[0]];
-            var aoa = X.utils.sheet_to_json(sh, { header: 1, raw: false, defval: '' });
+            // opsi.tanggal = daftar kolom tanggal: dibaca dari nilai asli sel (nomor seri) → YYYY-MM-DD, agar tidak bergantung format tampilan (m/d/yy).
+            var aoa = X.utils.sheet_to_json(sh, { header: 1, raw: !!opsi.tanggal, defval: '' });
             var kepala = (aoa[0] || []).map(function (k) { return String(k).trim().toLowerCase().replace(/\s+/g, '_').replace(/[^\w]/g, ''); });
+            var seri = function (n) { var t = new Date(Math.round((n - 25569) * 86400000)); return t.getUTCFullYear() + '-' + ('0' + (t.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + t.getUTCDate()).slice(-2); };
+            var teks = function (k, v) {
+              if (typeof v === 'number') return opsi.tanggal && opsi.tanggal.indexOf(k) >= 0 && v > 1000 && v < 80000 ? seri(v) : (Number.isInteger(v) ? v.toFixed(0) : String(v));
+              return String(v == null ? '' : v).trim();
+            };
             var baris = aoa.slice(1 + (opsi.lewati || 0)).filter(function (b) { return b.some(function (v) { return String(v).trim(); }); }).map(function (b) {
-              var o = {}; kepala.forEach(function (k, i) { if (k) o[k] = String(b[i] == null ? '' : b[i]).trim(); }); return o;
+              var o = {}; kepala.forEach(function (k, i) { if (k) o[k] = teks(k, b[i]); }); return o;
             });
             ok(baris);
           } catch (e) { gagal({ pesan: 'Berkas Excel tidak terbaca. Simpan sebagai .xlsx lalu coba lagi.' }); }
