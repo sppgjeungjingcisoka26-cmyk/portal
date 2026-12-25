@@ -843,15 +843,45 @@
     var st = P.S.status || {}, masuk = !!P.S.sesi;
     P.app.innerHTML = '<div class="publik"><header class="publik-atas">' + P.logoHtml({ nama: st.nama, logo: st.logo }) + '<b class="pub-nama">' + esc(st.nama || 'Portal SPPG') + '</b>' + (P.tombolBahasa ? '<span class="pub-bahasa">' + P.tombolBahasa('kecil') + '</span>' : '') + '<nav><a href="#/info">' + esc(T('Beranda')) + '</a><a href="#/adu">' + esc(T('Pengaduan')) + '</a><a href="#/cek">' + esc(T('Cek dokumen')) + '</a><a href="#/bantuan">' + esc(T('Bantuan')) + '</a>' +
       (masuk ? '<a href="#/beranda" class="pub-portal">Portal &rsaquo;</a>' : '<a href="#/" id="pub_masuk" class="pub-portal">' + esc(T('Masuk')) + '</a>') + '</nav></header><main class="publik-isi">' + isi + '</main>' +
-      '<div class="publik-kaki">' + (P.kakiHukum ? P.kakiHukum() : '') + '</div></div>';
+      '<div class="publik-kaki">' + (P.S.pubSppg ? sosialIkon(P.S.pubSppg) : '') + (P.kakiHukum ? P.kakiHukum() : '') + '</div></div>';
     if (st.nama && !masuk) document.title = st.nama + ' · ' + T('Website resmi');
     var pm = $('#pub_masuk'); if (pm) pm.onclick = function (e) { e.preventDefault(); P.vMasuk(); };
   }
+  // ---------- kontak & media sosial (dari Profil SPPG) ----------
+  var IK_SOS = {
+    telepon: 'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z',
+    wa: 'M3 21l1.7-5A9 9 0 1 1 8 19.3zM8.5 8.8c.2-.5.6-.8 1-.8h.6l1 2.3-.7.9a6.5 6.5 0 0 0 2.6 2.5l.9-.7 2.2 1v.6c0 .5-.3.9-.8 1.1-2.7.9-7-3.3-6.8-6.9z',
+    email: 'M3 5h18v14H3zM3 6l9 7 9-7',
+    lokasi: 'M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+    instagram: 'M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM17.5 6.5h.01',
+    tiktok: 'M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5M14 3c.4 2.6 2.3 4.4 5 4.6',
+    facebook: 'M15 3h-2.5A3.5 3.5 0 0 0 9 6.5V10H6.5v3.5H9V21h3.5v-7.5H15l.5-3.5h-3V7a1 1 0 0 1 1-1H15z',
+    youtube: 'M22 8.2a3 3 0 0 0-2.1-2.1C18 5.6 12 5.6 12 5.6s-6 0-7.9.5A3 3 0 0 0 2 8.2 31 31 0 0 0 1.6 12 31 31 0 0 0 2 15.8a3 3 0 0 0 2.1 2.1c1.9.5 7.9.5 7.9.5s6 0 7.9-.5a3 3 0 0 0 2.1-2.1c.4-1.2.4-3.8.4-3.8s0-2.6-.4-3.8zM10 15V9l5 3z'
+  };
+  var NAMA_SOS = { instagram: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook', youtube: 'YouTube' };
+  function ikSos(n) { return '<svg class="ikon" viewBox="0 0 24 24" aria-hidden="true"><path d="' + IK_SOS[n] + '"/></svg>'; }
+  function telLink(hp) { var d = String(hp || '').replace(/\D/g, ''); return d ? 'tel:+' + (d.indexOf('0') === 0 ? '62' + d.slice(1) : d) : ''; }
+  function sosialIkon(s) {
+    var so = (s && s.sosial) || {};
+    var k = Object.keys(NAMA_SOS).filter(function (x) { return so[x]; });
+    return k.length ? '<div class="pub-sosial">' + k.map(function (x) { return '<a href="' + esc(so[x]) + '" target="_blank" rel="noopener" aria-label="' + NAMA_SOS[x] + '" title="' + NAMA_SOS[x] + '">' + ikSos(x) + '</a>'; }).join('') + '</div>' : '';
+  }
+  function kontakSppg(s) {
+    var baris = [];
+    if (s.alamat) baris.push('<li>' + ikSos('lokasi') + (s.peta ? '<a href="' + esc(s.peta) + '" target="_blank" rel="noopener">' + esc(s.alamat) + '</a>' : '<span>' + esc(s.alamat) + '</span>') + '</li>');
+    if (s.telepon) baris.push('<li>' + ikSos('telepon') + '<a href="' + esc(telLink(s.telepon)) + '">' + esc(P.hpTampil(s.telepon)) + '</a></li>');
+    if (s.email) baris.push('<li>' + ikSos('email') + '<a href="mailto:' + esc(s.email) + '">' + esc(s.email) + '</a></li>');
+    var wa = s.wa ? '<a class="btn utama pub-wa" target="_blank" rel="noopener" href="https://wa.me/' + esc(s.wa) + '?text=' + encodeURIComponent('Halo ' + (s.nama || 'SPPG') + ', ') + '">' + ikSos('wa') + esc(T('Chat WhatsApp')) + '</a>' : '';
+    return (baris.length ? '<ul class="pub-kontak-daftar">' + baris.join('') + '</ul>' : '<p class="kecil mute">' + esc(T('Telepon dan email belum diisi.')) + '</p>') + wa + sosialIkon(s);
+  }
+  P.sosialIkon = sosialIkon;
   P.bingkaiPublik = function (isi) { bingkaiPublik(isi); var k = $('.publik-kaki'); if (k) k.innerHTML = ''; };
   P.PUBLIK.info = function () {
     bingkaiPublik('<div class="kerangka"></div><div class="kerangka"></div>');
     P.api('publik').then(function (r) {
-      var s = r.sppg, t = A.tglLokal(), pm = r.penerima || { satdik: 0, posyandu: 0, kelompok: {}, total: 0, daftar: [] };
+      var s = r.sppg; P.S.pubSppg = { sosial: s.sosial || {} };
+      var kk = $('.publik-kaki'); if (kk && !kk.querySelector('.pub-sosial')) kk.insertAdjacentHTML('afterbegin', sosialIkon(s));
+      var t = A.tglLokal(), pm = r.penerima || { satdik: 0, posyandu: 0, kelompok: {}, total: 0, daftar: [] };
       var tentang = r.tentang || {}, st = r.struktur || {}, hi = r.hariIni || { buka: true, menu: null };
       var rb = function (n) { return (Number(n) || 0).toLocaleString('id-ID'); };
       var logo = function (src, alt, kelas) { return src ? '<img class="' + (kelas || 'pub-logo') + '" src="' + esc(src) + '" alt="' + esc(alt) + '">' : '<span class="pub-logo pub-inisial">' + esc(P.inisial(alt)) + '</span>'; };
@@ -909,7 +939,7 @@
         '<section class="pub-sek" id="sek-informasi"><h2>' + esc(T('Informasi')) + '</h2>' +
           (r.pengumuman.length ? r.pengumuman.map(function (x) { return '<div class="kartu pub-umum"><b>' + esc(x.judul) + '</b><p>' + esc(x.isi) + '</p></div>'; }).join('') : '<div class="kartu"><p class="mute" style="margin:0">' + esc(T('Belum ada pengumuman.')) + '</p></div>') +
           (r.teladan && r.teladan.daftar.length ? '<h3>Relawan teladan · ' + esc(r.teladan.nama) + '</h3><div class="kartu teladan"><div class="teladan-daftar">' + r.teladan.daftar.map(function (x) { return '<div><span class="tl-inisial">' + P.inisial(x.panggilan) + '</span><b>' + esc(x.panggilan) + '</b><span>' + esc(x.divisi) + '</span></div>'; }).join('') + '</div></div>' : '') +
-          '<div class="pub-kontak"><div class="kartu"><b>' + esc(T('Kontak')) + '</b><p class="kecil">' + esc(s.alamat || '') + '</p><p class="kecil">' + esc([s.telepon ? P.hpTampil(s.telepon) : '', s.email].filter(Boolean).join(' · ') || 'Telepon dan email belum diisi.') + '</p></div>' +
+          '<div class="pub-kontak"><div class="kartu"><b>' + esc(T('Kontak')) + '</b>' + kontakSppg(s) + '</div>' +
           '<div class="kartu"><b>' + esc(T('Pengaduan & saran')) + '</b><p class="kecil mute">' + esc(T('Sampaikan masukan langsung ke pengelola SPPG.')) + '</p><a class="btn utama" href="#/adu">' + esc(T('Kirim pengaduan')) + '</a></div>' +
           '<div class="kartu"><b>' + esc(T('Cek keaslian dokumen')) + '</b><p class="kecil mute">' + esc(T('Pindai QR pada slip atau surat dari SPPG ini.')) + '</p><a class="btn" href="#/cek">' + esc(T('Cek dokumen')) + '</a></div></div></section>' +
 

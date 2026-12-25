@@ -1,9 +1,11 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '1.21.0';
+  var VERSI = '1.22.0';
   /** Catatan pembaruan (tampil di Pengaturan › Sistem › Tentang sistem). Tambahkan baris baru di atas setiap rilis. */
   var RILIS = [
+    ['1.22', '25 Des 2026', ['Website publik: kontak lengkap (alamat ke Google Maps, telepon, email), tombol Chat WhatsApp, dan ikon Instagram, TikTok, Facebook, YouTube',
+      'Diatur di Pengaturan › Profil SPPG (kolom Website · WhatsApp/Instagram/TikTok/Facebook/YouTube); hanya tautan resmi tiap layanan yang diterima']],
     ['1.21', '25 Des 2026', ['Domain sendiri didukung; alamat utama tanpa akun langsung membuka website publik (tombol Masuk di kanan atas)',
       'Pembukaan lebih cepat: website publik ikut di permintaan pertama, logo disimpan di HP dan tidak dikirim ulang, layar pembuka tampil seketika',
       'Siap ditemukan di Google: judul, deskripsi, peta situs, robots.txt, dan panduan Search Console di Pengaturan › Website publik']],

@@ -734,3 +734,14 @@ ol.langkah{padding-left:20px;line-height:1.6}ol.langkah li{margin:4px 0}
 a.item,a.item:hover,a.item *{text-decoration:none}
 .item>.ikon{width:22px;height:22px;flex:none;color:var(--utama);stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .ikon-tampilan .ikon{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:var(--utama)}
+
+/* 1.22 kontak & media sosial di website publik */
+.pub-kontak-daftar{list-style:none;margin:8px 0 10px;padding:0;display:grid;gap:8px}
+.pub-kontak-daftar li{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.4}
+.pub-kontak-daftar .ikon{width:18px;height:18px;flex:none;margin-top:1px;color:var(--utama)}
+.pub-kontak-daftar a{color:inherit;text-decoration:none;word-break:break-word}.pub-kontak-daftar a:hover{text-decoration:underline}
+.pub-wa{display:inline-flex;gap:8px;align-items:center;background:#16a34a;border-color:#16a34a}.pub-wa .ikon{width:18px;height:18px}
+.pub-sosial{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+.pub-sosial a{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--utama) 10%,var(--kartu));color:var(--utama);border:1px solid var(--garis);transition:transform .12s}
+.pub-sosial a:hover{transform:translateY(-2px)}.pub-sosial .ikon{width:20px;height:20px}
+.publik-kaki .pub-sosial{justify-content:center;margin:0 0 10px}
