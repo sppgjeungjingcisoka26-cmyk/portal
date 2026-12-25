@@ -24,9 +24,9 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '1.26.0';
+var VERSI = '1.27.0';
 var VERSI_RILIS = '2026-12-25';
-var VERSI_SKEMA = 21;
+var VERSI_SKEMA = 22;
 var ZONA_BAWAAN = 'Asia/Jakarta';
 
 var META = ['sppg_id', 'dibuat_pada', 'dibuat_oleh', 'diubah_pada', 'diubah_oleh', 'dihapus'];
@@ -387,7 +387,7 @@ var KELOMPOK_DB = {
   PENERIMA: { prop: 'DB_PENERIMA_ID', nama: 'Database Penerima Manfaat', warna: '#ad1457', tabel: ['PENERIMA', 'PORSI_HARIAN', 'PENERIMAAN', 'LIBUR_INSTANSI'],
     isi: 'Data penerima manfaat (BNBA, berisi NIK anak/ibu), porsi harian, konfirmasi penerimaan PIC, libur instansi.' },
   OPERASIONAL: { prop: 'DB_OPERASIONAL_ID', nama: 'Database Operasional', warna: '#e65100',
-    tabel: ['INSPEKSI', 'SAMPAH', 'JADWAL', 'SCAN', 'SCAN_DITOLAK', 'KOREKSI', 'PENGAJUAN', 'REKAP_TERKUNCI', 'KOREKSI_UPAH', 'PENILAIAN_RELAWAN', 'TUGAS_SELESAI',
+    tabel: ['PENGAJUAN_BIAYA', 'INSPEKSI', 'SAMPAH', 'JADWAL', 'SCAN', 'SCAN_DITOLAK', 'KOREKSI', 'PENGAJUAN', 'REKAP_TERKUNCI', 'KOREKSI_UPAH', 'PENILAIAN_RELAWAN', 'TUGAS_SELESAI',
       'MUTASI_STOK', 'PESANAN_BAHAN', 'NOTA_PEMASOK', 'DOKUMEN', 'DOKUMEN_PIHAK', 'BERKAS', 'PERMINTAAN_SURAT', 'PENGADUAN', 'AUDIT'],
     isi: 'Kegiatan harian yang cepat bertambah: jadwal, presensi, izin, rekap insentif, penilaian, gudang & nota, dokumen, pengaduan, catatan perubahan (audit).' }
 };
@@ -2168,8 +2168,8 @@ skema_('MUTASI_STOK', { awalan: 'MTS', kolom: [
 ]});
 
 skema_('TEMPLATE_DOKUMEN', { awalan: 'TPL', modul: 'DOKUMEN', judul: 'Template dokumen', kolom: [
-  { k: 'id' }, { k: 'jenis', l: 'Jenis', t: 'p', p: ['BAST', 'SURAT_JALAN', 'SURAT_KELUAR', 'PERNYATAAN_RELAWAN', 'PKS_RELAWAN', 'PKS_PIC', 'BA_ORGANOLEPTIK', 'BA_TERIMA_BAHAN', 'PENGESAHAN_UPAH', 'PAKLARING', 'SK_AKTIF', 'SERTIFIKAT_RELAWAN', 'RAPOR_RELAWAN', 'LAINNYA'],
-    pl: ['Berita acara serah terima', 'Surat jalan', 'Surat keluar', 'Surat pernyataan relawan', 'PKS relawan', 'PKS PIC/instansi', 'BA uji organoleptik', 'BA penerimaan bahan', 'Pengesahan rekap insentif', 'Lainnya'], w: 1 },
+  { k: 'id' }, { k: 'jenis', l: 'Jenis', t: 'p', p: ['BAST', 'SURAT_JALAN', 'SURAT_KELUAR', 'PERNYATAAN_RELAWAN', 'PKS_RELAWAN', 'PKS_PIC', 'BA_ORGANOLEPTIK', 'BA_TERIMA_BAHAN', 'PENGESAHAN_UPAH', 'PENGAJUAN_BIAYA', 'PAKLARING', 'SK_AKTIF', 'SERTIFIKAT_RELAWAN', 'RAPOR_RELAWAN', 'LAINNYA'],
+    pl: ['Berita acara serah terima', 'Surat jalan', 'Surat keluar', 'Surat pernyataan relawan', 'PKS relawan', 'PKS PIC/instansi', 'BA uji organoleptik', 'BA penerimaan bahan', 'Pengesahan rekap insentif', 'Pengajuan biaya', 'Lainnya'], w: 1 },
   { k: 'nama', l: 'Nama template', t: 't', w: 1 }, { k: 'kode', l: 'Kode nomor (mis. BAST)', t: 't', w: 1 },
   { k: 'judul', l: 'Judul dokumen', t: 't', w: 1 }, { k: 'isi', l: 'Isi (boleh memakai {{nama}}, {{sppg}}, dll.)', t: 'tp', maks: 30000 },
   { k: 'penanda_tangan', l: 'Kolom tanda tangan (pisahkan dengan |)', t: 't' }, STATUS_AKTIF
@@ -2222,7 +2222,8 @@ skema_('PEJABAT', { awalan: 'PJB', modul: 'PENGATURAN', judul: 'Pejabat penanda 
 ], unik: [['kode']], tampil: ['nama_jabatan', 'kode', 'status'], judulKolom: 'nama_jabatan' });
 var PEJABAT_BAWAAN = [
   ['KEPALA_SPPG', 'Kepala SPPG', 'KEPALA'], ['ASLAP', 'Asisten Lapangan', 'ASLAP'], ['AHLI_GIZI', 'Ahli Gizi', 'AHLI_GIZI'],
-  ['AKUNTAN', 'Akuntan', 'AKUNTAN'], ['PENGAWAS_KEUANGAN', 'Pengawas Keuangan', 'PENGAWAS_KEUANGAN'], ['PENGAWAS_GIZI', 'Pengawas Gizi', 'PENGAWAS_GIZI']
+  ['AKUNTAN', 'Akuntan', 'AKUNTAN'], ['PENGAWAS_KEUANGAN', 'Pengawas Keuangan', 'PENGAWAS_KEUANGAN'], ['PENGAWAS_GIZI', 'Pengawas Gizi', 'PENGAWAS_GIZI'],
+  ['YAYASAN', 'Ketua Yayasan', '']
 ];
 /** Kode khusus penanda tangan yang tidak tersimpan di PEJABAT. */
 var KODE_TTD_KHUSUS = [['PIC', 'PIC / penanggung jawab instansi'], ['KEPALA_SEKOLAH', 'Kepala sekolah / ketua Posyandu'], ['PIHAK_KEDUA', 'Pihak kedua SPK (dipilih saat membuat)'], ['DIRI', 'Orang yang bersangkutan (relawan/PIC)']];
@@ -4562,7 +4563,10 @@ var TEMPLATE_BAWAAN = [
   { jenis: 'PENGESAHAN_UPAH', nama: 'Lembar Pengesahan Rekap Insentif', kode: 'RUR', judul: 'LEMBAR PENGESAHAN REKAP INSENTIF RELAWAN DAN PIC',
     isiLama: 'Rekap upah relawan dan insentif PIC {{sppg}} untuk {{periode}} ({{periode_tanggal}}):\n\nJumlah relawan dibayar: {{jumlah_relawan}} orang\nTotal upah relawan: {{total_relawan}}\nJumlah PIC: {{jumlah_pic}} orang\nTotal insentif PIC: {{total_pic}}\n\nTOTAL: {{total}}\n\nRincian per orang terlampir pada rekap portal.',
     isi: 'Rekap insentif relawan dan PIC {{sppg}} untuk {{periode}} ({{periode_tanggal}}):\n\nJumlah relawan dibayar: {{jumlah_relawan}} orang\nTotal insentif relawan: {{total_relawan}}\nJumlah PIC: {{jumlah_pic}} orang\nTotal insentif PIC: {{total_pic}}\n\nTOTAL: {{total}}\n\nRincian per orang terlampir pada rekap portal.',
-    ttd: 'Dibuat oleh:AKUNTAN|Diperiksa:PENGAWAS_KEUANGAN|Disetujui:KEPALA_SPPG' }
+    ttd: 'Dibuat oleh:AKUNTAN|Diperiksa:PENGAWAS_KEUANGAN|Disetujui:KEPALA_SPPG' },
+  { jenis: 'PENGAJUAN_BIAYA', nama: 'Pengajuan Biaya', kode: 'PB', judul: 'PENGAJUAN BIAYA\n{{perihal}}',
+    isi: '|Komponen anggaran|{{komponen}}\n|Kategori|{{kategori}}\n|Diajukan oleh|{{pemohon}}{{jabatan_pemohon}}\n\nDengan ini kami mengajukan biaya untuk keperluan **{{perihal}}** dengan rincian sebagai berikut:\n\n{{rincian}}\n\nTerbilang: **{{terbilang}}**\n\nDana mohon ditransfer ke:\n|Bank|{{rek_bank}}\n|Nomor rekening|{{rek_nomor}}\n|Atas nama|{{rek_nama}}\n\n{{catatan}}',
+    ttd: 'Diajukan oleh:DIRI|Diperiksa:PENGAWAS_KEUANGAN|Mengetahui:KEPALA_SPPG|Disetujui:YAYASAN' }
 ];
 /** Susunan tanda tangan lama → baru (untuk portal yang sudah terpasang). */
 var TTD_LAMA = { 'Yang menyerahkan:KEPALA|Yang menerima:PIC': 'BAST', 'Kepala SPPG:KEPALA': 'SURAT_KELUAR', 'Yang menyatakan:DIRI': 'PERNYATAAN_RELAWAN', 'Pihak Pertama:KEPALA|Pihak Kedua:DIRI': '*PKS' };
@@ -5103,6 +5107,7 @@ function uraiIsi_(teks) {
   var blok = [];
   String(teks || '').replace(/\r/g, '').split('\n').forEach(function (l) {
     var m;
+    if (/^#\|/.test(l)) { var g = l.slice(2).split('|'), ak = blok[blok.length - 1]; if (ak && ak.jenis === 'grid') ak.baris.push(g); else blok.push({ jenis: 'grid', baris: [g] }); return; }
     if (/^\|/.test(l)) { var c = l.slice(1).split('|'); var b = { jenis: 'baris', label: c[0], nilai: c.slice(1).join('|') }; var akhir = blok[blok.length - 1]; if (akhir && akhir.jenis === 'tabel') akhir.baris.push(b); else blok.push({ jenis: 'tabel', baris: [b] }); }
     else if ((m = l.match(/^(\d+)\.\s+(.*)$/))) blok.push({ jenis: 'no', no: m[1], teks: m[2] });
     else if (!l.trim()) blok.push({ jenis: 'jeda' });
@@ -5114,6 +5119,7 @@ function isiHtml_(teks) {
   var e = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var tebal = function (s) { return String(s || '').split('**').map(function (x, i) { return i % 2 ? '<b>' + e(x) + '</b>' : e(x); }).join(''); };
   return uraiIsi_(teks).map(function (b) {
+    if (b.jenis === 'grid') return '<table style="border-collapse:collapse;width:100%;margin:4px 0 8px;font-size:10.5pt">' + b.baris.map(function (r, i) { return '<tr>' + r.map(function (s, j) { var kanan = i > 0 && /^[\d.,\sRp-]+$/.test(s) && j > 0; return '<td style="border:1px solid #444;padding:3px 6px;' + (i ? '' : 'font-weight:bold;background:#eee;text-align:center;') + (kanan ? 'text-align:right;' : '') + '">' + tebal(s) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>';
     if (b.jenis === 'tabel') return '<table style="border-collapse:collapse;margin:0 0 6px">' + b.baris.map(function (r) { return '<tr><td style="vertical-align:top;padding:1px 6px 1px 0;width:110px;line-height:1.5">' + tebal(r.label) + '</td><td style="vertical-align:top;padding:1px 4px;line-height:1.5">:</td><td style="vertical-align:top;padding:1px 0;line-height:1.5">' + tebal(r.nilai) + '</td></tr>'; }).join('') + '</table>';
     if (b.jenis === 'no') return '<table style="border-collapse:collapse;margin:0 0 4px;width:100%"><tr><td style="vertical-align:top;width:22px;line-height:1.5">' + e(b.no) + '.</td><td style="vertical-align:top;text-align:justify;line-height:1.5">' + tebal(b.teks) + '</td></tr></table>';
     if (b.jenis === 'jeda') return '<div style="height:6px"></div>';
@@ -5876,7 +5882,7 @@ function rampingkanSemua_() {
 }
 
 var KET_TABEL = {
-  INSPEKSI: 'Inspeksi mandiri SLHS, ceklis kebersihan harian, dan hasil audit HACCP (grade A/B/C).', SAMPAH: 'Logbook sampah harian per jenis (kg) dan tujuan pembuangan.',
+  PENGAJUAN_BIAYA: 'Pengajuan biaya (kebutuhan harian/pengadaan) beserta rincian barang, rekening tujuan, dan status persetujuan/pembayaran.', INSPEKSI: 'Inspeksi mandiri SLHS, ceklis kebersihan harian, dan hasil audit HACCP (grade A/B/C).', SAMPAH: 'Logbook sampah harian per jenis (kg) dan tujuan pembuangan.',
   LISENSI: 'Legalitas dapur: SLHS, sertifikat halal, NIB, dll. beserta masa berlaku.', SERTIFIKAT: 'Sertifikat petugas (mis. keamanan pangan Kemenkes) per orang.', DOKUMEN_STANDAR: 'Pustaka SOP, juknis, pedoman, dan peraturan (tautan berkas).',
   PROFIL_SPPG: 'Identitas SPPG (nama, alamat, kepala, logo, lokasi dapur).', PENGATURAN: 'Pengaturan portal (kunci → nilai).', DIVISI: 'Divisi relawan dan aturannya.',
   JABATAN: 'Jabatan relawan (dasar tarif).', SHIFT: 'Jam kerja per divisi.', INSTANSI: 'Sekolah & Posyandu penerima, identitas BGN, acuan porsi, status pendataan.',
@@ -6622,7 +6628,7 @@ function aAnggaran(d, ctx) {
   var real = { bahan: bahanReal, sewa: 0, operasional: 0 };
   real[kompIns] += insRel + insPic;
   var pengajuan = [];
-  try { pengajuan = pengajuanTerpakai_(dari, sampai); pengajuan.forEach(function (x) { real[x.komponen] = (real[x.komponen] || 0) + x.total; }); } catch (e) {}
+  try { pengajuan = pengajuanTerpakai_(dari, sampai, ctx); pengajuan.forEach(function (x) { real[x.komponen] = (real[x.komponen] || 0) + x.total; }); } catch (e) {}
   // Operasional dipecah: insentif relawan, insentif PIC, lalu sisanya untuk pengadaan kebutuhan harian (gas, listrik, ATK, …).
   var angOps = tot[kompIns], kebutuhan = pengajuan.filter(function (x) { return x.komponen === kompIns; });
   var perKat = {}; kebutuhan.forEach(function (x) { perKat[x.kategori || 'Lainnya'] = (perKat[x.kategori || 'Lainnya'] || 0) + x.total; });
@@ -6635,7 +6641,121 @@ function aAnggaran(d, ctx) {
     sampelDianggarkan: String(nilaiPengaturan_('SAMPEL_DIANGGARKAN') || 'YA') !== 'TIDAK'
   };
 }
-function pengajuanTerpakai_() { return []; }
+var pengajuanTerpakai_ = function () { return []; };
+
+// ---------- 13.22 PENGAJUAN BIAYA: kebutuhan harian/pengadaan dengan tanda tangan berjenjang (memakai sistem dokumen) ----------
+skema_('PENGAJUAN_BIAYA', { awalan: 'PBY', kolom: [
+  { k: 'id' }, { k: 'dokumen_id', t: 't' }, { k: 'nomor', t: 't' }, { k: 'tanggal', t: 'd', w: 1 }, { k: 'perihal', t: 't', w: 1 },
+  { k: 'komponen', t: 'p', p: ['bahan', 'sewa', 'operasional', 'lainnya'], w: 1 }, { k: 'kategori', t: 't' }, { k: 'pemohon_id', t: 't' },
+  { k: 'item', t: 'tp', maks: 20000 }, { k: 'total', t: 'n' }, { k: 'rek_bank', t: 't' }, { k: 'rek_nomor', t: 't' }, { k: 'rek_nama', t: 't' },
+  { k: 'catatan', t: 'tp' }, { k: 'status', t: 'p', p: ['MENUNGGU', 'DISETUJUI', 'DITOLAK', 'DIBAYAR', 'BATAL'], bawaan: 'MENUNGGU' },
+  { k: 'alasan', t: 't' }, { k: 'dibayar_pada', t: 'd' }, { k: 'bukti', t: 'u' }
+]});
+(function () {
+  var B = PENGATURAN_BAWAAN;
+  B.PENGAJUAN_FORMAT_NOMOR = ['{no}/{bulan}/{tahun}', 'Pengajuan biaya · format nomor: {no} urut 2 digit, {bulan} romawi, {tahun}, {kode}'];
+  B.PENGAJUAN_NOMOR_ULANG = ['BULAN', 'Pengajuan biaya · nomor urut diulang tiap BULAN atau TAHUN'];
+  B.PENGAJUAN_SATUAN = ['pcs,pak,dus,roll,lusin,kg,liter,tabung,unit,bulan,orang,paket', 'Pengajuan biaya · pilihan satuan barang (pisahkan dengan koma)'];
+})();
+var NAMA_KOMPONEN = { bahan: 'Bahan baku', sewa: 'Sewa fasilitas', operasional: 'Operasional', lainnya: 'Lainnya' };
+function rpTeks_(n) { return 'Rp' + Math.round(n || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+function nomorPengajuan_(t) {
+  var ulang = String(nilaiPengaturan_('PENGAJUAN_NOMOR_ULANG') || 'BULAN') === 'TAHUN' ? t.slice(0, 4) : t.slice(0, 7);
+  var props = PropertiesService.getScriptProperties(), key = 'NOMOR_PB_' + ulang, n = Number(props.getProperty(key) || 0) + 1;
+  props.setProperty(key, String(n));
+  return String(nilaiPengaturan_('PENGAJUAN_FORMAT_NOMOR') || '{no}/{bulan}/{tahun}').replace('{no}', ('0' + n).slice(-Math.max(2, String(n).length)))
+    .replace('{bulan}', ROMAWI[Number(t.slice(5, 7)) - 1]).replace('{tahun}', t.slice(0, 4)).replace('{kode}', 'PB');
+}
+function bolehAjukan_(ctx) { return ctx.admin || TINGKAT[(ctx.hak.UPAH || {}).tingkat] >= 2 || TINGKAT[(ctx.hak.DOKUMEN || {}).tingkat] >= 2 || TINGKAT[(ctx.hak.GUDANG || {}).tingkat] >= 2; }
+function kelolaPengajuan_(ctx) { return ctx.admin || ((ctx.hak.UPAH || {}).cakupan === 'SEMUA'); }
+/** Status mengikuti dokumen: semua kolom ditandatangani → DISETUJUI; dokumen dibatalkan → DITOLAK/BATAL. */
+function segarkanPengajuan_(x, ctx) {
+  if (x.status !== 'MENUNGGU' || !x.dokumen_id) return x;
+  var dok = cari_('DOKUMEN', x.dokumen_id);
+  if (dok && dok.status === 'SELESAI') { ubah_('PENGAJUAN_BIAYA', x.id, { status: 'DISETUJUI' }, ctx, true); x.status = 'DISETUJUI'; }
+  else if (dok && dok.status === 'BATAL') { ubah_('PENGAJUAN_BIAYA', x.id, { status: 'BATAL' }, ctx, true); x.status = 'BATAL'; }
+  return x;
+}
+function barisPengajuan_(x) {
+  var item = []; try { item = JSON.parse(x.item || '[]'); } catch (e) {}
+  var pihak = x.dokumen_id ? baca_('DOKUMEN_PIHAK', function (p) { return p.dokumen_id === x.dokumen_id; }).sort(function (a, b) { return angka_(a.urutan) - angka_(b.urutan); }).map(function (p) { return { sebagai: p.sebagai, nama: p.nama, status: p.status }; }) : [];
+  return { id: x.id, dokumen_id: x.dokumen_id, nomor: x.nomor, tanggal: x.tanggal, perihal: x.perihal, komponen: x.komponen, kategori: x.kategori, pemohon: namaOrang_(x.pemohon_id), pemohon_id: x.pemohon_id,
+    item: item, total: angka_(x.total), rek_bank: x.rek_bank, rek_nomor: x.rek_nomor, rek_nama: x.rek_nama, catatan: x.catatan, status: x.status, alasan: x.alasan, dibayar_pada: x.dibayar_pada, bukti: x.bukti, pihak: pihak };
+}
+/** Untuk halaman Anggaran: pengajuan disetujui/dibayar pada rentang tanggal. */
+pengajuanTerpakai_ = function (dari, sampai, ctx) {
+  return baca_('PENGAJUAN_BIAYA', function (x) { return x.tanggal >= dari && x.tanggal <= sampai && (x.status === 'DISETUJUI' || x.status === 'DIBAYAR' || x.status === 'MENUNGGU'); })
+    .map(function (x) { return segarkanPengajuan_(x, ctx); }).filter(function (x) { return x.status === 'DISETUJUI' || x.status === 'DIBAYAR'; })
+    .map(function (x) { return { komponen: x.komponen, kategori: x.kategori, total: angka_(x.total) }; });
+};
+function aPengajuanBiaya(d, ctx) {
+  d = d || {};
+  var kelola = kelolaPengajuan_(ctx), oid = ctx.akun.orang_id;
+  if (!d.aksi || d.aksi === 'daftar') {
+    var semua = baca_('PENGAJUAN_BIAYA', function (x) { return (kelola || x.pemohon_id === oid) && (!d.dari || x.tanggal >= d.dari) && (!d.sampai || x.tanggal <= d.sampai); });
+    var perlu = {}; baca_('DOKUMEN_PIHAK', function (p) { return p.orang_id === oid && p.status === 'MENUNGGU'; }).forEach(function (p) { perlu[p.dokumen_id] = 1; });
+    var tambahan = baca_('PENGAJUAN_BIAYA', function (x) { return perlu[x.dokumen_id] && semua.indexOf(x) < 0; });
+    var baris = semua.concat(tambahan).map(function (x) { return barisPengajuan_(segarkanPengajuan_(x, ctx)); }).sort(function (a, b) { return (b.tanggal + b.nomor).localeCompare(a.tanggal + a.nomor); });
+    baris.forEach(function (x) { x.perluTtdSaya = !!perlu[x.dokumen_id]; });
+    return { baris: baris.slice(0, 300), kelola: kelola, bolehAjukan: bolehAjukan_(ctx), kategori: daftarKoma_('KEBUTUHAN_KATEGORI'), satuan: daftarKoma_('PENGAJUAN_SATUAN'),
+      komponen: Object.keys(NAMA_KOMPONEN).map(function (k) { return [k, NAMA_KOMPONEN[k]]; }), alur: ((baca_('TEMPLATE_DOKUMEN', function (x) { return x.jenis === 'PENGAJUAN_BIAYA' && x.status === 'AKTIF'; })[0] || {}).penanda_tangan || '') };
+  }
+  return denganKunci_(function () {
+    if (d.aksi === 'buat') {
+      if (!bolehAjukan_(ctx)) throw galat_('AKSES', 'Anda tidak punya izin membuat pengajuan biaya.');
+      var p = d.data || {}, t = p.tanggal || hariIni_();
+      if (!String(p.perihal || '').trim()) throw galat_('ISIAN', 'Isi perihal/keperluan.');
+      if (!NAMA_KOMPONEN[p.komponen]) throw galat_('ISIAN', 'Pilih komponen anggaran.');
+      var item = (p.item || []).map(function (i) {
+        var j = Number(String(i.jumlah).replace(',', '.')), h = Math.round(Number(String(i.harga).replace(/\./g, '').replace(',', '.')));
+        if (!String(i.uraian || '').trim() || !(j > 0) || !(h >= 0)) throw galat_('ISIAN', 'Periksa baris barang: uraian, jumlah, dan harga wajib diisi.');
+        return { uraian: String(i.uraian).trim().slice(0, 150), jumlah: j, satuan: String(i.satuan || '').slice(0, 20), harga: h, subtotal: Math.round(j * h) };
+      });
+      if (!item.length) throw galat_('ISIAN', 'Tambahkan minimal satu barang.');
+      if (item.length > 60) throw galat_('ISIAN', 'Maksimal 60 baris barang per pengajuan.');
+      var total = item.reduce(function (s, i) { return s + i.subtotal; }, 0);
+      var rincian = '#|No|Uraian|Jumlah|Satuan|Harga|Subtotal\n' + item.map(function (i, n) { return '#|' + (n + 1) + '|' + i.uraian.replace(/\|/g, '/') + '|' + String(i.jumlah).replace('.', ',') + '|' + i.satuan + '|' + rpTeks_(i.harga) + '|' + rpTeks_(i.subtotal); }).join('\n') + '\n#||**Total**||||**' + rpTeks_(total) + '**';
+      var pem = cari_('ORANG', oid) || {}, jab = '';
+      var pj = baca_('PEJABAT', function (y) { return y.orang_id === oid && y.status === 'AKTIF'; })[0]; if (pj) jab = ' (' + pj.nama_jabatan + ')';
+      var dok = buatDokumen_({ jenis: 'PENGAJUAN_BIAYA', tanggal: t, perihal: String(p.perihal).trim().slice(0, 150), orang_id: oid, data: {
+        perihal: String(p.perihal).trim().slice(0, 150), komponen: NAMA_KOMPONEN[p.komponen], kategori: p.kategori || '-', pemohon: pem.nama || '', jabatan_pemohon: jab || ' ',
+        rincian: rincian, terbilang: (terbilang_(total) + ' Rupiah').replace(/\s+/g, ' '), rek_bank: p.rek_bank || '-', rek_nomor: p.rek_nomor || '-', rek_nama: p.rek_nama || '-', catatan: p.catatan ? 'Catatan: ' + String(p.catatan).slice(0, 500) : ' ' }, lampiran: p.lampiran || [] }, ctx);
+      var nomor = nomorPengajuan_(t);
+      ubah_('DOKUMEN', dok.id, { nomor: nomor }, ctx, true);
+      var x = tambah_('PENGAJUAN_BIAYA', { dokumen_id: dok.id, nomor: nomor, tanggal: t, perihal: String(p.perihal).trim().slice(0, 150), komponen: p.komponen, kategori: p.kategori || '', pemohon_id: oid,
+        item: JSON.stringify(item), total: total, rek_bank: String(p.rek_bank || '').slice(0, 60), rek_nomor: String(p.rek_nomor || '').slice(0, 40), rek_nama: String(p.rek_nama || '').slice(0, 80), catatan: String(p.catatan || '').slice(0, 500), status: 'MENUNGGU' }, ctx);
+      segarkanPengajuan_(x, ctx);
+      return { id: x.id, nomor: nomor, total: total, dokumen_id: dok.id };
+    }
+    var x2 = cari_('PENGAJUAN_BIAYA', d.id); if (!x2) throw galat_('TIDAK_ADA', 'Pengajuan tidak ditemukan.');
+    if (d.aksi === 'tolak') {
+      var penanda = baca_('DOKUMEN_PIHAK', function (p) { return p.dokumen_id === x2.dokumen_id && p.orang_id === oid && p.status === 'MENUNGGU'; }).length;
+      if (!penanda && !(ctx.admin || TINGKAT[(ctx.hak.UPAH || {}).tingkat] >= 3)) throw galat_('AKSES', 'Hanya penanda tangan atau pejabat yang menyetujui.');
+      if (x2.status !== 'MENUNGGU') throw galat_('ISIAN', 'Hanya pengajuan yang masih menunggu yang bisa ditolak.');
+      if (String(d.alasan || '').trim().length < 5) throw galat_('ISIAN', 'Tulis alasan penolakan.');
+      ubah_('PENGAJUAN_BIAYA', x2.id, { status: 'DITOLAK', alasan: String(d.alasan).slice(0, 300) }, ctx);
+      if (x2.dokumen_id) ubah_('DOKUMEN', x2.dokumen_id, { status: 'BATAL' }, ctx, true);
+      beritahu_(akunOrang_([x2.pemohon_id]), 'Pengajuan biaya ditolak', x2.nomor + ' ' + x2.perihal + ': ' + String(d.alasan).slice(0, 100), '#/pengajuan');
+      return { ok: 1 };
+    }
+    if (d.aksi === 'bayar') {
+      if (!(ctx.admin || TINGKAT[(ctx.hak.UPAH || {}).tingkat] >= 2) || !kelola) throw galat_('AKSES', 'Hanya Akuntan/Admin yang mencatat pembayaran.');
+      segarkanPengajuan_(x2, ctx);
+      if (x2.status !== 'DISETUJUI') throw galat_('ISIAN', 'Pengajuan belum disetujui semua penanda tangan.');
+      ubah_('PENGAJUAN_BIAYA', x2.id, { status: 'DIBAYAR', dibayar_pada: d.tanggal || hariIni_(), bukti: d.bukti || '' }, ctx);
+      beritahu_(akunOrang_([x2.pemohon_id]), 'Pengajuan biaya dibayar', x2.nomor + ' ' + x2.perihal, '#/pengajuan');
+      return { ok: 1 };
+    }
+    if (d.aksi === 'batal') {
+      if (x2.pemohon_id !== oid && !kelola) throw galat_('AKSES', 'Hanya pemohon atau pengelola.');
+      if (x2.status !== 'MENUNGGU') throw galat_('ISIAN', 'Hanya pengajuan yang masih menunggu yang bisa dibatalkan.');
+      ubah_('PENGAJUAN_BIAYA', x2.id, { status: 'BATAL', alasan: String(d.alasan || 'Dibatalkan pemohon').slice(0, 300) }, ctx);
+      if (x2.dokumen_id) ubah_('DOKUMEN', x2.dokumen_id, { status: 'BATAL' }, ctx, true);
+      return { ok: 1 };
+    }
+    throw galat_('ISIAN', 'Aksi tidak dikenal.');
+  });
+}
 
 /** Website publik: lisensi dapur (tanpa berkas kecuali diizinkan), jumlah petugas bersertifikat (tanpa nama), dokumen publik. */
 function legalPublik_() {
@@ -7204,7 +7324,7 @@ function aRfid(d) {
   A('ttdOrang', null, null, aTtdOrang); A('raporRelawan', null, null, aRaporRelawan); A('raporDokumen', 'DOKUMEN', 'UBAH', aRaporDokumen); A('relawanTeladan', null, null, aRelawanTeladan);
   A('suratMinta', null, null, aSuratMinta); A('suratSaya', null, null, aSuratSaya); A('suratDaftarRelawan', 'DOKUMEN', 'UBAH', aSuratDaftarRelawan); A('suratBuatRelawan', 'DOKUMEN', 'UBAH', aSuratBuatRelawan);
   A('menuTinjau', 'MENU', 'LIHAT', aMenuTinjau); A('siklusDaftar', 'MENU', 'LIHAT', aSiklusDaftar); A('siklusSimpan', 'MENU', 'UBAH', aSiklusSimpan); A('siklusTerapkan', 'MENU', 'UBAH', aSiklusTerapkan);
-  A('legal', null, null, aLegal); A('mutu', null, null, aMutu); A('acuanGizi', null, null, aAcuanGizi); A('anggaran', 'UPAH', 'LIHAT', aAnggaran); A('dokPublik', null, null, aDokPublik, true); A('kartuAksi', null, null, aKartuAksi); A('kartuGambar', null, null, aKartuGambar); A('alatAbsen', null, null, aAlatAbsen); A('rfid', null, null, aRfid, true);
+  A('legal', null, null, aLegal); A('mutu', null, null, aMutu); A('acuanGizi', null, null, aAcuanGizi); A('anggaran', 'UPAH', 'LIHAT', aAnggaran); A('pengajuanBiaya', null, null, aPengajuanBiaya); A('dokPublik', null, null, aDokPublik, true); A('kartuAksi', null, null, aKartuAksi); A('kartuGambar', null, null, aKartuGambar); A('alatAbsen', null, null, aAlatAbsen); A('rfid', null, null, aRfid, true);
   A('kartuKerja', null, null, aKartuKerja); A('tugasHarian', null, null, aTugasHarian); A('tugasTandai', null, null, aTugasTandai); A('liburInstansi', 'PENERIMA', 'LIHAT', aLiburInstansi);
   // Tulis massal: baris baru ditulis sekaligus di akhir.
   ['akunMassal', 'imporLama', 'imporOrang', 'imporInstansi', 'imporMenuAwal', 'labIsi', 'penerimaImpor'].forEach(function (n) { if (AKSI[n]) AKSI[n].massal = 1; });
