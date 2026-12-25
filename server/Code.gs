@@ -24,9 +24,9 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '1.25.0';
+var VERSI = '1.26.0';
 var VERSI_RILIS = '2026-12-25';
-var VERSI_SKEMA = 20;
+var VERSI_SKEMA = 21;
 var ZONA_BAWAAN = 'Asia/Jakarta';
 
 var META = ['sppg_id', 'dibuat_pada', 'dibuat_oleh', 'diubah_pada', 'diubah_oleh', 'dihapus'];
@@ -36,7 +36,7 @@ var MODUL = [
   { k: 'MENU', nama: 'Perencanaan Menu' },
   { k: 'JADWAL', nama: 'Jadwal' },
   { k: 'KEHADIRAN', nama: 'Kehadiran' },
-  { k: 'UPAH', nama: 'Upah & Insentif' },
+  { k: 'UPAH', nama: 'Insentif' },
   { k: 'ORANG', nama: 'Orang' },
   { k: 'PENERIMA', nama: 'Penerima Manfaat' },
   { k: 'DOKUMEN', nama: 'Dokumen & Surat' },
@@ -114,6 +114,7 @@ var SKEMA = {
     { k: 'kepala_nama', l: 'Nama kepala sekolah / ketua Posyandu', t: 't' }, { k: 'telepon', l: 'Telepon instansi', t: 'hp' },
     { k: 'jam_terima', l: 'Jam terima makan', t: 'j' }, { k: 'tgl_mulai_mbg', l: 'Tanggal mulai menerima MBG', t: 'd' },
     { k: 'acuan_kecil', l: 'Acuan porsi kecil per hari', t: 'n' }, { k: 'acuan_besar', l: 'Acuan porsi besar per hari', t: 'n' },
+    { k: 'sampel_kecil', l: 'Sampel organoleptik porsi kecil per hari (kosong = bawaan jenis instansi)', t: 'n' }, { k: 'sampel_besar', l: 'Sampel organoleptik porsi besar per hari (kosong = bawaan)', t: 'n' },
     { k: 'lat', l: 'Lintang', t: 'n' }, { k: 'lng', l: 'Bujur', t: 'n' },
     { k: 'pendataan', l: 'Status pendataan', t: 'p', p: ['', 'DIBUKA', 'DIKUNCI'], pl: ['Dibuka', 'Dibuka', 'Dikunci'] },
     { k: 'pendataan_sampai', l: 'Pendataan dibuka sampai', t: 'd' }, { k: 'pendataan_ket', l: 'Keterangan pendataan', t: 't' },
@@ -207,7 +208,7 @@ var PERAN_BAWAAN = [
     hak: 'BERANDA:LIHAT:SEMUA,MENU:SETUJU:SEMUA,JADWAL:SETUJU:SEMUA,KEHADIRAN:LIHAT:SEMUA,UPAH:SETUJU:SEMUA,ORANG:LIHAT:SEMUA,PENERIMA:LIHAT:SEMUA,DOKUMEN:SETUJU:SEMUA,GUDANG:SETUJU:SEMUA,PENILAIAN:SETUJU:SEMUA,INFORMASI:UBAH:SEMUA,PENGATURAN:LIHAT:SEMUA' },
   { kode: 'AHLI_GIZI', nama: 'Ahli Gizi', ket: 'Menu, gizi, bahan',
     hak: 'BERANDA:LIHAT:SEMUA,MENU:UBAH:SEMUA,PENERIMA:LIHAT:SEMUA,GUDANG:LIHAT:SEMUA,INFORMASI:LIHAT:SEMUA' },
-  { kode: 'AKUNTAN', nama: 'Akuntan', ket: 'Upah, harga bahan, keuangan',
+  { kode: 'AKUNTAN', nama: 'Akuntan', ket: 'Insentif, pengajuan biaya, harga bahan',
     hak: 'BERANDA:LIHAT:SEMUA,MENU:LIHAT:SEMUA,JADWAL:LIHAT:SEMUA,KEHADIRAN:LIHAT:SEMUA,UPAH:UBAH:SEMUA,ORANG:LIHAT:SEMUA,PENERIMA:LIHAT:SEMUA,DOKUMEN:LIHAT:SEMUA,GUDANG:LIHAT:SEMUA,INFORMASI:LIHAT:SEMUA' },
   { kode: 'CHEF', nama: 'Juru Utama Masak', ket: 'Kepala juru masak (chef)',
     hak: 'BERANDA:LIHAT:SEMUA,MENU:LIHAT:SEMUA,JADWAL:LIHAT:SEMUA,KEHADIRAN:LIHAT:SEMUA,PENERIMA:LIHAT:SEMUA,GUDANG:UBAH:DIRI,PENILAIAN:UBAH:DIVISI,INFORMASI:LIHAT:SEMUA' },
@@ -388,7 +389,7 @@ var KELOMPOK_DB = {
   OPERASIONAL: { prop: 'DB_OPERASIONAL_ID', nama: 'Database Operasional', warna: '#e65100',
     tabel: ['INSPEKSI', 'SAMPAH', 'JADWAL', 'SCAN', 'SCAN_DITOLAK', 'KOREKSI', 'PENGAJUAN', 'REKAP_TERKUNCI', 'KOREKSI_UPAH', 'PENILAIAN_RELAWAN', 'TUGAS_SELESAI',
       'MUTASI_STOK', 'PESANAN_BAHAN', 'NOTA_PEMASOK', 'DOKUMEN', 'DOKUMEN_PIHAK', 'BERKAS', 'PERMINTAAN_SURAT', 'PENGADUAN', 'AUDIT'],
-    isi: 'Kegiatan harian yang cepat bertambah: jadwal, presensi, izin, rekap upah, penilaian, gudang & nota, dokumen, pengaduan, catatan perubahan (audit).' }
+    isi: 'Kegiatan harian yang cepat bertambah: jadwal, presensi, izin, rekap insentif, penilaian, gudang & nota, dokumen, pengaduan, catatan perubahan (audit).' }
 };
 var DB_UTAMA = { nama: 'Database Utama', warna: '#1f3a68', isi: 'Data induk & pengaturan: profil SPPG, pengaturan, orang, relawan, staf, PIC, akun & peran, divisi, jabatan, shift, instansi, tarif, periode, template, pejabat.' };
 var _kelompokTabel = null;
@@ -2033,10 +2034,11 @@ skema_('TARGET_GIZI', { awalan: 'TGZ', modul: 'MENU', judul: 'Target gizi per po
   { k: 'energi', l: 'Energi minimal (kkal)', t: 'n' }, { k: 'protein', l: 'Protein minimal (g)', t: 'n' },
   { k: 'lemak', l: 'Lemak minimal (g)', t: 'n' }, { k: 'karbo', l: 'Karbohidrat minimal (g)', t: 'n' }, { k: 'serat', l: 'Serat minimal (g)', t: 'n' }
 ], unik: [['porsi']], tampil: ['porsi', 'energi', 'protein'] });
-skema_('PAGU', { awalan: 'PGU', modul: 'PENERIMA', judul: 'Pagu bahan per porsi', kolom: [
+skema_('PAGU', { awalan: 'PGU', modul: 'PENERIMA', judul: 'Biaya per porsi (pagu BGN)', kolom: [
   { k: 'id' }, { k: 'porsi', l: 'Porsi', t: 'p', p: ['KECIL', 'BESAR'], pl: ['Porsi kecil', 'Porsi besar'], w: 1 },
-  { k: 'berlaku_mulai', l: 'Berlaku mulai', t: 'd', w: 1 }, { k: 'nominal', l: 'Pagu bahan per porsi (Rp)', t: 'n', w: 1 }
-], unik: [['porsi', 'berlaku_mulai']], tampil: ['porsi', 'berlaku_mulai', 'nominal'] });
+  { k: 'berlaku_mulai', l: 'Berlaku mulai', t: 'd', w: 1 }, { k: 'nominal', l: 'Bahan baku per porsi (Rp)', t: 'n', w: 1 },
+  { k: 'sewa', l: 'Sewa fasilitas per porsi (Rp)', t: 'n' }, { k: 'operasional', l: 'Biaya operasional per porsi (Rp)', t: 'n' }
+], unik: [['porsi', 'berlaku_mulai']], tampil: ['porsi', 'berlaku_mulai', 'nominal', 'sewa', 'operasional'] });
 skema_('PAKET', { awalan: 'PKT', kolom: [
   { k: 'id' }, { k: 'nama', l: 'Nama paket', t: 't', w: 1 }, { k: 'hari_pola', l: 'Untuk hari', t: 'p', p: ['', '1', '2', '3', '4', '5', '6'], pl: ['Bebas', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'] },
   { k: 'tema', l: 'Tema', t: 't' }, STATUS_AKTIF
@@ -2167,7 +2169,7 @@ skema_('MUTASI_STOK', { awalan: 'MTS', kolom: [
 
 skema_('TEMPLATE_DOKUMEN', { awalan: 'TPL', modul: 'DOKUMEN', judul: 'Template dokumen', kolom: [
   { k: 'id' }, { k: 'jenis', l: 'Jenis', t: 'p', p: ['BAST', 'SURAT_JALAN', 'SURAT_KELUAR', 'PERNYATAAN_RELAWAN', 'PKS_RELAWAN', 'PKS_PIC', 'BA_ORGANOLEPTIK', 'BA_TERIMA_BAHAN', 'PENGESAHAN_UPAH', 'PAKLARING', 'SK_AKTIF', 'SERTIFIKAT_RELAWAN', 'RAPOR_RELAWAN', 'LAINNYA'],
-    pl: ['Berita acara serah terima', 'Surat jalan', 'Surat keluar', 'Surat pernyataan relawan', 'PKS relawan', 'PKS PIC/instansi', 'BA uji organoleptik', 'BA penerimaan bahan', 'Pengesahan rekap upah', 'Lainnya'], w: 1 },
+    pl: ['Berita acara serah terima', 'Surat jalan', 'Surat keluar', 'Surat pernyataan relawan', 'PKS relawan', 'PKS PIC/instansi', 'BA uji organoleptik', 'BA penerimaan bahan', 'Pengesahan rekap insentif', 'Lainnya'], w: 1 },
   { k: 'nama', l: 'Nama template', t: 't', w: 1 }, { k: 'kode', l: 'Kode nomor (mis. BAST)', t: 't', w: 1 },
   { k: 'judul', l: 'Judul dokumen', t: 't', w: 1 }, { k: 'isi', l: 'Isi (boleh memakai {{nama}}, {{sppg}}, dll.)', t: 'tp', maks: 30000 },
   { k: 'penanda_tangan', l: 'Kolom tanda tangan (pisahkan dengan |)', t: 't' }, STATUS_AKTIF
@@ -2231,8 +2233,8 @@ function seedPejabat_(ctx) {
 }
 PERAN_BAWAAN.push({ kode: 'ASLAP', nama: 'Asisten Lapangan', ket: 'Operasional harian dapur dan distribusi',
   hak: 'BERANDA:LIHAT:SEMUA,MENU:LIHAT:SEMUA,JADWAL:UBAH:SEMUA,KEHADIRAN:UBAH:SEMUA,ORANG:LIHAT:SEMUA,PENERIMA:LIHAT:SEMUA,DOKUMEN:UBAH:SEMUA,GUDANG:UBAH:SEMUA,PENILAIAN:UBAH:SEMUA,INFORMASI:LIHAT:SEMUA' });
-PERAN_BAWAAN.push({ kode: 'PENGAWAS_KEUANGAN', nama: 'Pengawas Keuangan', ket: 'Memeriksa upah, belanja, dokumen keuangan',
-  hak: 'BERANDA:LIHAT:SEMUA,UPAH:LIHAT:SEMUA,GUDANG:LIHAT:SEMUA,DOKUMEN:LIHAT:DIRI,INFORMASI:LIHAT:SEMUA' });
+PERAN_BAWAAN.push({ kode: 'PENGAWAS_KEUANGAN', nama: 'Pengawas Keuangan', ket: 'Memeriksa anggaran, insentif, belanja, dan pengajuan biaya',
+  hak: 'BERANDA:LIHAT:SEMUA,UPAH:LIHAT:SEMUA,GUDANG:LIHAT:SEMUA,PENERIMA:LIHAT:SEMUA,KEHADIRAN:LIHAT:SEMUA,DOKUMEN:LIHAT:DIRI,INFORMASI:LIHAT:SEMUA' });
 PERAN_BAWAAN.push({ kode: 'PENGAWAS_GIZI', nama: 'Pengawas Gizi', ket: 'Memeriksa menu dan mutu makanan',
   hak: 'BERANDA:LIHAT:SEMUA,MENU:LIHAT:SEMUA,PENERIMA:LIHAT:SEMUA,PENILAIAN:LIHAT:SEMUA,DOKUMEN:LIHAT:DIRI,INFORMASI:LIHAT:SEMUA' });
 ENTITAS_GENERIK.push('PEJABAT');
@@ -2243,7 +2245,7 @@ PENGATURAN_BAWAAN.PERAN_GABUNG = ['YA', 'Pengawas Keuangan = Akuntan dan Pengawa
 PENGATURAN_BAWAAN.FOLDER_NOTA = ['', 'Folder Google Drive tempat invoice/nota pemasok disimpan (tautan atau ID folder)'];
 PERAN_BAWAAN.push({ kode: 'PEMASOK', nama: 'Pemasok (supplier)', ket: 'Melihat pesanan bahan per hari dan mengunggah invoice/nota', hak: 'BERANDA:LIHAT:DIRI,GUDANG:LIHAT:DIRI,INFORMASI:LIHAT:SEMUA' });
 PENGATURAN_BAWAAN.TARIF_IKUT_PM = ['TIDAK', 'Tarif relawan mengikuti pita jumlah PM (YA/TIDAK)'];
-PENGATURAN_BAWAAN.PEMBULATAN = ['1000', 'Pembulatan upah harian (Rp)'];
+PENGATURAN_BAWAAN.PEMBULATAN = ['1000', 'Pembulatan insentif harian (Rp)'];
 PENGATURAN_BAWAAN.FORMAT_NOMOR = ['{no}/{kode}/{sppg}/{bulan}/{tahun}', 'Format nomor surat'];
 PENGATURAN_BAWAAN.KODE_SPPG_SURAT = ['SPPG', 'Singkatan SPPG di nomor surat'];
 PENGATURAN_BAWAAN.LIBUR_KOORDINATOR = ['TIDAK', 'Koordinator ikut libur giliran (YA/TIDAK)'];
@@ -2280,15 +2282,17 @@ function porsiTanggal_(t) {
   var buka = hariOperasional_(t).buka;
   var ubah = {};
   baca_('PORSI_HARIAN', function (x) { return x.tanggal === t; }).forEach(function (x) { ubah[x.instansi_id] = x; });
-  var hasil = { kecil: 0, besar: 0, per: {} };
+  var hasil = { kecil: 0, besar: 0, sampel_kecil: 0, sampel_besar: 0, bank_kecil: 0, bank_besar: 0, per: {} };
   var libur = {}; try { baca_('LIBUR_INSTANSI', function (x) { return x.dari <= t && x.sampai >= t; }).forEach(function (x) { libur[x.instansi_id] = x.alasan; }); } catch (e) {}
   baca_('INSTANSI', function (x) { return x.status === 'AKTIF'; }).forEach(function (ins) {
     var u = ubah[ins.id], li = !u && libur[ins.id] !== undefined;
     var k = buka && !li ? (u ? angka_(u.porsi_kecil) : angka_(ins.acuan_kecil)) : 0;
     var b = buka && !li ? (u ? angka_(u.porsi_besar) : angka_(ins.acuan_besar)) : 0;
-    hasil.per[ins.id] = { kecil: k, besar: b, keterangan: u ? u.keterangan : li ? 'Libur instansi: ' + libur[ins.id] : (buka ? '' : 'Bukan hari operasional'), diubah: !!u };
-    hasil.kecil += k; hasil.besar += b;
+    var sm = sampelInstansi_(ins, k, b);
+    hasil.per[ins.id] = { kecil: k, besar: b, sampel_kecil: sm.kecil, sampel_besar: sm.besar, keterangan: u ? u.keterangan : li ? 'Libur instansi: ' + libur[ins.id] : (buka ? '' : 'Bukan hari operasional'), diubah: !!u };
+    hasil.kecil += k; hasil.besar += b; hasil.sampel_kecil += sm.kecil; hasil.sampel_besar += sm.besar;
   });
+  if (buka && hasil.kecil + hasil.besar > 0) { hasil.bank_kecil = angka_(nilaiPengaturan_('BANK_SAMPEL_KECIL')); hasil.bank_besar = angka_(nilaiPengaturan_('BANK_SAMPEL_BESAR')); }
   hasil.total = hasil.kecil + hasil.besar;
   return hasil;
 }
@@ -3883,8 +3887,8 @@ function aUpahStatus(d, ctx) {
 /** Pemberitahuan WhatsApp untuk langkah berikutnya dalam alur upah (bila WhatsApp aktif). */
 function beritahuAlurUpah_(aksi, per) {
   if (!per) return;
-  if (aksi === 'KUNCI') beritahu_(akunPeran_([adaAkunPeran_('PENGAWAS_KEUANGAN') ? 'PENGAWAS_KEUANGAN' : 'KEPALA']), 'Rekap upah menunggu', 'Rekap ' + per.nama + ' sudah dikunci dan menunggu tindakan Anda.', '#/upah');
-  if (aksi === 'PERIKSA') beritahu_(akunPeran_(['KEPALA']), 'Rekap upah menunggu persetujuan', 'Rekap ' + per.nama + ' sudah diperiksa.', '#/upah');
+  if (aksi === 'KUNCI') beritahu_(akunPeran_([adaAkunPeran_('PENGAWAS_KEUANGAN') ? 'PENGAWAS_KEUANGAN' : 'KEPALA']), 'Rekap insentif menunggu', 'Rekap ' + per.nama + ' sudah dikunci dan menunggu tindakan Anda.', '#/upah');
+  if (aksi === 'PERIKSA') beritahu_(akunPeran_(['KEPALA']), 'Rekap insentif menunggu persetujuan', 'Rekap ' + per.nama + ' sudah diperiksa.', '#/upah');
   if (aksi === 'SETUJU') beritahu_(akunOrang_(baca_('REKAP_TERKUNCI', function (x) { return x.periode_id === per.id; }).map(function (x) { return x.orang_id; })), 'Slip sudah disahkan', 'Slip ' + per.nama + ' bisa dilihat di Upah › Slip saya.', '#/upah');
   if (!waAktif_()) return;
   var kirimKePeran = function (kode, pesan) {
@@ -3892,10 +3896,10 @@ function beritahuAlurUpah_(aksi, per) {
     baca_('AKUN_PERAN', function (x) { return x.peran_id === pr.id; }).forEach(function (x) { var a = cari_('AKUN', x.akun_id); var o = a && cari_('ORANG', a.orang_id); if (o && o.hp) kirimWa_(o.hp, pesan); });
   };
   var sppg = profilSppg_().nama;
-  if (aksi === 'KUNCI') kirimKePeran(adaAkunPeran_('PENGAWAS_KEUANGAN') ? 'PENGAWAS_KEUANGAN' : 'KEPALA', sppg + ': rekap upah ' + per.nama + ' sudah dikunci Akuntan dan menunggu ' + (adaAkunPeran_('PENGAWAS_KEUANGAN') ? 'pemeriksaan' : 'persetujuan') + ' Anda di portal.');
-  if (aksi === 'PERIKSA') kirimKePeran('KEPALA', sppg + ': rekap upah ' + per.nama + ' sudah diperiksa Pengawas Keuangan dan menunggu persetujuan Anda.');
+  if (aksi === 'KUNCI') kirimKePeran(adaAkunPeran_('PENGAWAS_KEUANGAN') ? 'PENGAWAS_KEUANGAN' : 'KEPALA', sppg + ': rekap insentif ' + per.nama + ' sudah dikunci Akuntan dan menunggu ' + (adaAkunPeran_('PENGAWAS_KEUANGAN') ? 'pemeriksaan' : 'persetujuan') + ' Anda di portal.');
+  if (aksi === 'PERIKSA') kirimKePeran('KEPALA', sppg + ': rekap insentif ' + per.nama + ' sudah diperiksa Pengawas Keuangan dan menunggu persetujuan Anda.');
   if (aksi === 'SETUJU') baca_('REKAP_TERKUNCI', function (x) { return x.periode_id === per.id; }).forEach(function (x) {
-    var o = cari_('ORANG', x.orang_id); if (o && o.hp) kirimWa_(o.hp, sppg + ': slip ' + (x.jenis === 'PIC' ? 'insentif' : 'upah') + ' ' + per.nama + ' sudah disahkan. Lihat di portal: Upah › Slip saya.');
+    var o = cari_('ORANG', x.orang_id); if (o && o.hp) kirimWa_(o.hp, sppg + ': slip insentif ' + (x.jenis === 'PIC' ? 'PIC ' : '') + per.nama + ' sudah disahkan. Lihat di portal: Insentif › Slip saya.');
   });
 }
 
@@ -3979,7 +3983,7 @@ function aKoreksiJawab(d, ctx) {
 
 /** Kisi tarif divisi × jabatan pada tanggal tertentu, untuk layar Tarif. */
 function aTarifKisi(d, ctx) {
-  if (ctx.hak.UPAH.cakupan !== 'SEMUA') throw galat_('AKSES', 'Hanya pengelola upah.');
+  if (ctx.hak.UPAH.cakupan !== 'SEMUA') throw galat_('AKSES', 'Hanya pengelola insentif.');
   var t = d.tanggal || hariIni_();
   var divisi = baca_('DIVISI', function (x) { return x.status === 'AKTIF'; }), jabatan = baca_('JABATAN', function (x) { return x.status !== 'NONAKTIF'; });
   var rel = baca_('RELAWAN', function (x) { return x.status === 'AKTIF'; });
@@ -4007,7 +4011,7 @@ function aTarifKisi(d, ctx) {
 }
 
 function aTarifSimpan(d, ctx) {
-  if (TINGKAT[ctx.hak.UPAH.tingkat] < 2 || ctx.hak.UPAH.cakupan !== 'SEMUA') throw galat_('AKSES', 'Hanya pengelola upah.');
+  if (TINGKAT[ctx.hak.UPAH.tingkat] < 2 || ctx.hak.UPAH.cakupan !== 'SEMUA') throw galat_('AKSES', 'Hanya pengelola insentif.');
   var n = Math.round(angka_(d.nominal));
   if (!(n > 0)) throw galat_('ISIAN', 'Isi tarif per hari.');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.berlaku_mulai || '')) throw galat_('ISIAN', 'Isi tanggal berlaku.');
@@ -4023,7 +4027,7 @@ function aTarifSimpan(d, ctx) {
 }
 
 function aTarifHapus(d, ctx) {
-  if (TINGKAT[ctx.hak.UPAH.tingkat] < 2 || ctx.hak.UPAH.cakupan !== 'SEMUA') throw galat_('AKSES', 'Hanya pengelola upah.');
+  if (TINGKAT[ctx.hak.UPAH.tingkat] < 2 || ctx.hak.UPAH.cakupan !== 'SEMUA') throw galat_('AKSES', 'Hanya pengelola insentif.');
   var x = cari_('TARIF', d.id); if (!x) throw galat_('TIDAK_ADA', 'Tarif tidak ditemukan.');
   if (baca_('PERIODE', function (p) { return p.status !== 'TERBUKA' && p.selesai >= x.berlaku_mulai && p.mulai <= hariIni_(); }).length && x.berlaku_mulai <= hariIni_())
     throw galat_('ISIAN', 'Tarif ini sudah dipakai di rekap yang terkunci. Buat tarif baru dengan tanggal berlaku berikutnya.');
@@ -4038,7 +4042,7 @@ var INSENTIF_JUKNIS = [
   ['POSYANDU', 'Posyandu 501–1.000 PM 3B', 501, 1000, 400000], ['POSYANDU', 'Posyandu 1.001–1.500 PM 3B', 1001, 1500, 550000], ['POSYANDU', 'Posyandu > 1.500 PM 3B', 1501, '', 700000]
 ];
 function aInsentifJuknis(d, ctx) {
-  if (TINGKAT[ctx.hak.UPAH.tingkat] < 2 || ctx.hak.UPAH.cakupan !== 'SEMUA') throw galat_('AKSES', 'Hanya pengelola upah.');
+  if (TINGKAT[ctx.hak.UPAH.tingkat] < 2 || ctx.hak.UPAH.cakupan !== 'SEMUA') throw galat_('AKSES', 'Hanya pengelola insentif.');
   return denganKunci_(function () {
     var n = 0, mulai = d.berlaku_mulai || '2026-01-01';
     INSENTIF_JUKNIS.forEach(function (x) {
@@ -4555,8 +4559,9 @@ var TEMPLATE_BAWAAN = [
   { jenis: 'BA_TERIMA_BAHAN', nama: 'Berita Acara Penerimaan Bahan', kode: 'BAPB', judul: 'BERITA ACARA PENERIMAAN BAHAN MAKANAN',
     isi: 'Pada hari ini {{hari}}, tanggal {{tanggal_panjang}}, telah diterima bahan makanan untuk {{sppg}} dari {{tujuan}} dengan rincian:\n\n{{isi}}\n\nBahan telah diperiksa mutu, jumlah, dan kesesuaiannya.',
     ttd: 'Pemasok:|Penerima:ASLAP|Pemeriksa mutu:AHLI_GIZI|Mengetahui:AKUNTAN' },
-  { jenis: 'PENGESAHAN_UPAH', nama: 'Lembar Pengesahan Rekap Upah Relawan', kode: 'RUR', judul: 'LEMBAR PENGESAHAN REKAP UPAH DAN INSENTIF',
-    isi: 'Rekap upah relawan dan insentif PIC {{sppg}} untuk {{periode}} ({{periode_tanggal}}):\n\nJumlah relawan dibayar: {{jumlah_relawan}} orang\nTotal upah relawan: {{total_relawan}}\nJumlah PIC: {{jumlah_pic}} orang\nTotal insentif PIC: {{total_pic}}\n\nTOTAL: {{total}}\n\nRincian per orang terlampir pada rekap portal.',
+  { jenis: 'PENGESAHAN_UPAH', nama: 'Lembar Pengesahan Rekap Insentif', kode: 'RUR', judul: 'LEMBAR PENGESAHAN REKAP INSENTIF RELAWAN DAN PIC',
+    isiLama: 'Rekap upah relawan dan insentif PIC {{sppg}} untuk {{periode}} ({{periode_tanggal}}):\n\nJumlah relawan dibayar: {{jumlah_relawan}} orang\nTotal upah relawan: {{total_relawan}}\nJumlah PIC: {{jumlah_pic}} orang\nTotal insentif PIC: {{total_pic}}\n\nTOTAL: {{total}}\n\nRincian per orang terlampir pada rekap portal.',
+    isi: 'Rekap insentif relawan dan PIC {{sppg}} untuk {{periode}} ({{periode_tanggal}}):\n\nJumlah relawan dibayar: {{jumlah_relawan}} orang\nTotal insentif relawan: {{total_relawan}}\nJumlah PIC: {{jumlah_pic}} orang\nTotal insentif PIC: {{total_pic}}\n\nTOTAL: {{total}}\n\nRincian per orang terlampir pada rekap portal.',
     ttd: 'Dibuat oleh:AKUNTAN|Diperiksa:PENGAWAS_KEUANGAN|Disetujui:KEPALA_SPPG' }
 ];
 /** Susunan tanda tangan lama → baru (untuk portal yang sudah terpasang). */
@@ -5149,7 +5154,7 @@ function aVerifikasi(d) {
     var sl = baca_('REKAP_TERKUNCI', function (y) { return y.kode === kode; })[0];
     var ps = sl && cari_('PERIODE', sl.periode_id);
     if (!sl || !ps || !sudahFinal_(ps.status)) return { asli: false };
-    return { asli: true, jenis: 'SLIP_' + sl.jenis, nomor: 'Slip ' + (sl.jenis === 'PIC' ? 'insentif' : 'upah') + ' ' + ps.nama, tanggal: (ps.disetujui_pada || '').slice(0, 10), judul: namaOrang_(sl.orang_id) + ' · ' + angka_(sl.hari) + ' hari',
+    return { asli: true, jenis: 'SLIP_' + sl.jenis, nomor: 'Slip insentif ' + (sl.jenis === 'PIC' ? 'PIC ' : '') + ps.nama, tanggal: (ps.disetujui_pada || '').slice(0, 10), judul: namaOrang_(sl.orang_id) + ' · ' + angka_(sl.hari) + ' hari',
       status: ps.status, sppg: profilSppg_().nama, penanda: [] };
   }
   var x = baca_('DOKUMEN', function (y) { return y.kode_verifikasi === kode; })[0];
@@ -5233,8 +5238,8 @@ function perluTindakan_(ctx) {
   var pgz = adaAkunPeran_('PENGAWAS_GIZI');
   if (TINGKAT[ctx.hak.MENU.tingkat] >= 3) tambahA(baca_('MENU_HARIAN', function (x) { return x.status === 'DIAJUKAN' && (!pgz || x.ditinjau_oleh); }).length, 'hari menu menunggu persetujuan', '#/menu/kalender');
   if (kode.indexOf('PENGAWAS_GIZI') >= 0) tambahA(baca_('MENU_HARIAN', function (x) { return x.status === 'DIAJUKAN' && !x.ditinjau_oleh; }).length, 'hari menu menunggu tinjauan gizi', '#/menu/kalender');
-  if (TINGKAT[ctx.hak.UPAH.tingkat] >= 3) tambahA(baca_('PERIODE', function (x) { return x.status === 'DIPERIKSA' || (x.status === 'DIKUNCI' && !adaAkunPeran_('PENGAWAS_KEUANGAN')); }).length, 'rekap upah menunggu persetujuan', '#/upah/rekap');
-  if (kode.indexOf('PENGAWAS_KEUANGAN') >= 0) tambahA(baca_('PERIODE', function (x) { return x.status === 'DIKUNCI'; }).length, 'rekap upah menunggu pemeriksaan', '#/upah/rekap');
+  if (TINGKAT[ctx.hak.UPAH.tingkat] >= 3) tambahA(baca_('PERIODE', function (x) { return x.status === 'DIPERIKSA' || (x.status === 'DIKUNCI' && !adaAkunPeran_('PENGAWAS_KEUANGAN')); }).length, 'rekap insentif menunggu persetujuan', '#/upah/rekap');
+  if (kode.indexOf('PENGAWAS_KEUANGAN') >= 0) tambahA(baca_('PERIODE', function (x) { return x.status === 'DIKUNCI'; }).length, 'rekap insentif menunggu pemeriksaan', '#/upah/rekap');
   if (ctx.hak.UPAH.cakupan === 'SEMUA' && TINGKAT[ctx.hak.UPAH.tingkat] === 2) {
     tambahA(baca_('KOREKSI_UPAH', function (x) { return x.status === 'BARU'; }).length, 'pengajuan koreksi slip', '#/upah/rekap');
     tambahA(baca_('PERIODE', function (x) { return x.status === 'DISETUJUI'; }).length, 'rekap disetujui, menunggu dibayar', '#/upah/rekap');
@@ -5882,11 +5887,11 @@ var KET_TABEL = {
   NOTA_PEMASOK: 'Invoice/nota pemasok yang diunggah.', HARGA_BAHAN: 'Riwayat harga bahan.', HIDANGAN: 'Hidangan (resep) per komponen.', HIDANGAN_BAHAN: 'Bahan & takaran tiap hidangan (porsi kecil/besar).',
   POLA_MENU: 'Pola menu mingguan.', TARGET_GIZI: 'Target gizi minimal per porsi.', PAGU: 'Pagu (anggaran) bahan per porsi.', PAKET: 'Paket menu satu hari.', PAKET_ISI: 'Hidangan dalam tiap paket.',
   MENU_HARIAN: 'Kalender menu per tanggal.', HARI_OPERASIONAL: 'Hari layanan dan libur.', PORSI_HARIAN: 'Perubahan porsi per instansi per hari (libur sekolah, dll.).',
-  PENERIMA: 'Data penerima manfaat (BNBA) per instansi — berisi NIK, rahasia.', PERIODE: 'Periode upah dan status pengesahannya.', JADWAL: 'Jadwal shift relawan per tanggal.',
+  PENERIMA: 'Data penerima manfaat (BNBA) per instansi — berisi NIK, rahasia.', PERIODE: 'Periode insentif dan status pengesahannya.', JADWAL: 'Jadwal shift relawan per tanggal.',
   SCAN: 'Presensi datang & pulang dari kartu RFID (alat SIPRES), pindai QR, dan aplikasi HP.', SCAN_DITOLAK: 'Absen yang ditolak (semua cara) beserta alasannya.', KOREKSI: 'Koreksi kehadiran.', PENGAJUAN: 'Izin, sakit, cuti, tukar shift.',
-  TARIF: 'Tarif harian relawan.', PITA_PM: 'Standar pita penerima manfaat.', TARIF_INSENTIF: 'Tarif insentif PIC.', REKAP_TERKUNCI: 'Rekap upah/insentif yang dikunci & slip.',
+  TARIF: 'Tarif harian relawan.', PITA_PM: 'Standar pita penerima manfaat.', TARIF_INSENTIF: 'Tarif insentif PIC.', REKAP_TERKUNCI: 'Rekap insentif relawan/PIC yang dikunci & slip.',
   SIKLUS_MENU: 'Siklus menu berulang.', TUGAS_HIDANGAN: 'Kartu kerja hidangan.', TUGAS_SELESAI: 'Tugas dapur yang selesai.', LIBUR_INSTANSI: 'Libur & kegiatan instansi.',
-  PERMINTAAN_SURAT: 'Permintaan surat dari relawan.', KOREKSI_UPAH: 'Koreksi upah.', PENILAIAN_RELAWAN: 'Penilaian kinerja relawan.', PENERIMAAN: 'Konfirmasi penerimaan makanan oleh PIC.',
+  PERMINTAAN_SURAT: 'Permintaan surat dari relawan.', KOREKSI_UPAH: 'Koreksi insentif.', PENILAIAN_RELAWAN: 'Penilaian kinerja relawan.', PENERIMAAN: 'Konfirmasi penerimaan makanan oleh PIC.',
   MUTASI_STOK: 'Keluar-masuk stok gudang.', TEMPLATE_DOKUMEN: 'Template surat & dokumen.', DOKUMEN: 'Dokumen & surat (BAST, surat jalan, SPK, ...).', DOKUMEN_PIHAK: 'Penanda tangan tiap dokumen.',
   TTD_ORANG: 'Gambar tanda tangan.', BERKAS: 'Daftar berkas yang diunggah (isi di folder Berkas).', PENDAFTARAN: 'Pendaftaran relawan mandiri.', PENGUMUMAN: 'Pengumuman.',
   PERANGKAT_APP: 'Perangkat sidik jari/Face ID & notifikasi.', PENGADUAN: 'Pengaduan publik.', PEJABAT: 'Pejabat penanda tangan menurut jabatan.'
@@ -6494,6 +6499,144 @@ function aMutu(d, ctx) {
   });
 }
 
+// ---------- 13.20 ACUAN GIZI: AKG per kelompok sasaran (Permenkes 28/2019) & isi gizi bahan dari TKPI ----------
+(function () {
+  var B = PENGATURAN_BAWAAN;
+  B.AKG_KELOMPOK = ['PAUD/TK (4–6 th)|1400|25|50|220|20\nSD kelas 1–3 (7–9 th)|1650|40|55|250|23\nSD kelas 4–6 (10–12 th)|1950|52.5|65|290|27.5\nSMP (13–15 th)|2225|67.5|75|325|31.5\nSMA/SMK (16–18 th)|2375|70|77.5|350|33\nIbu hamil|2460|77|62|385|36\nIbu menyusui|2562|78|62|400|37\nBalita (1–3 th)|1375|23|48|218|19',
+    'Acuan gizi · AKG per hari tiap kelompok sasaran (Permenkes 28/2019), satu per baris: Nama|energi kkal|protein g|lemak g|karbohidrat g|serat g — periksa oleh Ahli Gizi'];
+  B.AKG_PERSEN_MAKAN = ['30', 'Acuan gizi · porsi makan MBG memenuhi sekian persen AKG harian (mis. 30 untuk makan siang)'];
+  B.AKG_PORSI_KECIL = ['PAUD/TK (4–6 th),SD kelas 1–3 (7–9 th)', 'Acuan gizi · kelompok sasaran yang menerima porsi kecil (pisahkan dengan koma, nama sama persis dengan AKG_KELOMPOK)'];
+  B.AKG_PORSI_BESAR = ['SD kelas 4–6 (10–12 th),SMP (13–15 th),SMA/SMK (16–18 th)', 'Acuan gizi · kelompok sasaran yang menerima porsi besar (pisahkan dengan koma)'];
+})();
+function akgKelompok_() {
+  return String(nilaiPengaturan_('AKG_KELOMPOK') || '').split('\n').map(function (b) {
+    var p = b.split('|'); if (p.length < 5) return null;
+    var n = function (i) { return Number(String(p[i] || '0').replace(',', '.')) || 0; };
+    return { nama: p[0].trim(), energi: n(1), protein: n(2), lemak: n(3), karbo: n(4), serat: n(5) };
+  }).filter(Boolean);
+}
+/** Target per porsi = rata-rata AKG kelompok penerima × persen makan. Dibulatkan (energi 0 desimal, zat lain 1 desimal). */
+function targetDariAkg_() {
+  var akg = akgKelompok_(), persen = angka_(nilaiPengaturan_('AKG_PERSEN_MAKAN') || 30) / 100, hasil = {};
+  ['KECIL', 'BESAR'].forEach(function (ps) {
+    var nama = daftarKoma_('AKG_PORSI_' + ps), pilih = akg.filter(function (k) { return nama.indexOf(k.nama) >= 0; });
+    if (!pilih.length) return;
+    var t = { porsi: ps, kelompok: pilih.map(function (k) { return k.nama; }) };
+    ZAT.forEach(function (z) { var v = pilih.reduce(function (a, k) { return a + k[z]; }, 0) / pilih.length * persen; t[z] = z === 'energi' ? Math.round(v) : Math.round(v * 10) / 10; });
+    hasil[ps] = t;
+  });
+  return hasil;
+}
+function aAcuanGizi(d, ctx) {
+  d = d || {};
+  butuh_(ctx, 'MENU', 'LIHAT');
+  if (!d.aksi || d.aksi === 'akg') {
+    var tg = {}; baca_('TARGET_GIZI').forEach(function (x) { tg[x.porsi] = x; });
+    return { akg: akgKelompok_(), persen: angka_(nilaiPengaturan_('AKG_PERSEN_MAKAN') || 30), usulan: targetDariAkg_(), target: tg };
+  }
+  butuh_(ctx, 'MENU', 'UBAH');
+  return denganKunci_(function () {
+    if (d.aksi === 'terapkanAkg') {
+      var u = targetDariAkg_(), n = 0;
+      (d.porsi || ['KECIL', 'BESAR']).forEach(function (ps) {
+        var t = u[ps]; if (!t) return;
+        var isi = { porsi: ps }; ZAT.forEach(function (z) { isi[z] = String(t[z]); });
+        var lama = baca_('TARGET_GIZI', function (x) { return x.porsi === ps; })[0];
+        if (lama) ubah_('TARGET_GIZI', lama.id, isi, ctx); else tambah_('TARGET_GIZI', isi, ctx);
+        n++;
+      });
+      return { diterapkan: n, usulan: u };
+    }
+    if (d.aksi === 'giziBahan') {
+      var n2 = 0;
+      (d.baris || []).slice(0, 500).forEach(function (b) {
+        var x = cari_('BAHAN', b.id); if (!x) return;
+        var isi = { sumber: String('TKPI 2020 · ' + (b.kode || '') + ' ' + (b.nama || '')).slice(0, 120) };
+        ZAT.forEach(function (z) { var v = Number(b[z]); if (v >= 0 && v < 1000) isi[z] = String(v); });
+        ubah_('BAHAN', x.id, isi, ctx); n2++;
+      });
+      return { diperbarui: n2 };
+    }
+    throw galat_('ISIAN', 'Aksi tidak dikenal.');
+  });
+}
+
+// ---------- 13.21 ANGGARAN HARIAN: biaya per porsi BGN × PM (+ sampel) per komponen, dibanding realisasi ----------
+(function () {
+  var B = PENGATURAN_BAWAAN;
+  B.PAGU_BAWAAN_KECIL = ['8000|2000|3000', 'Anggaran · biaya porsi kecil bila tabel Biaya per porsi belum diisi: bahan baku|sewa fasilitas|operasional (Rp)'];
+  B.PAGU_BAWAAN_BESAR = ['10000|2000|3000', 'Anggaran · biaya porsi besar bila tabel Biaya per porsi belum diisi: bahan baku|sewa fasilitas|operasional (Rp)'];
+  B.SAMPEL_ORGANOLEPTIK = ['POSYANDU:1;SATDIK:0', 'Anggaran · sampel uji organoleptik per jenis porsi yang diterima instansi per hari, menurut jenis instansi (dapat diubah per instansi)'];
+  B.BANK_SAMPEL_KECIL = ['1', 'Anggaran · bank sampel di SPPG per hari operasional: porsi kecil'];
+  B.BANK_SAMPEL_BESAR = ['1', 'Anggaran · bank sampel di SPPG per hari operasional: porsi besar'];
+  B.SAMPEL_DIANGGARKAN = ['YA', 'Anggaran · sampel ikut dihitung sebagai porsi yang dibiayai (YA/TIDAK)'];
+  B.INSENTIF_KOMPONEN = ['OPERASIONAL', 'Anggaran · komponen yang menanggung insentif relawan dan PIC (OPERASIONAL/SEWA)'];
+  B.KEBUTUHAN_KATEGORI = ['Gas,Air,Listrik,Wi-Fi/internet,Bahan bakar,APD,Label & kemasan,ATK,BPJS,Sabun & bahan cuci,Lap & alat kebersihan,Perbaikan & perawatan,Lainnya', 'Anggaran · kategori pengadaan kebutuhan harian yang dibayar dari sisa operasional setelah insentif (pisahkan dengan koma)'];
+})();
+/** Sampel organoleptik satu instansi pada hari ia menerima: isian instansi, atau bawaan per jenis untuk tiap jenis porsi yang diterima. */
+function sampelInstansi_(ins, k, b) {
+  if (!(k + b)) return { kecil: 0, besar: 0 };
+  var bawaan = 0;
+  String(nilaiPengaturan_('SAMPEL_ORGANOLEPTIK') || '').split(';').forEach(function (p) { var x = p.split(':'); if (x[0].trim() === ins.jenis) bawaan = angka_(x[1]); });
+  var isi = function (kol, ada) { return ins[kol] !== '' && ins[kol] !== undefined && ins[kol] !== null ? angka_(ins[kol]) : (ada ? bawaan : 0); };
+  return { kecil: isi('sampel_kecil', k > 0), besar: isi('sampel_besar', b > 0) };
+}
+/** Biaya per porsi per komponen pada tanggal t (tabel PAGU terbaru, kosong → pengaturan bawaan). */
+function paguKomponen_(t) {
+  var r = {};
+  ['KECIL', 'BESAR'].forEach(function (p) {
+    var bw = String(nilaiPengaturan_('PAGU_BAWAAN_' + p) || '').split('|').map(function (x) { return angka_(x); });
+    var x = baca_('PAGU', function (y) { return y.porsi === p && y.berlaku_mulai <= t; }).sort(function (a, b) { return a.berlaku_mulai < b.berlaku_mulai ? 1 : -1; })[0];
+    var bahan = x ? angka_(x.nominal) : bw[0] || 0;
+    var sewa = x && x.sewa !== '' && x.sewa !== undefined ? angka_(x.sewa) : bw[1] || 0;
+    var ops = x && x.operasional !== '' && x.operasional !== undefined ? angka_(x.operasional) : bw[2] || 0;
+    r[p] = { bahan: bahan, sewa: sewa, operasional: ops, total: bahan + sewa + ops, dari: x ? x.berlaku_mulai : '' };
+  });
+  return r;
+}
+function anggaranHari_(t) {
+  var p = porsiTanggal_(t), pg = paguKomponen_(t), ikut = String(nilaiPengaturan_('SAMPEL_DIANGGARKAN') || 'YA') !== 'TIDAK';
+  var sk = p.sampel_kecil + p.bank_kecil, sb = p.sampel_besar + p.bank_besar;
+  var nk = p.kecil + (ikut ? sk : 0), nb = p.besar + (ikut ? sb : 0);
+  var a = { tanggal: t, kecil: p.kecil, besar: p.besar, sampel_kecil: sk, sampel_besar: sb, porsi_dibiayai: nk + nb };
+  ['bahan', 'sewa', 'operasional'].forEach(function (z) { a[z] = nk * pg.KECIL[z] + nb * pg.BESAR[z]; });
+  a.total = a.bahan + a.sewa + a.operasional;
+  return a;
+}
+function aAnggaran(d, ctx) {
+  d = d || {};
+  if (ctx.hak.UPAH.cakupan !== 'SEMUA') throw galat_('AKSES', 'Halaman anggaran untuk Kepala SPPG, Pengawas Keuangan, dan Akuntan.');
+  var sampai = d.sampai || hariIni_(), dari = d.dari || sampai.slice(0, 8) + '01';
+  if (dari > sampai) throw galat_('ISIAN', 'Tanggal awal setelah tanggal akhir.');
+  var hari = rentang_(dari, sampai);
+  if (hari.length > 92) throw galat_('ISIAN', 'Rentang maksimal 3 bulan.');
+  var rinci = hari.map(anggaranHari_), tot = { kecil: 0, besar: 0, sampel_kecil: 0, sampel_besar: 0, porsi_dibiayai: 0, bahan: 0, sewa: 0, operasional: 0, total: 0 };
+  rinci.forEach(function (a) { Object.keys(tot).forEach(function (k) { tot[k] += a[k]; }); });
+  // Realisasi: nota pemasok (bahan), insentif relawan & PIC (perkiraan dari kehadiran/penerimaan), pengajuan biaya disetujui (1.27).
+  var nota = baca_('NOTA_PEMASOK', function (x) { return x.tanggal >= dari && x.tanggal <= sampai && x.status !== 'DITOLAK'; });
+  var bahanReal = nota.reduce(function (s, x) { return s + angka_(x.nominal); }, 0);
+  var insRel = 0, insPic = 0;
+  try { insRel = hitungUpah_({ mulai: dari, selesai: sampai }).reduce(function (s, x) { return s + x.total; }, 0); } catch (e) {}
+  try { insPic = hitungInsentif_({ mulai: dari, selesai: sampai }).reduce(function (s, x) { return s + x.total; }, 0); } catch (e) {}
+  var kompIns = String(nilaiPengaturan_('INSENTIF_KOMPONEN') || 'OPERASIONAL').toLowerCase() === 'sewa' ? 'sewa' : 'operasional';
+  var real = { bahan: bahanReal, sewa: 0, operasional: 0 };
+  real[kompIns] += insRel + insPic;
+  var pengajuan = [];
+  try { pengajuan = pengajuanTerpakai_(dari, sampai); pengajuan.forEach(function (x) { real[x.komponen] = (real[x.komponen] || 0) + x.total; }); } catch (e) {}
+  // Operasional dipecah: insentif relawan, insentif PIC, lalu sisanya untuk pengadaan kebutuhan harian (gas, listrik, ATK, …).
+  var angOps = tot[kompIns], kebutuhan = pengajuan.filter(function (x) { return x.komponen === kompIns; });
+  var perKat = {}; kebutuhan.forEach(function (x) { perKat[x.kategori || 'Lainnya'] = (perKat[x.kategori || 'Lainnya'] || 0) + x.total; });
+  var pakaiKeb = kebutuhan.reduce(function (s, x) { return s + x.total; }, 0);
+  var ops = { komponen: kompIns, anggaran: angOps, insentifRelawan: insRel, insentifPic: insPic, plafonKebutuhan: angOps - insRel - insPic, kebutuhanTerpakai: pakaiKeb, kebutuhanPerKategori: perKat,
+    sisa: angOps - insRel - insPic - pakaiKeb, kategori: daftarKoma_('KEBUTUHAN_KATEGORI') };
+  return {
+    dari: dari, sampai: sampai, hari: rinci.filter(function (a) { return a.porsi_dibiayai > 0; }), total: tot, pagu: paguKomponen_(sampai), operasional: ops,
+    realisasi: real, rincianRealisasi: { nota: nota.length, notaNominal: bahanReal, insentifRelawan: insRel, insentifPic: insPic, komponenInsentif: kompIns, pengajuan: pengajuan.length },
+    sampelDianggarkan: String(nilaiPengaturan_('SAMPEL_DIANGGARKAN') || 'YA') !== 'TIDAK'
+  };
+}
+function pengajuanTerpakai_() { return []; }
+
 /** Website publik: lisensi dapur (tanpa berkas kecuali diizinkan), jumlah petugas bersertifikat (tanpa nama), dokumen publik. */
 function legalPublik_() {
   if (nilaiPengaturan_('LEGAL_TAMPIL_PUBLIK') === 'TIDAK') return null;
@@ -7061,7 +7204,7 @@ function aRfid(d) {
   A('ttdOrang', null, null, aTtdOrang); A('raporRelawan', null, null, aRaporRelawan); A('raporDokumen', 'DOKUMEN', 'UBAH', aRaporDokumen); A('relawanTeladan', null, null, aRelawanTeladan);
   A('suratMinta', null, null, aSuratMinta); A('suratSaya', null, null, aSuratSaya); A('suratDaftarRelawan', 'DOKUMEN', 'UBAH', aSuratDaftarRelawan); A('suratBuatRelawan', 'DOKUMEN', 'UBAH', aSuratBuatRelawan);
   A('menuTinjau', 'MENU', 'LIHAT', aMenuTinjau); A('siklusDaftar', 'MENU', 'LIHAT', aSiklusDaftar); A('siklusSimpan', 'MENU', 'UBAH', aSiklusSimpan); A('siklusTerapkan', 'MENU', 'UBAH', aSiklusTerapkan);
-  A('legal', null, null, aLegal); A('mutu', null, null, aMutu); A('dokPublik', null, null, aDokPublik, true); A('kartuAksi', null, null, aKartuAksi); A('kartuGambar', null, null, aKartuGambar); A('alatAbsen', null, null, aAlatAbsen); A('rfid', null, null, aRfid, true);
+  A('legal', null, null, aLegal); A('mutu', null, null, aMutu); A('acuanGizi', null, null, aAcuanGizi); A('anggaran', 'UPAH', 'LIHAT', aAnggaran); A('dokPublik', null, null, aDokPublik, true); A('kartuAksi', null, null, aKartuAksi); A('kartuGambar', null, null, aKartuGambar); A('alatAbsen', null, null, aAlatAbsen); A('rfid', null, null, aRfid, true);
   A('kartuKerja', null, null, aKartuKerja); A('tugasHarian', null, null, aTugasHarian); A('tugasTandai', null, null, aTugasTandai); A('liburInstansi', 'PENERIMA', 'LIHAT', aLiburInstansi);
   // Tulis massal: baris baru ditulis sekaligus di akhir.
   ['akunMassal', 'imporLama', 'imporOrang', 'imporInstansi', 'imporMenuAwal', 'labIsi', 'penerimaImpor'].forEach(function (n) { if (AKSI[n]) AKSI[n].massal = 1; });
