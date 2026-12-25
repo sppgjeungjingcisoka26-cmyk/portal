@@ -915,7 +915,7 @@
           '<article class="kartu"><div class="pub-tt-kepala">' + logo(s.logoBgn, 'Badan Gizi Nasional', 'pub-logo kecil') + '<div><span class="pub-label gelap">Naungan</span><h3>Badan Gizi Nasional</h3></div></div><p>' + esc(tentang.bgn || '') + '</p></article>' +
           (s.yayasan ? '<article class="kartu"><div class="pub-tt-kepala">' + logo(s.logoYayasan, s.yayasan, 'pub-logo kecil') + '<div><span class="pub-label gelap">Yayasan mitra</span><h3>' + esc(s.yayasan) + '</h3></div></div><p>' + esc(tentang.yayasan || '') + '</p></article>' : '') +
           '<article class="kartu"><div class="pub-tt-kepala">' + logo(s.logo, s.nama, 'pub-logo kecil') + '<div><span class="pub-label gelap">SPPG</span><h3>' + esc(s.nama) + '</h3></div></div><p>' + esc(tentang.sppg || '') + '</p>' + (s.kepala ? '<p class="kecil mute">Kepala SPPG: <b>' + esc(s.kepala) + '</b></p>' : '') + '</article>' +
-        '</div></section>' +
+        '</div>' + (P.legalPublik ? P.legalPublik(s.legal) : '') + '</section>' +
 
         // PENERIMA MANFAAT
         '<section class="pub-sek" id="sek-penerima"><h2>' + esc(T('Penerima Manfaat')) + '</h2>' +

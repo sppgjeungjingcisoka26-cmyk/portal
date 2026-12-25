@@ -1,9 +1,12 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '1.22.0';
+  var VERSI = '1.23.0';
   /** Catatan pembaruan (tampil di Pengaturan › Sistem › Tentang sistem). Tambahkan baris baru di atas setiap rilis. */
   var RILIS = [
+    ['1.23', '25 Des 2026', ['Legalitas dapur (SLHS, halal, NIB, PIRT) dengan masa berlaku dan pengingat ke Admin; tampil sebagai lencana di website publik',
+      'Sertifikat keamanan pangan petugas: impor dari folder Drive (nama berkas = nama petugas), status per petugas, website hanya menampilkan jumlah',
+      'Pustaka SOP & juknis per divisi: dibaca petugas di Profil Saya, bisa ditampilkan di website']],
     ['1.22', '25 Des 2026', ['Website publik: kontak lengkap (alamat ke Google Maps, telepon, email), tombol Chat WhatsApp, dan ikon Instagram, TikTok, Facebook, YouTube',
       'Diatur di Pengaturan › Profil SPPG (kolom Website · WhatsApp/Instagram/TikTok/Facebook/YouTube); hanya tautan resmi tiap layanan yang diterima']],
     ['1.21', '25 Des 2026', ['Domain sendiri didukung; alamat utama tanpa akun langsung membuka website publik (tombol Masuk di kanan atas)',
