@@ -24,9 +24,9 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '1.21.0';
+var VERSI = '1.22.0';
 var VERSI_RILIS = '2026-12-25';
-var VERSI_SKEMA = 16;
+var VERSI_SKEMA = 17;
 var ZONA_BAWAAN = 'Asia/Jakarta';
 
 var META = ['sppg_id', 'dibuat_pada', 'dibuat_oleh', 'diubah_pada', 'diubah_oleh', 'dihapus'];
@@ -71,7 +71,12 @@ var SKEMA = {
     { k: 'logo_mitra_url', l: 'Logo mitra (opsional)', t: 'u', gambar: 1, maks: 60000 },
     { k: 'tentang_sppg', l: 'Website · Tentang SPPG (kosong = teks otomatis)', t: 'tp', maks: 3000 },
     { k: 'tentang_yayasan', l: 'Website · Tentang yayasan mitra (kosong = teks otomatis)', t: 'tp', maks: 3000 },
-    { k: 'tentang_bgn', l: 'Website · Tentang BGN (kosong = teks bawaan)', t: 'tp', maks: 3000 }
+    { k: 'tentang_bgn', l: 'Website · Tentang BGN (kosong = teks bawaan)', t: 'tp', maks: 3000 },
+    { k: 'wa_publik', l: 'Website · WhatsApp SPPG (kosong = tidak ditampilkan)', t: 'hp' },
+    { k: 'instagram', l: 'Website · Instagram (tautan atau @nama)', t: 't' },
+    { k: 'tiktok', l: 'Website · TikTok (tautan atau @nama)', t: 't' },
+    { k: 'facebook', l: 'Website · Facebook (tautan atau nama halaman)', t: 't' },
+    { k: 'youtube', l: 'Website · YouTube (tautan atau @nama)', t: 't' }
   ]},
   PENGATURAN: { awalan: 'SET', kunciAlami: 'kunci', kolom: [
     { k: 'id' }, { k: 'kunci', t: 't', w: 1 }, { k: 'nilai', t: 'tp' }, { k: 'keterangan', t: 't' }
@@ -1851,6 +1856,7 @@ function aPengaturanSimpan(d, ctx) {
       var p = profilSppg_();
       var bersih = {};
       SKEMA.PROFIL_SPPG.kolom.forEach(function (k) { if (k.k !== 'id' && d.profil[k.k] !== undefined) bersih[k.k] = d.profil[k.k]; });
+      Object.keys(SOSIAL).forEach(function (k) { if (typeof bersih[k] === 'string') bersih[k] = bersih[k].trim().replace(/^@+/, ''); }); // "@nama" disimpan tanpa @ (pengaman rumus spreadsheet)
       if (p.id) ubah_('PROFIL_SPPG', p.id, bersih, ctx); else tambah_('PROFIL_SPPG', bersih, ctx);
     }
     Object.keys(d.nilai || {}).forEach(function (k) {
@@ -5294,6 +5300,29 @@ function kelompokPenerima_(y) {
   if (/balita/.test(sub) || kat === 'POS') return 'Balita';
   return 'Peserta didik';
 }
+/** Tautan media sosial dari Profil SPPG (boleh tautan lengkap atau @nama). Hanya domain resmi masing-masing yang diterima. */
+var SOSIAL = {
+  instagram: { host: /(^|\.)instagram\.com$/, dasar: 'https://www.instagram.com/' },
+  tiktok: { host: /(^|\.)tiktok\.com$/, dasar: 'https://www.tiktok.com/@' },
+  facebook: { host: /(^|\.)(facebook\.com|fb\.com)$/, dasar: 'https://www.facebook.com/' },
+  youtube: { host: /(^|\.)(youtube\.com|youtu\.be)$/, dasar: 'https://www.youtube.com/@' }
+};
+function tautanSosial_(jenis, v) {
+  v = String(v || '').trim();
+  var s = SOSIAL[jenis];
+  if (!v || !s) return '';
+  if (/^https?:\/\//i.test(v)) {
+    var m = v.match(/^https?:\/\/([^\/?#]+)/i);
+    return m && s.host.test(m[1].toLowerCase()) ? v.replace(/^http:/i, 'https:') : '';
+  }
+  var nama = v.replace(/^@/, '').replace(/[^A-Za-z0-9._-]/g, '');
+  return nama ? s.dasar + nama : '';
+}
+function sosialSppg_(p) {
+  var r = {};
+  Object.keys(SOSIAL).forEach(function (k) { var u = tautanSosial_(k, p[k]); if (u) r[k] = u; });
+  return r;
+}
 function publik_() {
   var t = hariIni_(), p = profilSppg_();
   var senin = geserTgl_(t, 1 - hariKe_(t));
@@ -5360,7 +5389,8 @@ function publik_() {
   var nSat = instansi.filter(function (x) { return x.jenis === 'SATDIK'; }).length, nPos = instansi.length - nSat;
   var wil = [p.desa ? 'Desa ' + p.desa : '', p.kecamatan ? 'Kecamatan ' + p.kecamatan : ''].filter(Boolean).join(', ');
 
-  return { sppg: { nama: p.nama, alamat: [p.alamat, p.desa, p.kecamatan, p.kabupaten, p.provinsi].filter(Boolean).join(', '), telepon: p.telepon, email: p.email, logo: p.logo_url, kepala: p.kepala_nama, yayasan: p.yayasan, logoYayasan: p.logo_yayasan_url || '', logoBgn: LOGO_BGN, mitra: p.mitra || '', logoMitra: p.logo_mitra_url || '', nomor: p.nomor || '' },
+  return { sppg: { nama: p.nama, alamat: [p.alamat, p.desa, p.kecamatan, p.kabupaten, p.provinsi].filter(Boolean).join(', '), telepon: p.telepon, email: p.email,
+    wa: normalHp_(p.wa_publik || ''), sosial: sosialSppg_(p), peta: p.lat && p.lng ? 'https://www.google.com/maps/search/?api=1&query=' + Number(p.lat) + ',' + Number(p.lng) : '', logo: p.logo_url, kepala: p.kepala_nama, yayasan: p.yayasan, logoYayasan: p.logo_yayasan_url || '', logoBgn: LOGO_BGN, mitra: p.mitra || '', logoMitra: p.logo_mitra_url || '', nomor: p.nomor || '' },
     tentang: {
       bgn: p.tentang_bgn || TENTANG_BGN_BAWAAN,
       yayasan: p.tentang_yayasan || (p.yayasan ? p.yayasan + ' adalah mitra Badan Gizi Nasional yang menyelenggarakan dan bertanggung jawab atas operasional ' + (p.nama || 'SPPG ini') + '.' : ''),
@@ -5860,6 +5890,7 @@ var KET_TABEL = {
   PERANGKAT_APP: 'Perangkat sidik jari/Face ID & notifikasi.', PENGADUAN: 'Pengaduan publik.', PEJABAT: 'Pejabat penanda tangan menurut jabatan.'
 };
 var KET_KOLOM = {
+  wa_publik: 'Nomor WhatsApp yang ditampilkan di website publik (tombol Chat WhatsApp).', instagram: 'Akun Instagram SPPG; tampil sebagai ikon di website publik.', tiktok: 'Akun TikTok SPPG.', facebook: 'Halaman Facebook SPPG.', youtube: 'Kanal YouTube SPPG.',
   id: 'Kode unik baris. Jangan diubah.', sppg_id: 'Kode SPPG (otomatis).', dibuat_pada: 'Waktu dibuat (otomatis).', dibuat_oleh: 'Akun pembuat (otomatis).', diubah_pada: 'Waktu terakhir diubah (otomatis).',
   diubah_oleh: 'Akun pengubah terakhir (otomatis).', uid_rfid: 'UID chip kartu RFID (diisi otomatis saat dipasangkan di alat). Jangan diketik manual.',
   kartu_ke: 'Nomor kartu (1, 2, 3 …). Naik saat kartu diganti; QR kartu lama otomatis tidak berlaku.', perangkat_id: 'Alat absen SIPRES — kode dari lembar PERANGKAT_ABSEN.',
