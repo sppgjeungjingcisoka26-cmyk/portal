@@ -1,9 +1,13 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '1.27.0';
+  var VERSI = '1.28.0';
   /** Catatan pembaruan (tampil di Pengaturan › Sistem › Tentang sistem). Tambahkan baris baru di atas setiap rilis. */
   var RILIS = [
+    ['1.28', '25 Des 2026', ['Pengaturan dirapikan: beranda kartu berikon per kelompok (Identitas, Organisasi, Keuangan, Operasional, Mutu & legalitas, Sistem) dengan pencarian',
+      'Setiap halaman pengaturan punya kepala yang sama dan pintasan ke halaman sekelompok',
+      'Halaman baru "Semua pengaturan": semua angka dan aturan (anggaran, sampel, gizi, mutu, legalitas, kartu, dll.) bisa diubah per kelompok',
+      'Struktur organisasi: bagan kelompok → divisi → jabatan di Pengaturan › Divisi, klasifikasi Staf BGN/Relawan, dan tombol menerapkan struktur standar (21 jabatan) tanpa menghapus data lama']],
     ['1.27', '25 Des 2026', ['Pengajuan biaya: nomor otomatis (mis. 04/IX/2026), rincian barang dengan subtotal, terbilang, rekening tujuan, dan tanda tangan berjenjang (pemohon → Pengawas Keuangan → Kepala SPPG → Yayasan) dalam PDF berkop',
       'Status pengajuan: menunggu, disetujui, ditolak dengan alasan, dibayar; tombol Salin untuk pengajuan rutin',
       'Pengajuan yang disetujui langsung mengurangi plafon kebutuhan harian per kategori di halaman Anggaran',
@@ -926,18 +930,66 @@
   }
 
   // ---------- pengaturan ----------
+  /* Beranda Pengaturan: kartu berikon per kelompok. Halaman tambahan dari modul (P.PENGATURAN) otomatis masuk kelompoknya, atau "Lainnya". */
+  var GRUP_PENGATURAN = [
+    ['Identitas & tampilan', 'Siapa SPPG ini dan bagaimana tampil di layar, dokumen, dan website.', [
+      ['profil', 'Nama, alamat, logo, kontak & media sosial, lokasi dapur', 'beranda'], ['kop', 'Kop surat untuk semua dokumen dan PDF', 'dokumen'],
+      ['aplikasi', 'Website publik, S&K, privasi, bantuan, aplikasi HP', 'informasi'], ['tampilan', 'Warna, tema, ukuran huruf, bahasa', 'palet']]],
+    ['Organisasi & akses', 'Struktur dapur, peran pengguna, dan siapa yang menandatangani.', [
+      ['divisi', 'Divisi relawan dan aturan liburnya', 'orang'], ['jabatan', 'Jabatan relawan (dasar tarif insentif)', 'penilaian'], ['shift', 'Jam kerja per shift', 'jadwal'],
+      ['peran', 'Peran pengguna dan hak tiap menu', 'perisai'], ['isian', 'Kolom data diri yang boleh diubah sendiri', 'syarat'], ['pejabat', 'Kepala SPPG, Pengawas Keuangan, Yayasan, dll.', 'dokumen']]],
+    ['Keuangan', 'Pintasan ke anggaran, pengajuan biaya, dan tarif insentif.', [
+      ['#/upah/anggaran', 'Anggaran & biaya per porsi', 'Biaya per porsi BGN, PM + sampel, rincian operasional', 'upah', 'UPAH'], ['#/upah/pengajuan', 'Pengajuan biaya', 'Pengadaan kebutuhan harian dengan tanda tangan berjenjang', 'dokumen', 'UPAH'],
+      ['#/upah/tarif', 'Tarif & insentif PIC', 'Tarif relawan, pita PM, insentif PIC', 'penilaian', 'UPAH']]],
+    ['Operasional', 'Absensi, kartu, hari kerja, dan pesan otomatis.', [
+      ['alat', 'Alat absen kartu, Wi-Fi, pembaruan program', 'kehadiran'], ['kartu', 'Desain & cetak kartu petugas', 'orang'], ['aturan', 'Hari kerja, insentif, penomoran surat', 'jadwal'], ['wa', 'Gerbang WhatsApp', 'lonceng']]],
+    ['Mutu & legalitas', 'Izin dapur, sertifikat, SOP, keamanan pangan, dan uji lab.', [
+      ['legalitas', 'SLHS, halal, sertifikat petugas, pustaka SOP', 'perisai'], ['mutu', 'Inspeksi SLHS, grade HACCP, ceklis kebersihan, sampah', 'penilaian'], ['lab', 'Hasil uji laboratorium', 'gudang']]],
+    ['Sistem', 'Semua angka & aturan, kesehatan sistem, dan database.', [
+      ['lanjutan', 'Semua pengaturan per kelompok (anggaran, gizi, mutu, legalitas, …)', 'pengaturan'], ['sistem', 'Versi, domain, cadangan, kesehatan', 'informasi'], ['database', 'Pembaruan, arsip, dan pembersihan data', 'gudang']]]
+  ];
+  var NAMA_INTI = { profil: 'Profil SPPG', divisi: 'Divisi', jabatan: 'Jabatan', shift: 'Shift', peran: 'Peran & hak akses', isian: 'Isian data diri', wa: 'WhatsApp', tampilan: 'Tampilan & bahasa', sistem: 'Sistem' };
+  function halamanPengaturan() {
+    var ext = window.Portal.PENGATURAN || {}, ada = {};
+    Object.keys(NAMA_INTI).forEach(function (k) { ada[k] = NAMA_INTI[k]; });
+    Object.keys(ext).forEach(function (k) { if (!ext[k][2] || ext[k][2]()) ada[k] = ext[k][0]; });
+    return ada;
+  }
+  function berandaPengaturan(main) {
+    var ada = halamanPengaturan(), dipakai = {};
+    var kartu = function (href, judul, ket, ik) { return '<a class="pg-kartu" href="' + href + '"><span class="pg-ikon">' + ikon(ik || 'pengaturan') + '</span><span class="pg-t"><b>' + esc(t(judul)) + '</b><small>' + esc(t(ket)) + '</small></span></a>'; };
+    var grup = GRUP_PENGATURAN.map(function (g) {
+      var isi = g[2].map(function (x) {
+        if (x[0].charAt(0) === '#') return hak(x[4]).cakupan === 'SEMUA' ? kartu(x[0], x[1], x[2], x[3]) : '';
+        if (!ada[x[0]]) return ''; dipakai[x[0]] = 1;
+        return kartu('#/pengaturan/' + x[0], ada[x[0]], x[1], x[2]);
+      }).join('');
+      return isi ? '<section class="pg-grup"><h2>' + esc(t(g[0])) + '</h2><p class="kecil mute">' + esc(t(g[1])) + '</p><div class="pg-kisi">' + isi + '</div></section>' : '';
+    }).join('');
+    var lain = Object.keys(ada).filter(function (k) { return !dipakai[k]; });
+    if (lain.length) grup += '<section class="pg-grup"><h2>' + esc(t('Lainnya')) + '</h2><div class="pg-kisi">' + lain.map(function (k) { return kartu('#/pengaturan/' + k, ada[k], '', 'pengaturan'); }).join('') + '</div></section>';
+    main.innerHTML = '<div class="pg-kepala-utama"><div><h1 style="margin:0">' + esc(t('Pengaturan')) + '</h1><p class="mute kecil" style="margin:4px 0 0">' + esc(t('Semua acuan portal diatur di sini; tidak ada angka yang ditulis mati di sistem.')) + '</p></div>' +
+      '<input id="pg_cari" type="search" placeholder="' + esc(t('Cari pengaturan…')) + '" aria-label="Cari pengaturan"></div>' + grup;
+    $('#pg_cari', main).oninput = function () {
+      var q = this.value.toLowerCase();
+      $$('.pg-kartu', main).forEach(function (k) { k.style.display = !q || k.textContent.toLowerCase().indexOf(q) >= 0 ? '' : 'none'; });
+      $$('.pg-grup', main).forEach(function (g) { g.style.display = $$('.pg-kartu', g).some(function (k) { return k.style.display !== 'none'; }) ? '' : 'none'; });
+    };
+  }
   function vPengaturan(main, sub) {
     var ubah = bolehUbah('PENGATURAN');
-    var tabs = [['profil', 'Profil SPPG'], ['divisi', 'Divisi'], ['jabatan', 'Jabatan'], ['shift', 'Shift']];
-    var ext = window.Portal.PENGATURAN || {};
-    Object.keys(ext).forEach(function (k) { if (!ext[k][2] || ext[k][2]()) tabs.push([k, ext[k][0]]); });
-    tabs = tabs.concat([['peran', 'Peran & hak akses'], ['isian', 'Isian data diri'], ['wa', 'WhatsApp'], ['tampilan', 'Tampilan & bahasa'], ['sistem', 'Sistem']]);
-    sub = tabs.some(function (t) { return t[0] === sub; }) ? sub : 'profil';
-    main.innerHTML = tabHtml(tabs, sub, 'pengaturan') + '<div id="wadah"></div>';
-    pasangTab(main);
+    var ext = window.Portal.PENGATURAN || {}, ada = halamanPengaturan();
+    if (!sub || !ada[sub]) return berandaPengaturan(main);
+    var g = GRUP_PENGATURAN.filter(function (x) { return x[2].some(function (y) { return y[0] === sub; }); })[0];
+    var info = g ? g[2].filter(function (y) { return y[0] === sub; })[0] : null;
+    var saudara = g ? g[2].filter(function (y) { return y[0].charAt(0) !== '#' && ada[y[0]]; }) : [];
+    main.innerHTML = '<div class="pg-kepala"><a class="btn kecil" href="#/pengaturan">' + ikon('pengaturan') + ' ' + esc(t('Pengaturan')) + '</a>' +
+      '<div class="pg-judul"><span class="kecil mute">' + esc(t(g ? g[0] : 'Lainnya')) + '</span><h1>' + esc(t(ada[sub])) + '</h1>' + (info ? '<p class="mute kecil">' + esc(t(info[1])) + '</p>' : '') + '</div></div>' +
+      (saudara.length > 1 ? '<div class="pg-saudara gulir">' + saudara.map(function (y) { return '<a href="#/pengaturan/' + y[0] + '" class="' + (y[0] === sub ? 'on' : '') + '">' + esc(t(ada[y[0]])) + '</a>'; }).join('') + '</div>' : '') +
+      '<div id="wadah"></div>';
     var w = $('#wadah');
     if (ext[sub]) return ext[sub][1](w, ubah);
-    if (sub === 'divisi') return vGenerik(w, 'DIVISI', 'Nama divisi bebas. Divisi "selalu masuk" tidak ikut libur giliran.');
+    if (sub === 'divisi') return vGenerik(w, 'DIVISI', 'Nama divisi bebas. Divisi "selalu masuk" tidak ikut libur giliran. Isi "Di bawah divisi" untuk susunan bertingkat (mis. Persiapan di bawah Tata Boga).', { setelahDaftar: function (wd, r, segar) { if (window.Portal.kartuStruktur) window.Portal.kartuStruktur(wd, segar, ubah); } });
     if (sub === 'jabatan') return vGenerik(w, 'JABATAN', 'Jabatan menentukan tarif insentif relawan. Kosongkan divisi bila berlaku untuk semua divisi.');
     if (sub === 'shift') return vGenerik(w, 'SHIFT', 'Shift yang melewati tengah malam dicatat sesuai aturan hari yang dipilih.');
     if (sub === 'peran') return vPeran(w, ubah);

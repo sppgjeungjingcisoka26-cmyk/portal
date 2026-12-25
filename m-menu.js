@@ -447,14 +447,14 @@
 
   // ---------- target, pagu, pola ----------
 
-  /** Acuan AKG (Permenkes 28/2019) → usulan target gizi per porsi. Angka & kelompok diatur di Pengaturan › Sistem (Acuan gizi). */
+  /** Acuan AKG (Permenkes 28/2019) → usulan target gizi per porsi. Angka & kelompok diatur di Pengaturan › Semua pengaturan (Acuan gizi). */
   function kartuAkg(k, w) {
     k.innerHTML = '<div class="kerangka"></div>';
     P.api('acuanGizi', {}).then(function (g) {
       var Z = [['energi', 'Energi', 'kkal', 0], ['protein', 'Protein', 'g', 1], ['lemak', 'Lemak', 'g', 1], ['karbo', 'Karbo', 'g', 1], ['serat', 'Serat', 'g', 1]];
       var baris = function (ps, label) {
         var u = g.usulan[ps], t = g.target[ps] || {};
-        if (!u) return '<tr><td>' + label + '</td><td colspan="5" class="kecil mute">Pilih kelompok di Pengaturan › Sistem</td></tr>';
+        if (!u) return '<tr><td>' + label + '</td><td colspan="5" class="kecil mute">Pilih kelompok di Pengaturan › Semua pengaturan</td></tr>';
         return '<tr><td><b>' + label + '</b><div class="kecil mute">' + esc(u.kelompok.join(', ')) + '</div></td>' + Z.map(function (z) {
           var beda = t[z[0]] !== undefined && Math.abs(Number(t[z[0]]) - u[z[0]]) > 0.05;
           return '<td>' + A.angka(u[z[0]], z[3]) + (beda ? '<div class="kecil mute">kini ' + A.angka(Number(t[z[0]]), z[3]) + '</div>' : '') + '</td>'; }).join('') + '</tr>';

@@ -73,7 +73,7 @@
       (kat.length ? '' : '<tr><td colspan="2" class="kecil mute">Belum ada pengajuan biaya kebutuhan harian yang disetujui pada rentang ini.</td></tr>') +
       baris('Sisa', o.sisa, '', true) + '</tbody></table>' +
       (o.plafonKebutuhan < 0 ? '<p class="kecil" style="color:var(--merah)"><b>Insentif melebihi anggaran operasional.</b> Periksa tarif atau jumlah PM.</p>' : '') +
-      '<p class="kecil mute">Pembayaran kebutuhan harian ada yang harian, mingguan, atau bulanan, jadi tidak dihitung di muka: plafonnya adalah sisa operasional setelah insentif. Kategori diatur di Pengaturan › Sistem (Anggaran).</p></div>';
+      '<p class="kecil mute">Pembayaran kebutuhan harian ada yang harian, mingguan, atau bulanan, jadi tidak dihitung di muka: plafonnya adalah sisa operasional setelah insentif. Kategori diatur di Pengaturan › Semua pengaturan (Anggaran).</p></div>';
   }
   function keterangan(k, g) {
     var r = g.rincianRealisasi;
@@ -87,7 +87,7 @@
     var pg = g.pagu;
     k.innerHTML = '<div class="kartu"><h3 style="margin-top:0">Biaya per porsi (per ' + esc(P.tglIndo(g.sampai)) + ')</h3><div class="gulir"><table class="mx rapat"><thead><tr><th>Porsi</th><th>Bahan baku</th><th>Sewa fasilitas</th><th>Operasional</th><th>Total</th></tr></thead><tbody>' +
       [['KECIL', 'Porsi kecil'], ['BESAR', 'Porsi besar']].map(function (p) { var x = pg[p[0]]; return '<tr><td>' + p[1] + (x.dari ? '' : ' <span class="lencana">bawaan</span>') + '</td><td>' + rp(x.bahan) + '</td><td>' + rp(x.sewa) + '</td><td>' + rp(x.operasional) + '</td><td><b>' + rp(x.total) + '</b></td></tr>'; }).join('') +
-      '</tbody></table></div><p class="kecil mute">Ubah atau tambahkan biaya baru (berlaku mulai tanggal tertentu) di bawah. Bila tabel kosong, dipakai angka bawaan di Pengaturan › Sistem (Anggaran). Sampel organoleptik per instansi diatur di data instansi; bank sampel SPPG di Pengaturan.</p></div><div id="ag_pg_daftar"></div>';
+      '</tbody></table></div><p class="kecil mute">Ubah atau tambahkan biaya baru (berlaku mulai tanggal tertentu) di bawah. Bila tabel kosong, dipakai angka bawaan di Pengaturan › Semua pengaturan (Anggaran). Sampel organoleptik per instansi diatur di data instansi; bank sampel SPPG di Pengaturan.</p></div><div id="ag_pg_daftar"></div>';
     P.vGenerik($('#ag_pg_daftar', k), 'PAGU', 'Biaya per porsi dari BGN, dipecah per komponen. Baris terbaru yang sudah berlaku dipakai untuk menghitung anggaran.');
   }
 })(window.Portal);

@@ -21,7 +21,7 @@
       var segar = function (t) { w.dataset.tab = t || tab; P.PENGATURAN.mutu[1](w, ubah, t || tab); };
       var akhir = d.slhs[0];
       w.innerHTML = '<div class="kartu"><h2 style="margin:0">Mutu & keamanan pangan</h2>' +
-        '<p class="kecil mute" style="margin:4px 0 0">Inspeksi mandiri memakai checklist SLHS golongan ' + esc(d.golongan) + ' (Lampiran II pedoman BGN). Target skor ' + d.target + '. Golongan, target, batas grade, tugas kebersihan, dan jenis sampah diatur di Pengaturan › Sistem.</p>' +
+        '<p class="kecil mute" style="margin:4px 0 0">Inspeksi mandiri memakai checklist SLHS golongan ' + esc(d.golongan) + ' (Lampiran II pedoman BGN). Target skor ' + d.target + '. Golongan, target, batas grade, tugas kebersihan, dan jenis sampah diatur di Pengaturan › Semua pengaturan.</p>' +
         '<div class="angka4" style="margin-top:12px">' +
         '<div><span class="kecil mute">Skor SLHS terakhir</span><div>' + (akhir ? '<b>' + Number(akhir.skor).toLocaleString('id-ID') + '</b> ' + lenc(tgl(akhir.tanggal), warnaSkor(akhir.skor, d.target)) : '<b>—</b>') + '</div></div>' +
         '<div><span class="kecil mute">Grade HACCP</span><div>' + (d.grade ? '<b>' + esc(d.grade.grade) + '</b> ' + lenc('monev ' + d.grade.monev + '×/tahun', WARNA_GRADE[d.grade.grade]) : '<b>—</b>') + '</div></div>' +
@@ -175,7 +175,7 @@
     w.innerHTML = '<div class="baris" style="gap:8px;margin-bottom:10px"><button class="btn utama" id="mt_isi_hari">Isi ceklis & sampah hari ini</button></div>' +
       (d.kebersihan.length ? '<div class="kartu"><table class="tabel"><thead><tr><th>Tanggal</th><th>Waktu</th><th>Selesai</th><th>Petugas</th></tr></thead><tbody>' + d.kebersihan.map(function (x) {
         return '<tr><td>' + tgl(x.tanggal) + '</td><td>' + esc(x.shift) + '</td><td>' + lenc(x.skor + '%', x.skor >= 100 ? 'hijau' : x.skor >= 75 ? 'kuning' : 'merah') + '</td><td>' + esc(x.petugas || '') + '</td></tr>'; }).join('') + '</tbody></table></div>'
-        : P.kosong('Belum ada ceklis', 'Petugas kebersihan mengisi dari Profil Saya setiap selesai bertugas. Divisi pengisi diatur di Pengaturan › Sistem.'));
+        : P.kosong('Belum ada ceklis', 'Petugas kebersihan mengisi dari Profil Saya setiap selesai bertugas. Divisi pengisi diatur di Pengaturan › Semua pengaturan.'));
     $('#mt_isi_hari', w).onclick = function () { formHarian(function () { segar('bersih'); }); };
   }
 
