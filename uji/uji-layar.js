@@ -122,7 +122,7 @@ async function lebarBerlebih(pg) {
   console.log('E. Relawan masuk pertama kali');
   const rel = await b.newPage({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
   rel.on('pageerror', e => galatJs.push('rel: ' + e.message));
-  await rel.goto(URL);
+  await rel.goto(URL + '#/masuk');
   await rel.waitForSelector('#f_login');
   await rel.fill('#f_login', '085811112222'); await rel.fill('#f_sandi', sandi); await rel.click('#masuk');
   await rel.waitForSelector('text=Buat kata sandi Anda');
@@ -157,6 +157,12 @@ async function lebarBerlebih(pg) {
   const pc = await b.newPage({ viewport: { width: 1280, height: 820 } });
   pc.on('pageerror', e => galatJs.push('pc: ' + e.message));
   await pc.goto(URL);
+  await pc.waitForSelector('.publik-isi');
+  cek('G0 alamat utama tanpa akun membuka website publik', /#\/info$/.test(pc.url()) && await pc.isVisible('#pub_masuk'));
+  await pc.click('#pub_masuk'); await pc.waitForSelector('#f_login');
+  cek('G0b tombol Masuk di website membuka layar masuk (#/masuk)', /#\/masuk$/.test(pc.url()));
+  await pc.reload(); await pc.waitForSelector('#f_login');
+  cek('G0c muat ulang di layar masuk tetap di layar masuk', true);
   await pc.fill('#f_login', '081211110000'); await pc.fill('#f_sandi', 'kuat12345'); await pc.click('#masuk');
   await pc.waitForSelector('text=Perlu tindakan: ajuan perubahan data');
   cek('G1 Beranda admin: kartu Perlu tindakan', true);

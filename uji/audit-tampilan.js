@@ -73,7 +73,7 @@ async function periksa(pg) {
       if (SIMPAN) await pg.screenshot({ path: path.join(dir, w + '-' + nama.replace(/[#/]+/g, '_') + '.png'), fullPage: true });
     };
     for (const u of PUBLIK) { await pg.goto(URL + u); await pg.waitForSelector('.publik-isi'); await pg.waitForTimeout(400); await lapor(u); }
-    await pg.goto(URL); await pg.waitForSelector('#f_login'); await lapor('masuk');
+    await pg.goto(URL + '#/masuk'); await pg.waitForSelector('#f_login'); await lapor('masuk');
     await pg.fill('#f_login', '081200000001'); await pg.fill('#f_sandi', 'rahasia123'); await pg.click('#masuk'); await pg.waitForSelector('main h1');
     for (const u of APP) { await pg.goto(URL + u); await pg.waitForTimeout(900); await lapor(u); }
     await ctx.close();

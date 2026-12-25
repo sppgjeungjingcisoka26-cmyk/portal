@@ -53,7 +53,7 @@ async function lebarBerlebih(pg) {
     return pg;
   }
   async function masuk(pg, hp, sandi) {
-    await pg.goto(URL); await pg.waitForSelector('#f_login');
+    await pg.goto(URL + '#/masuk'); await pg.waitForSelector('#f_login');
     await pg.fill('#f_login', hp); await pg.fill('#f_sandi', sandi); await pg.click('#masuk');
     await pg.waitForSelector('main h1');
   }
@@ -360,7 +360,7 @@ async function lebarBerlebih(pg) {
   const akunLab = await pc.locator('#lab_r tbody tr').evaluateAll(t => t.map(r => [...r.children].map(c => c.textContent)));
   const ptgLab = akunLab.find(a => /Petugas/.test(a[0]));
   const plab = await halaman('plab', { width: 390, height: 820 }, true);
-  await plab.goto(URL); await plab.waitForSelector('#f_login');
+  await plab.goto(URL + '#/masuk'); await plab.waitForSelector('#f_login');
   await plab.fill('#f_login', ptgLab[1]); await plab.fill('#f_sandi', ptgLab[2]); await plab.click('#masuk');
   await plab.waitForSelector('#f_lama');
   await plab.fill('#f_lama', ptgLab[2]); await plab.fill('#f_baru', 'petugas12345'); await plab.fill('#f_baru2', 'petugas12345'); await plab.click('#ok');
@@ -491,6 +491,12 @@ async function lebarBerlebih(pg) {
   await hpA.click('#bio_b');
   await hpA.waitForSelector('main h1', { timeout: 20000 });
   cek('AP3 masuk dengan sidik jari/Face ID berhasil tanpa kata sandi', await hpA.isVisible('#akunku'));
+  await hpA.click('#akunku'); await hpA.waitForSelector('#ak_keluar');
+  const itemAkun = await hpA.locator('.lembar .daftar .item b').allInnerTexts();
+  const garis = await hpA.locator('.lembar a.item').first().evaluate(e => getComputedStyle(e.querySelector('b')).textDecorationLine);
+  cek('AP3b menu akun: Bantuan, S&K, Privasi terpisah, tanpa garis bawah, ikon seragam', ['Bantuan & FAQ', 'Syarat & Ketentuan', 'Kebijakan Privasi'].every(s => itemAkun.includes(s)) && garis === 'none' && (await hpA.locator('.lembar .item > svg.ikon').count()) === 6, [itemAkun, garis]);
+  await hpA.screenshot({ path: ss('45b-menu-akun.png') });
+  await hpA.click('.lembar a[href="#/privasi"]'); await hpA.waitForSelector('text=Kebijakan Privasi');
   await hpA.goto(URL + '#/saya'); await hpA.waitForSelector('#ap_bio');
   await hpA.click('.item-ap [data-bhs="en"]');
   await hpA.waitForSelector('text=App on this phone', { timeout: 20000 });

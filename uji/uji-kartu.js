@@ -225,5 +225,16 @@ while (!akhir && putaran++ < 20) { const p = R({ jenis: 'OTA', offset: off }).da
 cek('U8 program diunduh alat per potongan dan utuh sama persis', Buffer.concat(gabung).equals(bin) && putaran === 6, [Buffer.concat(gabung).length, putaran]);
 cek('U9 potongan program hanya untuk alat berkunci sah', !P('rfid', { perangkat: alatId, kunci: 'salah', jenis: 'OTA', offset: 0 }).ok);
 
+bagian('V. Pembukaan cepat: website publik ikut di permintaan awal, logo tidak dikirim ulang');
+const logoUji = 'data:image/png;base64,' + 'A'.repeat(5000);
+let v1 = P('awal', { publik: 1, lh: [] });
+cek('V1 awal tanpa akun + publik=1 membawa data website', v1.ok && v1.data.publik && v1.data.publik.sppg && Array.isArray(v1.data.publik.menu), Object.keys(v1.data || {}));
+const rg = W.jalan("JSON.stringify(ringankanGambar_({ status: { logo: '" + logoUji + "' }, publik: { sppg: { logo: '" + logoUji + "', logoBgn: '' } } }, []))");
+const g1 = JSON.parse(rg), h1 = Object.keys(g1.gambar || {})[0];
+cek('V2 logo diganti sidik dan isinya dikirim sekali (dua tempat, satu isi)', h1 && g1.status.logo === 'gambar:' + h1 && g1.publik.sppg.logo === 'gambar:' + h1 && Object.keys(g1.gambar).length === 1 && g1.gambar[h1] === logoUji);
+const g2 = JSON.parse(W.jalan("JSON.stringify(ringankanGambar_({ status: { logo: '" + logoUji + "' } }, ['" + h1 + "']))"));
+cek('V3 HP yang sudah punya logo tidak dikirimi ulang', g2.status.logo === 'gambar:' + h1 && !g2.gambar);
+cek('V4 awal dengan akun tidak membawa data website (tetap ringan)', !A('awal', { publik: 1, lh: [] }).data.publik);
+
 console.log('\nHasil: ' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);

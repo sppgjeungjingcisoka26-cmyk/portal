@@ -60,7 +60,7 @@ fs.mkdirSync(KELUAR, { recursive: true });
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, permissions: ['camera'] });
     const pg = await ctx.newPage();
     await pg.clock.setFixedTime(new Date(WAKTU));
-    await pg.goto(URL); await pg.waitForSelector('#f_login');
+    await pg.goto(URL + '#/masuk'); await pg.waitForSelector('#f_login');
     await pg.fill('#f_login', hp); await pg.fill('#f_sandi', sandi); await pg.click('#masuk');
     await pg.waitForSelector('main h1, main .kartu', { timeout: 15000 });
     await pg.waitForTimeout(1200);
