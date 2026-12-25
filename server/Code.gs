@@ -24,9 +24,9 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '1.27.0';
+var VERSI = '1.28.0';
 var VERSI_RILIS = '2026-12-25';
-var VERSI_SKEMA = 22;
+var VERSI_SKEMA = 23;
 var ZONA_BAWAAN = 'Asia/Jakarta';
 
 var META = ['sppg_id', 'dibuat_pada', 'dibuat_oleh', 'diubah_pada', 'diubah_oleh', 'dihapus'];
@@ -86,12 +86,14 @@ var SKEMA = {
     { k: 'urutan', l: 'Urutan', t: 'n' }, { k: 'tetap_masuk', l: 'Selalu masuk (tidak ikut libur giliran)', t: 'b' },
     { k: 'shift_id', l: 'Shift bawaan divisi', t: 'r', ref: 'SHIFT' },
     { k: 'kuota_libur', l: 'Libur giliran per hari (orang)', t: 'n' },
+    { k: 'kelompok', l: 'Kelompok (mis. Tata Boga, Staf BGN)', t: 't' }, { k: 'induk_id', l: 'Di bawah divisi (mis. Persiapan di bawah Tata Boga)', t: 'r', ref: 'DIVISI' },
     { k: 'keterangan', l: 'Keterangan', t: 'tp' },
     { k: 'status', l: 'Status', t: 'p', p: ['AKTIF', 'NONAKTIF'], bawaan: 'AKTIF' }
   ], unik: [['nama']], tampil: ['nama', 'kode', 'urutan', 'status'] },
   JABATAN: { awalan: 'JAB', modul: 'PENGATURAN', judul: 'Jabatan', kolom: [
     { k: 'id' }, { k: 'nama', l: 'Nama jabatan', t: 't', w: 1 },
     { k: 'divisi_id', l: 'Divisi (kosong = semua divisi)', t: 'r', ref: 'DIVISI' },
+    { k: 'klasifikasi', l: 'Klasifikasi personel', t: 'p', p: ['RELAWAN', 'STAF_BGN'], pl: ['Relawan', 'Staf BGN'], bawaan: 'RELAWAN' },
     { k: 'urutan', l: 'Urutan', t: 'n' }, { k: 'keterangan', l: 'Keterangan', t: 'tp' },
     { k: 'status', l: 'Status', t: 'p', p: ['AKTIF', 'NONAKTIF'], bawaan: 'AKTIF' }
   ], unik: [['nama', 'divisi_id']], tampil: ['nama', 'divisi_id', 'status'] },
@@ -6757,6 +6759,72 @@ function aPengajuanBiaya(d, ctx) {
   });
 }
 
+// ---------- 13.23 STRUKTUR ORGANISASI: daftar jabatan & divisi standar (dari Pengaturan), diterapkan tanpa menghapus/mengganti data ----------
+PENGATURAN_BAWAAN.STRUKTUR_STANDAR = ['Staf Badan Gizi Nasional|Kepala SPPG|Manajemen|STAF_BGN|\nStaf Badan Gizi Nasional|Pengawas Gizi|Pengawasan Gizi|STAF_BGN|\nStaf Badan Gizi Nasional|Pengawas Keuangan|Pengawasan Keuangan|STAF_BGN|\n' +
+  'Pengelola Operasional|Asisten Lapangan|Operasional|RELAWAN|\nPengelola Operasional|Admin|Administrasi|RELAWAN|\n' +
+  'Tata Boga|Juru Utama Masak|Tata Boga|RELAWAN|\nTata Boga|Koordinator Persiapan|Persiapan|RELAWAN|Tata Boga\nTata Boga|Petugas Persiapan|Persiapan|RELAWAN|Tata Boga\n' +
+  'Tata Boga|Koordinator Pengolahan|Pengolahan|RELAWAN|Tata Boga\nTata Boga|Petugas Pengolahan|Pengolahan|RELAWAN|Tata Boga\nTata Boga|Koordinator Pemorsian|Pemorsian|RELAWAN|Tata Boga\nTata Boga|Petugas Pemorsian|Pemorsian|RELAWAN|Tata Boga\n' +
+  'Pencucian|Koordinator Pencucian|Pencucian|RELAWAN|\nPencucian|Petugas Pencucian|Pencucian|RELAWAN|\n' +
+  'Distribusi|Koordinator Distribusi|Distribusi|RELAWAN|\nDistribusi|Pengemudi|Distribusi|RELAWAN|\nDistribusi|Asisten Pengemudi|Distribusi|RELAWAN|\n' +
+  'Keamanan|Koordinator Keamanan|Keamanan|RELAWAN|\nKeamanan|Petugas Keamanan|Keamanan|RELAWAN|\nKebersihan|Koordinator Kebersihan|Kebersihan|RELAWAN|\nKebersihan|Petugas Kebersihan|Kebersihan|RELAWAN|',
+  'Organisasi · struktur standar, satu jabatan per baris: Kelompok|Jabatan|Divisi|RELAWAN atau STAF_BGN|Divisi induk (opsional)'];
+function strukturStandar_() {
+  return String(nilaiPengaturan_('STRUKTUR_STANDAR') || '').split('\n').map(function (b) {
+    var p = b.split('|').map(function (x) { return x.trim(); });
+    return p[1] && p[2] ? { kelompok: p[0], jabatan: p[1], divisi: p[2], klasifikasi: p[3] === 'STAF_BGN' ? 'STAF_BGN' : 'RELAWAN', induk: p[4] || '' } : null;
+  }).filter(Boolean);
+}
+function samaNama_(a, b) { return String(a || '').trim().toLowerCase().replace(/\s+/g, ' ') === String(b || '').trim().toLowerCase().replace(/\s+/g, ' '); }
+/** Bagan dari database: kelompok → divisi (dengan induk) → jabatan, plus jumlah relawan aktif. */
+function baganStruktur_() {
+  var div = baca_('DIVISI', function (x) { return x.status !== 'NONAKTIF'; }), jab = baca_('JABATAN', function (x) { return x.status !== 'NONAKTIF'; });
+  var rel = baca_('RELAWAN', function (x) { return x.status === 'AKTIF'; }), nDiv = {}, nJab = {};
+  rel.forEach(function (r) { nDiv[r.divisi_id] = (nDiv[r.divisi_id] || 0) + 1; nJab[r.jabatan_id] = (nJab[r.jabatan_id] || 0) + 1; });
+  return div.sort(function (a, b) { return angka_(a.urutan) - angka_(b.urutan); }).map(function (d) {
+    return { id: d.id, nama: d.nama, kelompok: d.kelompok || '', induk_id: d.induk_id || '', relawan: nDiv[d.id] || 0,
+      jabatan: jab.filter(function (j) { return j.divisi_id === d.id; }).map(function (j) { return { id: j.id, nama: j.nama, klasifikasi: j.klasifikasi || 'RELAWAN', relawan: nJab[j.id] || 0 }; }) };
+  });
+}
+function aStruktur(d, ctx) {
+  d = d || {};
+  if (!d.aksi || d.aksi === 'bagan') return { bagan: baganStruktur_(), umum: baca_('JABATAN', function (j) { return j.status !== 'NONAKTIF' && !j.divisi_id; }).map(function (j) { return { id: j.id, nama: j.nama, klasifikasi: j.klasifikasi || 'RELAWAN' }; }) };
+  butuh_(ctx, 'PENGATURAN', 'UBAH');
+  var terapkan = d.aksi === 'terapkan';
+  var kerja = function () {
+    var std = strukturStandar_(), hasil = { divisiBaru: [], divisiAda: [], divisiDilengkapi: [], jabatanBaru: [], jabatanAda: [] };
+    var div = baca_('DIVISI', function (x) { return x.status !== 'NONAKTIF'; }), urut = div.reduce(function (m, x) { return Math.max(m, angka_(x.urutan)); }, 0);
+    var cariDiv = function (n) { return div.filter(function (x) { return samaNama_(x.nama, n); })[0]; };
+    // 1) divisi (induk lebih dulu)
+    var namaDiv = []; std.forEach(function (s) { if (s.induk && namaDiv.indexOf(s.induk) < 0) namaDiv.push(s.induk); if (namaDiv.indexOf(s.divisi) < 0) namaDiv.push(s.divisi); });
+    namaDiv.forEach(function (n) {
+      var s = std.filter(function (y) { return samaNama_(y.divisi, n); })[0] || std.filter(function (y) { return samaNama_(y.induk, n); })[0];
+      var ada = cariDiv(n), induk = s && s.induk && !samaNama_(s.induk, n) ? cariDiv(s.induk) : null;
+      if (ada) {
+        var patch = {};
+        if (!ada.kelompok && s && s.kelompok) patch.kelompok = s.kelompok;
+        if (!ada.induk_id && induk) patch.induk_id = induk.id;
+        if (Object.keys(patch).length) { hasil.divisiDilengkapi.push(ada.nama); if (terapkan) ubah_('DIVISI', ada.id, patch, ctx); } else hasil.divisiAda.push(ada.nama);
+        return;
+      }
+      hasil.divisiBaru.push(n);
+      if (terapkan) { var x = tambah_('DIVISI', { nama: n, kelompok: s ? s.kelompok : '', induk_id: induk ? induk.id : '', urutan: String(++urut), status: 'AKTIF' }, ctx); div.push(x); }
+      else div.push({ id: 'baru:' + n, nama: n });
+    });
+    // 2) jabatan per divisi
+    var jab = baca_('JABATAN', function (x) { return x.status !== 'NONAKTIF'; });
+    std.forEach(function (s, i) {
+      var dv = cariDiv(s.divisi);
+      var ada = jab.filter(function (j) { return samaNama_(j.nama, s.jabatan) && (j.divisi_id === (dv && dv.id) || !j.divisi_id); })[0];
+      if (ada) { hasil.jabatanAda.push(s.jabatan); return; }
+      hasil.jabatanBaru.push(s.jabatan + ' (' + s.divisi + ')');
+      if (terapkan && dv) jab.push(tambah_('JABATAN', { nama: s.jabatan, divisi_id: dv.id, klasifikasi: s.klasifikasi, urutan: String(i + 1), status: 'AKTIF' }, ctx));
+    });
+    if (terapkan) hasil.bagan = baganStruktur_();
+    return hasil;
+  };
+  return terapkan ? denganKunci_(kerja) : kerja();
+}
+
 /** Website publik: lisensi dapur (tanpa berkas kecuali diizinkan), jumlah petugas bersertifikat (tanpa nama), dokumen publik. */
 function legalPublik_() {
   if (nilaiPengaturan_('LEGAL_TAMPIL_PUBLIK') === 'TIDAK') return null;
@@ -7324,7 +7392,7 @@ function aRfid(d) {
   A('ttdOrang', null, null, aTtdOrang); A('raporRelawan', null, null, aRaporRelawan); A('raporDokumen', 'DOKUMEN', 'UBAH', aRaporDokumen); A('relawanTeladan', null, null, aRelawanTeladan);
   A('suratMinta', null, null, aSuratMinta); A('suratSaya', null, null, aSuratSaya); A('suratDaftarRelawan', 'DOKUMEN', 'UBAH', aSuratDaftarRelawan); A('suratBuatRelawan', 'DOKUMEN', 'UBAH', aSuratBuatRelawan);
   A('menuTinjau', 'MENU', 'LIHAT', aMenuTinjau); A('siklusDaftar', 'MENU', 'LIHAT', aSiklusDaftar); A('siklusSimpan', 'MENU', 'UBAH', aSiklusSimpan); A('siklusTerapkan', 'MENU', 'UBAH', aSiklusTerapkan);
-  A('legal', null, null, aLegal); A('mutu', null, null, aMutu); A('acuanGizi', null, null, aAcuanGizi); A('anggaran', 'UPAH', 'LIHAT', aAnggaran); A('pengajuanBiaya', null, null, aPengajuanBiaya); A('dokPublik', null, null, aDokPublik, true); A('kartuAksi', null, null, aKartuAksi); A('kartuGambar', null, null, aKartuGambar); A('alatAbsen', null, null, aAlatAbsen); A('rfid', null, null, aRfid, true);
+  A('legal', null, null, aLegal); A('mutu', null, null, aMutu); A('acuanGizi', null, null, aAcuanGizi); A('anggaran', 'UPAH', 'LIHAT', aAnggaran); A('pengajuanBiaya', null, null, aPengajuanBiaya); A('struktur', 'PENGATURAN', 'LIHAT', aStruktur); A('dokPublik', null, null, aDokPublik, true); A('kartuAksi', null, null, aKartuAksi); A('kartuGambar', null, null, aKartuGambar); A('alatAbsen', null, null, aAlatAbsen); A('rfid', null, null, aRfid, true);
   A('kartuKerja', null, null, aKartuKerja); A('tugasHarian', null, null, aTugasHarian); A('tugasTandai', null, null, aTugasTandai); A('liburInstansi', 'PENERIMA', 'LIHAT', aLiburInstansi);
   // Tulis massal: baris baru ditulis sekaligus di akhir.
   ['akunMassal', 'imporLama', 'imporOrang', 'imporInstansi', 'imporMenuAwal', 'labIsi', 'penerimaImpor'].forEach(function (n) { if (AKSI[n]) AKSI[n].massal = 1; });
