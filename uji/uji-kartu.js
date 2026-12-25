@@ -199,7 +199,7 @@ cek('T4 setelah dibersihkan tidak ada lagi', r.ok && !r.data.kolom.some(k => k.k
 W.jalan('cadanganHarian()');
 cek('T5 pemicu malam merapikan otomatis lalu menghapus tanda', !W.props.RAPI_PERLU && !!W.props.RAPI_TERAKHIR && !W.props.GALAT_TERAKHIR, [W.props.RAPI_PERLU, W.props.GALAT_TERAKHIR]);
 r = A('dbInfo');
-cek('T6 halaman database memuat riwayat & versi struktur', r.ok && r.data.riwayat.length >= 1 && r.data.skema === 16 && r.data.rapiPerlu === false, r.ok ? [r.data.skema, r.data.rapiPerlu] : r);
+cek('T6 halaman database memuat riwayat & versi struktur', r.ok && r.data.riwayat.length >= 1 && r.data.skema === 17 && r.data.rapiPerlu === false, r.ok ? [r.data.skema, r.data.rapiPerlu] : r);
 
 bagian('U. Tahap 0: kesehatan alat, hitungan hadir, perintah jarak jauh, pembaruan program lewat Wi-Fi');
 r = R({ jenis: 'PING', versi: '1.1', rssi: -61, uptime: 3600, heap: 182000, suhu: 47.6 });

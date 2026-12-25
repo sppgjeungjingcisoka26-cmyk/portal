@@ -26,7 +26,7 @@ async function lebarBerlebih(pg) {
     divisi: ['Pengolahan', 'Distribusi'], shift: [{ nama: 'Pagi', jam_mulai: '07:00', jam_selesai: '15:00' }] }), 'siapkan');
   const TA = ok(P('masuk', { login: '081200000001', sandi: 'rahasia123' }), 'masuk').token;
   const A = (a, d) => ok(P(a, d, TA), a);
-  A('pengaturanSimpan', { profil: { lat: '-6.2', lng: '106.5', radius_m: '100', alamat: 'Jl. Dapur 1', kabupaten: 'Kabupaten Tangerang' } });
+  A('pengaturanSimpan', { profil: { lat: '-6.2', lng: '106.5', radius_m: '100', alamat: 'Jl. Dapur 1', kabupaten: 'Kabupaten Tangerang', telepon: '081200000099', wa_publik: '081200000099', instagram: '@sppg_uji', tiktok: 'https://www.tiktok.com/@sppguji', facebook: 'https://evil.example.com/x' } });
   const div = A('daftar', { entitas: 'DIVISI' }).baris, sh = A('daftar', { entitas: 'SHIFT' }).baris[0];
   A('simpan', { entitas: 'DIVISI', data: { id: div[0].id, shift_id: sh.id, kuota_libur: '1' } });
   A('simpan', { entitas: 'DIVISI', data: { id: div[1].id, shift_id: sh.id } });
@@ -427,6 +427,9 @@ async function lebarBerlebih(pg) {
   await pub.goto(URL + '#/info');
   await pub.waitForSelector('.pahlawan');
   cek('W1 profil publik + menu minggu ini', (await pub.textContent('.publik-isi')).includes('SPPG Uji Layar') && (await pub.locator('.publik-isi .grid .kartu').count()) >= 1);
+  const sos = await pub.$$eval('.pub-kontak .pub-sosial a', a => a.map(x => x.href));
+  cek('W1c kontak: telepon, tombol WhatsApp, Instagram & TikTok (tautan asing ditolak)', await pub.locator('.pub-kontak a[href^="tel:+62812"]').count() === 1 && /wa\.me\/6281200000099/.test(await pub.getAttribute('.pub-wa', 'href')) && sos.length === 2 && sos[0] === 'https://www.instagram.com/sppg_uji' && sos[1] === 'https://www.tiktok.com/@sppguji', sos);
+  cek('W1d ikon media sosial juga di kaki website', await pub.locator('.publik-kaki .pub-sosial a').count() === 2);
   cek('W1a lima bagian website', (await pub.locator('.pub-sek').count()) === 5 && (await pub.textContent('#sek-struktur')).includes('Badan Gizi Nasional') && (await pub.locator('.tingkat').count()) >= 4 && (await pub.locator('.pub-sek-nav button').count()) === 5);
   await pub.click('.pub-tab button[data-tab="POSYANDU"]');
   cek('W1b tab Posyandu berganti', (await pub.locator('.pub-tab button.aktif').getAttribute('data-tab')) === 'POSYANDU');
