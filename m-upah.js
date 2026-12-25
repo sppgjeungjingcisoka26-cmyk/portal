@@ -1,4 +1,4 @@
-/* Portal SPPG — Upah & Insentif: tarif divisi × jabatan, alur pengesahan (Akuntan → Pengawas Keuangan → Kepala), slip bertanda tangan. */
+/* Portal SPPG — Insentif (relawan & PIC): tarif divisi × jabatan, alur pengesahan (Akuntan → Pengawas Keuangan → Kepala), slip bertanda tangan. */
 (function (P) {
   'use strict';
   var esc = P.esc, $ = P.$, $$ = P.$$, A = P.alat;
@@ -29,11 +29,12 @@
   function vUpah(main, sub) {
     var h = P.hak('UPAH');
     if (h.cakupan !== 'SEMUA') { main.innerHTML = '<div id="wadah"></div>'; return uSaya($('#wadah')); }
-    var tabs = [['rekap', 'Rekap & slip'], ['tarif', 'Tarif'], ['insentif', 'Insentif PIC'], ['pita', 'Pita PM'], ['periode', 'Periode']];
+    var tabs = [['anggaran', 'Anggaran'], ['rekap', 'Rekap & slip'], ['tarif', 'Tarif relawan'], ['insentif', 'Insentif PIC'], ['pita', 'Pita PM'], ['periode', 'Periode']];
     sub = tabs.some(function (t) { return t[0] === sub; }) ? sub : 'rekap';
     main.innerHTML = P.tabHtml(tabs, sub, 'upah') + '<div id="wadah"></div>';
     P.pasangTab(main);
     var w = $('#wadah');
+    if (sub === 'anggaran' && P.vAnggaran) return P.vAnggaran(w);
     if (sub === 'tarif') return uTarif(w);
     if (sub === 'pita') return P.vGenerik(w, 'PITA_PM', 'Persen tarif menurut jumlah penerima manfaat (PM) hari itu, mis. ≤1.000 PM = 80%. Kosongkan bila tarif tidak mengikuti PM.');
     if (sub === 'insentif') return uInsentif(w);
@@ -69,7 +70,7 @@
     Promise.all([P.api('slipSaya', {}), P.api('daftar', { entitas: 'PERIODE' }).catch(function () { return { baris: [] }; })]).then(function (x) {
       var slip = x[0], per = (x[1].baris || []).filter(function (p) { return p.status === 'TERBUKA'; }).sort(function (a, b) { return a.mulai < b.mulai ? 1 : -1; });
       var kini = A.tglLokal(), jalan = per.filter(function (p) { return p.mulai <= kini; })[0] || per[0];
-      w.innerHTML = '<div class="kepala-hal"><div><h1 style="margin:0">Upah saya</h1><p class="mute kecil">Slip tampil di sini setelah disahkan Akuntan dan Kepala SPPG.</p></div></div>' +
+      w.innerHTML = '<div class="kepala-hal"><div><h1 style="margin:0">Insentif saya</h1><p class="mute kecil">Slip tampil di sini setelah disahkan Akuntan dan Kepala SPPG.</p></div></div>' +
         (jalan ? '<div class="kartu kartu-perkiraan" id="us_jalan"><div class="kerangka"></div></div>' : '') +
         '<h2>Slip</h2><div class="daftar">' + (slip.length ? slip.map(function (s, i) {
           return '<button class="item slip-item" data-i="' + i + '"><span class="inisial">' + P.ikon('upah') + '</span><span class="t"><b>' + esc(s.periode) + '</b><span>' + P.tglIndo(s.mulai) + ' – ' + P.tglIndo(s.selesai) + ' · ' + s.hari + ' hari' + (s.jenis === 'PIC' ? ' · insentif PIC' : '') + '</span></span>' +
@@ -110,7 +111,7 @@
       (s.ringkas ? '<div class="chip-baris">' + [['Jadwal', s.ringkas.jadwal], ['Hadir', s.ringkas.hadir], ['Terlambat', s.ringkas.terlambat], ['Alfa', s.ringkas.alfa], ['Izin/sakit', s.ringkas.izin], ['Libur', s.ringkas.libur]].map(function (c) { return '<span class="chip"><b>' + c[1] + '</b> ' + c[0] + '</span>'; }).join('') + '</div>' : '') +
       A.tabel(kol, baris, { rapat: 1, kosong: 'Tidak ada hari dibayar.' }) +
       '<div class="slip-jumlah">' +
-        '<div class="baris antara"><span>Jumlah ' + (pic ? 'insentif' : 'upah') + ' (' + s.hari + ' hari)</span><b>' + A.rp(s.dasar) + '</b></div>' +
+        '<div class="baris antara"><span>Jumlah ' + 'insentif' + ' (' + s.hari + ' hari)</span><b>' + A.rp(s.dasar) + '</b></div>' +
         (s.penyesuaian || []).map(function (p) { return '<div class="baris antara"><span>' + esc(p.ket) + '</span><b>' + (p.nilai < 0 ? '− ' + A.rp(-p.nilai) : '+ ' + A.rp(p.nilai)) + '</b></div>'; }).join('') +
         '<div class="baris antara slip-total"><span>Total diterima</span><b>' + A.rp(s.total) + '</b></div><div class="slip-kata">' + esc(rupiahKata(s.total)) + '</div></div>' +
       (akhir ? '<div class="slip-ttd">' + s.pengesahan.map(function (t) {
@@ -120,7 +121,7 @@
       '</div>';
   }
   function isiSlip(l, s, milik, rekapId) {
-    l.root.querySelector('h2').textContent = (s.jenis === 'PIC' ? 'Slip insentif · ' : 'Slip upah · ') + s.periode.nama;
+    l.root.querySelector('h2').textContent = (s.jenis === 'PIC' ? 'Slip insentif PIC · ' : 'Slip insentif · ') + s.periode.nama;
     var kor = (s.koreksi || []).map(function (k) { return '<div class="kartu" style="margin-top:10px"><div class="baris antara"><b class="kecil">Koreksi diajukan ' + esc(P.tglIndo(String(k.waktu).slice(0, 10))) + '</b>' + A.lencana({ BARU: 'Menunggu', SELESAI: 'Selesai', DITOLAK: 'Ditolak' }[k.status] || k.status, k.status === 'BARU' ? 'kuning' : k.status === 'SELESAI' ? 'hijau' : 'merah') + '</div><p class="kecil" style="margin:6px 0 0">' + esc(k.pesan) + '</p>' + (k.jawaban ? '<p class="kecil mute" style="margin:4px 0 0">Jawaban: ' + esc(k.jawaban) + '</p>' : '') + '</div>'; }).join('');
     l.bd.innerHTML = slipHtml(s) + kor + '<div class="baris no-cetak" style="justify-content:flex-end;margin-top:12px">' +
       (milik && s.periode.status !== 'DIBAYAR' ? '<button class="btn" id="sl_kor">Ajukan koreksi</button>' : '') + '<button class="btn utama" id="sl_cetak">Cetak / simpan PDF</button></div>';
@@ -224,7 +225,7 @@
         .then(function () { P.sibuk(sah, false); P.toast('Lembar pengesahan dibuat di Dokumen.'); location.hash = '#/dokumen/semua'; }, function (e) { P.sibuk(sah, false); P.galat(e); });
     };
     $('#ur_x', h).onclick = function () {
-      A.tulisExcel('Rekap upah ' + p.nama + '.xlsx', [
+      A.tulisExcel('Rekap insentif ' + p.nama + '.xlsx', [
         { nama: 'Ringkas', kepala: ['Jenis', 'Nama', 'Instansi', 'Hari', 'Jumlah', 'Penyesuaian', 'Total'], baris: r.baris.map(function (y) { var adj = (y.penyesuaian || []).reduce(function (s2, z) { return s2 + z.nilai; }, 0); return [y.jenis, y.nama, y.instansi || '', y.hari, y.total - adj, adj, y.total]; }) },
         { nama: 'Rincian', kepala: ['Jenis', 'Nama', 'Tanggal', 'Tarif/Penerima', 'Persen', 'Nilai'], baris: [].concat.apply([], r.baris.map(function (y) { return (y.rincian || []).map(function (z) { return [y.jenis, y.nama, z.tanggal, z.tarif !== undefined ? z.tarif : z.penerima, z.persen !== undefined ? z.persen : '', z.nilai]; }); })) }
       ]).catch(P.galat);

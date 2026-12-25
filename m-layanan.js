@@ -417,7 +417,7 @@
 
   // ================= DOKUMEN =================
   var JENIS_DOK = { BAST: 'BAST', SURAT_JALAN: 'Surat jalan', SURAT_KELUAR: 'Surat keluar', SURAT_MASUK: 'Surat masuk', PERNYATAAN_RELAWAN: 'Pernyataan relawan', PKS_RELAWAN: 'PKS relawan', PKS_PIC: 'SPK instansi', PAKLARING: 'Paklaring', SK_AKTIF: 'Surat keterangan aktif', SERTIFIKAT_RELAWAN: 'Sertifikat relawan', RAPOR_RELAWAN: 'Rapor relawan',
-    BA_ORGANOLEPTIK: 'BA organoleptik', BA_TERIMA_BAHAN: 'BA penerimaan bahan', PENGESAHAN_UPAH: 'Pengesahan upah', LAINNYA: 'Lainnya' };
+    BA_ORGANOLEPTIK: 'BA organoleptik', BA_TERIMA_BAHAN: 'BA penerimaan bahan', PENGESAHAN_UPAH: 'Pengesahan insentif', LAINNYA: 'Lainnya' };
   var STATUS_DOK = { DRAF: ['Draf', ''], MENUNGGU_TTD: ['Menunggu tanda tangan', 'kuning'], SELESAI: ['Selesai', 'hijau'], BATAL: ['Batal', 'merah'] };
   function vDokumen(main, sub) {
     var ubah = P.bolehUbah('DOKUMEN');
@@ -1056,8 +1056,8 @@
       w.innerHTML = '<div class="kartu"><h2>Hari kerja bawaan</h2><p class="kecil mute">Hari dapur memasak. Tanggal tertentu diatur di Jadwal › Hari operasional.</p><div class="chip-daftar">' + [1, 2, 3, 4, 5, 6, 7].map(function (h) {
         return '<label class="chip"><input type="checkbox" data-hk="' + h + '"' + (hk.indexOf(String(h)) >= 0 ? ' checked' : '') + dis + '> ' + A.HARI[h] + '</label>';
       }).join('') + '</div></div>' +
-        '<div class="kartu" style="margin-top:14px"><h2>Upah</h2>' + A.pilihSelect('ar_tpm', 'Tarif relawan mengikuti pita jumlah PM', [['TIDAK', 'Tidak'], ['YA', 'Ya']], (n.TARIF_IKUT_PM || {}).nilai || 'TIDAK') +
-        '<label class="f"><span>Pembulatan upah harian (Rp)</span><input id="ar_bul" inputmode="numeric" value="' + esc((n.PEMBULATAN || {}).nilai || '') + '"' + dis + '></label>' +
+        '<div class="kartu" style="margin-top:14px"><h2>Insentif</h2>' + A.pilihSelect('ar_tpm', 'Tarif relawan mengikuti pita jumlah PM', [['TIDAK', 'Tidak'], ['YA', 'Ya']], (n.TARIF_IKUT_PM || {}).nilai || 'TIDAK') +
+        '<label class="f"><span>Pembulatan insentif harian (Rp)</span><input id="ar_bul" inputmode="numeric" value="' + esc((n.PEMBULATAN || {}).nilai || '') + '"' + dis + '></label>' +
         A.pilihSelect('ar_lk', 'Koordinator ikut libur giliran', [['TIDAK', 'Tidak'], ['YA', 'Ya']], (n.LIBUR_KOORDINATOR || {}).nilai || 'TIDAK') + '</div>' +
         '<div class="kartu" style="margin-top:14px"><h2>Penomoran surat</h2><label class="f"><span>Format nomor</span><input id="ar_fn" value="' + esc((n.FORMAT_NOMOR || {}).nilai || '') + '"' + dis + '><small>{no} urut per kode per tahun, {kode} kode template, {sppg} kode SPPG, {bulan} romawi, {tahun}.</small></label>' +
         '<label class="f"><span>Kode SPPG di nomor surat</span><input id="ar_ks" value="' + esc((n.KODE_SPPG_SURAT || {}).nilai || '') + '"' + dis + ' placeholder="mis. SPPG-JJG"></label></div>' +

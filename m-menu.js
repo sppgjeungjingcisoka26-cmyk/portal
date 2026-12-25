@@ -311,7 +311,80 @@
 
   // ---------- bahan ----------
   function vBahan(w) {
-    P.vGenerik(w, 'BAHAN', 'Nilai gizi per 100 g bahan bersih (TKPI). Harga dicatat di Gudang › Harga.', { petunjuk: 'Isi berat bersih per satuan beli supaya kebutuhan belanja bisa dihitung, mis. 1 kg = 1000 g; 1 butir telur = 55 g.' });
+    P.vGenerik(w, 'BAHAN', 'Nilai gizi per 100 g bahan bersih (TKPI). Harga dicatat di Gudang › Harga.', { petunjuk: 'Isi berat bersih per satuan beli supaya kebutuhan belanja bisa dihitung, mis. 1 kg = 1000 g; 1 butir telur = 55 g.',
+      setelahForm: function (l, baris, r) { if (r.bolehUbah) cariTkpiDiForm(l, baris); },
+      setelahDaftar: function (wadah, r, segar) {
+        if (!r.bolehUbah) return;
+        var kosongGizi = r.baris.filter(function (b) { return b.status !== 'NONAKTIF' && !(Number(b.energi) > 0); });
+        var k = document.createElement('div'); k.className = 'kartu'; k.style.margin = '0 0 12px';
+        k.innerHTML = '<div class="baris antara" style="gap:8px;flex-wrap:wrap"><div><b>Isi gizi dari TKPI</b><div class="kecil mute">' + (kosongGizi.length ? kosongGizi.length + ' bahan belum punya nilai gizi.' : 'Semua bahan sudah punya nilai gizi.') + ' Data Tabel Komposisi Pangan Indonesia 2020 (1.145 bahan).</div></div>' +
+          '<button class="btn" id="tk_massal">' + (kosongGizi.length ? 'Lengkapi otomatis' : 'Cocokkan ulang semua') + '</button></div>';
+        var kp = $('.kepala-hal', wadah); kp.parentNode.insertBefore(k, kp.nextSibling);
+        $('#tk_massal', k).onclick = function () { lengkapiTkpi(kosongGizi.length ? kosongGizi : r.baris.filter(function (b) { return b.status !== 'NONAKTIF'; }), segar); };
+      } });
+  }
+  // ---- TKPI 2020: rujukan gizi bahan (berkas statis data/tkpi-2020.json, data publik Kemenkes) ----
+  var TKPI = null;
+  function tkpi() { return TKPI ? Promise.resolve(TKPI) : fetch('data/tkpi-2020.json').then(function (r) { if (!r.ok) throw new Error('Data TKPI tidak termuat'); return r.json(); }).then(function (d) { TKPI = d; d.data.forEach(function (x) { x.t = tokenTkpi(x[1]); }); return d; }); }
+  var ABAIKAN = { segar: 1, mentah: 1, ras: 0, dan: 1, the: 1, atau: 1 };
+  function tokenTkpi(s) { return String(s || '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(function (w) { return w && w.length > 1 && !ABAIKAN[w]; }); }
+  /** Skor kemiripan nama bahan dengan nama TKPI (kata sama, kata pertama sama, bentuk segar/mentah diutamakan). */
+  function skorTkpi(t, x) {
+    if (!t.length) return 0;
+    var sama = t.filter(function (w) { return x.t.indexOf(w) >= 0 || x.t.some(function (y) { return y.length > 3 && w.length > 3 && (y.indexOf(w) === 0 || w.indexOf(y) === 0); }); }).length;
+    if (!sama) return 0;
+    var s = sama / Math.max(t.length, x.t.length) + (x.t[0] === t[0] ? 0.3 : 0) + sama / t.length * 0.5;
+    if (/segar|mentah/i.test(x[1])) s += 0.15;
+    if (/goreng|rebus|kukus|bakar|masak|kaleng|instan|tepung|kering/i.test(x[1]) && !t.some(function (w) { return /goreng|rebus|kukus|bakar|masak|kaleng|instan|tepung|kering/.test(w); })) s -= 0.2;
+    return s;
+  }
+  function cariTkpi(D, q, n) { var t = tokenTkpi(q); return D.data.map(function (x) { return [skorTkpi(t, x), x]; }).filter(function (y) { return y[0] > 0.45; }).sort(function (a, b) { return b[0] - a[0]; }).slice(0, n || 8).map(function (y) { return y[1]; }); }
+  function giziTeks(x) { return A.angka(x[3], 0) + ' kkal · P ' + A.angka(x[4] || 0) + ' · L ' + A.angka(x[5] || 0) + ' · KH ' + A.angka(x[6] || 0) + (x[7] !== null ? ' · serat ' + A.angka(x[7]) : ''); }
+  function cariTkpiDiForm(l, baris) {
+    var kotak = document.createElement('div'); kotak.className = 'tkpi-cari';
+    kotak.innerHTML = '<label class="f"><span>Cari di TKPI 2020 (isi gizi otomatis)</span><input id="tk_q" type="search" placeholder="mis. telur ayam, beras putih, tempe" value="' + esc(baris ? baris.nama : '') + '"></label><div id="tk_h" class="tkpi-hasil"></div>';
+    l.bd.insertBefore(kotak, l.bd.firstChild);
+    var isi = function (x) {
+      [['energi', 3], ['protein', 4], ['lemak', 5], ['karbo', 6], ['serat', 7]].forEach(function (z) { var e = $('#k_' + z[0], l.root); if (e) e.value = x[z[1]] === null ? '0' : x[z[1]]; });
+      var s = $('#k_sumber', l.root); if (s) s.value = 'TKPI 2020 · ' + x[0] + ' ' + x[1];
+      var nm = $('#k_nama', l.root); if (nm && !nm.value) nm.value = x[1].replace(/,\s*(segar|mentah)$/i, '');
+      $('#tk_h', l.root).innerHTML = '<p class="kecil" style="color:var(--hijau)">✓ Gizi diisi dari ' + esc(x[1]) + ' (per 100 g, BDD ' + (x[2] || 100) + '%).</p>';
+    };
+    var jalan = function () {
+      var q = $('#tk_q', l.root).value; if (q.trim().length < 3) { $('#tk_h', l.root).innerHTML = ''; return; }
+      tkpi().then(function (D) {
+        var h = cariTkpi(D, q, 6);
+        $('#tk_h', l.root).innerHTML = h.length ? h.map(function (x, i) { return '<button type="button" class="tkpi-opsi" data-i="' + i + '"><b>' + esc(x[1]) + '</b><span class="kecil mute">' + esc(giziTeks(x)) + '</span></button>'; }).join('') : '<p class="kecil mute">Tidak ditemukan. Coba kata lain.</p>';
+        $$('.tkpi-opsi', l.root).forEach(function (b) { b.onclick = function () { isi(h[Number(b.dataset.i)]); }; });
+      }, function (e) { $('#tk_h', l.root).innerHTML = '<p class="kecil mute">' + esc(e.message) + '</p>'; });
+    };
+    var tunda; $('#tk_q', l.root).oninput = function () { clearTimeout(tunda); tunda = setTimeout(jalan, 250); };
+    if (baris && !(Number(baris.energi) > 0)) jalan();
+  }
+  /** Pratinjau pencocokan massal: Admin bisa mengganti pilihan atau melewati bahan sebelum menyimpan. */
+  function lengkapiTkpi(daftar, segar) {
+    var l = P.lembar({ judul: 'Lengkapi gizi dari TKPI', isi: '<div class="kerangka"></div>', tombol: [{ label: 'Batal', klik: function (x) { x.tutup(); } }] });
+    tkpi().then(function (D) {
+      var usul = daftar.map(function (b) { return { b: b, opsi: cariTkpi(D, b.nama, 5) }; });
+      l.bd.innerHTML = '<p class="kecil mute">Periksa pasangan di bawah. Hapus centang bila tidak cocok, atau pilih alternatif. Nilai per 100 g bahan bersih; sumber dicatat di tiap bahan.</p>' + usul.map(function (u, i) {
+        return '<div class="tkpi-baris"><label class="baris" style="gap:8px;align-items:flex-start"><input type="checkbox" data-c="' + i + '"' + (u.opsi.length ? ' checked' : ' disabled') + ' style="width:20px;min-height:0;margin-top:3px"><span style="flex:1"><b>' + esc(u.b.nama) + '</b>' +
+          (u.opsi.length ? '<select data-s="' + i + '">' + u.opsi.map(function (x, j) { return '<option value="' + j + '">' + esc(x[1] + ' — ' + giziTeks(x)) + '</option>'; }).join('') + '</select>' : '<span class="kecil mute"> — tidak ditemukan, isi manual</span>') + '</span></label></div>';
+      }).join('');
+      var kk = document.createElement('div'); kk.className = 'kk';
+      kk.innerHTML = '<button class="btn">Batal</button><button class="btn utama">Simpan gizi</button>';
+      $('.kk', l.root).replaceWith(kk);
+      kk.firstChild.onclick = function () { l.tutup(); };
+      kk.lastChild.onclick = function () {
+        var baris = usul.map(function (u, i) {
+          var c = $('[data-c="' + i + '"]', l.root); if (!c.checked || !u.opsi.length) return null;
+          var x = u.opsi[Number($('[data-s="' + i + '"]', l.root).value)];
+          return { id: u.b.id, kode: x[0], nama: x[1], energi: x[3], protein: x[4] || 0, lemak: x[5] || 0, karbo: x[6] || 0, serat: x[7] || 0 };
+        }).filter(Boolean);
+        if (!baris.length) return P.toast('Tidak ada yang dipilih.', true);
+        P.sibuk(kk.lastChild, true);
+        P.api('acuanGizi', { aksi: 'giziBahan', baris: baris }).then(function (r) { l.tutup(); P.toast(r.diperbarui + ' bahan diperbarui dari TKPI.'); MD = null; segar(); }, function (e) { P.sibuk(kk.lastChild, false); P.galat(e); });
+      };
+    }, function (e) { l.bd.innerHTML = '<p>' + esc(e.message) + '</p>'; });
   }
 
   // ---------- kebutuhan bahan & belanja ----------
@@ -373,8 +446,36 @@
   }
 
   // ---------- target, pagu, pola ----------
+
+  /** Acuan AKG (Permenkes 28/2019) → usulan target gizi per porsi. Angka & kelompok diatur di Pengaturan › Sistem (Acuan gizi). */
+  function kartuAkg(k, w) {
+    k.innerHTML = '<div class="kerangka"></div>';
+    P.api('acuanGizi', {}).then(function (g) {
+      var Z = [['energi', 'Energi', 'kkal', 0], ['protein', 'Protein', 'g', 1], ['lemak', 'Lemak', 'g', 1], ['karbo', 'Karbo', 'g', 1], ['serat', 'Serat', 'g', 1]];
+      var baris = function (ps, label) {
+        var u = g.usulan[ps], t = g.target[ps] || {};
+        if (!u) return '<tr><td>' + label + '</td><td colspan="5" class="kecil mute">Pilih kelompok di Pengaturan › Sistem</td></tr>';
+        return '<tr><td><b>' + label + '</b><div class="kecil mute">' + esc(u.kelompok.join(', ')) + '</div></td>' + Z.map(function (z) {
+          var beda = t[z[0]] !== undefined && Math.abs(Number(t[z[0]]) - u[z[0]]) > 0.05;
+          return '<td>' + A.angka(u[z[0]], z[3]) + (beda ? '<div class="kecil mute">kini ' + A.angka(Number(t[z[0]]), z[3]) + '</div>' : '') + '</td>'; }).join('') + '</tr>';
+      };
+      k.innerHTML = '<div class="kartu">' + A.kepalaHal('Acuan AKG', 'Usulan target = rata-rata AKG harian kelompok penerima × ' + g.persen + '% (porsi makan). Periksa bersama Ahli Gizi sebelum diterapkan.') +
+        '<div class="gulir"><table class="mx rapat"><thead><tr><th>Porsi</th>' + Z.map(function (z) { return '<th>' + z[1] + ' (' + z[2] + ')</th>'; }).join('') + '</tr></thead><tbody>' + baris('KECIL', 'Porsi kecil') + baris('BESAR', 'Porsi besar') + '</tbody></table></div>' +
+        '<details style="margin-top:8px"><summary class="kecil">AKG harian per kelompok sasaran</summary><div class="gulir"><table class="mx rapat"><thead><tr><th>Kelompok</th>' + Z.map(function (z) { return '<th>' + z[1] + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        g.akg.map(function (a) { return '<tr><td>' + esc(a.nama) + '</td>' + Z.map(function (z) { return '<td>' + A.angka(a[z[0]], z[3]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div></details>' +
+        '<div class="baris" style="margin-top:10px"><button class="btn utama" id="akg_ok">Terapkan ke target gizi</button></div></div>';
+      $('#akg_ok', k).onclick = function () {
+        var b = this;
+        P.konfirmasi('Terapkan acuan AKG?', 'Target gizi porsi kecil dan besar akan diganti dengan usulan di atas.', 'Terapkan').then(function (y) {
+          if (!y) return; P.sibuk(b, true);
+          P.api('acuanGizi', { aksi: 'terapkanAkg' }).then(function () { P.toast('Target gizi diperbarui dari AKG.'); MD = null; vAturan(w); }, function (e) { P.sibuk(b, false); P.galat(e); });
+        });
+      };
+    }, function () { k.innerHTML = ''; });
+  }
   function vAturan(w) {
-    w.innerHTML = '<div id="at_pola"><div class="kerangka"></div></div><div id="at_t" style="margin-top:18px"></div><div id="at_p" style="margin-top:18px"></div>';
+    w.innerHTML = '<div id="at_pola"><div class="kerangka"></div></div><div id="at_akg" style="margin-top:18px"></div><div id="at_t" style="margin-top:18px"></div><div id="at_p" style="margin-top:18px"></div>';
+    kartuAkg($('#at_akg'), w);
     P.vGenerik($('#at_t'), 'TARGET_GIZI', 'Target gizi = batas MINIMAL kandungan gizi satu porsi (energi, protein, dst.) yang diisi Ahli Gizi sesuai pedoman BGN. Gizi tiap menu memang berbeda; target ini hanya alat cek: kalender memberi tanda bila satu hari menu berada di bawah target. Isi satu baris untuk porsi kecil dan satu untuk porsi besar.');
     P.vGenerik($('#at_p'), 'PAGU', 'Pagu bahan = batas BIAYA bahan makanan per porsi (Rp), mis. sesuai anggaran BGN untuk porsi kecil dan porsi besar. Dipakai untuk mengecek apakah perkiraan biaya bahan menu masih di bawah anggaran. Berlaku mulai tanggal yang diisi.');
     menuData(true).then(function (md) {

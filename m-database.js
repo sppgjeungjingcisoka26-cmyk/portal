@@ -62,7 +62,7 @@
           }).join('') + '</div></details>' : '') +
           '<div class="baris" style="gap:6px;margin-top:10px"><button class="btn" data-db="usang">Periksa bagian usang</button></div></div>' +
         '<div class="grid-db">' + d.db.map(kartuDb).join('') + '</div>' +
-        '<div class="kartu" style="margin-top:14px"><h2>📦 Arsip otomatis</h2><p class="kecil mute" style="margin:0 0 8px">Tiap malam setelah cadangan (23.30): presensi, jadwal, izin & koreksi lebih dari 90 hari (yang periode upahnya sudah disahkan), konfirmasi penerimaan lebih dari 90 hari, dokumen selesai/batal dan catatan perubahan lebih dari 180 hari dipindah ke spreadsheet <b>Arsip &lt;tahun&gt;</b>. ' +
+        '<div class="kartu" style="margin-top:14px"><h2>📦 Arsip otomatis</h2><p class="kecil mute" style="margin:0 0 8px">Tiap malam setelah cadangan (23.30): presensi, jadwal, izin & koreksi lebih dari 90 hari (yang periode insentifnya sudah disahkan), konfirmasi penerimaan lebih dari 90 hari, dokumen selesai/batal dan catatan perubahan lebih dari 180 hari dipindah ke spreadsheet <b>Arsip &lt;tahun&gt;</b>. ' +
           'Data arsip tetap bisa dilihat: buka tanggal lama di jadwal/rekap, atau cek keaslian dokumen. Arsip hanya dibaca, tidak bisa diubah.</p>' +
           '<p class="kecil" style="margin:0">Terakhir: <b>' + esc(d.arsip.terakhir || 'belum pernah') + '</b>' + (hasilArsip ? ' · dipindah: ' + esc(hasilArsip) : '') + '</p></div>' +
         '<div class="kartu" style="margin-top:14px"><h2>Folder Google Drive</h2><p class="kecil mute" style="margin:0 0 10px">Berkas (foto, lampiran, cadangan, nota) disimpan di Google Drive, terpisah dari spreadsheet.</p>' +

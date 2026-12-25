@@ -1,9 +1,14 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '1.25.0';
+  var VERSI = '1.26.0';
   /** Catatan pembaruan (tampil di Pengaturan › Sistem › Tentang sistem). Tambahkan baris baru di atas setiap rilis. */
   var RILIS = [
+    ['1.26', '25 Des 2026', ['Gizi bahan dari TKPI 2020 (1.145 bahan): cari saat menambah bahan, atau lengkapi semua bahan yang belum bergizi sekaligus dengan pratinjau',
+      'Acuan AKG per kelompok sasaran (PAUD, SD, SMP, SMA, ibu hamil/menyusui, balita) menjadi usulan target gizi porsi kecil & besar; angka dan persen porsi makan diatur di Pengaturan',
+      'Istilah "Upah" diganti "Insentif" (relawan & PIC) di seluruh portal',
+      'Anggaran harian: PM porsi kecil/besar + sampel (bank sampel SPPG & uji organoleptik per instansi) × biaya per porsi BGN, dipecah bahan baku, sewa fasilitas, dan operasional',
+      'Operasional dirinci: insentif relawan, insentif PIC, dan sisanya plafon kebutuhan harian (gas, listrik, ATK, APD, BPJS, kebersihan, dll.)']],
     ['1.25', '25 Des 2026', ['Mutu & keamanan pangan: inspeksi mandiri SLHS dari checklist resmi BGN (golongan A/B/C) dengan skor langsung, daftar temuan, dan cetak',
       'Audit HACCP: grade A/B/C dihitung otomatis dari temuan major/minor, lengkap dengan perkiraan insentif per porsi dan jadwal monev',
       'Ceklis kebersihan harian dan logbook sampah per jenis (kg) yang diisi petugas kebersihan dari Profil Saya; semua tugas, jenis sampah, dan batas diatur di Pengaturan']],
@@ -377,7 +382,7 @@
       '<div class="masuk-logo-baris">' + lg('', 'BGN', 'lg_bgn') + lg(st.logo, st.nama || 'SPPG') + '</div>' +
       '<span class="masuk-label">' + esc(t('Program Makan Bergizi Gratis')) + '</span>' +
       '<h1>' + esc(st.nama || 'Portal SPPG') + '</h1>' +
-      '<p>' + esc(t('Portal kerja relawan dan pengelola: jadwal, kehadiran, menu, penerima manfaat, upah, dan dokumen dalam satu tempat.')) + '</p>' +
+      '<p>' + esc(t('Portal kerja relawan dan pengelola: jadwal, kehadiran, menu, penerima manfaat, insentif, dan dokumen dalam satu tempat.')) + '</p>' +
       '<a class="masuk-web" href="#/info">' + esc(t('Lihat website SPPG')) + ' &rsaquo;</a></aside>' +
       '<main class="masuk-isi"><div class="masuk-kartu">' + isi + '</div><p class="masuk-kaki">' + esc(t('Badan Gizi Nasional')) + ' · ' + esc(st.nama || 'SPPG') + '</p>' +
       '<p class="masuk-tautan"><a href="#/syarat">' + esc(t('Syarat & Ketentuan')) + '</a><a href="#/privasi">' + esc(t('Kebijakan Privasi')) + '</a><a href="#/bantuan">' + esc(t('Bantuan')) + '</a>' + (window.Portal.tombolBahasa ? window.Portal.tombolBahasa() : '') + '</p>' + kredit() + '</main></div>';
@@ -490,7 +495,7 @@
     menu: ['Perencanaan Menu', 'Tahap 2', 'Bank Menu, paket Senin–Jumat, gizi porsi kecil dan besar, kebutuhan bahan, dan daftar belanja.'],
     jadwal: ['Jadwal', 'Tahap 4', 'Periode, kalender operasional, pola shift per divisi, pembuatan jadwal otomatis, dan libur giliran.'],
     kehadiran: ['Kehadiran', 'Tahap 4', 'Petugas memindai QR relawan, papan hari ini, izin, koreksi, dan rekap.'],
-    upah: ['Upah & Insentif', 'Tahap 5', 'Tarif bertanggal berlaku, standar pita PM, insentif PIC, kunci periode, dan slip.'],
+    upah: ['Insentif', 'Tahap 5', 'Tarif bertanggal berlaku, standar pita PM, insentif PIC, kunci periode, dan slip.'],
     dokumen: ['Dokumen & Surat', 'Tahap 6', 'BAST, surat jalan, surat keluar-masuk, PKS relawan dan PIC, nomor otomatis, dan arsip.'],
     gudang: ['Gudang', 'Tahap 6', 'Stok, terima barang, bon bahan, opname, retur, dan pemasok.'],
     penilaian: ['Penilaian', 'Tahap 5', 'Nilai kinerja relawan bulanan dan penilaian layanan SPPG oleh PIC.'],
@@ -740,6 +745,7 @@
             } }
           ] : [{ label: 'Tutup', klik: function (lb) { lb.tutup(); } }]).filter(Boolean)
         });
+        if (opsiG.setelahForm) opsiG.setelahForm(l, baris, r);
       }
       wadah.innerHTML = '<div class="kepala-hal"><div><h2 style="margin:0">' + esc(def.judul) + '</h2><p class="mute kecil">' + esc(ket || '') + '</p></div>' +
         (r.bolehUbah ? '<button class="btn utama" id="gt">' + ikon('tambah') + ' Tambah</button>' : '') + '</div>' +
@@ -747,6 +753,7 @@
       var gt = $('#gt', wadah); if (gt) gt.onclick = function () { form(null); };
       var gq = $('#gq', wadah); if (gq) gq.oninput = function () { q = gq.value.toLowerCase(); gambar(); };
       gambar();
+      if (opsiG.setelahDaftar) opsiG.setelahDaftar(wadah, r, function () { vGenerik(wadah, entitas, ket, opsiG); });
     }, function (e) { gagalMuat(wadah, e, function () { vGenerik(wadah, entitas, ket, opsiG); }); });
   }
 
@@ -927,7 +934,7 @@
     var w = $('#wadah');
     if (ext[sub]) return ext[sub][1](w, ubah);
     if (sub === 'divisi') return vGenerik(w, 'DIVISI', 'Nama divisi bebas. Divisi "selalu masuk" tidak ikut libur giliran.');
-    if (sub === 'jabatan') return vGenerik(w, 'JABATAN', 'Jabatan menentukan tarif di tahap Upah. Kosongkan divisi bila berlaku untuk semua divisi.');
+    if (sub === 'jabatan') return vGenerik(w, 'JABATAN', 'Jabatan menentukan tarif insentif relawan. Kosongkan divisi bila berlaku untuk semua divisi.');
     if (sub === 'shift') return vGenerik(w, 'SHIFT', 'Shift yang melewati tengah malam dicatat sesuai aturan hari yang dipilih.');
     if (sub === 'peran') return vPeran(w, ubah);
     if (sub === 'isian') return vIsian(w, ubah);

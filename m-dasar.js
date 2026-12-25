@@ -205,7 +205,7 @@
   }
   function tombolTambahPeriode(sesudah) {
     var t = tglLokal(), awal = t.slice(0, 8) + '01';
-    P.lembar({ judul: 'Periode baru', isi: '<p class="kecil mute">Periode dipakai untuk rekap upah dan penilaian, mis. per bulan atau per dua minggu.</p>' +
+    P.lembar({ judul: 'Periode baru', isi: '<p class="kecil mute">Periode dipakai untuk rekap insentif dan penilaian, mis. per bulan atau per dua minggu.</p>' +
       P.fInput('pn', 'Nama', 'Periode ' + ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'][Number(t.slice(5, 7)) - 1] + ' ' + t.slice(0, 4), { wajib: 1 }) +
       '<div class="baris"><label class="f" style="flex:1"><span>Mulai</span><input type="date" id="pm" value="' + awal + '"></label><label class="f" style="flex:1"><span>Selesai</span><input type="date" id="ps" value="' + geser(geser(awal.slice(0, 5) + ('0' + (Number(awal.slice(5, 7)) % 12 + 1)).slice(-2) + '-01', 0), -1) + '"></label></div>',
       tombol: [{ label: 'Simpan', kelas: 'utama', klik: function (l, b) {
