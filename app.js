@@ -1,9 +1,12 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '1.20.1';
+  var VERSI = '1.21.0';
   /** Catatan pembaruan (tampil di Pengaturan › Sistem › Tentang sistem). Tambahkan baris baru di atas setiap rilis. */
   var RILIS = [
+    ['1.21', '25 Des 2026', ['Domain sendiri didukung; alamat utama tanpa akun langsung membuka website publik (tombol Masuk di kanan atas)',
+      'Pembukaan lebih cepat: website publik ikut di permintaan pertama, logo disimpan di HP dan tidak dikirim ulang, layar pembuka tampil seketika',
+      'Siap ditemukan di Google: judul, deskripsi, peta situs, robots.txt, dan panduan Search Console di Pengaturan › Website publik']],
     ['1.20', '25 Des 2026', ['SIPRES program 1.2: layar angka 4 digit TM1637 (jam, jumlah hadir, In/Out/Err) dan jendela 31 × 14 mm di stiker bungkus',
       'Kesehatan alat di Pengaturan (sinyal Wi-Fi, lama menyala, memori, suhu chip) dan perintah jarak jauh: uji bunyi, kirim antrean, nyalakan ulang',
       'Pembaruan program alat lewat Wi-Fi dari Portal (program umum tanpa kunci, diperiksa MD5, gagal = program lama tetap jalan)',
@@ -57,7 +60,26 @@
       } catch (e) { try { localStorage.removeItem('sppg.cache'); } catch (x) {} }
     }, 400);
   }
-  function kunciC(aksi, data) { return aksi + '|' + JSON.stringify(data || {}); }
+  function kunciC(aksi, data) { if (data && data.lh) { data = Object.assign({}, data); delete data.lh; } return aksi + '|' + JSON.stringify(data || {}); }
+  // Logo besar disimpan sekali di HP; server mengirim "gambar:<sidik>" dan isinya hanya bila HP belum punya.
+  var GAMBAR = (function () { try { return JSON.parse(localStorage.getItem('sppg.gambar') || '{}') || {}; } catch (e) { return {}; } })();
+  function pulihGambar(v) {
+    if (!v || typeof v !== 'object') return v;
+    if (v.gambar) {
+      if (Object.keys(GAMBAR).length > 8) GAMBAR = {};
+      Object.keys(v.gambar).forEach(function (h) { GAMBAR[h] = v.gambar[h]; });
+      try { localStorage.setItem('sppg.gambar', JSON.stringify(GAMBAR)); } catch (e) {}
+      delete v.gambar;
+    }
+    (function jalan(o) {
+      Object.keys(o).forEach(function (k) {
+        var x = o[k];
+        if (typeof x === 'string' && x.indexOf('gambar:') === 0) o[k] = GAMBAR[x.slice(7)] || '';
+        else if (x && typeof x === 'object') jalan(x);
+      });
+    })(v);
+    return v;
+  }
   function salin(v) { return v == null ? v : JSON.parse(JSON.stringify(v)); }
   function isiC(aksi, data, v) { if (!TANPA_SIMPAN.test(aksi)) { C[kunciC(aksi, data)] = { t: Date.now(), v: v }; simpanC(); } }
   function kosongkanC(semua) {
@@ -187,6 +209,10 @@
     pengaturan: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 4.1V4a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
     saya: 'M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM3 22a9 9 0 0 1 18 0',
     lainnya: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+    palet: 'M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1.4 3.4A1.6 1.6 0 0 1 12 22zM7.5 11.5h.01M10.5 7.5h.01M15.5 7.5h.01M17.5 11.5h.01',
+    bantuan: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4.5M12 17.5h.01',
+    syarat: 'M6 2h9l5 5v15H6zM14 2v6h6M9 12h6M9 16h6M9 8h2',
+    perisai: 'M12 22s8-3.5 8-10V5l-8-3-8 3v7c0 6.5 8 10 8 10zM9 12l2 2 4-4',
     lonceng: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',
     x: 'M6 6l12 12M18 6 6 18', tambah: 'M12 5v14M5 12h14', keluar: 'M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3',
     lokasi: 'M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z', mata: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'
@@ -221,10 +247,20 @@
       return;
     }
     S.token = simpan.get('token');
+    // Alamat utama tanpa akun membuka website publik; tombol Masuk ada di website.
+    if (!S.token && !location.hash.replace(/^#\/?/, '') && PUBLIK.info) history.replaceState(null, '', '#/info');
     var pub = halamanPublik();
-    var tokenAwal = S.token;
-    api('awal', { t: S.token ? S.token.slice(-8) : '' }, false, function (a) {
+    var tokenAwal = S.token, situs = !S.token && /^#\/info/.test(location.hash);
+    var dataAwal = { t: S.token ? S.token.slice(-8) : '', lh: Object.keys(GAMBAR) };
+    if (situs) dataAwal.publik = 1;
+    api('awal', dataAwal, false, function (a) {
       // Data pembuka terbaru dari server (setelah layar tampil dari simpanan).
+      a = pulihGambar(a);
+      if (a.publik) {
+        var lama = C[kunciC('publik', {})];
+        isiC('publik', {}, a.publik);
+        if (!S.sesi && /^#\/info/.test(location.hash) && PUBLIK.info && (!lama || JSON.stringify(lama.v) !== JSON.stringify(a.publik))) PUBLIK.info();
+      }
       if (S.token !== tokenAwal) return; // sudah masuk/keluar sejak permintaan dikirim
       if (S.token && !a.sesi) return keluarLokal();
       if (a.beranda) isiC('beranda', {}, a.beranda);
@@ -232,6 +268,8 @@
       ruteSaatMinta = location.hash;
       segarkanLayar();
     }).then(function (a) {
+      a = pulihGambar(a);
+      if (a.publik) isiC('publik', {}, a.publik); // pembaruan datang lewat awal (saatBaru di atas), tanpa permintaan kedua
       var st = a.status;
       S.status = st; terapkanMerk(st);
       if (!st.disiapkan) return vPenyiapan();
@@ -337,6 +375,7 @@
   }
 
   function vMasuk(loginAwal) {
+    if (!/^#\/masuk/.test(location.hash)) history.replaceState(null, '', location.href.split('#')[0] + '#/masuk');
     kerangkaMasuk('<form id="fm" novalidate><h2>' + esc(t('Masuk')) + '</h2><p class="mute">' + esc(t('Gunakan nomor HP dan kata sandi akun Anda.')) + '</p>' +
       '<div id="psn"></div>' +
       '<label class="f"><span>' + esc(t('Nomor HP')) + '</span><div class="masuk-input"><span class="masuk-awal">' + SVG_TEL + '</span><input id="f_login" inputmode="tel" autocomplete="username" placeholder="08xx xxxx xxxx" value="' + esc(loginAwal || '') + '"></div><small>' + esc(t('Bisa juga memakai NIK.')) + '</small></label>' +
@@ -431,7 +470,7 @@
     dokumen: segera, gudang: segera, penilaian: segera, informasi: segera, pengaturan: vPengaturan, saya: function (main, sub) { if (sub === 'tampilan' && window.Portal.vTampilan) return window.Portal.vTampilan(main); vSaya(main); }
   };
   /** Halaman tanpa masuk: #/daftar/<token>, #/cek/<kode>, #/info, #/adu */
-  var PUBLIK = {};
+  var PUBLIK = { masuk: function () { if (S.sesi) { location.hash = '#/beranda'; return; } vMasuk(); } };
   function halamanPublik() {
     var bag = location.hash.replace(/^#\/?/, '').split('/');
     var f = PUBLIK[bag[0]];
@@ -534,8 +573,10 @@
     var s = S.sesi;
     var l = lembar({ judul: s.orang.nama || 'Akun', isi: '<p class="mute">' + esc(s.peran.map(function (p) { return p.nama; }).join(', ')) + ' · ' + esc(hpTampil(s.akun.login)) + '</p>' +
       '<div class="daftar"><a class="item" href="#/saya">' + ikon('saya') + '<span class="t"><b>' + esc(t('Profil Saya')) + '</b><span>' + esc(t('Data diri, kata sandi, tampilan, aplikasi')) + '</span></span></a>' +
-      '<a class="item" href="#/saya/tampilan"><span style="font-size:20px;width:24px;text-align:center">🎨</span><span class="t"><b>' + esc(t('Tampilan & bahasa')) + '</b><span>' + esc(t('Tema, warna, ukuran huruf, bahasa')) + '</span></span></a>' +
-      '<a class="item" href="#/bantuan">' + ikon('informasi') + '<span class="t"><b>' + esc(t('Bantuan & FAQ')) + '</b><span>' + esc(t('Syarat & Ketentuan')) + ' · ' + esc(t('Kebijakan Privasi')) + '</span></span></a>' +
+      '<a class="item" href="#/saya/tampilan">' + ikon('palet') + '<span class="t"><b>' + esc(t('Tampilan & bahasa')) + '</b><span>' + esc(t('Tema, warna, ukuran huruf, bahasa')) + '</span></span></a>' +
+      '<a class="item" href="#/bantuan">' + ikon('bantuan') + '<span class="t"><b>' + esc(t('Bantuan & FAQ')) + '</b><span>' + esc(t('Cara pakai dan pertanyaan umum')) + '</span></span></a>' +
+      '<a class="item" href="#/syarat">' + ikon('syarat') + '<span class="t"><b>' + esc(t('Syarat & Ketentuan')) + '</b><span>' + esc(t('Aturan penggunaan portal')) + '</span></span></a>' +
+      '<a class="item" href="#/privasi">' + ikon('perisai') + '<span class="t"><b>' + esc(t('Kebijakan Privasi')) + '</b><span>' + esc(t('Data yang disimpan dan cara melindunginya')) + '</span></span></a>' +
       '<button class="item" id="ak_keluar">' + ikon('keluar') + '<span class="t"><b>' + esc(t('Keluar')) + '</b></span></button></div>' });
     $$('a', l.root).forEach(function (a) { a.onclick = function () { l.tutup(); }; });
     $('#ak_keluar').onclick = function () { l.tutup(); api('keluar').catch(function () {}); keluarLokal(); };
@@ -1062,7 +1103,7 @@
         '<div class="baris" style="justify-content:flex-end"><button class="btn utama" id="s_simpan">' + esc(t('Simpan data diri')) + '</button></div></div>';
       h += '<div class="kartu" style="margin-top:14px"><h2>' + esc(t('Kata sandi')) + '</h2>' + fInput('lama', t('Kata sandi sekarang'), '', { t: 'sandi' }) + fInput('baru', t('Kata sandi baru'), '', { t: 'sandi', ket: 'Minimal 8 karakter, berisi huruf dan angka.' }) +
         '<div class="baris" style="justify-content:flex-end"><button class="btn" id="s_sandi">' + esc(t('Ganti kata sandi')) + '</button></div></div>';
-      h += '<a class="kartu item-tampilan" href="#/saya/tampilan" style="margin-top:14px"><span class="ikon-tampilan">🎨</span><span class="t"><b>' + esc(t('Tampilan & bahasa')) + '</b><span class="kecil mute">' + esc(t('Tema, warna, ukuran huruf, kepadatan, bahasa aplikasi')) + '</span></span><span class="mute">›</span></a><div id="saya_rapor"></div><div id="saya_ext"></div>' +
+      h += '<a class="kartu item-tampilan" href="#/saya/tampilan" style="margin-top:14px"><span class="ikon-tampilan">' + ikon('palet') + '</span><span class="t"><b>' + esc(t('Tampilan & bahasa')) + '</b><span class="kecil mute">' + esc(t('Tema, warna, ukuran huruf, kepadatan, bahasa aplikasi')) + '</span></span><span class="mute">›</span></a><div id="saya_rapor"></div><div id="saya_ext"></div>' +
         '<div style="margin-top:14px"><button class="btn bahaya penuh" id="s_keluar">' + ikon('keluar') + ' ' + esc(t('Keluar')) + '</button></div>';
       main.innerHTML = h;
       var asal = {}; p.kolom.forEach(function (k) { asal[k.k] = k; });

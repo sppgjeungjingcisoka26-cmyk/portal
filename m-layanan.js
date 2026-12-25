@@ -815,8 +815,25 @@
     w.innerHTML = '<div class="kartu"><h2 style="margin-top:0">Halaman publik</h2><p class="kecil mute">Bisa dibuka siapa saja tanpa akun. Bagikan ke orang tua, sekolah, dan desa.</p>' +
       [['#/info', 'Profil SPPG, menu minggu ini, pengumuman publik'], ['#/adu', 'Formulir pengaduan'], ['#/cek', 'Cek keaslian dokumen (kode verifikasi)']].map(function (x) {
         return '<div class="item"><span class="t"><b>' + esc(x[1]) + '</b><span>' + esc(u + x[0]) + '</span></span><button class="btn kecil" data-c="' + esc(u + x[0]) + '">Salin</button></div>';
-      }).join('') + '</div>';
+      }).join('') + '</div>' + kartuPencarian();
     $$('[data-c]', w).forEach(function (b) { b.onclick = function () { salin(b.dataset.c, b); }; });
+  }
+  /** Teks yang dibaca Google (ada di index.html, dibuat saat pemasangan) dibandingkan dengan Profil SPPG. */
+  function kartuPencarian() {
+    var m = function (n) { var e = document.querySelector(n); return e ? e.getAttribute('content') || e.textContent || '' : ''; };
+    var judul = (document.querySelector('meta[property="og:site_name"]') || {}).content || '', des = m('meta[name="description"]');
+    var nama = String((P.S.status || {}).nama || ''), cocok = !nama || judul.toLowerCase().replace(/\s+/g, ' ') === nama.toLowerCase().replace(/\s+/g, ' ');
+    var asal = location.origin + '/';
+    return '<div class="kartu" style="margin-top:14px"><h2 style="margin-top:0">Pencarian Google</h2>' +
+      '<dl class="ts-dl"><dt>Nama di Google</dt><dd>' + esc(judul || '—') + (cocok ? '' : ' ' + A.lencana('beda dengan Profil SPPG', 'kuning')) + '</dd><dt>Deskripsi</dt><dd class="kecil">' + esc(des || '—') + '</dd>' +
+      '<dt>Peta situs</dt><dd><code>' + esc(asal + 'sitemap.xml') + '</code></dd></dl>' +
+      (cocok ? '' : '<p class="kecil">Nama SPPG berubah sejak teks pencarian dibuat. Minta pengembang memperbarui bagian &lt;head&gt; di index.html.</p>') +
+      '<ol class="kecil" style="padding-left:18px;margin:8px 0">' +
+        '<li>Buka <b>search.google.com/search-console</b> dengan akun Google SPPG › <b>Tambahkan properti</b> › <b>Domain</b> › isi <code>' + esc(location.hostname) + '</code>.</li>' +
+        '<li>Salin kode <b>TXT</b> yang diberikan Google › tempel sebagai record <b>TXT</b> (Host <code>@</code>) di DNS tempat membeli domain › kembali dan tekan <b>Verifikasi</b>.</li>' +
+        '<li>Menu <b>Peta situs</b> › isi <code>sitemap.xml</code> › Kirim. Lalu <b>Pemeriksaan URL</b> › alamat utama › <b>Minta pengindeksan</b>.</li>' +
+        '<li>Agar muncul di Google Maps, daftarkan dapur di <b>business.google.com</b> (Profil Bisnis) dengan alamat yang sama dan isi situs web dengan alamat portal.</li></ol>' +
+      '<p class="kecil mute">Google biasanya butuh beberapa hari sampai 2 minggu untuk menampilkan situs baru.</p></div>';
   }
   function salin(t, b) { if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { if (b) b.textContent = 'Tersalin'; P.toast('Tautan disalin.'); }, function () { P.toast(t); }); else P.toast(t); }
 
@@ -827,7 +844,8 @@
     P.app.innerHTML = '<div class="publik"><header class="publik-atas">' + P.logoHtml({ nama: st.nama, logo: st.logo }) + '<b class="pub-nama">' + esc(st.nama || 'Portal SPPG') + '</b>' + (P.tombolBahasa ? '<span class="pub-bahasa">' + P.tombolBahasa('kecil') + '</span>' : '') + '<nav><a href="#/info">' + esc(T('Beranda')) + '</a><a href="#/adu">' + esc(T('Pengaduan')) + '</a><a href="#/cek">' + esc(T('Cek dokumen')) + '</a><a href="#/bantuan">' + esc(T('Bantuan')) + '</a>' +
       (masuk ? '<a href="#/beranda" class="pub-portal">Portal &rsaquo;</a>' : '<a href="#/" id="pub_masuk" class="pub-portal">' + esc(T('Masuk')) + '</a>') + '</nav></header><main class="publik-isi">' + isi + '</main>' +
       '<div class="publik-kaki">' + (P.kakiHukum ? P.kakiHukum() : '') + '</div></div>';
-    var pm = $('#pub_masuk'); if (pm) pm.onclick = function (e) { e.preventDefault(); history.replaceState(null, '', dasarUrl()); P.vMasuk(); };
+    if (st.nama && !masuk) document.title = st.nama + ' · ' + T('Website resmi');
+    var pm = $('#pub_masuk'); if (pm) pm.onclick = function (e) { e.preventDefault(); P.vMasuk(); };
   }
   P.bingkaiPublik = function (isi) { bingkaiPublik(isi); var k = $('.publik-kaki'); if (k) k.innerHTML = ''; };
   P.PUBLIK.info = function () {
