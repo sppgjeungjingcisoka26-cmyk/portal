@@ -1,12 +1,17 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '1.29.0';
+  var VERSI = '1.30.0';
   /** Catatan pembaruan (tampil di Pengaturan › Sistem › Tentang sistem). Tambahkan baris baru di atas setiap rilis. */
   var RILIS = [
+    ['1.30', '26 Des 2026', ['Tampilan disegarkan: kontrol lebih ringkas, dropdown berpanah, kolom cari dan saringan dalam satu baris, tanggal tidak lagi meluber di HP',
+      'Anggaran: pilihan rentang (hari ini, besok, minggu ini, bulan ini, bulan lalu, pilih tanggal) dalam satu dropdown dan langsung tampil tanpa tombol',
+      'Gerak halus: halaman, kartu, dan daftar muncul bertahap; tombol memantul saat ditekan; tab aktif otomatis terlihat; mengikuti pengaturan "kurangi gerakan" di HP',
+      'Daftar orang lebih padat: lencana status sebaris di bawah nama',
+      'Istilah "Tarif relawan" diganti "Insentif relawan" di seluruh portal']],
     ['1.29', '25 Des 2026', ['Periode pembayaran per jenis: insentif relawan mingguan, insentif PIC dua mingguan, sewa fasilitas mingguan (siklus & hari mulai minggu diatur di Pengaturan)',
       'Rekap sewa fasilitas per periode (porsi dibiayai × sewa per porsi) mengikuti alur pengesahan yang sama dan tercatat sebagai realisasi sewa di Anggaran',
-      'Jenjang PM untuk tarif relawan bisa diaktifkan/dimatikan langsung di tab Jenjang PM']],
+      'Jenjang PM untuk insentif relawan bisa diaktifkan/dimatikan langsung di tab Jenjang PM']],
     ['1.28', '25 Des 2026', ['Pengaturan dirapikan: beranda kartu berikon per kelompok (Identitas, Organisasi, Keuangan, Operasional, Mutu & legalitas, Sistem) dengan pencarian',
       'Setiap halaman pengaturan punya kepala yang sama dan pintasan ke halaman sekelompok',
       'Halaman baru "Semua pengaturan": semua angka dan aturan (anggaran, sampel, gizi, mutu, legalitas, kartu, dll.) bisa diubah per kelompok',
@@ -506,7 +511,7 @@
     menu: ['Perencanaan Menu', 'Tahap 2', 'Bank Menu, paket Senin–Jumat, gizi porsi kecil dan besar, kebutuhan bahan, dan daftar belanja.'],
     jadwal: ['Jadwal', 'Tahap 4', 'Periode, kalender operasional, pola shift per divisi, pembuatan jadwal otomatis, dan libur giliran.'],
     kehadiran: ['Kehadiran', 'Tahap 4', 'Petugas memindai QR relawan, papan hari ini, izin, koreksi, dan rekap.'],
-    upah: ['Insentif', 'Tahap 5', 'Tarif bertanggal berlaku, standar pita PM, insentif PIC, kunci periode, dan slip.'],
+    upah: ['Insentif', 'Tahap 5', 'Tarif bertanggal berlaku, standar jenjang PM, insentif PIC, kunci periode, dan slip.'],
     dokumen: ['Dokumen & Surat', 'Tahap 6', 'BAST, surat jalan, surat keluar-masuk, PKS relawan dan PIC, nomor otomatis, dan arsip.'],
     gudang: ['Gudang', 'Tahap 6', 'Stok, terima barang, bon bahan, opname, retur, dan pemasok.'],
     penilaian: ['Penilaian', 'Tahap 5', 'Nilai kinerja relawan bulanan dan penilaian layanan SPPG oleh PIC.'],
@@ -618,7 +623,11 @@
       return '<button role="tab" aria-selected="' + (t[0] === aktif) + '" class="' + (t[0] === aktif ? 'on' : '') + '" data-ke="#/' + dasar + '/' + t[0] + '">' + esc(t[1]) + '</button>';
     }).join('') + '</div>';
   }
-  function pasangTab(root) { $$('[data-ke]', root).forEach(function (b) { b.onclick = function () { location.hash = b.dataset.ke; }; }); }
+  function pasangTab(root) {
+    $$('[data-ke]', root).forEach(function (b) { b.onclick = function () { location.hash = b.dataset.ke; }; });
+    // Tab aktif digeser ke tengah agar terlihat di layar sempit.
+    $$('.tab', root).forEach(function (t) { var on = $('button.on', t); if (on && t.scrollWidth > t.clientWidth) t.scrollLeft = Math.max(0, on.offsetLeft - (t.clientWidth - on.offsetWidth) / 2); });
+  }
   function kosong(judul, ket, tombol) { return '<div class="kartu kosong"><b>' + esc(judul) + '</b><p>' + esc(ket || '') + '</p>' + (tombol || '') + '</div>'; }
   function gagalMuat(main, e, ulang) {
     main.innerHTML = '<div class="kartu kosong"><b>Data belum bisa dimuat</b><p>' + esc(e.pesan) + '</p><button class="btn utama" id="ulang">Coba lagi</button></div>';
@@ -795,8 +804,8 @@
       w.innerHTML = '<div class="kepala-hal"><div><h2 style="margin:0">' + judul + '</h2><p class="mute kecil">' + ket + '</p></div>' +
         (r.bolehUbah ? '<button class="btn utama" id="ot">' + ikon('tambah') + ' Tambah</button>' : '') + '</div>' +
         '<div class="cari"><input id="oq" type="search" placeholder="Cari nama atau HP…" aria-label="Cari">' +
-        (jenis === 'RELAWAN' ? '<select id="odiv" aria-label="Divisi"><option value="">Semua divisi</option>' + r.refs.DIVISI.map(function (d) { return '<option value="' + esc(d.id) + '">' + esc(d.nama) + '</option>'; }).join('') + '</select>' : '') +
-        '<select id="ost" aria-label="Status"><option value="">Semua status</option>' + ['AKTIF', 'MENDAFTAR', 'CUTI', 'BERHENTI', 'NONAKTIF'].map(function (s) { return '<option' + (s === fStat ? ' selected' : '') + ' value="' + s + '">' + s.charAt(0) + s.slice(1).toLowerCase() + '</option>'; }).join('') + '</select></div>' +
+        (jenis === 'RELAWAN' ? '<select id="odiv" aria-label="Divisi"><option value="">Divisi</option>' + r.refs.DIVISI.map(function (d) { return '<option value="' + esc(d.id) + '">' + esc(d.nama) + '</option>'; }).join('') + '</select>' : '') +
+        '<select id="ost" aria-label="Status"><option value="">Status</option>' + ['AKTIF', 'MENDAFTAR', 'CUTI', 'BERHENTI', 'NONAKTIF'].map(function (s) { return '<option' + (s === fStat ? ' selected' : '') + ' value="' + s + '">' + s.charAt(0) + s.slice(1).toLowerCase() + '</option>'; }).join('') + '</select></div>' +
         '<p class="kecil mute" id="ojml"></p><div class="daftar" id="od"></div>';
       function gambar() {
         var b = r.baris.filter(function (x) {
@@ -807,7 +816,7 @@
           var info = jenis === 'PIC' ? [x.instansi, x.peran_pic === 'CADANGAN' ? 'cadangan' : ''] : [x.divisi, x.jabatan];
           info.push(hpTampil(x.hp));
           return '<button class="item" data-i="' + esc(x.id) + '"><span class="inisial">' + inisial(x.nama) + '</span><span class="t"><b>' + esc(x.nama) + '</b><span>' + esc(info.filter(Boolean).join(' · ')) + '</span></span>' +
-            '<span style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">' + lencanaStatus(x.status) +
+            '<span class="item-lencana">' + lencanaStatus(x.status) +
             (x.akun ? (x.akun.status === 'AKTIF' ? '' : '<span class="lencana merah">Akun nonaktif</span>') : '<span class="lencana">Belum ada akun</span>') +
             (x.kelengkapan < 100 ? '<span class="lencana kuning">Data ' + x.kelengkapan + '%</span>' : '') + '</span></button>';
         }).join('') : kosong(r.baris.length ? 'Tidak ada yang cocok' : 'Belum ada data', r.baris.length ? 'Ubah pencarian atau saringan.' : (r.bolehUbah ? 'Tambahkan dengan tombol Tambah.' : ''));
@@ -939,11 +948,11 @@
       ['profil', 'Nama, alamat, logo, kontak & media sosial, lokasi dapur', 'beranda'], ['kop', 'Kop surat untuk semua dokumen dan PDF', 'dokumen'],
       ['aplikasi', 'Website publik, S&K, privasi, bantuan, aplikasi HP', 'informasi'], ['tampilan', 'Warna, tema, ukuran huruf, bahasa', 'palet']]],
     ['Organisasi & akses', 'Struktur dapur, peran pengguna, dan siapa yang menandatangani.', [
-      ['divisi', 'Divisi relawan dan aturan liburnya', 'orang'], ['jabatan', 'Jabatan relawan (dasar tarif insentif)', 'penilaian'], ['shift', 'Jam kerja per shift', 'jadwal'],
+      ['divisi', 'Divisi relawan dan aturan liburnya', 'orang'], ['jabatan', 'Jabatan relawan (dasar insentif)', 'penilaian'], ['shift', 'Jam kerja per shift', 'jadwal'],
       ['peran', 'Peran pengguna dan hak tiap menu', 'perisai'], ['isian', 'Kolom data diri yang boleh diubah sendiri', 'syarat'], ['pejabat', 'Kepala SPPG, Pengawas Keuangan, Yayasan, dll.', 'dokumen']]],
     ['Keuangan', 'Pintasan ke anggaran, pengajuan biaya, dan tarif insentif.', [
       ['#/upah/anggaran', 'Anggaran & biaya per porsi', 'Biaya per porsi BGN, PM + sampel, rincian operasional', 'upah', 'UPAH'], ['#/upah/pengajuan', 'Pengajuan biaya', 'Pengadaan kebutuhan harian dengan tanda tangan berjenjang', 'dokumen', 'UPAH'],
-      ['#/upah/tarif', 'Tarif & insentif PIC', 'Tarif relawan, pita PM, insentif PIC', 'penilaian', 'UPAH']]],
+      ['#/upah/tarif', 'Insentif relawan & PIC', 'Insentif relawan per jabatan, jenjang PM, insentif PIC', 'penilaian', 'UPAH']]],
     ['Operasional', 'Absensi, kartu, hari kerja, dan pesan otomatis.', [
       ['alat', 'Alat absen kartu, Wi-Fi, pembaruan program', 'kehadiran'], ['kartu', 'Desain & cetak kartu petugas', 'orang'], ['aturan', 'Hari kerja, insentif, penomoran surat', 'jadwal'], ['wa', 'Gerbang WhatsApp', 'lonceng']]],
     ['Mutu & legalitas', 'Izin dapur, sertifikat, SOP, keamanan pangan, dan uji lab.', [
@@ -986,7 +995,7 @@
     var g = GRUP_PENGATURAN.filter(function (x) { return x[2].some(function (y) { return y[0] === sub; }); })[0];
     var info = g ? g[2].filter(function (y) { return y[0] === sub; })[0] : null;
     var saudara = g ? g[2].filter(function (y) { return y[0].charAt(0) !== '#' && ada[y[0]]; }) : [];
-    main.innerHTML = '<div class="pg-kepala"><a class="btn kecil" href="#/pengaturan">' + ikon('pengaturan') + ' ' + esc(t('Pengaturan')) + '</a>' +
+    main.innerHTML = '<div class="pg-kepala"><a class="btn kecil pg-kembali" href="#/pengaturan" aria-label="' + esc(t('Kembali ke Pengaturan')) + '">' + ikon('pengaturan') + '<span>' + esc(t('Pengaturan')) + '</span></a>' +
       '<div class="pg-judul"><span class="kecil mute">' + esc(t(g ? g[0] : 'Lainnya')) + '</span><h1>' + esc(t(ada[sub])) + '</h1>' + (info ? '<p class="mute kecil">' + esc(t(info[1])) + '</p>' : '') + '</div></div>' +
       (saudara.length > 1 ? '<div class="pg-saudara gulir">' + saudara.map(function (y) { return '<a href="#/pengaturan/' + y[0] + '" class="' + (y[0] === sub ? 'on' : '') + '">' + esc(t(ada[y[0]])) + '</a>'; }).join('') + '</div>' : '') +
       '<div id="wadah"></div>';

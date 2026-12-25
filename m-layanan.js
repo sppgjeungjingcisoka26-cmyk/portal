@@ -1058,7 +1058,7 @@
       w.innerHTML = '<div class="kartu"><h2>Hari kerja bawaan</h2><p class="kecil mute">Hari dapur memasak. Tanggal tertentu diatur di Jadwal › Hari operasional.</p><div class="chip-daftar">' + [1, 2, 3, 4, 5, 6, 7].map(function (h) {
         return '<label class="chip"><input type="checkbox" data-hk="' + h + '"' + (hk.indexOf(String(h)) >= 0 ? ' checked' : '') + dis + '> ' + A.HARI[h] + '</label>';
       }).join('') + '</div></div>' +
-        '<div class="kartu" style="margin-top:14px"><h2>Insentif</h2>' + A.pilihSelect('ar_tpm', 'Tarif relawan mengikuti pita jumlah PM', [['TIDAK', 'Tidak'], ['YA', 'Ya']], (n.TARIF_IKUT_PM || {}).nilai || 'TIDAK') +
+        '<div class="kartu" style="margin-top:14px"><h2>Insentif</h2>' + A.pilihSelect('ar_tpm', 'Insentif relawan mengikuti jenjang jumlah PM', [['TIDAK', 'Tidak'], ['YA', 'Ya']], (n.TARIF_IKUT_PM || {}).nilai || 'TIDAK') +
         '<label class="f"><span>Pembulatan insentif harian (Rp)</span><input id="ar_bul" inputmode="numeric" value="' + esc((n.PEMBULATAN || {}).nilai || '') + '"' + dis + '></label>' +
         A.pilihSelect('ar_lk', 'Koordinator ikut libur giliran', [['TIDAK', 'Tidak'], ['YA', 'Ya']], (n.LIBUR_KOORDINATOR || {}).nilai || 'TIDAK') + '</div>' +
         '<div class="kartu" style="margin-top:14px"><h2>Penomoran surat</h2><label class="f"><span>Format nomor</span><input id="ar_fn" value="' + esc((n.FORMAT_NOMOR || {}).nilai || '') + '"' + dis + '><small>{no} urut per kode per tahun, {kode} kode template, {sppg} kode SPPG, {bulan} romawi, {tahun}.</small></label>' +
@@ -1144,7 +1144,7 @@
   function ringkasLama(r) {
     var n = function (x) { return x ? x.baru + ' baru, ' + x.diperbarui + ' diperbarui' : '-'; };
     return A.tabel(['Data', 'Hasil'], [['Relawan', n(r.relawan)], ['Staf (Kepala SPPG, pengawas)', n(r.staf)], ['Instansi (sekolah & Posyandu)', n(r.instansi)], ['PIC', n(r.pic)],
-      ['Divisi / shift / jabatan baru', r.divisi + ' / ' + r.shift + ' / ' + r.jabatan], ['Tarif jabatan', r.tarif], ['Pejabat penanda tangan', esc(r.pejabat.join(', ') || '-')], ['Lokasi dapur', r.lokasi ? 'ya' : '-'],
+      ['Divisi / shift / jabatan baru', r.divisi + ' / ' + r.shift + ' / ' + r.jabatan], ['Insentif jabatan', r.tarif], ['Pejabat penanda tangan', esc(r.pejabat.join(', ') || '-')], ['Lokasi dapur', r.lokasi ? 'ya' : '-'],
       ['Akun', r.akun ? r.akun.dibuat.length + ' dibuat' + (r.akun.dilewati.length ? ', ' + r.akun.dilewati.length + ' dilewati (' + esc(r.akun.dilewati.map(function (x) { return x.nama + ': ' + x.alasan; }).join('; ')) + ')' : '') : (r.akunAkanDibuat != null ? '± ' + r.akunAkanDibuat + ' akan dibuat' : '-')]], { rapat: 1 }) +
       (r.peringatan && r.peringatan.length ? '<div class="pesan galat kecil">' + r.peringatan.slice(0, 10).map(esc).join('<br>') + '</div>' : '');
   }

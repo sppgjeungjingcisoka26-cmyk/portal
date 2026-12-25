@@ -8,28 +8,30 @@
   function rp(n) { return A.rp(Math.round(n || 0)); }
   function angka(n) { return Number(n || 0).toLocaleString('id-ID'); }
   function tglLokal() { return A.tglLokal(); }
+  /** Jangka waktu dari satu tanggal mulai: harian, mingguan (7 hari), 2 minggu (14 hari), bulanan (sampai sehari sebelum tanggal yang sama bulan depan), atau pilih sendiri. */
+  function susunRentang(mode, dari, sampai) {
+    dari = dari || tglLokal();
+    if (mode === 'hari') return { mode: mode, dari: dari, sampai: dari };
+    if (mode === 'minggu') return { mode: mode, dari: dari, sampai: A.geser(dari, 6) };
+    if (mode === 'dua') return { mode: mode, dari: dari, sampai: A.geser(dari, 13) };
+    if (mode === 'bulan') { var d = new Date(dari + 'T00:00:00'); d.setMonth(d.getMonth() + 1); d.setDate(d.getDate() - 1); var s = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); return { mode: mode, dari: dari, sampai: s }; }
+    return { mode: 'pilih', dari: dari, sampai: sampai && sampai >= dari ? sampai : dari };
+  }
 
   P.vAnggaran = function (w) {
     var t = tglLokal();
-    if (!rentang) rentang = { dari: t.slice(0, 8) + '01', sampai: t };
+    if (!rentang) rentang = susunRentang('bulan', t.slice(0, 8) + '01');
     w.innerHTML = '<div class="kepala-hal"><div><h2 style="margin:0">Anggaran harian</h2><p class="mute kecil">Anggaran = jumlah porsi (PM porsi kecil & besar' +
       ' + sampel) × biaya per porsi dari BGN, dipecah menjadi bahan baku, sewa fasilitas, dan operasional.</p></div></div>' +
-      '<div class="baris" style="flex-wrap:wrap;gap:8px;align-items:flex-end"><button class="btn kecil" data-r="hari">Hari ini</button><button class="btn kecil" data-r="besok">Besok</button><button class="btn kecil" data-r="bulan">Bulan ini</button><button class="btn kecil" data-r="lalu">Bulan lalu</button><button class="btn kecil" data-r="minggu">Minggu ini</button>' +
-      A.pilihTanggal('ag_d', rentang.dari, 'Dari') + A.pilihTanggal('ag_s', rentang.sampai, 'Sampai') + '<button class="btn utama" id="ag_ok">Tampilkan</button></div>' +
-      '<div id="ag_isi" style="margin-top:12px"><div class="kerangka"></div></div><div id="ag_pagu" style="margin-top:18px"></div>';
-    $$('[data-r]', w).forEach(function (b) { b.onclick = function () {
-      var r = b.dataset.r, tt = tglLokal();
-      if (r === 'hari') rentang = { dari: tt, sampai: tt };
-      if (r === 'besok') { var bs = A.geser(tt, 1); rentang = { dari: bs, sampai: bs }; }
-      if (r === 'bulan') rentang = { dari: tt.slice(0, 8) + '01', sampai: tt };
-      if (r === 'minggu') rentang = { dari: A.senin(tt), sampai: tt };
-      if (r === 'lalu') { var d = new Date(tt.slice(0, 8) + '01T00:00:00'); d.setDate(0); var akhir = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); rentang = { dari: akhir.slice(0, 8) + '01', sampai: akhir }; }
-      P.vAnggaran(w);
-    }; });
-    $('#ag_ok', w).onclick = function () { var d1 = $('#ag_d', w).value, s1 = $('#ag_s', w).value; rentang = { dari: d1, sampai: s1 && s1 >= d1 ? s1 : d1 }; P.vAnggaran(w); };
-    $('#ag_d', w).addEventListener('change', function () { var s1 = $('#ag_s', w); if (!s1.value || s1.value < this.value) s1.value = this.value; });
-    var aktif = rentang.dari === rentang.sampai ? (rentang.dari === t ? 'hari' : rentang.dari === A.geser(t, 1) ? 'besok' : '') : rentang.dari === t.slice(0, 8) + '01' && rentang.sampai === t ? 'bulan' : '';
-    $$('[data-r]', w).forEach(function (b) { b.classList.toggle('utama', b.dataset.r === aktif); });
+      '<div class="alat-saring"><label class="f saring-pilih"><span class="sr">Jangka</span><select id="ag_r" aria-label="Jangka waktu">' + [['hari', 'Harian'], ['minggu', 'Mingguan'], ['dua', '2 minggu'], ['bulan', 'Bulanan'], ['pilih', 'Pilih tanggal…']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === rentang.mode ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
+      A.pilihTanggal('ag_d', rentang.dari, rentang.mode === 'pilih' ? 'Dari' : 'Mulai') + (rentang.mode === 'pilih' ? A.pilihTanggal('ag_s', rentang.sampai, 'Sampai') : '') +
+      '<button class="btn kecil" id="ag_kini">Hari ini</button><span class="ag-rentang kecil mute">' + esc(rentang.dari === rentang.sampai ? P.tglIndo(rentang.dari) : P.tglIndo(rentang.dari) + ' – ' + P.tglIndo(rentang.sampai)) + '</span></div>' +
+      '<div id="ag_isi" style="margin-top:12px"><div class="kerangka" data-teks="Menghitung anggaran…"></div></div><div id="ag_pagu" style="margin-top:18px"></div>';
+    var terapkan = function (mode, dari, sampai) { rentang = susunRentang(mode, dari, sampai); P.vAnggaran(w); };
+    $('#ag_r', w).onchange = function () { terapkan(this.value, $('#ag_d', w).value || tglLokal()); };
+    $('#ag_d', w).addEventListener('change', function () { if (this.value) terapkan(rentang.mode, this.value, rentang.mode === 'pilih' ? $('#ag_s', w).value : ''); });
+    var es = $('#ag_s', w); if (es) es.addEventListener('change', function () { if (this.value) terapkan('pilih', $('#ag_d', w).value, this.value); });
+    $('#ag_kini', w).onclick = function () { terapkan('hari', tglLokal()); };
     var isi = $('#ag_isi', w);
     P.api('anggaran', rentang).then(function (g) {
       var T = g.total, R = g.realisasi, totalReal = R.bahan + R.sewa + R.operasional;

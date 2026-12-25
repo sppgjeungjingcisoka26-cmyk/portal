@@ -29,7 +29,7 @@
   function vUpah(main, sub) {
     var h = P.hak('UPAH');
     if (h.cakupan !== 'SEMUA') { main.innerHTML = '<div id="wadah"></div>'; return uSaya($('#wadah')); }
-    var tabs = [['anggaran', 'Anggaran'], ['pengajuan', 'Pengajuan biaya'], ['rekap', 'Rekap & slip'], ['tarif', 'Tarif relawan'], ['insentif', 'Insentif PIC'], ['pita', 'Jenjang PM'], ['periode', 'Periode']];
+    var tabs = [['anggaran', 'Anggaran'], ['pengajuan', 'Pengajuan biaya'], ['rekap', 'Rekap & slip'], ['tarif', 'Insentif relawan'], ['insentif', 'Insentif PIC'], ['pita', 'Jenjang PM'], ['periode', 'Periode']];
     sub = tabs.some(function (t) { return t[0] === sub; }) ? sub : 'rekap';
     main.innerHTML = P.tabHtml(tabs, sub, 'upah') + '<div id="wadah"></div>';
     P.pasangTab(main);
@@ -41,19 +41,18 @@
       w.innerHTML = '<div class="kartu" id="pt_kartu" style="margin-bottom:14px"><div class="kerangka"></div></div><div id="pt_daftar"></div>';
       P.api('pengaturanBaca').then(function (p) {
         var aktif = ((p.nilai.TARIF_IKUT_PM || {}).nilai || 'TIDAK') === 'YA', ubah = P.hak('UPAH').tingkat === 'UBAH' || P.hak('UPAH').tingkat === 'SETUJU' || P.S.sesi.admin;
-        $('#pt_kartu').innerHTML = '<div class="baris antara" style="flex-wrap:wrap;gap:10px"><div style="flex:1;min-width:220px"><h2 style="margin:0">Jenjang PM untuk tarif relawan</h2><p class="kecil mute" style="margin:4px 0 0">Seperti insentif PIC yang memakai jenjang jumlah penerima, tarif relawan bisa mengikuti <b>jenjang jumlah PM</b> hari itu: tarif jabatan × persen jenjang (mis. ≤1.000 PM = 80%, 1.001–3.000 PM = 100%). Bila tidak diaktifkan, tarif selalu 100%.</p></div>' +
+        $('#pt_kartu').innerHTML = '<div class="baris antara" style="flex-wrap:wrap;gap:10px"><div style="flex:1;min-width:220px"><h2 style="margin:0">Jenjang PM untuk insentif relawan</h2><p class="kecil mute" style="margin:4px 0 0">Seperti insentif PIC yang memakai jenjang jumlah penerima, insentif relawan bisa mengikuti <b>jenjang jumlah PM</b> hari itu: tarif jabatan × persen jenjang (mis. ≤1.000 PM = 80%, 1.001–3.000 PM = 100%). Bila tidak diaktifkan, tarif selalu 100%.</p></div>' +
           '<label class="chip" style="align-self:center"><input type="checkbox" id="pt_aktif"' + (aktif ? ' checked' : '') + (ubah ? '' : ' disabled') + '> ' + (aktif ? 'Aktif' : 'Tidak aktif') + '</label></div>';
         var c = $('#pt_aktif'); if (c && ubah) c.onchange = function () {
           var nilai = c.checked ? 'YA' : 'TIDAK'; c.disabled = true;
-          P.api('pengaturanSimpan', { nilai: { TARIF_IKUT_PM: nilai } }).then(function () { c.disabled = false; c.parentNode.lastChild.textContent = ' ' + (c.checked ? 'Aktif' : 'Tidak aktif'); P.toast(c.checked ? 'Jenjang PM diaktifkan untuk tarif relawan.' : 'Jenjang PM dimatikan; tarif 100%.'); }, function (e) { c.disabled = false; c.checked = !c.checked; P.galat(e); });
+          P.api('pengaturanSimpan', { nilai: { TARIF_IKUT_PM: nilai } }).then(function () { c.disabled = false; c.parentNode.lastChild.textContent = ' ' + (c.checked ? 'Aktif' : 'Tidak aktif'); P.toast(c.checked ? 'Jenjang PM diaktifkan untuk insentif relawan.' : 'Jenjang PM dimatikan; tarif 100%.'); }, function (e) { c.disabled = false; c.checked = !c.checked; P.galat(e); });
         };
       }, function () { $('#pt_kartu').remove(); });
       return P.vGenerik($('#pt_daftar'), 'PITA_PM', 'Daftar jenjang PM dan persen tarifnya. Berlaku hanya bila jenjang PM diaktifkan di atas.');
     }
     if (sub === 'insentif') return uInsentif(w);
     if (sub === 'periode') {
-      w.innerHTML = '<div class="kartu" style="margin-bottom:14px"><h2 style="margin-top:0">Periode pembayaran</h2><p class="kecil" style="margin:0 0 8px">Periode adalah rentang tanggal untuk <b>menghitung dan membayar</b>. Siklusnya berbeda per jenis: <b>insentif relawan</b> dan <b>sewa fasilitas</b> mingguan, <b>insentif PIC</b> dua mingguan (bisa diubah di Pengaturan › Semua pengaturan › Periode bayar). Periode relawan juga dipakai untuk penilaian kinerja.</p>' +
-        '<p class="kecil mute" style="margin:0 0 10px">Alurnya sama untuk semua jenis: Terbuka → dikunci Akuntan → diperiksa Pengawas Keuangan → disetujui Kepala SPPG → dibayar.</p>' +
+      w.innerHTML = '<div class="kartu" style="margin-bottom:14px"><h2 style="margin-top:0">Buat periode pembayaran</h2><p class="kecil mute" style="margin:0 0 10px">Relawan & sewa: mingguan · PIC: dua mingguan. Alur: dikunci Akuntan → diperiksa Pengawas Keuangan → disetujui Kepala → dibayar.</p>' +
         '<div class="baris" style="flex-wrap:wrap;gap:8px">' + A.pilihSelect('pr_jenis', 'Untuk', [['RELAWAN', 'Insentif relawan'], ['PIC', 'Insentif PIC'], ['SEWA', 'Sewa fasilitas'], ['SEMUA', 'Relawan & PIC sekaligus']], 'RELAWAN') +
         A.pilihSelect('pr_j', 'Siklus', [['MINGGU', 'Per minggu'], ['DUA_MINGGU', 'Per dua minggu'], ['BULAN', 'Per bulan']], 'MINGGU') +
         A.pilihTanggal('pr_m', A.tglLokal(), 'Mulai dari') + '<label class="f mini"><span>Jumlah periode</span><input id="pr_n" inputmode="numeric" value="4"></label>' +
@@ -127,7 +126,7 @@
   }
   function slipHtml(s) {
     var pic = s.jenis === 'PIC', adaPersen = (s.rincian || []).some(function (z) { return z.persen !== undefined && Number(z.persen) !== 100; });
-    var kol = pic ? ['Tanggal', 'Penerima', 'Insentif'] : adaPersen ? ['Tanggal', 'Tarif', '%', 'Nilai'] : ['Tanggal', 'Tarif harian', 'Nilai'];
+    var kol = pic ? ['Tanggal', 'Penerima', 'Insentif'] : adaPersen ? ['Tanggal', 'Insentif dasar', '%', 'Nilai'] : ['Tanggal', 'Insentif harian', 'Nilai'];
     var baris = (s.rincian || []).map(function (z) {
       return pic ? [tglPendek(z.tanggal), z.penerima, A.rp(z.nilai)] : adaPersen ? [tglPendek(z.tanggal), A.rp(z.tarif), z.persen + '%', A.rp(z.nilai)] : [tglPendek(z.tanggal), A.rp(z.tarif), A.rp(z.nilai)];
     });
@@ -266,7 +265,7 @@
     $('#ur_x', h).onclick = function () {
       A.tulisExcel('Rekap insentif ' + p.nama + '.xlsx', [
         { nama: 'Ringkas', kepala: ['Jenis', 'Nama', 'Instansi', 'Hari', 'Jumlah', 'Penyesuaian', 'Total'], baris: r.baris.map(function (y) { var adj = (y.penyesuaian || []).reduce(function (s2, z) { return s2 + z.nilai; }, 0); return [y.jenis, y.nama, y.instansi || '', y.hari, y.total - adj, adj, y.total]; }) },
-        { nama: 'Rincian', kepala: ['Jenis', 'Nama', 'Tanggal', 'Tarif/Penerima', 'Persen', 'Nilai'], baris: [].concat.apply([], r.baris.map(function (y) { return (y.rincian || []).map(function (z) { return [y.jenis, y.nama, z.tanggal, z.tarif !== undefined ? z.tarif : z.penerima, z.persen !== undefined ? z.persen : '', z.nilai]; }); })) }
+        { nama: 'Rincian', kepala: ['Jenis', 'Nama', 'Tanggal', 'Insentif dasar/Penerima', 'Persen', 'Nilai'], baris: [].concat.apply([], r.baris.map(function (y) { return (y.rincian || []).map(function (z) { return [y.jenis, y.nama, z.tanggal, z.tarif !== undefined ? z.tarif : z.penerima, z.persen !== undefined ? z.persen : '', z.nilai]; }); })) }
       ]).catch(P.galat);
     };
   }
@@ -327,21 +326,21 @@
     P.api('tarifKisi', { tanggal: t }).then(function (r) {
       var nJ = function (id) { return (r.jabatan.filter(function (j) { return j.id === id; })[0] || {}).nama || '-'; };
       var kel = r.divisi.concat([{ id: '', nama: 'Semua divisi (tarif umum)' }]).map(function (d) { return { d: d, sel: r.sel.filter(function (c) { return c.divisi_id === d.id; }) }; }).filter(function (g) { return g.sel.length; });
-      w.innerHTML = A.kepalaHal('Tarif per hari hadir', 'Tarif dicari berurutan: tarif khusus orang → jabatan di divisinya → jabatan untuk semua divisi. Perubahan berlaku mulai tanggalnya; rekap lama tidak berubah.',
-          r.bolehUbah ? '<button class="btn utama" id="tf_tambah">' + P.ikon('tambah') + ' Tarif</button>' : '') +
-        '<div class="baris">' + A.pilihTanggal('tf_t', t, 'Tarif pada tanggal') + '</div>' +
-        (r.tanpaTarif.length ? '<div class="pesan galat">' + r.tanpaTarif.length + ' relawan aktif belum punya tarif: ' + esc(r.tanpaTarif.slice(0, 6).map(function (x) { return x.nama + ' (' + (x.jabatan || 'tanpa jabatan') + ')'; }).join(', ')) + (r.tanpaTarif.length > 6 ? ', …' : '') + '</div>' : '') +
+      w.innerHTML = A.kepalaHal('Insentif per hari hadir', 'Insentif dicari berurutan: insentif khusus orang → jabatan di divisinya → jabatan untuk semua divisi. Perubahan berlaku mulai tanggalnya; rekap lama tidak berubah.',
+          r.bolehUbah ? '<button class="btn utama" id="tf_tambah">' + P.ikon('tambah') + ' Insentif</button>' : '') +
+        '<div class="baris">' + A.pilihTanggal('tf_t', t, 'Insentif pada tanggal') + '</div>' +
+        (r.tanpaTarif.length ? '<div class="pesan galat">' + r.tanpaTarif.length + ' relawan aktif belum punya insentif: ' + esc(r.tanpaTarif.slice(0, 6).map(function (x) { return x.nama + ' (' + (x.jabatan || 'tanpa jabatan') + ')'; }).join(', ')) + (r.tanpaTarif.length > 6 ? ', …' : '') + '</div>' : '') +
         '<div class="kisi-tarif">' + kel.map(function (g) {
           return '<div class="kartu tarif-divisi"><h3>' + esc(g.d.nama) + '</h3>' + g.sel.map(function (c, i) {
             return '<button class="tarif-sel" data-d="' + esc(g.d.id) + '" data-j="' + esc(c.jabatan_id) + '"><span><b>' + esc(nJ(c.jabatan_id)) + '</b><small>' + (c.orang ? c.orang + ' orang' : 'belum ada orang') + (c.dariUmum ? ' · ikut tarif umum' : '') + '</small></span>' +
               '<span class="tarif-angka">' + (c.berlaku ? A.rp(c.berlaku) : '<i class="mute">belum ada</i>') + (c.akan ? '<small>' + A.rp(c.akan.nominal) + ' mulai ' + P.tglIndo(c.akan.mulai) + '</small>' : '') + '</span></button>';
           }).join('') + '</div>';
         }).join('') + '</div>' +
-        '<h3>Tarif khusus orang</h3>' + (r.khusus.length ? '<div class="daftar">' + r.khusus.map(function (k) {
+        '<h3>Insentif khusus orang</h3>' + (r.khusus.length ? '<div class="daftar">' + r.khusus.map(function (k) {
           return '<div class="item"><span class="inisial">' + P.inisial(k.nama) + '</span><span class="t"><b>' + esc(k.nama) + '</b><span>' + esc(nJ(k.jabatan_id)) + ' · mulai ' + P.tglIndo(k.mulai) + (k.catatan ? ' · ' + esc(k.catatan) : '') + '</span></span><b>' + A.rp(k.nominal) + '</b>' +
             (r.bolehUbah ? '<button class="tombol-ikon" data-hk="' + esc(k.id) + '" aria-label="Hapus">' + P.ikon('x') + '</button>' : '') + '</div>';
         }).join('') + '</div>' : '<p class="kecil mute">Belum ada. Pakai untuk orang dengan tarif berbeda dari jabatannya (mis. masa percobaan).</p>') +
-        (r.bolehUbah ? '<button class="btn" id="tf_khusus" style="margin-top:8px">' + P.ikon('tambah') + ' Tarif khusus orang</button>' : '');
+        (r.bolehUbah ? '<button class="btn" id="tf_khusus" style="margin-top:8px">' + P.ikon('tambah') + ' Insentif khusus orang</button>' : '');
       $('#tf_t').onchange = function () { uTarif.t = this.value; uTarif(w); };
       $$('.tarif-sel', w).forEach(function (b) { b.onclick = function () {
         var c = r.sel.filter(function (x) { return x.divisi_id === b.dataset.d && x.jabatan_id === b.dataset.j; })[0];
@@ -361,19 +360,19 @@
     var opsiJab = r.jabatan.map(function (j) { return '<option value="' + esc(j.id) + '"' + (j.id === o.jabatan_id ? ' selected' : '') + '>' + esc(j.nama) + '</option>'; }).join('');
     var opsiOrang = r.relawan.map(function (x) { return '<option value="' + esc(x.orang_id) + '" data-j="' + esc(x.jabatan_id || '') + '">' + esc(x.nama) + '</option>'; }).join('');
     var tetap = o.jabatan_id && o.divisi_id !== undefined && !o.khusus;
-    var l = P.lembar({ judul: o.khusus ? 'Tarif khusus orang' : tetap ? 'Ubah tarif' : 'Tambah tarif', isi:
+    var l = P.lembar({ judul: o.khusus ? 'Insentif khusus orang' : tetap ? 'Ubah tarif' : 'Tambah tarif', isi:
       (o.khusus ? '<label class="f"><span class="wajib">Orang</span><select id="tf_o">' + opsiOrang + '</select></label>' : '') +
       '<label class="f"><span class="wajib">Jabatan</span><select id="tf_j"' + (tetap ? ' disabled' : '') + '>' + opsiJab + '</select></label>' +
       (o.khusus ? '' : '<label class="f"><span>Divisi</span><select id="tf_d"' + (tetap ? ' disabled' : '') + '>' + opsiDiv + '</select></label>') +
-      '<label class="f"><span class="wajib">Tarif per hari hadir (Rp)</span><input id="tf_n" inputmode="numeric" value="' + esc(o.nominal || '') + '"></label>' +
+      '<label class="f"><span class="wajib">Insentif per hari hadir (Rp)</span><input id="tf_n" inputmode="numeric" value="' + esc(o.nominal || '') + '"></label>' +
       A.pilihTanggal('tf_m', mulai, 'Berlaku mulai') +
       '<label class="f"><span>Catatan</span><input id="tf_c" placeholder="Mis. kenaikan Januari 2027"></label>' +
-      (o.riwayat && o.riwayat.length ? '<h3>Riwayat</h3>' + A.tabel(['Mulai', 'Tarif'], o.riwayat.map(function (x) { return [P.tglIndo(x.mulai), A.rp(x.nominal)]; }), { rapat: 1 }) : ''),
+      (o.riwayat && o.riwayat.length ? '<h3>Riwayat</h3>' + A.tabel(['Mulai', 'Insentif'], o.riwayat.map(function (x) { return [P.tglIndo(x.mulai), A.rp(x.nominal)]; }), { rapat: 1 }) : ''),
       tombol: [{ label: 'Batal', klik: function (k) { k.tutup(); } }, { label: 'Simpan', kelas: 'utama', klik: function (k, b) {
         P.sibuk(b, true);
         P.api('tarifSimpan', { jabatan_id: $('#tf_j', k.root).value, divisi_id: o.khusus ? '' : $('#tf_d', k.root).value, orang_id: o.khusus ? $('#tf_o', k.root).value : '',
           nominal: String($('#tf_n', k.root).value).replace(/\D/g, ''), berlaku_mulai: $('#tf_m', k.root).value, catatan: $('#tf_c', k.root).value })
-          .then(function () { k.tutup(); P.toast('Tarif tersimpan.'); selesai(); }, function (e) { P.sibuk(b, false); P.galat(e); });
+          .then(function () { k.tutup(); P.toast('Insentif tersimpan.'); selesai(); }, function (e) { P.sibuk(b, false); P.galat(e); });
       } }] });
     var so = $('#tf_o', l.root); if (so) { var samakan = function () { var j = so.selectedOptions[0] && so.selectedOptions[0].dataset.j; if (j) $('#tf_j', l.root).value = j; }; so.onchange = samakan; samakan(); }
   }
