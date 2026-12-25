@@ -24,7 +24,7 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '1.20.0';
+var VERSI = '1.21.0';
 var VERSI_RILIS = '2026-12-25';
 var VERSI_SKEMA = 16;
 var ZONA_BAWAAN = 'Asia/Jakarta';
@@ -1259,8 +1259,11 @@ function aSesi(d, ctx) { return ringkasSesi_(ctx); }
 
 /** Satu permintaan saat aplikasi dibuka: status portal, sesi, dan beranda sekaligus. */
 function aAwal(d, ctx) {
+  d = d || {};
   var r = { status: aStatus() };
-  if (!r.status.disiapkan || !ctx.token) return r;
+  // Website publik dibuka tanpa akun: datanya ikut di permintaan pertama (satu kali bolak-balik ke server).
+  if (r.status.disiapkan && d.publik && !ctx.token) { try { r.publik = JSON.parse(JSON.stringify(aPublik())); } catch (e) { r.publik = null; } }
+  if (!r.status.disiapkan || !ctx.token) return ringankanGambar_(r, d.lh);
   try {
     var c = sesiDariToken_(ctx.token);
     r.sesi = ringkasSesi_(c);
@@ -1268,6 +1271,32 @@ function aAwal(d, ctx) {
       try { r.beranda = aBeranda({}, c); } catch (e) { r.beranda = null; }
     }
   } catch (e) { r.sesiGalat = e.kode || 'SESI'; r.pesan = e.message; }
+  return ringankanGambar_(r, d.lh);
+}
+
+/** Sidik pendek gambar (data URI) untuk menghindari kirim ulang logo yang sudah disimpan HP. */
+function hashGambar_(s) {
+  var c = CacheService.getScriptCache(), k = 'HG:' + s.length + ':' + s.slice(-60).replace(/[^A-Za-z0-9]/g, '');
+  var h = c.get(k);
+  if (h) return h;
+  h = hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, s)).slice(0, 16);
+  try { c.put(k, h, 21600); } catch (e) {}
+  return h;
+}
+/** Logo/gambar besar diganti "gambar:<sidik>"; isinya dikirim sekali di r.gambar hanya bila HP belum punya (lh = daftar sidik yang tersimpan di HP). */
+function ringankanGambar_(r, lh) {
+  var tahu = {}, kirim = {};
+  (Array.isArray(lh) ? lh : []).forEach(function (h) { tahu[String(h)] = 1; });
+  var ganti = function (o, k) {
+    if (!o || typeof o[k] !== 'string' || o[k].indexOf('data:') !== 0 || o[k].length < 2000) return;
+    var h = hashGambar_(o[k]);
+    if (!tahu[h]) kirim[h] = o[k];
+    o[k] = 'gambar:' + h;
+  };
+  ganti(r.status, 'logo');
+  if (r.sesi) ganti(r.sesi.sppg, 'logo');
+  if (r.publik && r.publik.sppg) ['logo', 'logoBgn', 'logoYayasan', 'logoMitra'].forEach(function (k) { ganti(r.publik.sppg, k); });
+  if (Object.keys(kirim).length) r.gambar = kirim;
   return r;
 }
 
@@ -7110,7 +7139,9 @@ function izinkanAkses() {
   var t = ScriptApp.getOAuthToken();
   SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('DB_ID')).getName();
   DriveApp.getRootFolder().getName();
-  Logger.log('Izin aktif. Token ' + (t ? 'tersedia' : 'kosong') + '. Notifikasi Firebase siap dipakai bila konfigurasi sudah diisi di Pengaturan.');
+  var izin = ''; try { izin = JSON.parse(UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?access_token=' + encodeURIComponent(t), { muteHttpExceptions: true }).getContentText() || '{}').scope || ''; } catch (e) {}
+  if (izin.indexOf('firebase.messaging') < 0) Logger.log('PERHATIAN: izin Firebase Cloud Messaging BELUM ada di token. Cabut akses Portal SPPG di myaccount.google.com/connections (Hapus semua), lalu jalankan izinkanAkses lagi dan tekan Izinkan.');
+  else Logger.log('Izin aktif, termasuk Firebase Cloud Messaging. Notifikasi siap dipakai bila konfigurasi Firebase sudah diisi di Pengaturan.');
   return true;
 }
 
