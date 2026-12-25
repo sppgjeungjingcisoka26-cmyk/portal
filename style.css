@@ -757,3 +757,17 @@ a.item,a.item:hover,a.item *{text-decoration:none}
 .pub-dok-daftar{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .pub-dok{padding:8px 12px;border:1px solid var(--garis);border-radius:999px;background:var(--kartu);color:inherit;text-decoration:none;font-size:13px}
 .pub-dok b{color:var(--utama);margin-right:4px}
+.lg-qr{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}.lg-qr svg{width:220px;height:220px}
+.lg-dok h1{font-size:22px}
+/* 1.25 Mutu & keamanan pangan */
+.lembar.lembar-lebar{width:min(100%,820px)}
+.mt-kepala{position:sticky;top:-16px;z-index:2;background:var(--kartu);display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--garis)}
+.mt-skor{display:flex;flex-direction:column;align-items:flex-end}.mt-skor b{font-size:28px;line-height:1}
+.mt-bag{margin:18px 0 4px;font-size:16px}.mt-seksi{margin:14px 0 6px;font-size:14px;color:var(--utama)}
+.mt-sub{font-weight:600;font-size:13px;margin:10px 0 4px}.mt-induk{font-size:13px;color:var(--mute);margin:8px 0 4px}
+.mt-butir{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;padding:10px 12px;margin:4px 0;border:1px solid var(--garis);border-radius:12px;background:var(--kartu);color:inherit;font:inherit;cursor:pointer;min-height:44px}
+.mt-butir .mt-no{min-width:26px;color:var(--mute);font-size:12px;padding-top:2px}.mt-butir .mt-teks{flex:1}
+.mt-butir .mt-bobot{font-size:12px;border-radius:999px;padding:1px 8px;background:var(--lembut);color:var(--mute)}
+.mt-butir.tidak{border-color:#d33;background:rgba(221,51,51,.08)}.mt-butir.tidak .mt-teks{color:#b42318}.mt-butir.tidak .mt-bobot{background:#d33;color:#fff}
+.mt-cek{display:flex;gap:10px;align-items:flex-start;padding:10px 4px;border-bottom:1px solid var(--garis);min-height:44px}.mt-cek input{width:20px;height:20px;min-height:0;padding:0;margin-top:1px;flex:none}
+.mt-temuan li{margin:8px 0}

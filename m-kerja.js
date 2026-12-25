@@ -87,6 +87,7 @@
     $('#jl_t').onchange = function () { jLibur.t = this.value; jLibur(w); };
     P.api('liburRekomendasi', { tanggal: t }).then(function (r) {
       var adaUsul = r.divisi.some(function (d) { return d.usul.length; });
+      if (!$('#jl_h')) return; // sudah pindah halaman
       $('#jl_h').innerHTML = '<p class="kecil mute">Usulan memilih yang paling lama tidak libur. Kuota per divisi diatur di Pengaturan › Divisi. ' + (r.porsi ? r.porsi + ' porsi hari itu.' : '') + '</p>' +
         r.divisi.map(function (d) {
           return '<div class="kartu" style="margin-bottom:10px"><div class="baris antara"><b>' + esc(d.divisi) + '</b><span class="kecil mute">' + (d.tetap_masuk ? 'Selalu masuk' : 'Kuota ' + d.kuota + ' · ' + d.masuk + ' terjadwal') + '</span></div>' +

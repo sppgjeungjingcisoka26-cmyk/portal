@@ -1,9 +1,14 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '1.23.0';
+  var VERSI = '1.25.0';
   /** Catatan pembaruan (tampil di Pengaturan › Sistem › Tentang sistem). Tambahkan baris baru di atas setiap rilis. */
   var RILIS = [
+    ['1.25', '25 Des 2026', ['Mutu & keamanan pangan: inspeksi mandiri SLHS dari checklist resmi BGN (golongan A/B/C) dengan skor langsung, daftar temuan, dan cetak',
+      'Audit HACCP: grade A/B/C dihitung otomatis dari temuan major/minor, lengkap dengan perkiraan insentif per porsi dan jadwal monev',
+      'Ceklis kebersihan harian dan logbook sampah per jenis (kg) yang diisi petugas kebersihan dari Profil Saya; semua tugas, jenis sampah, dan batas diatur di Pengaturan']],
+    ['1.24', '25 Des 2026', ['Pustaka SOP: unggah banyak berkas sekaligus atau impor seluruh folder Drive (jenis & judul dikenali dari nama berkas: SOP, juknis, pedoman, poster, formulir)',
+      'Berkas dibuka lewat Portal sehingga tidak perlu dibagikan; QR tempel per dokumen untuk ditempel di dinding dapur']],
     ['1.23', '25 Des 2026', ['Legalitas dapur (SLHS, halal, NIB, PIRT) dengan masa berlaku dan pengingat ke Admin; tampil sebagai lencana di website publik',
       'Sertifikat keamanan pangan petugas: impor dari folder Drive (nama berkas = nama petugas), status per petugas, website hanya menampilkan jumlah',
       'Pustaka SOP & juknis per divisi: dibaca petugas di Profil Saya, bisa ditampilkan di website']],
