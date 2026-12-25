@@ -24,9 +24,9 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '1.28.0';
+var VERSI = '1.29.0';
 var VERSI_RILIS = '2026-12-25';
-var VERSI_SKEMA = 23;
+var VERSI_SKEMA = 24;
 var ZONA_BAWAAN = 'Asia/Jakarta';
 
 var META = ['sppg_id', 'dibuat_pada', 'dibuat_oleh', 'diubah_pada', 'diubah_oleh', 'dihapus'];
@@ -2079,10 +2079,11 @@ skema_('PENERIMA', { awalan: 'PNR', kolom: [
 
 skema_('PERIODE', { awalan: 'PRD', modul: 'JADWAL', judul: 'Periode kerja', kolom: [
   { k: 'id' }, { k: 'nama', l: 'Nama periode', t: 't', w: 1 }, { k: 'mulai', l: 'Mulai', t: 'd', w: 1 }, { k: 'selesai', l: 'Selesai', t: 'd', w: 1 },
+  { k: 'jenis', l: 'Untuk pembayaran', t: 'p', p: ['SEMUA', 'RELAWAN', 'PIC', 'SEWA'], pl: ['Relawan & PIC', 'Insentif relawan', 'Insentif PIC', 'Sewa fasilitas'], bawaan: 'SEMUA' },
   { k: 'status', l: 'Status', t: 'p', p: ['TERBUKA', 'DIKUNCI', 'DIPERIKSA', 'DISETUJUI', 'DIBAYAR'], pl: ['Terbuka', 'Dikunci Akuntan', 'Diperiksa Pengawas Keuangan', 'Disetujui Kepala', 'Dibayar'], bawaan: 'TERBUKA' },
   { k: 'dikunci_oleh', t: 't' }, { k: 'dikunci_pada', t: 't' }, { k: 'diperiksa_oleh', t: 't' }, { k: 'diperiksa_pada', t: 't' },
   { k: 'disetujui_oleh', t: 't' }, { k: 'disetujui_pada', t: 't' }, { k: 'dibayar_pada', t: 't' }, { k: 'catatan_alur', t: 't' }
-], unik: [['nama']], tampil: ['nama', 'mulai', 'selesai', 'status'] });
+], unik: [['nama']], tampil: ['nama', 'jenis', 'mulai', 'selesai', 'status'] });
 skema_('JADWAL', { awalan: 'JDW', kolom: [
   { k: 'id' }, { k: 'orang_id', t: 'r', ref: 'ORANG', w: 1 }, { k: 'tanggal', t: 'd', w: 1 }, { k: 'shift_id', t: 'r', ref: 'SHIFT', w: 1 },
   { k: 'mulai', t: 't' }, { k: 'selesai', t: 't' },
@@ -3789,6 +3790,20 @@ function hitungInsentif_(periode, saringInstansi) {
   return hasil;
 }
 
+/** Sewa fasilitas satu periode: porsi dibiayai per hari × biaya sewa per porsi (Biaya per porsi BGN). */
+function hitungSewa_(periode) {
+  var rinci = [], total = 0;
+  rentang_(periode.mulai, periode.selesai).forEach(function (t) { var a = anggaranHari_(t); if (a.porsi_dibiayai > 0) { rinci.push({ tanggal: t, penerima: a.porsi_dibiayai, nilai: a.sewa }); total += a.sewa; } });
+  return rinci.length ? [{ orang_id: 'SEWA', nama: 'Sewa fasilitas', jenis: 'SEWA', instansi: '', hari: rinci.length, total: total, rincian: rinci }] : [];
+}
+/** Isi rekap sesuai jenis periode: relawan (mingguan), PIC (dua mingguan), sewa (mingguan), atau relawan & PIC (periode lama). */
+function rekapPeriode_(per, izinRel, izinIns) {
+  var j = per.jenis || 'SEMUA', h = [];
+  if (j === 'SEMUA' || j === 'RELAWAN') h = h.concat(hitungUpah_(per, izinRel));
+  if (j === 'SEMUA' || j === 'PIC') h = h.concat(hitungInsentif_(per, izinIns));
+  if (j === 'SEWA' && !izinRel) h = h.concat(hitungSewa_(per));
+  return h;
+}
 function sudahFinal_(st) { return st === 'DISETUJUI' || st === 'DIBAYAR'; }
 function punyaPeran_(ctx, kode) { return ctx.peran.some(function (p) { return p.kode === kode; }); }
 /** Ada akun aktif dengan peran tertentu? (mis. Pengawas Keuangan) */
@@ -3821,7 +3836,7 @@ function aUpahRekap(d, ctx) {
   if (per.status !== 'TERBUKA') {
     hasil = baca_('REKAP_TERKUNCI', function (x) { return x.periode_id === per.id && (!diri || x.orang_id === ctx.akun.orang_id); }).map(barisRekapTerkunci_);
   } else {
-    hasil = diri ? hitungUpah_(per, [ctx.akun.orang_id]).concat(hitungInsentif_(per, ctx.instansiIds)) : hitungUpah_(per, null).concat(hitungInsentif_(per, null));
+    hasil = diri ? rekapPeriode_(per, [ctx.akun.orang_id], ctx.instansiIds) : rekapPeriode_(per, null, null);
     hasil.forEach(function (x) { x.dasar = x.total; x.penyesuaian = []; });
   }
   if (diri) hasil = hasil.filter(function (x) { return x.orang_id === ctx.akun.orang_id; });
@@ -3829,7 +3844,7 @@ function aUpahRekap(d, ctx) {
   var adaPengawas = adaAkunPeran_('PENGAWAS_KEUANGAN');
   var nama = function (akunId) { var a = akunId && cari_('AKUN', akunId); return a ? namaOrang_(a.orang_id) : ''; };
   return {
-    periode: { id: per.id, nama: per.nama, mulai: per.mulai, selesai: per.selesai, status: per.status, catatan: per.catatan_alur || '',
+    periode: { id: per.id, nama: per.nama, jenis: per.jenis || 'SEMUA', mulai: per.mulai, selesai: per.selesai, status: per.status, catatan: per.catatan_alur || '',
       alur: { dikunci: [nama(per.dikunci_oleh), per.dikunci_pada], diperiksa: [nama(per.diperiksa_oleh), per.diperiksa_pada], disetujui: [nama(per.disetujui_oleh), per.disetujui_pada], dibayar: per.dibayar_pada || '' } },
     baris: hasil.sort(function (a, b) { return a.jenis.localeCompare(b.jenis) || String(a.nama).localeCompare(String(b.nama)); }),
     total: hasil.reduce(function (s, x) { return s + x.total; }, 0),
@@ -3851,7 +3866,7 @@ function aUpahStatus(d, ctx) {
     if (d.aksi === 'KUNCI') {
       if (TINGKAT[h.tingkat] < 2 || per.status !== 'TERBUKA') throw galat_('ISIAN', 'Periode tidak bisa dikunci.');
       if (per.selesai > hariIni_()) throw galat_('ISIAN', 'Periode belum berakhir (' + per.selesai + ').');
-      hitungUpah_(per, null).concat(hitungInsentif_(per, null)).forEach(function (x) {
+      rekapPeriode_(per, null, null).forEach(function (x) {
         var ada = baca_('REKAP_TERKUNCI', function (y) { return y.periode_id === per.id && y.orang_id === x.orang_id && y.jenis === x.jenis; })[0];
         var sesuai = ada ? jumlahPenyesuaian_(ada.penyesuaian) : 0;
         var data = { periode_id: per.id, orang_id: x.orang_id, jenis: x.jenis, hari: String(x.hari), total: String(x.total + sesuai),
@@ -6579,6 +6594,10 @@ function aAcuanGizi(d, ctx) {
   B.BANK_SAMPEL_BESAR = ['1', 'Anggaran · bank sampel di SPPG per hari operasional: porsi besar'];
   B.SAMPEL_DIANGGARKAN = ['YA', 'Anggaran · sampel ikut dihitung sebagai porsi yang dibiayai (YA/TIDAK)'];
   B.INSENTIF_KOMPONEN = ['OPERASIONAL', 'Anggaran · komponen yang menanggung insentif relawan dan PIC (OPERASIONAL/SEWA)'];
+  B.PERIODE_RELAWAN = ['MINGGU', 'Periode bayar · siklus pembayaran insentif relawan: MINGGU, DUA_MINGGU, atau BULAN'];
+  B.PERIODE_PIC = ['DUA_MINGGU', 'Periode bayar · siklus pembayaran insentif PIC: MINGGU, DUA_MINGGU, atau BULAN'];
+  B.PERIODE_SEWA = ['MINGGU', 'Periode bayar · siklus pembayaran sewa fasilitas: MINGGU, DUA_MINGGU, atau BULAN'];
+  B.PERIODE_HARI_MULAI = ['1', 'Periode bayar · minggu dimulai hari ke- (1 = Senin … 7 = Minggu)'];
   B.KEBUTUHAN_KATEGORI = ['Gas,Air,Listrik,Wi-Fi/internet,Bahan bakar,APD,Label & kemasan,ATK,BPJS,Sabun & bahan cuci,Lap & alat kebersihan,Perbaikan & perawatan,Lainnya', 'Anggaran · kategori pengadaan kebutuhan harian yang dibayar dari sisa operasional setelah insentif (pisahkan dengan koma)'];
 })();
 /** Sampel organoleptik satu instansi pada hari ia menerima: isian instansi, atau bawaan per jenis untuk tiap jenis porsi yang diterima. */
@@ -6628,6 +6647,9 @@ function aAnggaran(d, ctx) {
   try { insPic = hitungInsentif_({ mulai: dari, selesai: sampai }).reduce(function (s, x) { return s + x.total; }, 0); } catch (e) {}
   var kompIns = String(nilaiPengaturan_('INSENTIF_KOMPONEN') || 'OPERASIONAL').toLowerCase() === 'sewa' ? 'sewa' : 'operasional';
   var real = { bahan: bahanReal, sewa: 0, operasional: 0 };
+  baca_('PERIODE', function (p) { return p.jenis === 'SEWA' && sudahFinal_(p.status) && p.mulai >= dari && p.selesai <= sampai; }).forEach(function (p) {
+    baca_('REKAP_TERKUNCI', function (x) { return x.periode_id === p.id && x.jenis === 'SEWA'; }).forEach(function (x) { real.sewa += angka_(x.total); });
+  });
   real[kompIns] += insRel + insPic;
   var pengajuan = [];
   try { pengajuan = pengajuanTerpakai_(dari, sampai, ctx); pengajuan.forEach(function (x) { real[x.komponen] = (real[x.komponen] || 0) + x.total; }); } catch (e) {}
