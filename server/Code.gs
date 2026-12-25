@@ -24,9 +24,9 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '1.23.0';
+var VERSI = '1.25.0';
 var VERSI_RILIS = '2026-12-25';
-var VERSI_SKEMA = 18;
+var VERSI_SKEMA = 20;
 var ZONA_BAWAAN = 'Asia/Jakarta';
 
 var META = ['sppg_id', 'dibuat_pada', 'dibuat_oleh', 'diubah_pada', 'diubah_oleh', 'dihapus'];
@@ -386,7 +386,7 @@ var KELOMPOK_DB = {
   PENERIMA: { prop: 'DB_PENERIMA_ID', nama: 'Database Penerima Manfaat', warna: '#ad1457', tabel: ['PENERIMA', 'PORSI_HARIAN', 'PENERIMAAN', 'LIBUR_INSTANSI'],
     isi: 'Data penerima manfaat (BNBA, berisi NIK anak/ibu), porsi harian, konfirmasi penerimaan PIC, libur instansi.' },
   OPERASIONAL: { prop: 'DB_OPERASIONAL_ID', nama: 'Database Operasional', warna: '#e65100',
-    tabel: ['JADWAL', 'SCAN', 'SCAN_DITOLAK', 'KOREKSI', 'PENGAJUAN', 'REKAP_TERKUNCI', 'KOREKSI_UPAH', 'PENILAIAN_RELAWAN', 'TUGAS_SELESAI',
+    tabel: ['INSPEKSI', 'SAMPAH', 'JADWAL', 'SCAN', 'SCAN_DITOLAK', 'KOREKSI', 'PENGAJUAN', 'REKAP_TERKUNCI', 'KOREKSI_UPAH', 'PENILAIAN_RELAWAN', 'TUGAS_SELESAI',
       'MUTASI_STOK', 'PESANAN_BAHAN', 'NOTA_PEMASOK', 'DOKUMEN', 'DOKUMEN_PIHAK', 'BERKAS', 'PERMINTAAN_SURAT', 'PENGADUAN', 'AUDIT'],
     isi: 'Kegiatan harian yang cepat bertambah: jadwal, presensi, izin, rekap upah, penilaian, gudang & nota, dokumen, pengaduan, catatan perubahan (audit).' }
 };
@@ -5871,6 +5871,7 @@ function rampingkanSemua_() {
 }
 
 var KET_TABEL = {
+  INSPEKSI: 'Inspeksi mandiri SLHS, ceklis kebersihan harian, dan hasil audit HACCP (grade A/B/C).', SAMPAH: 'Logbook sampah harian per jenis (kg) dan tujuan pembuangan.',
   LISENSI: 'Legalitas dapur: SLHS, sertifikat halal, NIB, dll. beserta masa berlaku.', SERTIFIKAT: 'Sertifikat petugas (mis. keamanan pangan Kemenkes) per orang.', DOKUMEN_STANDAR: 'Pustaka SOP, juknis, pedoman, dan peraturan (tautan berkas).',
   PROFIL_SPPG: 'Identitas SPPG (nama, alamat, kepala, logo, lokasi dapur).', PENGATURAN: 'Pengaturan portal (kunci → nilai).', DIVISI: 'Divisi relawan dan aturannya.',
   JABATAN: 'Jabatan relawan (dasar tarif).', SHIFT: 'Jam kerja per divisi.', INSTANSI: 'Sekolah & Posyandu penerima, identitas BGN, acuan porsi, status pendataan.',
@@ -5891,6 +5892,7 @@ var KET_TABEL = {
   PERANGKAT_APP: 'Perangkat sidik jari/Face ID & notifikasi.', PENGADUAN: 'Pengaduan publik.', PEJABAT: 'Pejabat penanda tangan menurut jabatan.'
 };
 var KET_KOLOM = {
+  mime: 'Jenis berkas (PDF, gambar, Word).', ukuran: 'Ukuran berkas (byte).',
   berkas_id: 'ID berkas Drive (sertifikat hasil impor folder).', tampil_berkas: 'YA = pengunjung website boleh membuka berkas lisensi.', diingatkan: 'Status terakhir yang sudah diberitahukan ke Admin (SEGERA/HABIS).', untuk: 'SEMUA = semua petugas bisa membaca; PENGELOLA = hanya pengelola.',
   wa_publik: 'Nomor WhatsApp yang ditampilkan di website publik (tombol Chat WhatsApp).', instagram: 'Akun Instagram SPPG; tampil sebagai ikon di website publik.', tiktok: 'Akun TikTok SPPG.', facebook: 'Halaman Facebook SPPG.', youtube: 'Kanal YouTube SPPG.',
   id: 'Kode unik baris. Jangan diubah.', sppg_id: 'Kode SPPG (otomatis).', dibuat_pada: 'Waktu dibuat (otomatis).', dibuat_oleh: 'Akun pembuat (otomatis).', diubah_pada: 'Waktu terakhir diubah (otomatis).',
@@ -6145,10 +6147,10 @@ skema_('SERTIFIKAT', { awalan: 'SRT', kolom: [
   { k: 'berlaku_sampai', t: 'd' }, { k: 'tautan', t: 'u' }, { k: 'berkas_id', t: 't' }, { k: 'catatan', t: 't' }
 ]});
 skema_('DOKUMEN_STANDAR', { awalan: 'STD', kolom: [
-  { k: 'id' }, { k: 'jenis', t: 'p', p: ['SOP', 'JUKNIS', 'PEDOMAN', 'PERATURAN', 'LAINNYA'], bawaan: 'SOP' }, { k: 'judul', t: 't', w: 1 },
+  { k: 'id' }, { k: 'jenis', t: 'p', p: ['SOP', 'JUKNIS', 'PEDOMAN', 'PERATURAN', 'POSTER', 'FORMULIR', 'LAINNYA'], bawaan: 'SOP' }, { k: 'judul', t: 't', w: 1 },
   { k: 'nomor', t: 't' }, { k: 'versi', t: 't' }, { k: 'berlaku', t: 'd' }, { k: 'divisi_id', t: 't' }, { k: 'tautan', t: 'u' },
   { k: 'ringkas', t: 'tp' }, { k: 'untuk', t: 'p', p: ['SEMUA', 'PENGELOLA'], bawaan: 'SEMUA' }, { k: 'publik', t: 'p', p: ['YA', 'TIDAK'], bawaan: 'TIDAK' },
-  { k: 'status', t: 'p', p: ['AKTIF', 'ARSIP'], bawaan: 'AKTIF' }
+  { k: 'status', t: 'p', p: ['AKTIF', 'ARSIP'], bawaan: 'AKTIF' }, { k: 'berkas_id', t: 't' }, { k: 'mime', t: 't' }, { k: 'ukuran', t: 'n' }
 ]});
 (function () {
   var B = PENGATURAN_BAWAAN;
@@ -6196,14 +6198,55 @@ function dokumenUntuk_(ctx, kelola) {
     if (x.status === 'ARSIP' && !kelola) return false;
     if (kelola) return true;
     return x.untuk !== 'PENGELOLA' && (!x.divisi_id || x.divisi_id === div);
-  }).map(function (x) { return { id: x.id, jenis: x.jenis, judul: x.judul, nomor: x.nomor, versi: x.versi, berlaku: x.berlaku, divisi_id: x.divisi_id, tautan: x.tautan, ringkas: x.ringkas, untuk: x.untuk, publik: x.publik, status: x.status }; })
+  }).map(barisDokumen_)
     .sort(function (a, b) { return (a.jenis + a.judul).localeCompare(b.jenis + b.judul); });
+}
+function barisDokumen_(x) {
+  return { id: x.id, jenis: x.jenis, judul: x.judul, nomor: x.nomor, versi: x.versi, berlaku: x.berlaku, divisi_id: x.divisi_id, tautan: x.tautan, ringkas: x.ringkas, untuk: x.untuk, publik: x.publik, status: x.status,
+    berkas: !!x.berkas_id, mime: x.mime || '', ukuran: angka_(x.ukuran) };
+}
+/** Tebak jenis & judul dari nama berkas (dipakai unggah banyak dan impor folder). */
+function tebakDokumen_(nama, mime) {
+  var dasar = String(nama || '').replace(/\.[A-Za-z0-9]{2,5}$/, '').replace(/[_]+/g, ' ').replace(/\s*-\s*\d+$/, '').replace(/^\(\s*baru\s*\)\s*/i, '').replace(/\s+/g, ' ').trim();
+  var n = dasar.toLowerCase(), jenis = 'LAINNYA';
+  if (/juknis|petunjuk teknis/.test(n)) jenis = 'JUKNIS';
+  else if (/pedoman|e-book|ebook|panduan|buku saku/.test(n)) jenis = 'PEDOMAN';
+  else if (/\bsop\b|prosedur/.test(n)) jenis = 'SOP';
+  else if (/peraturan|keputusan|perban|permenkes|surat edaran|\bse\b/.test(n)) jenis = 'PERATURAN';
+  else if (/formulir|form |daftar |tugas harian|ceklis|checklist|logbook/.test(n)) jenis = 'FORMULIR';
+  else if (/^image\//.test(mime || '') || /poster|stiker|plang|dilarang|cuci tangan|dapur bersih|darurat|buang sampah|etika/.test(n)) jenis = 'POSTER';
+  return { judul: dasar || 'Dokumen', jenis: jenis };
+}
+function folderPustaka_() { return ambilFolder_('PUSTAKA_SOP_ID', 'Pustaka SOP & Juknis', ambilFolder_('FOLDER_ID', 'Portal SPPG', null)); }
+/** Isi berkas lewat Portal (tanpa membagikan tautan Drive): dokumen Google diekspor ke PDF. */
+function isiBerkasDokumen_(x) {
+  if (!x.berkas_id) throw galat_('TIDAK_ADA', 'Dokumen ini hanya berupa tautan. Buka lewat tautannya.');
+  var f;
+  try { f = DriveApp.getFileById(x.berkas_id); } catch (e) { throw galat_('AKSES', 'Berkas tidak bisa dibuka akun Portal. Pastikan berkas/folder dibagikan ke akun Google Portal.'); }
+  var mime = f.getMimeType(), blob = /^application\/vnd\.google-apps\./.test(mime) ? f.getAs('application/pdf') : f.getBlob();
+  if (blob.getBytes().length > 30 * 1024 * 1024) throw galat_('ISIAN', 'Berkas terlalu besar untuk dibuka lewat Portal (> 30 MB). Buka lewat tautannya.');
+  var nama = String(f.getName() || x.judul).replace(/\.[A-Za-z0-9]{2,5}$/, '') + (/pdf/.test(blob.getContentType()) ? '.pdf' : (String(f.getName()).match(/\.[A-Za-z0-9]{2,5}$/) || [''])[0]);
+  return { nama: nama, mime: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes()), judul: x.judul };
+}
+/** Website/QR tempel: dokumen publik bisa dibuka tanpa akun; lainnya butuh masuk. */
+function aDokPublik(d, ctx) {
+  var x = cari_('DOKUMEN_STANDAR', d && d.id);
+  if (!x || x.status === 'ARSIP') throw galat_('TIDAK_ADA', 'Dokumen tidak ditemukan.');
+  var info = { id: x.id, jenis: x.jenis, judul: x.judul, nomor: x.nomor, versi: x.versi, ringkas: x.ringkas, publik: x.publik === 'YA', berkas: !!x.berkas_id, tautan: x.publik === 'YA' ? x.tautan : '' };
+  if (d.isi && x.publik === 'YA') info.isi = isiBerkasDokumen_(x);
+  return info;
 }
 function normalNama_(s) { return String(s || '').toUpperCase().replace(/\.[A-Z0-9]{2,4}$/, '').replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim(); }
 
 function aLegal(d, ctx) {
   d = d || {};
   var kelola = pengelolaLegal_(ctx);
+  if (d.aksi === 'berkas') {
+    var dk = cari_('DOKUMEN_STANDAR', d.id);
+    if (!dk) throw galat_('TIDAK_ADA', 'Dokumen tidak ditemukan.');
+    if (!kelola && !dokumenUntuk_(ctx, false).some(function (x) { return x.id === dk.id; }) && dk.publik !== 'YA') throw galat_('AKSES', 'Dokumen ini khusus pengelola.');
+    return isiBerkasDokumen_(dk);
+  }
   if (d.aksi === 'saya' || !kelola && (!d.aksi || d.aksi === 'data')) {
     return { sertifikat: baca_('SERTIFIKAT', function (x) { return x.orang_id === ctx.akun.orang_id; }).map(function (x) { return barisSertifikat_(x); }),
       dokumen: dokumenUntuk_(ctx, false), lisensi: baca_('LISENSI').map(barisLisensi_), kelola: false };
@@ -6237,6 +6280,40 @@ function aLegal(d, ctx) {
       return { id: hasil.id };
     }
     if (d.aksi === 'impor') return imporSertifikat_(d, ctx);
+    if (d.aksi === 'unggahDokumen') {
+      var data = String(d.data || '').replace(/^data:[^,]*,/, '');
+      if (!data) throw galat_('ISIAN', 'Berkas kosong.');
+      var byte = Utilities.base64Decode(data);
+      if (byte.length > 35 * 1024 * 1024) throw galat_('ISIAN', 'Berkas terlalu besar (maks. 35 MB).');
+      var tb = tebakDokumen_(d.nama, d.mime);
+      var f = folderPustaka_().createFile(Utilities.newBlob(byte, d.mime || 'application/octet-stream', String(d.nama || 'dokumen').slice(0, 120)));
+      var baru = tambah_('DOKUMEN_STANDAR', { jenis: d.jenis || tb.jenis, judul: d.judul || tb.judul, berkas_id: f.getId(), mime: d.mime || '', ukuran: byte.length, untuk: d.untuk || 'SEMUA', publik: d.publik || 'TIDAK' }, ctx);
+      return { id: baru.id, judul: baru.judul, jenis: baru.jenis };
+    }
+    if (d.aksi === 'imporDokumen') {
+      var idF = (String(d.folder || '').match(/folders\/([A-Za-z0-9_-]{10,})/) || String(d.folder || '').match(/^([A-Za-z0-9_-]{20,})$/) || [])[1];
+      if (!idF) throw galat_('ISIAN', 'Tautan folder Drive tidak dikenali.');
+      var folder;
+      try { folder = DriveApp.getFolderById(idF); folder.getName(); }
+      catch (e) { throw galat_('AKSES', 'Folder tidak bisa dibuka akun Google Portal (' + Session.getEffectiveUser().getEmail() + '). Bagikan folder itu ke akun tersebut (Lihat), lalu coba lagi.'); }
+      var ada = {}; baca_('DOKUMEN_STANDAR').forEach(function (x) { if (x.berkas_id) ada[x.berkas_id] = 1; });
+      var hasil = { baru: [], lewat: 0 }, antre = [{ f: folder, dalam: 0 }];
+      while (antre.length && hasil.baru.length < 200) {
+        var a = antre.shift(), it = a.f.getFiles();
+        while (it.hasNext()) {
+          var b = it.next(), mime = b.getMimeType();
+          if (!/pdf|image|word|document|presentation|sheet|google-apps\.(document|spreadsheet|presentation)/.test(mime)) continue;
+          if (ada[b.getId()]) { hasil.lewat++; continue; }
+          var t = tebakDokumen_(b.getName(), mime);
+          if (!d.pratinjau) tambah_('DOKUMEN_STANDAR', { jenis: t.jenis, judul: t.judul, berkas_id: b.getId(), mime: mime, tautan: b.getUrl ? b.getUrl() : '', untuk: 'SEMUA', publik: 'TIDAK' }, ctx);
+          hasil.baru.push({ judul: t.judul, jenis: t.jenis });
+          ada[b.getId()] = 1;
+        }
+        if (a.dalam < 2 && a.f.getFolders) { var sub = a.f.getFolders(); while (sub.hasNext()) antre.push({ f: sub.next(), dalam: a.dalam + 1 }); }
+      }
+      CacheService.getScriptCache().remove('publik:' + VERSI + ':' + hariIni_());
+      return hasil;
+    }
     throw galat_('ISIAN', 'Aksi tidak dikenal.');
   });
 }
@@ -6284,13 +6361,146 @@ function imporSertifikat_(d, ctx) {
   return hasil;
 }
 
+// ---------- 13.19 MUTU & KEAMANAN PANGAN: inspeksi SLHS mandiri, ceklis kebersihan, logbook sampah, audit HACCP ----------
+/** Checklist SLHS (Lampiran II Kep. Kepala BGN 52.2/2025). item: [bag, seksi, sub, no, induk, teks, bobotA, bobotB, bobotC] (-1 = tidak berlaku). */
+var CEKLIS_SLHS = {"sumber":"Lampiran II Keputusan Kepala BGN No. 52.2 Tahun 2025 — Checklist Pemenuhan Persyaratan Sertifikasi Laik Higiene dan Sanitasi","pembagi":[349,403,407],"bag":["Area Luar TPP","Area Dalam"],"seksi":["A. Lokasi","B. Bangunan dan Fasilitasnya","C. Penanganan Pangan","D. Fasilitas Karyawan","E. Area Penerimaan Bahan Baku","F. Persyaratan Bahan Baku","A. Area Penyimpanan Umum","B. Area Pencucian","C. Area Persiapan, Pengolahan dan Pengemasan Pangan","D. Dokumentasi dan Rekaman (diakses di ruang administrasi)","D. Rekaman Personel","E. Keselamatan, Kesehatan Kerja dan Lainnya"],"sub":["","A1 Area Penyimpanan Bahan Pangan","A2 Area Penyimpanan Kemasan","A3 Area Penyimpanan Bahan Kimia Non Pangan","C2 Fasilitas Higiene Sanitasi Personil","C3 Peralatan","C4 Penyimpanan Pangan Matang","C5 Pengemasan Pangan Matang","C6 Pengangkutan Pangan Matang"],"induk":["","Tersedia tempat sampah di area luar, yang","Terdapat sistem drainase di area luar, yang","Plafon bagian luar bangunan pengolahan pangan","Pintu masuk TPP","Memiliki ventilasi udara (jendela/exhaust/AC/lainnya) dengan","Wastafel","Loker karyawan (jika lokasi TPP di dalam gedung, posisi loker tidak boleh menyebabkan kontaminasi silang)","Bahan baku pangan dalam kemasan","Dinding ruang penyimpanan","Lantai ruang penyimpanan","Langit-langit","Personil yang bekerja pada area ini","Tempat sampah","Ruang atau alat penyimpanan bahan pangan","Chiller/freezer (jika ada)","Penyimpanan kemasan","Tersedia tempat sampah, yang","Khusus golongan B dan C","Dinding ruangan","Lantai ruangan","Personel yang bekerja pada area ini","Personel yang bekerja pada area ini — Menggunakan APD berupa","Personel yang bekerja pada area ini — Pada saat mengolah pangan tidak","Pencahayaan","Tersedia wastafel, yang","Desain","Tersedia","Peralatan untuk pengolahan pangan","Kotak/kemasan untuk pangan yang matang","Khusus jasa boga golongan B dan C: Tersedia kendaraan khusus pengangkut pangan matang, dengan kriteria","Rekaman Khusus Golongan B dan C (catatan: ruang pengolahan dan adminitrasi pada jasa boga golongan C harus terpisah), dengan kriteria","Golongan C"],"item":[[0,0,0,"1",0,"Lokasi bebas banjir",3,3,3],[0,0,0,"2",0,"Lokasi bebas dari pencemaran bau/asap/debu",1,1,1],[0,0,0,"3",0,"Lokasi bebas dari sumber bebas vektor dan binatang pembawa penyakit",1,1,1],[0,1,0,"1",0,"Bangunan pengolahan pangan memiliki pagar pembatas",1,1,1],[0,1,0,"2",0,"Area parkir kendaraan jauh dari pintu masuk bangunan pengolahan pangan untuk mencegah kontaminasi asap kendaraan masuk ke ruang pengolahan pangan",1,1,1],[0,1,0,"3",0,"Halaman bangunan pengolahan pangan bebas vektor dan binatang pembawa penyakit atau binatang peliharaan",1,1,1],[0,1,0,"4",0,"Jika halaman memiliki tanaman, tanaman tidak menempel langsung bangunan/dinding pengolahan pangan",1,1,1],[0,1,0,"5",0,"Dinding bangunan tidak ada retakan yang membuka ke dalam area pengolahan pangan",1,1,1],[0,1,0,"6a",1,"Tertutup rapat",1,1,1],[0,1,0,"6b",1,"Tidak ada bau yang menyengat",1,1,1],[0,1,0,"6c",1,"Tidak ada tumpukan sampah menggunung",1,1,1],[0,1,0,"7a",2,"Bersih",1,1,1],[0,1,0,"7b",2,"Tidak ada luapan air/sumbatan",1,1,1],[0,1,0,"7c",2,"Memiliki grease trap/penangkap lemak",-1,1,1],[0,1,0,"8a",3,"Tidak ada lubang ke area dalam bangunan pengolahan (tempat sarang atau akses vektor dan binatang pembawa penyakit masuk ke area pengolahan)",1,1,1],[0,1,0,"8b",3,"Tidak ada sawang/bebas kotoran",1,1,1],[0,1,0,"9a",4,"Bahan kuat dan tahan lama",1,1,1],[0,1,0,"9b",4,"Desain halus/rata",1,1,1],[0,1,0,"9c",4,"Dapat menutup rapat",1,1,1],[0,1,0,"9d",4,"Membuka ke arah luar",1,1,1],[0,1,0,"9e",4,"Selalu tertutup untuk menghindari akses vektor dan binatang pembawa penyakit (atau memiliki penghalang bebas vektor dan binatang pembawa penyakit seperti plastic curtain atau air curtain)",1,1,1],[0,1,0,"9f",4,"Khusus Golongan B dan C: pintu masuk bahan baku dan produk matang dibuat terpisah",-1,1,1],[0,1,0,"10a",5,"Bahan kuat dan tahan lama",1,1,1],[0,1,0,"10b",5,"Jika terbuka, memiliki kasa anti serangga yang mudah dilepas dan dibersihkan",1,1,1],[0,1,0,"10c",5,"Jika menggunakan exhaust atau air conditioner maka kondisi terawat, berfungsi dan bersih",1,1,1],[0,1,0,"11",0,"Tersedia ruang/area khusus untuk istirahat karyawan (jika lokasi TPP di gedung minimal disediakan kursi untuk istirahat karyawan)",-1,1,1],[0,1,0,"12",0,"Tersedia wastafel sebelum masuk bangunan",-1,1,1],[0,1,0,"13a",6,"Terdapat media petunjuk cuci tangan (poster atau tulisan)",-1,1,1],[0,1,0,"13b",6,"Terdapat sabun cuci tangan",-1,2,2],[0,1,0,"13c",6,"Tersedia air mengalir",-1,2,2],[0,1,0,"13d",6,"Tersedia pengering tangan (bisa hand dryer atau tisu, tetapi tidak boleh kain serbet)",-1,1,1],[0,1,0,"13e",6,"Bahan kuat",-1,1,1],[0,1,0,"13f",6,"Desain mudah dibersihkan",-1,1,1],[0,2,0,"1",0,"Tidak ada pengolahan pangan di area luar bangunan pengolahan pangan yang tidak memiliki pelindung",3,3,3],[0,2,0,"2",0,"Pangan matang tidak disimpan dalam kondisi terbuka di area luar bangunan pengolahan pangan",3,3,3],[0,3,0,"1a",7,"Terdapat loker karyawan terpisah (perempuan dan laki -laki)",-1,1,1],[0,3,0,"1b",7,"Terdapat tata tertib penggunaan loker",-1,1,1],[0,3,0,"1c",7,"Loker tidak digunakan sebagai tempat penyimpanan makanan karyawan",-1,1,1],[0,3,0,"1d",7,"Loker tidak digunakan sebagai tempat penyimpanan peralatan pengolahan pangan",-1,2,2],[0,4,0,"1",0,"Area penerimaan bersih dan rapih",1,1,1],[0,4,0,"2",0,"Kendaraan untuk mengangkut bahan pangan bersih, dan tidak digunakan untuk selain bahan pangan",2,2,2],[0,4,0,"3",0,"Transit time bahan baku pangan cukup untuk memastikan bahan baku yang memerlukan pengendalian suhu (suhu chiller dan freezer) tidak rusak",-1,2,2],[0,4,0,"4",0,"Suhu kendaraan yang mengangkut pangan segar (jika kondisi suhu dikendalikan sesuai suhu chiller atau freezer) harus sesuai",-1,2,2],[0,5,0,"1",0,"Bahan pangan yang diterima disimpan dalam wadah dan suhu yang sesuai dengan jenis pangan tersebut",2,2,2],[0,5,0,"2a",8,"Memiliki label",2,2,2],[0,5,0,"2b",8,"Terdaftar atau ada izin edar",2,2,2],[0,5,0,"2c",8,"Tidak kedaluwarsa",2,2,2],[0,5,0,"2d",8,"Kemasan tidak rusa (menggelembung, bocor, penyok atau berkarat)",2,2,2],[0,5,0,"3",0,"Bahan pangan yang tidak dikemas/berlabel berasal dari sumber yang jelas/dipercaya",2,2,2],[0,5,0,"4",0,"Jika bahan pangan tidak langsung digunakan maka bahan pangan diberikan label tanggal penerimaan",1,1,1],[0,5,0,"5",0,"Tidak menggunakan makanan sisa yang sudah busuk sebagai bahan pangan untuk diolah menjadi makanan baru",2,2,2],[0,5,0,"6",0,"Jika menggunakan es batu yang dicampur dengan pangan matang, maka es batu harus dibuat dari air yang memenuhi standar kualitas air minum/air yang sudah diolah/dimasak",2,2,2],[0,5,0,"7",0,"Air untuk pengolahan pangan memenuhi standar kualitas air minum/air yang sudah diolah/dimasak",2,2,2],[1,6,0,"1a",9,"Bersih (tidak ada kotoran, jamur atau cat mengelupas)",1,1,1],[1,6,0,"1b",9,"Tidak retak",1,1,1],[1,6,0,"2a",10,"Bersih (tidak ada kotoran, jamur atau ceceran pangan yang mengerak)",1,1,1],[1,6,0,"2b",10,"Tidak retak atau kuat",1,1,1],[1,6,0,"2c",10,"Tidak ada genangan air (struktur lantai landai ke arah pembuangan air",1,1,1],[1,6,0,"2d",10,"Pertemuan dengan dinding tidak membentuk sudut mati (jika tidak demikian, maka pembersihan harus efektif)",-1,1,1],[1,6,0,"3a",11,"Tinggi minimal 2,4 meter dari lantai",1,1,1],[1,6,0,"3b",11,"Bersih",1,1,1],[1,6,0,"3c",11,"Tertutup rapat",1,1,1],[1,6,0,"3d",11,"Tidak ada jamur",3,3,3],[1,6,0,"3e",11,"Permukaan rata (jika tidak rata maka harus bersih, bebas debu atau bebas vektor dan binatang pembawa penyakit )",1,1,1],[1,6,0,"3f",11,"Tidak ada kondensasi air yang jatuh langsung ke bahan pangan",2,2,2],[1,6,0,"4",0,"Penyimpanan bahan baku menggunakan kartu stok First In First Out/First Expired First Out (FIFO/FEFO) (untuk bahan baku yang langsung habis, persyaratan ini dapat diabaikan)",1,1,1],[1,6,0,"5a",12,"Sehat",2,2,2],[1,6,0,"5b",12,"Menggunakan APD (masker) dengan benar",1,1,1],[1,6,0,"5c",12,"Menggunakan pakaian kerja",1,1,1],[1,6,0,"6",0,"Pencahayaan cukup dan lampu tercover (cover terbuat dari material yang tidak mudah pecah)",1,1,1],[1,6,0,"7a",13,"Tertutup dan tidak rusak penutupnya",1,1,1],[1,6,0,"7b",13,"Tidak dibuka dengan tangan (dibuka dengan pedal kaki)",1,1,1],[1,6,0,"7c",13,"Dilapisi plastik",1,1,1],[1,6,0,"7d",13,"Dipisahkan antara sampah basah (organik) dan sampah kering (anorganik)",1,1,1],[1,6,0,"7e",13,"Tidak ada tumpukan sampah (pengangkutan keluar minimal 1 x 24 jam)",1,1,1],[1,6,0,"8",0,"Tidak ada vektor dan binatang pembawa penyakit atau hewan peliharaan berkeliaran di area ini",3,3,3],[1,6,0,"9",0,"Metode pengendalian vektor dan binatang pembawa penyakit tidak menggunakan racun tetapi jebakan/perangkap yang tidak mengontaminasi pangan",3,3,3],[1,6,0,"10",0,"Bahan kimia non pangan yang digunakan pada area ini memiliki label identitas dengan volume sesuai penggunaan harian (bukan kemasan besar)",2,2,2],[1,6,1,"1a",14,"Untuk bahan mentah dari hewan disimpan pada suhu ≤ 4 0C",2,2,2],[1,6,1,"1b",14,"Bahan mentah lain yang membutuhkan pendinginan, misalnya sayuran harus disimpan pada suhu yang sesuai",2,2,2],[1,6,1,"1c",14,"Bahan pangan beku yang tidak langsung digunakan disimpan pada suhu -18 0C atau di bawahnya",2,2,2],[1,6,1,"1d",14,"Disimpan di atas palet atau alas (jarak minimal 15 cm dari lantai) Jarak penyimpanan dengan",1,1,1],[1,6,1,"1d",14,"Jarak penyimpanan dengan dinding minimal 5 cm",1,1,1],[1,6,1,"1d",14,"langit-langit minimal 60 cm",1,1,1],[1,6,1,"1e",14,"Suhu gudang bahan pangan kering dan kaleng dijaga kurang dari 25°C.",2,2,2],[1,6,1,"1f",14,"Tidak terdapat bahan baku pangan yang kedalu warsa",2,2,2],[1,6,1,"1g",14,"Tidak terdapat pangan yang busuk",2,2,2],[1,6,1,"2a",15,"Khusus menyimpan bahan baku (tidak menyatu dengan pangan matang)",3,3,3],[1,6,1,"2b",15,"Chiller/freezer atau termometer untuk monitoring sudah dikalibrasi",-1,2,2],[1,6,1,"2c",15,"Suhu chiller sesuai (≤ 4 oC)",2,2,2],[1,6,1,"2d",15,"Terdapat rekaman monitoring suhu chiller",-1,1,1],[1,6,1,"2e",15,"Suhu freezer sesuai (≤ -15 oC)",2,2,2],[1,6,1,"2f",15,"Terdapat rekaman monitoring suhu freezer",-1,1,1],[1,6,2,"1",0,"Terdapat area khusus penyimpanan kemasan",1,1,1],[1,6,2,"2a",16,"Disimpan di atas palet (jarak minimal 15 cm dari lantai)",1,1,1],[1,6,2,"2b",16,"Jarak penyimpanan dengan dinding minimal 5 cm",1,1,1],[1,6,2,"2c",16,"Jarak penyimpanan dengan langit-langit minimal 60 cm",1,1,1],[1,6,2,"3",0,"Kemasan khusus untuk pangan atau food grade",2,2,2],[1,6,3,"1",0,"Terdapat area/ruangan khusus (tidak menyatu dengan penyimpanan pangan siap saji atau bahan baku pangan)",2,2,2],[1,6,3,"2",0,"Ruangan penyimpanan memiliki akses terbatas (dikunci atau dengan metode lainnya yang sesuai)",-1,2,2],[1,6,3,"3",0,"Bahan kimia memiliki label yang memuat informasi tentang identitas dan cara penggunaan",2,2,2],[1,7,0,"1",0,"Area/tempat pencucian peralatan terpisah dengan area/tempat pencucian pangan",1,1,1],[1,7,0,"2",0,"Area pencucian peralatan dan pangan tidak digunakan untuk sanitasi karyawan seperti cuci tangan",1,1,1],[1,7,0,"3",0,"Sarana pencucian peralatan terbuat dari bahan yang kuat, permukaan halus dan mudah dibersihkan",1,1,1],[1,7,0,"4",0,"Proses pencucian peralatan dilakukan dengan 3 (tiga) proses yaitu pencucian, pembersihan dan sanitasi",1,1,1],[1,7,0,"5",0,"Penggunaan disinfektan untuk pencucian bahan pangan, takarannya sesuai dengan persyaratan kesehatan/standar disinfektan",2,2,2],[1,7,0,"6",0,"Pencucian bahan pangan menggunakan air dengan kualitas air minum/air yang sudah diolah/dimasak",2,2,2],[1,7,0,"7a",17,"Tertutup dan tidak rusak",1,1,1],[1,7,0,"7b",17,"Tidak dibuka dengan tangan (dibuka dengan pedal kaki)",1,1,1],[1,7,0,"7c",17,"Dilapisi plastik",1,1,1],[1,7,0,"7d",17,"Dipisahkan antara sampah basah (organik) dan sampah kering (anorganik)",1,1,1],[1,7,0,"7e",17,"Tidak ada tumpukan sampah (pengangkutan keluar minimal 1 x 24 jam)",1,1,1],[1,7,0,"8",0,"Pengeringan dengan menggunakan lap/kain majun yang bersih dan diganti secara rutin",2,2,2],[1,8,0,"1",0,"Dapur jasaboga terpisah dengan dapur keluarga",-1,1,1],[1,8,0,"2a",18,"Luas lantai dapur yang bebas dari peralatan minimal 2 meter persegi (2 m²) untuk setiap penjamah pangan yang sedang bekerja",-1,1,1],[1,8,0,"2b",18,"Tata letak peralatan sesuai alur pengelolaan pangan (alur linear: persiapan -pengolahan pangan -pengemasan, dan seterusnya)",-1,1,1],[1,8,0,"3a",19,"Bersih (tidak ada kotoran, jamur atau cat mengelupas)",2,2,2],[1,8,0,"3b",19,"Tidak retak",2,2,2],[1,8,0,"3c",19,"Bagian dinding yang terkena percikan air/minyak dilapisi bahan kedap air/minyak",2,2,2],[1,8,0,"4a",20,"Bersih (tidak ada kotoran, jamur atau ceceran pangan yang mengerak)",2,2,2],[1,8,0,"4b",20,"Tidak retak atau kuat",2,2,2],[1,8,0,"4c",20,"Tidak ada genangan air (struktur lantai landai ke arah pembuangan air)",2,2,2],[1,8,0,"4d",20,"Pertemuan dengan dinding tidak membentuk sudut mati (jika tidak demikian, maka pembersihan harus efektif)",-1,1,1],[1,8,0,"5a",11,"Tinggi minimal 2,4 meter dari lantai",1,1,1],[1,8,0,"5b",11,"Bersih",2,2,2],[1,8,0,"5c",11,"Tertutup rapat",2,2,2],[1,8,0,"5d",11,"Tidak ada jamur",2,2,2],[1,8,0,"5e",11,"Permukaan rata (jika tidak rata maka harus bersih, bebas debu atau bebas vektor dan binatang pembawa penyakit)",2,2,2],[1,8,0,"5f",11,"Tidak ada kondensasi air yang langsung jatuh ke pangan",3,3,3],[1,8,0,"6",0,"Penyimpanan bahan yang akan diolah tidak langsung di atas lantai (harus menggunakan wadah atau alas)",2,2,2],[1,8,0,"7a",21,"Sehat",3,3,3],[1,8,0,"7b",22,"Celemek",2,2,2],[1,8,0,"7b",22,"Masker",3,3,3],[1,8,0,"7b",22,"Hairnet/penutup rambut",3,3,3],[1,8,0,"7c",21,"Menggunakan pakaian kerja yang hanya digunakan di tempat kerja",2,2,2],[1,8,0,"7d",21,"Berkuku pendek, bersih dan tidak memakai pewarna kuku",3,3,3],[1,8,0,"7e",21,"Selalu mencuci tangan dengan sabun dan air mengalir sebelum dan secara berkala saat mengolah pangan",3,3,3],[1,8,0,"7f",21,"Tidak menggunakan perhiasan dan aksesoris lain (cincin, gelang, bros, dan lain -lain) ketika mengolah pangan",3,3,3],[1,8,0,"7g",23,"merokok",3,3,3],[1,8,0,"7g",23,"bersin atau batuk di atas pangan langsung",3,3,3],[1,8,0,"7g",23,"meludah",3,3,3],[1,8,0,"7g",23,"mengunyah makanan/permen",3,3,3],[1,8,0,"7g",23,"menggaruk-garuk atau menyentuh anggota badan yang kotor dan kemudian menyentuh pangan",3,3,3],[1,8,0,"7h",21,"Mengambil pangan matang menggunakan sarung tangan atau alat bantu (contoh sendok, penjapit makanan)",3,3,3],[1,8,0,"7i",21,"Jika terluka maka luka ditutup dengan perban/sejenisnya dan ditutup penutup tahan air dan kondisi bersih",3,3,3],[1,8,0,"8a",24,"Cukup terang",1,1,1],[1,8,0,"8b",24,"Lampu tercover di semua area dan cover tidak terbuat dari bahan kaca/yang mudah pecah",2,2,2],[1,8,0,"8c",24,"Sumber pencahayaan alami seperti jendela tidak terbuka atau membuka langsung ke area luar",3,3,3],[1,8,0,"9a",17,"Tertutup dan tidak rusak penutupnya",1,1,1],[1,8,0,"9b",17,"Desain tidak berlubang -lubang",1,1,1],[1,8,0,"9c",17,"Tidak dibuka dengan tangan (bisa dengan pedal kaki)",2,2,2],[1,8,0,"9d",17,"Dilapisi plastik",1,1,1],[1,8,0,"9e",17,"Dipisahkan antara sampah basah (organik) dan sampah kering (anorganik)",1,1,1],[1,8,0,"9f",17,"Tidak ada tumpukan sampah (pembuangan keluar minimal 1 x 24 jam)",2,2,2],[1,8,0,"10",0,"Tidak ada vektor dan binatang pembawa penyakit atau hewan peliharaan berkeliaran di area ini",3,3,3],[1,8,0,"11",0,"Metode pengendalian vektor dan binatang pembawa penyakit tidak menggunakan racun tetapi jebakan/perangkap yang tidak mengontaminasi pangan",3,3,3],[1,8,0,"12",0,"Bahan kimia non pangan yang digunakan pada area ini memiliki label identitas dengan volume sesuai penggunaan harian (bukan kemasan besar)",3,3,3],[1,8,0,"13",0,"Pembuangan asap dapur dikeluarkan melalui cerobong yang dilengkapi dengan sungkup asap atau penyedot udara",-1,2,2],[1,8,0,"14",0,"Bahan pangan yang akan digunakan dibersihkan dan dicuci dengan air mengalir sebelum dimasak",2,2,2],[1,8,0,"15",0,"Melakukan thawing/pelunakan dengan benar",2,2,2],[1,8,0,"16",0,"Pangan dimasak sampai matang sempurna",3,3,3],[1,8,0,"17",0,"Penyiapan buah dan sayuran segar yang langsung dikonsumsi dicuci dengan menggunakan air yang memenuhi standar kualitas air minum/air yang sudah diolah/dimasak",3,3,3],[1,8,0,"18",0,"Jika menggunakan es batu yang dicampur dengan pangan matang, maka es batu harus dibuat dari air yang memenuhi standar kualitas air minum/air yang sudah diolah/dimasak",3,3,3],[1,8,4,"1a",25,"Terdapat petunjuk cuci tangan",2,2,2],[1,8,4,"1b",25,"Terdapat sabun cuci tangan",3,3,3],[1,8,4,"1c",25,"Tersedia air mengalir",3,3,3],[1,8,4,"1d",25,"Tersedia pengering tangan (bisa hand dryer atau tisu, tetapi tidak boleh kain serbet)",2,2,2],[1,8,4,"1e",25,"Bahan kuat",1,1,1],[1,8,4,"1f",25,"Desain mudah dibersihkan",1,1,1],[1,8,4,"2",0,"Tersedia toilet untuk karyawan yang mudah diakses (lokasi bisa berada di luar area pengolahan) dan tidak boleh membuka langsung ke ruangan/area pengolahan pangan",3,3,3],[1,8,4,"2a",26,"Kuat",1,1,1],[1,8,4,"2a",26,"Permukaan halus",1,1,1],[1,8,4,"2a",26,"Mudah dibersihkan",1,1,1],[1,8,4,"2b",0,"Jumlah cukup",1,1,1],[1,8,4,"2c",27,"Air mengalir",3,3,3],[1,8,4,"2c",27,"Sabun cuci tangan",3,3,3],[1,8,4,"2c",27,"Tempah sampah",1,1,1],[1,8,4,"2c",27,"Tisu/pengering",2,2,2],[1,8,4,"2c",27,"Ventilasi yang baik dan tidak membuka langsung ke ruang membuka langsung ke ruang pengolahan",3,3,3],[1,8,4,"2c",27,"Dilengkapi petunjuk cuci tangan setelah dari toilet",2,2,2],[1,8,4,"2d",0,"Dilengkapi wastafel dan fasilitasnya (sabun dan air mengalir) untuk cuci tangan",2,2,2],[1,8,4,"2e",0,"Khusus Golongan B dan C: toilet terpisah antara laki -laki dan perempuan",-1,1,1],[1,8,5,"1a",28,"Bahan kuat",2,2,2],[1,8,5,"1b",28,"Tidak terbuat dari kayu (contoh: talenan, alat pengaduk)",3,3,3],[1,8,5,"1c",28,"Tidak berkarat",3,3,3],[1,8,5,"1d",28,"Tara pangan (food grade)",3,3,3],[1,8,5,"1e",28,"Bersih sebelum digunakan",3,3,3],[1,8,5,"1f",28,"Setelah digunakan kondisi bersih dan kering",2,2,2],[1,8,5,"1g",28,"Berbeda untuk pangan matang dan pangan mentah",3,3,3],[1,8,5,"1h",28,"Peralatan masak/makan sekali pakai tidak dipakai ulang dan food grade",3,3,3],[1,8,5,"2",0,"Tersedia termometer yang berfungsi dan akurat",-1,2,2],[1,8,5,"3",0,"Peralatan personal (misalnya handphone), peralatan kantor, dan lain -lain yang tidak diperlukan tidak diletakkan di area pengolahan pangan",2,2,2],[1,8,5,"4",0,"Alat pengering peralatan seperti lap/kain majun selalu dalam kondisi bersih dan diganti secara rutin untuk menghindari kontaminasi silang",2,2,2],[1,8,5,"5",0,"Peralatan pembersih tidak menyebabkan kontaminasi silang (tidak boleh menggunakan sapu ijuk atau kemoceng)",2,2,2],[1,8,6,"1",0,"Penyimpanan pangan matang tidak dicampur dengan bahan pangan mentah",3,3,3],[1,8,6,"2",0,"Wadah penyimpanan pangan matang terpisah untuk setiap jenis pangan",2,2,2],[1,8,6,"3",0,"Menyimpan pangan matang untuk bank sample yang disimpan di kulkas dalam jangka waktu 2 x 24 jam.",2,2,2],[1,8,6,"4a",15,"Khusus menyimpan pangan matang dengan kondisi terkemas",3,3,3],[1,8,6,"4b",15,"Suhu chiller/freezer atau termometer untuk monitoring sudah dikalibrasi",2,2,2],[1,8,6,"4c",15,"Suhu chiller sesuai (≤ 4 oC)",2,2,2],[1,8,6,"4d",15,"Terdapat dokumen monitoring chiller (Golongan B dan C)",-1,2,2],[1,8,6,"4e",15,"Suhu freezer sesuai (≤ -18 oC)",2,2,2],[1,8,6,"4f",15,"Terdapat dokumen monitoring freezer (Golongan B dan C)",-1,2,2],[1,8,7,"1",0,"Pengemasan dilakukan secara higiene (personil cuci tangan dan menggunakan sarung tangan dengan kondisi baik)",3,3,3],[1,8,7,"2",0,"Pangan matang harus dikemas dalam wadah tertutup dan tara pangan (food grade)",3,3,3],[1,8,7,"3a",29,"Diberikan tanda batas waktu (expired date) tanggal dan waktu makanan boleh dikonsumsi",2,2,2],[1,8,7,"3b",29,"Dicantumkan nomor sertifikat laik higiene sanitasi",1,1,1],[1,8,8,"1",0,"Selama pengangkutan, pangan harus dilindungi dari debu dan jenis kontaminasi lainnya",3,3,3],[1,8,8,"2",0,"Pangan matang diangkut pada suhu yang sesuai menggunakan tempat yang dapat menjaga suhu panas dan atau dingin",3,3,3],[1,8,8,"3a",30,"Bersih",-1,2,2],[1,8,8,"3b",30,"Bebas vektor dan binatang pembawa penyakit",-1,2,2],[1,8,8,"3c",30,"Terdapat pembersihan secara berkala",-1,2,2],[1,9,0,"1a",31,"Tersedia dokumentasi /jadwal pemeliharaan bangunan",-1,1,1],[1,9,0,"1b",31,"Tersedia dokumentasi /jadwal pembersihan dan sanitasi",-1,2,2],[1,9,0,"1c",31,"Tersedia dokumentasi/jadwal pemeliharaan peralatan seperti pengecekan suhu alat pendingin (kalibrasi)",-1,2,2],[1,9,0,"1d",31,"Tersedia dokumentasi/jadwal pemeliharaan sistem penanganan limbah",-1,1,1],[1,9,0,"1e",31,"Tersedia dokumentasi /jadwal pengendalian vektor dan binatang pembawa penyakit",-1,2,2],[1,9,0,"1f",31,"Tersedia dokumentasi penerimaan bahan pangan",-1,1,1],[1,9,0,"2",0,"Tersedia hasil analisa pengujian air yang sesuai dengan persyaratan air minum dan memiliki hasil yang sesuai persyaratan",3,3,3],[1,9,0,"3",0,"Tersedia dokumentasi pengawasan internal secara berkala (menggunakan buku rapor/formulir self assessment IKL)",2,2,2],[1,10,0,"1",0,"Pengelola/pemilik memiliki sertifikat pelatihan keamanan pangan siap saji",2,2,2],[1,10,0,"2",0,"Golongan A: Penjamah pangan sudah memiliki sertifikat pelatihan keamanan pangan siap saji atau sertifikat kompetensi (minimal 20%)",3,-1,-1],[1,10,0,"3",0,"Golongan B: Penjamah pangan sudah memiliki sertifikat pelatihan keamanan pangan siap saji atau sertifikat kompetensi (minimal 50%)",-1,3,-1],[1,10,0,"4a",32,"Penjamah pangan dilakukan pemeriksaan kesehatan di awal masuk kerja dibuktikan dengan surat keterangan sehat dari fasyankes",-1,-1,2],[1,10,0,"4b",32,"Penjamah pangan sudah memiliki sertifikat pelatihan keamanan pangan siap saji atau sertifikat kompetensi (100%)",-1,-1,3],[1,10,0,"4c",32,"Tersedia jadwal/program pelatihan untuk penjamah pangan",-1,-1,2],[1,10,0,"5",0,"Melakukan pemeriksaan kesehatan secara berkala minimal 1 (satu) kali setahun",2,2,2],[1,11,0,"1",0,"Tersedia alat pemadam api ringan (APAR) gas yang mudah dijangkau untuk situasi darurat disertai dengan petunjuk penggunaan yang jelas",1,1,1],[1,11,0,"2",0,"Tersedia personil yang bertanggung jawab dan dapat menggunakan APAR",1,1,1],[1,11,0,"3",0,"APAR tidak kadaluwarsa",1,1,1],[1,11,0,"4",0,"Tersedia perlengkapan P3K dan obat -obatan yang tidak kadaluwarsa",1,1,1],[1,11,0,"5",0,"Tersedia petunjuk jalur evakuasi yang jelas pada setiap ruangan ke arah titik kumpul",1,1,1],[1,11,0,"6",0,"Terdapat pos satpam di pintu masuk TPP dan dilakukan pengecekan terhadap karyawan dan visitor",-1,1,1],[1,11,0,"7",0,"Menerapkan kawasan tanpa rokok (KTR)",1,1,1]],"lab":["Hasil E. coli untuk sampel air minum memenuhi persyaratan (lab terakreditasi KAN/ditetapkan Pemda)","Hasil E. coli untuk sampel makanan memenuhi persyaratan (lab terakreditasi KAN/ditetapkan Pemda)"]};
+skema_('INSPEKSI', { awalan: 'INS', kolom: [
+  { k: 'id' }, { k: 'jenis', t: 'p', p: ['SLHS', 'KEBERSIHAN', 'HACCP'], w: 1 }, { k: 'tanggal', t: 'd', w: 1 }, { k: 'shift', t: 't' }, { k: 'golongan', t: 't' },
+  { k: 'petugas_id', t: 't' }, { k: 'data', t: 'tp', maks: 40000 }, { k: 'skor', t: 'n' }, { k: 'temuan', t: 'n' }, { k: 'major', t: 'n' }, { k: 'minor', t: 'n' },
+  { k: 'grade', t: 't' }, { k: 'lembaga', t: 't' }, { k: 'tautan', t: 'u' }, { k: 'catatan', t: 'tp' }
+]});
+skema_('SAMPAH', { awalan: 'SMP', kolom: [
+  { k: 'id' }, { k: 'tanggal', t: 'd', w: 1 }, { k: 'jenis', t: 't', w: 1 }, { k: 'berat_kg', t: 'n' }, { k: 'tujuan', t: 't' }, { k: 'petugas_id', t: 't' }, { k: 'catatan', t: 't' }
+]});
+(function () {
+  var B = PENGATURAN_BAWAAN;
+  B.SLHS_GOLONGAN = ['B', 'Keamanan pangan · golongan jasa boga pada SLHS (A, B, atau C) — menentukan butir dan bobot inspeksi'];
+  B.SLHS_TARGET = ['90', 'Keamanan pangan · skor inspeksi mandiri minimal yang dianggap aman (0–100)'];
+  B.HACCP_GRADE_ATURAN = ['A:0,5;B:2,10', 'Keamanan pangan · batas grade HACCP: A bila major ≤ x dan minor ≤ y; B bila major ≤ x dan minor ≤ y; selain itu C'];
+  B.HACCP_INSENTIF = ['A:2000;B:1500;C:1000', 'Keamanan pangan · insentif per porsi tiap grade (Rp)'];
+  B.HACCP_MONEV = ['A:2;B:3;C:4', 'Keamanan pangan · jumlah monitoring & evaluasi BGN per tahun tiap grade'];
+  B.CEKLIS_KEBERSIHAN = ['Area produksi|Sapu dan pel lantai setelah produksi selesai\nArea produksi|Bersihkan lalu semprot sanitizer pada meja kerja dan rak\nArea produksi|Bersihkan saluran/floor drain dan saringan; pastikan tidak tersumbat\nArea produksi|Penerimaan & gudang: sapu lantai, rapikan palet, tidak ada tumpahan bahan\nSampah|Kumpulkan & pilah sampah: organik, anorganik, residu, mengandung B3\nSampah|Timbang sampah per jenis dan catat di logbook sampah\nSampah|Cuci & desinfeksi tempat sampah; tutup selalu rapat\nToilet & area umum|Toilet: bersihkan kloset, lantai, dinding; isi tisu dan air\nToilet & area umum|Wastafel: bersihkan; isi sabun cuci tangan dan tisu/lap sekali pakai\nToilet & area umum|Kantor & ruang ganti: bersihkan meja, kursi, loker; buang sampah\nToilet & area umum|Kaca & pintu: lap kaca dan pintu; desinfeksi gagang pintu\nToilet & area umum|Area luar & loading: sapu halaman, area loading, dan gerbang\nPeralatan, kimia & hama|Cuci & keringkan pel, sapu, lap; simpan di tempatnya\nPeralatan, kimia & hama|Bahan kimia pembersih disimpan berlabel, terpisah dari bahan pangan\nPeralatan, kimia & hama|Cek tanda kecoa, tikus, lalat; laporkan bila ditemukan\nPeralatan, kimia & hama|Bantu bersihkan grease trap/IPAL sesuai jadwal', 'Keamanan pangan · tugas ceklis kebersihan harian, satu per baris: Area|Uraian tugas'];
+  B.CEKLIS_SHIFT = ['Pagi,Sore', 'Keamanan pangan · pilihan waktu pengisian ceklis kebersihan (pisahkan dengan koma)'];
+  B.CEKLIS_DIVISI = ['Kebersihan', 'Keamanan pangan · nama divisi yang mengisi ceklis kebersihan & logbook sampah dari Profil Saya (pisahkan dengan koma)'];
+  B.SAMPAH_JENIS = ['Organik,Anorganik,Residu,Mengandung B3', 'Keamanan pangan · jenis sampah di logbook (pisahkan dengan koma)'];
+  B.SAMPAH_TUJUAN = ['Diangkut petugas kebersihan desa/DLH,Bank sampah,Pakan ternak/maggot,Kompos,Vendor B3 berizin', 'Keamanan pangan · tujuan pembuangan sampah (pisahkan dengan koma)'];
+})();
+function aturanAngka_(kunci) { var r = {}; String(nilaiPengaturan_(kunci) || '').split(';').forEach(function (b) { var p = b.split(':'); if (p[1] !== undefined) r[p[0].trim()] = p[1].split(',').map(function (x) { return Number(x); }); }); return r; }
+/** Grade HACCP dari jumlah temuan major/minor sesuai pengaturan. */
+function gradeHaccp_(major, minor) {
+  var a = aturanAngka_('HACCP_GRADE_ATURAN');
+  if (a.A && major <= a.A[0] && minor <= a.A[1]) return 'A';
+  if (a.B && major <= a.B[0] && minor <= a.B[1]) return 'B';
+  return 'C';
+}
+function golSlhs_() { var g = String(nilaiPengaturan_('SLHS_GOLONGAN') || 'B').toUpperCase(); return /^[ABC]$/.test(g) ? g : 'B'; }
+/** Skor inspeksi SLHS: 100 − (Σ bobot butir tidak sesuai / pembagi golongan × 100). */
+function skorSlhs_(gol, tidakSesuai) {
+  var gi = 'ABC'.indexOf(gol), tidak = {}, total = 0, n = 0;
+  (tidakSesuai || []).forEach(function (k) { tidak[k] = 1; });
+  CEKLIS_SLHS.item.forEach(function (it, i) { var b = it[6 + gi]; if (b > 0 && tidak['S' + ('00' + (i + 1)).slice(-3)]) { total += b; n++; } });
+  return { skor: Math.round((100 - total / CEKLIS_SLHS.pembagi[gi] * 100) * 10) / 10, ketidaksesuaian: total, butir: n };
+}
+function tugasKebersihan_() { return String(nilaiPengaturan_('CEKLIS_KEBERSIHAN') || '').split('\n').map(function (b, i) { var p = b.split('|'); return p[1] ? { k: 'T' + (i + 1), area: p[0].trim(), teks: p[1].trim() } : null; }).filter(Boolean); }
+function daftarKoma_(kunci) { return String(nilaiPengaturan_(kunci) || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); }
+/** Petugas ceklis: pengelola, atau relawan aktif di divisi CEKLIS_DIVISI. */
+function petugasCeklis_(ctx) {
+  if (pengelolaLegal_(ctx)) return true;
+  if (!ctx.relawan || ctx.relawan.status !== 'AKTIF') return false;
+  var d = cari_('DIVISI', ctx.relawan.divisi_id), nama = String(d && d.nama || '').toLowerCase();
+  return daftarKoma_('CEKLIS_DIVISI').some(function (x) { return x.toLowerCase() === nama; });
+}
+function barisInspeksi_(x, peta) {
+  var o = peta ? peta[x.petugas_id] : cari_('ORANG', x.petugas_id);
+  var data = {}; try { data = JSON.parse(x.data || '{}'); } catch (e) {}
+  return { id: x.id, jenis: x.jenis, tanggal: x.tanggal, shift: x.shift, golongan: x.golongan, petugas: o ? o.nama : '', data: data, skor: x.skor === '' ? null : angka_(x.skor), temuan: angka_(x.temuan),
+    major: angka_(x.major), minor: angka_(x.minor), grade: x.grade, lembaga: x.lembaga, tautan: x.tautan, catatan: x.catatan };
+}
+
+function aMutu(d, ctx) {
+  d = d || {};
+  var kelola = pengelolaLegal_(ctx), petugas = petugasCeklis_(ctx);
+  if (d.aksi === 'definisi') return { slhs: CEKLIS_SLHS, golongan: golSlhs_(), tugas: tugasKebersihan_(), sampahJenis: daftarKoma_('SAMPAH_JENIS'), sampahTujuan: daftarKoma_('SAMPAH_TUJUAN') };
+  if (d.aksi === 'harian') {
+    if (!petugas) throw galat_('AKSES', 'Ceklis harian diisi petugas kebersihan atau pengelola.');
+    var t = d.tanggal || hariIni_();
+    var ins = baca_('INSPEKSI', function (x) { return x.jenis === 'KEBERSIHAN' && x.tanggal === t; }).map(function (x) { return barisInspeksi_(x); });
+    var smp = baca_('SAMPAH', function (x) { return x.tanggal === t; }).map(function (x) { return { id: x.id, jenis: x.jenis, berat_kg: angka_(x.berat_kg), tujuan: x.tujuan, catatan: x.catatan }; });
+    return { tanggal: t, tugas: tugasKebersihan_(), shift: daftarKoma_('CEKLIS_SHIFT'), ceklis: ins, sampah: smp, sampahJenis: daftarKoma_('SAMPAH_JENIS'), sampahTujuan: daftarKoma_('SAMPAH_TUJUAN'), kelola: kelola };
+  }
+  if (d.aksi === 'simpanKebersihan' || d.aksi === 'simpanSampah') {
+    if (!petugas) throw galat_('AKSES', 'Ceklis harian diisi petugas kebersihan atau pengelola.');
+    return denganKunci_(function () {
+      var t = d.tanggal || hariIni_();
+      if (t > hariIni_()) throw galat_('ISIAN', 'Tanggal tidak boleh di masa depan.');
+      if (d.aksi === 'simpanKebersihan') {
+        var tugas = tugasKebersihan_(), selesai = (d.selesai || []).filter(function (k) { return tugas.some(function (x) { return x.k === k; }); });
+        var daftarShift = daftarKoma_('CEKLIS_SHIFT'), shift = String(d.shift || daftarShift[0] || 'Pagi').slice(0, 20);
+        if (daftarShift.length && daftarShift.indexOf(shift) < 0) throw galat_('ISIAN', 'Waktu ceklis tidak dikenal: ' + shift);
+        var lama = baca_('INSPEKSI', function (x) { return x.jenis === 'KEBERSIHAN' && x.tanggal === t && x.shift === shift; })[0];
+        var isi = { jenis: 'KEBERSIHAN', tanggal: t, shift: shift, petugas_id: ctx.akun.orang_id, data: JSON.stringify({ selesai: selesai, alasan: d.alasan || {} }), skor: Math.round(selesai.length / Math.max(1, tugas.length) * 100), temuan: tugas.length - selesai.length, catatan: String(d.catatan || '').slice(0, 500) };
+        if (lama) ubah_('INSPEKSI', lama.id, isi, ctx); else tambah_('INSPEKSI', isi, ctx);
+        return { skor: isi.skor };
+      }
+      var jenis = daftarKoma_('SAMPAH_JENIS');
+      (d.baris || []).forEach(function (b) {
+        if (jenis.indexOf(b.jenis) < 0) throw galat_('ISIAN', 'Jenis sampah tidak dikenal: ' + b.jenis);
+        var kg = Number(String(b.berat_kg).replace(',', '.'));
+        if (!(kg >= 0) || kg > 5000) throw galat_('ISIAN', 'Berat ' + b.jenis + ' tidak wajar.');
+        var lama = baca_('SAMPAH', function (x) { return x.tanggal === t && x.jenis === b.jenis; })[0];
+        var isi = { tanggal: t, jenis: b.jenis, berat_kg: kg, tujuan: b.tujuan || '', petugas_id: ctx.akun.orang_id, catatan: String(b.catatan || '').slice(0, 300) };
+        if (lama) ubah_('SAMPAH', lama.id, isi, ctx); else if (kg > 0) tambah_('SAMPAH', isi, ctx);
+      });
+      return { ok: 1 };
+    });
+  }
+  if (!kelola) throw galat_('AKSES', 'Hanya Admin/pengelola.');
+  if (!d.aksi || d.aksi === 'data') {
+    var peta = peta_('ORANG'), dari = d.dari || geserTgl_(hariIni_(), -30), sampai = d.sampai || hariIni_();
+    var semua = baca_('INSPEKSI').map(function (x) { return barisInspeksi_(x, peta); });
+    var slhs = semua.filter(function (x) { return x.jenis === 'SLHS'; }).sort(function (a, b) { return b.tanggal.localeCompare(a.tanggal); });
+    var haccp = semua.filter(function (x) { return x.jenis === 'HACCP'; }).sort(function (a, b) { return b.tanggal.localeCompare(a.tanggal); });
+    var keb = semua.filter(function (x) { return x.jenis === 'KEBERSIHAN' && x.tanggal >= dari && x.tanggal <= sampai; });
+    var smp = baca_('SAMPAH', function (x) { return x.tanggal >= dari && x.tanggal <= sampai; });
+    var perJenis = {}; smp.forEach(function (x) { perJenis[x.jenis] = Math.round(((perJenis[x.jenis] || 0) + angka_(x.berat_kg)) * 10) / 10; });
+    var gr = haccp[0] ? haccp[0].grade : '', ins = aturanAngka_('HACCP_INSENTIF'), mon = aturanAngka_('HACCP_MONEV');
+    var porsiBulan = 0; try { porsiBulan = angka_((publik_().porsiBulanIni)); } catch (e) {}
+    return {
+      golongan: golSlhs_(), target: angka_(nilaiPengaturan_('SLHS_TARGET') || 90), slhs: slhs.map(function (x) { delete x.data; return x; }), haccp: haccp.map(function (x) { delete x.data; return x; }),
+      grade: gr ? { grade: gr, insentif: (ins[gr] || [0])[0], monev: (mon[gr] || [0])[0], porsiBulan: porsiBulan, estimasi: porsiBulan * ((ins[gr] || [0])[0]) } : null,
+      kebersihan: keb.map(function (x) { return { tanggal: x.tanggal, shift: x.shift, skor: x.skor, petugas: x.petugas }; }).sort(function (a, b) { return b.tanggal.localeCompare(a.tanggal); }),
+      sampah: { dari: dari, sampai: sampai, perJenis: perJenis, hari: Object.keys(smp.reduce(function (m, x) { m[x.tanggal] = 1; return m; }, {})).length }
+    };
+  }
+  if (d.aksi === 'slhs') { var x = cari_('INSPEKSI', d.id); if (!x || x.jenis !== 'SLHS') throw galat_('TIDAK_ADA', 'Inspeksi tidak ditemukan.'); return barisInspeksi_(x); }
+  return denganKunci_(function () {
+    if (d.aksi === 'simpanSlhs') {
+      var gol = /^[ABC]$/.test(d.golongan || '') ? d.golongan : golSlhs_();
+      var tidak = (d.tidakSesuai || []).filter(function (k) { return /^S\d{3}$/.test(k); });
+      var s = skorSlhs_(gol, tidak);
+      var isi = { jenis: 'SLHS', tanggal: d.tanggal || hariIni_(), golongan: gol, petugas_id: ctx.akun.orang_id, skor: s.skor, temuan: s.butir,
+        data: JSON.stringify({ tidakSesuai: tidak, lab: d.lab || [], ketidaksesuaian: s.ketidaksesuaian, catatanButir: d.catatanButir || {} }), catatan: String(d.catatan || '').slice(0, 2000) };
+      var h = d.id ? (ubah_('INSPEKSI', d.id, isi, ctx), cari_('INSPEKSI', d.id)) : tambah_('INSPEKSI', isi, ctx);
+      return { id: h.id, skor: s.skor, ketidaksesuaian: s.ketidaksesuaian, butir: s.butir };
+    }
+    if (d.aksi === 'simpanHaccp') {
+      var mj = Math.max(0, Math.round(angka_(d.major))), mn = Math.max(0, Math.round(angka_(d.minor)));
+      var isiH = { jenis: 'HACCP', tanggal: d.tanggal || hariIni_(), major: mj, minor: mn, grade: gradeHaccp_(mj, mn), lembaga: String(d.lembaga || '').slice(0, 120), tautan: d.tautan || '', catatan: String(d.catatan || '').slice(0, 2000), petugas_id: ctx.akun.orang_id };
+      var hh = d.id ? (ubah_('INSPEKSI', d.id, isiH, ctx), cari_('INSPEKSI', d.id)) : tambah_('INSPEKSI', isiH, ctx);
+      return { id: hh.id, grade: isiH.grade };
+    }
+    if (d.aksi === 'hapus') { hapusLunak_('INSPEKSI', d.id, ctx); return { ok: 1 }; }
+    throw galat_('ISIAN', 'Aksi tidak dikenal.');
+  });
+}
+
 /** Website publik: lisensi dapur (tanpa berkas kecuali diizinkan), jumlah petugas bersertifikat (tanpa nama), dokumen publik. */
 function legalPublik_() {
   if (nilaiPengaturan_('LEGAL_TAMPIL_PUBLIK') === 'TIDAK') return null;
   var lis = baca_('LISENSI', function (x) { return x.publik !== 'TIDAK'; }).map(barisLisensi_).map(function (x) {
     return { jenis: x.jenis, nama: x.nama, nomor: x.nomor, penerbit: x.penerbit, berlaku_sampai: x.berlaku_sampai, status: x.status, tautan: x.tampil_berkas === 'YA' ? x.tautan : '' };
   });
-  var dok = baca_('DOKUMEN_STANDAR', function (x) { return x.publik === 'YA' && x.status !== 'ARSIP'; }).map(function (x) { return { jenis: x.jenis, judul: x.judul, nomor: x.nomor, tautan: x.tautan }; });
+  var dok = baca_('DOKUMEN_STANDAR', function (x) { return x.publik === 'YA' && x.status !== 'ARSIP'; }).map(function (x) { return { id: x.id, jenis: x.jenis, judul: x.judul, nomor: x.nomor, tautan: x.berkas_id ? '' : x.tautan, berkas: !!x.berkas_id }; });
   var rs = ringkasSertifikat_();
   if (!lis.length && !dok.length && !rs.bersertifikat) return null;
   return { lisensi: lis, sertifikasi: rs, dokumen: dok };
@@ -6851,7 +7061,7 @@ function aRfid(d) {
   A('ttdOrang', null, null, aTtdOrang); A('raporRelawan', null, null, aRaporRelawan); A('raporDokumen', 'DOKUMEN', 'UBAH', aRaporDokumen); A('relawanTeladan', null, null, aRelawanTeladan);
   A('suratMinta', null, null, aSuratMinta); A('suratSaya', null, null, aSuratSaya); A('suratDaftarRelawan', 'DOKUMEN', 'UBAH', aSuratDaftarRelawan); A('suratBuatRelawan', 'DOKUMEN', 'UBAH', aSuratBuatRelawan);
   A('menuTinjau', 'MENU', 'LIHAT', aMenuTinjau); A('siklusDaftar', 'MENU', 'LIHAT', aSiklusDaftar); A('siklusSimpan', 'MENU', 'UBAH', aSiklusSimpan); A('siklusTerapkan', 'MENU', 'UBAH', aSiklusTerapkan);
-  A('legal', null, null, aLegal); A('kartuAksi', null, null, aKartuAksi); A('kartuGambar', null, null, aKartuGambar); A('alatAbsen', null, null, aAlatAbsen); A('rfid', null, null, aRfid, true);
+  A('legal', null, null, aLegal); A('mutu', null, null, aMutu); A('dokPublik', null, null, aDokPublik, true); A('kartuAksi', null, null, aKartuAksi); A('kartuGambar', null, null, aKartuGambar); A('alatAbsen', null, null, aAlatAbsen); A('rfid', null, null, aRfid, true);
   A('kartuKerja', null, null, aKartuKerja); A('tugasHarian', null, null, aTugasHarian); A('tugasTandai', null, null, aTugasTandai); A('liburInstansi', 'PENERIMA', 'LIHAT', aLiburInstansi);
   // Tulis massal: baris baru ditulis sekaligus di akhir.
   ['akunMassal', 'imporLama', 'imporOrang', 'imporInstansi', 'imporMenuAwal', 'labIsi', 'penerimaImpor'].forEach(function (n) { if (AKSI[n]) AKSI[n].massal = 1; });
