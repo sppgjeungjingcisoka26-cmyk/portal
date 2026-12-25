@@ -105,8 +105,8 @@ function buatDunia(opsi) {
   function folderBaru(nama, induk) {
     const id = 'F' + (++nf);
     const f = { id, nama, induk, berkas: [], getId: () => id,
-      createFile: blob => { const fid = 'FILE' + (++nf); fileSim[fid] = blob; f.berkas.push({ n: blob.nama, t: Date.now() }); return { getId: () => fid, getUrl: () => 'https://drive.google.com/file/d/' + fid }; }, getUrl: () => 'https://drive.google.com/drive/folders/' + id,
-      createFolder: n => folderBaru(n, f), getName: () => nama, addViewer: e => { (akses[id] = akses[id] || { lihat: [], ubah: [] }).lihat.push(e); }, addEditor: e => { (akses[id] = akses[id] || { lihat: [], ubah: [] }).ubah.push(e); }, getFiles: () => { let i = 0; return { hasNext: () => i < f.berkas.length, next: () => { const b = f.berkas[i++]; return { getName: () => b.n, getDateCreated: () => b.t, setTrashed() {} }; } }; } };
+      createFile: blob => { const fid = 'FILE' + (++nf); fileSim[fid] = blob; f.berkas.push({ n: blob.nama, t: Date.now(), id: fid, m: blob.mime || 'application/pdf' }); return { getId: () => fid, getUrl: () => 'https://drive.google.com/file/d/' + fid }; }, getUrl: () => 'https://drive.google.com/drive/folders/' + id,
+      createFolder: n => folderBaru(n, f), getName: () => nama, addViewer: e => { (akses[id] = akses[id] || { lihat: [], ubah: [] }).lihat.push(e); }, addEditor: e => { (akses[id] = akses[id] || { lihat: [], ubah: [] }).ubah.push(e); }, getFiles: () => { let i = 0; return { hasNext: () => i < f.berkas.length, next: () => { const b = f.berkas[i++]; return { getId: () => b.id, getMimeType: () => b.m || 'application/pdf', getName: () => b.n, getDateCreated: () => b.t, setTrashed() {} }; } }; } };
     folder[id] = f; dibuat.push('FOLDER:' + nama + (induk ? '<' + induk.nama : ''));
     return f;
   }
@@ -149,6 +149,7 @@ function buatDunia(opsi) {
       fetchAll: (daftar) => daftar.map(o => { terkirim.push({ url: o.url, isi: JSON.parse(o.payload), auth: (o.headers || {}).Authorization }); const kode = /BURUK/.test(o.payload) ? 404 : (opsi.fcmKode || 200); return { getResponseCode: () => kode, getContentText: () => kode === 404 ? '{"error":{"message":"Requested entity was not found.","status":"NOT_FOUND"}}' : '{"name":"projects/x/messages/1"}' }; }) },
     Charts: { ChartType: { BAR: 'BAR', COLUMN: 'COLUMN', PIE: 'PIE', LINE: 'LINE' } },
     ScriptApp: { getOAuthToken: () => 'token-uji', getProjectTriggers: () => [], deleteTrigger() {}, newTrigger: () => ({ timeBased() { return this; }, everyMinutes() { return this; }, everyDays() { return this; }, atHour() { return this; }, nearMinute() { return this; }, inTimezone() { return this; }, create() {} }) },
+    Session: { getEffectiveUser: () => ({ getEmail: () => "portal@contoh.id" }) },
     DriveApp: {
       createFolder: n => folderBaru(n, null),
       getFolderById: id => { const f = folder[id]; if (f) return f; if (/^TOLAK/.test(id) || id.length < 20) throw new Error('tidak ada'); const b = folderBaru('Folder ' + id, null); folder[id] = b; return b; },

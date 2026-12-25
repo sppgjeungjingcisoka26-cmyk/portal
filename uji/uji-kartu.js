@@ -199,7 +199,7 @@ cek('T4 setelah dibersihkan tidak ada lagi', r.ok && !r.data.kolom.some(k => k.k
 W.jalan('cadanganHarian()');
 cek('T5 pemicu malam merapikan otomatis lalu menghapus tanda', !W.props.RAPI_PERLU && !!W.props.RAPI_TERAKHIR && !W.props.GALAT_TERAKHIR, [W.props.RAPI_PERLU, W.props.GALAT_TERAKHIR]);
 r = A('dbInfo');
-cek('T6 halaman database memuat riwayat & versi struktur', r.ok && r.data.riwayat.length >= 1 && r.data.skema === 17 && r.data.rapiPerlu === false, r.ok ? [r.data.skema, r.data.rapiPerlu] : r);
+cek('T6 halaman database memuat riwayat & versi struktur', r.ok && r.data.riwayat.length >= 1 && r.data.skema === 18 && r.data.rapiPerlu === false, r.ok ? [r.data.skema, r.data.rapiPerlu] : r);
 
 bagian('U. Tahap 0: kesehatan alat, hitungan hadir, perintah jarak jauh, pembaruan program lewat Wi-Fi');
 r = R({ jenis: 'PING', versi: '1.1', rssi: -61, uptime: 3600, heap: 182000, suhu: 47.6 });
@@ -235,6 +235,38 @@ cek('V2 logo diganti sidik dan isinya dikirim sekali (dua tempat, satu isi)', h1
 const g2 = JSON.parse(W.jalan("JSON.stringify(ringankanGambar_({ status: { logo: '" + logoUji + "' } }, ['" + h1 + "']))"));
 cek('V3 HP yang sudah punya logo tidak dikirimi ulang', g2.status.logo === 'gambar:' + h1 && !g2.gambar);
 cek('V4 awal dengan akun tidak membawa data website (tetap ringan)', !A('awal', { publik: 1, lh: [] }).data.publik);
+
+bagian('W. Legalitas dapur, sertifikat petugas, SOP & juknis');
+r = A('legal', { aksi: 'simpanLisensi', data: { jenis: 'SLHS', nomor: 'SLHS/001/2026', penerbit: 'Dinkes Kab. Tangerang', terbit: '2026-01-10', berlaku_sampai: '2029-01-10' } });
+cek('W1 lisensi SLHS disimpan', r.ok, r);
+r = A('legal', { aksi: 'simpanLisensi', data: { jenis: 'HALAL', nomor: 'ID3611000123', penerbit: 'BPJPH', terbit: '2025-02-01', berlaku_sampai: '2027-01-20' } });
+let L = A('legal', {}).data;
+const halal = L.lisensi.filter(x => x.jenis === 'HALAL')[0], slhs = L.lisensi.filter(x => x.jenis === 'SLHS')[0];
+cek('W2 status berlaku: SLHS berlaku, halal segera habis (≤60 hari) dengan sisa hari', slhs.status === 'BERLAKU' && halal.status === 'SEGERA' && halal.sisa > 0 && halal.sisa <= 60 && halal.nama === 'Sertifikat Halal', [slhs.status, halal.status, halal.sisa]);
+cek('W3 tanggal habis sebelum terbit ditolak', !A('legal', { aksi: 'simpanLisensi', data: { jenis: 'NIB', terbit: '2026-05-01', berlaku_sampai: '2026-01-01' } }).ok);
+// folder Drive: nama berkas = nama petugas
+const fid = W.jalan("(function(){ var f = DriveApp.getFolderById('FOLDERSERTIFIKATUJI0001'); ['BUDI SANTOSO.pdf','CITRA LESTARI','ORANG LAIN.pdf'].forEach(function(n){ f.createFile(Utilities.newBlob('x','application/pdf',n)); }); return f.getId(); })()");
+r = A('legal', { aksi: 'impor', folder: 'https://drive.google.com/drive/folders/FOLDERSERTIFIKATUJI0001', pratinjau: true });
+cek('W4 pratinjau impor folder: 2 cocok, 1 tidak dikenal', r.ok && r.data.cocok.length === 2 && r.data.tidakCocok.length === 1 && r.data.tidakCocok[0] === 'ORANG LAIN.pdf', r.data);
+r = A('legal', { aksi: 'impor', folder: 'https://drive.google.com/drive/folders/FOLDERSERTIFIKATUJI0001', baris: [{ nama: 'Budi Santoso', nomor: 'KT.03.02/F.V/1/2026', mulai: '2026-05-21', selesai: '2026-08-21' }] });
+cek('W5 impor: 2 sertifikat baru, nomor & tanggal dari baris tempel digabung ke berkas Budi', r.ok && r.data.baru === 2, r.data);
+L = A('legal', {}).data;
+const sB = L.sertifikat.filter(x => x.orang_id === rel.Budi.orang_id)[0];
+cek('W6 sertifikat Budi: nomor, tanggal, penerbit & nama bawaan, tautan berkas', sB && sB.nomor === 'KT.03.02/F.V/1/2026' && sB.mulai === '2026-05-21' && sB.penerbit === 'Kementerian Kesehatan RI' && /Keamanan Pangan/.test(sB.nama) && /drive\.google\.com\/file\/d\//.test(sB.tautan), sB);
+r = A('legal', { aksi: 'impor', folder: 'FOLDERSERTIFIKATUJI0001' });
+cek('W7 impor ulang tidak menggandakan (diperbarui)', r.ok && r.data.baru === 0 && r.data.diperbarui === 2 && A('legal', {}).data.sertifikat.length === 2, r.data);
+cek('W8 ringkasan: 2 dari semua petugas aktif bersertifikat', L.ringkas.bersertifikat === 2 && L.ringkas.total >= 5, L.ringkas);
+cek('W9 folder yang tidak dibagikan → pesan jelas berisi akun Portal', /Bagikan folder/.test(A('legal', { aksi: 'impor', folder: 'TOLAKFOLDERxxxxxxxxxxxxxxxx' }).pesan || ''));
+r = A('legal', { aksi: 'simpanDokumen', data: { jenis: 'SOP', judul: 'SOP Cuci Tangan', nomor: 'SOP-01', tautan: 'https://drive.google.com/file/d/abc/view', publik: 'YA' } });
+A('legal', { aksi: 'simpanDokumen', data: { jenis: 'JUKNIS', judul: 'Juknis Keuangan', untuk: 'PENGELOLA', tautan: 'https://drive.google.com/file/d/def/view' } });
+const saya = P('legal', { aksi: 'saya' }, rel.Budi.token).data;
+cek('W10 relawan: melihat sertifikat sendiri + SOP umum, tidak melihat dokumen khusus pengelola', saya.sertifikat.length === 1 && saya.dokumen.length === 1 && saya.dokumen[0].judul === 'SOP Cuci Tangan', saya);
+cek('W11 relawan tidak bisa mengubah legalitas', !P('legal', { aksi: 'simpanLisensi', data: { jenis: 'NIB' } }, rel.Budi.token).ok);
+W.jalan("CacheService.getScriptCache().remove('publik:' + VERSI + ':' + hariIni_())");
+const pub = P('publik', {}).data.sppg.legal;
+cek('W12 website: lisensi tanpa berkas, jumlah bersertifikat tanpa nama, hanya SOP publik', pub && pub.lisensi.length === 2 && pub.lisensi.every(x => !x.tautan) && pub.sertifikasi.bersertifikat === 2 && !JSON.stringify(pub).includes('Budi') && pub.dokumen.length === 1, pub);
+W.jalan('ingatkanLegal_()');
+cek('W13 pengingat: halal ditandai sudah diingatkan SEGERA, SLHS tidak', W.jalan("JSON.stringify(baca_('LISENSI').map(function(x){return x.jenis+':'+x.diingatkan}))") === JSON.stringify(['SLHS:', 'HALAL:SEGERA']));
 
 console.log('\nHasil: ' + lulus + ' lulus, ' + gagal + ' gagal');
 process.exit(gagal ? 1 : 0);
