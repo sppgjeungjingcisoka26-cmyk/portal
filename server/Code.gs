@@ -24,9 +24,9 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '1.22.0';
+var VERSI = '1.23.0';
 var VERSI_RILIS = '2026-12-25';
-var VERSI_SKEMA = 17;
+var VERSI_SKEMA = 18;
 var ZONA_BAWAAN = 'Asia/Jakarta';
 
 var META = ['sppg_id', 'dibuat_pada', 'dibuat_oleh', 'diubah_pada', 'diubah_oleh', 'dihapus'];
@@ -5390,7 +5390,7 @@ function publik_() {
   var wil = [p.desa ? 'Desa ' + p.desa : '', p.kecamatan ? 'Kecamatan ' + p.kecamatan : ''].filter(Boolean).join(', ');
 
   return { sppg: { nama: p.nama, alamat: [p.alamat, p.desa, p.kecamatan, p.kabupaten, p.provinsi].filter(Boolean).join(', '), telepon: p.telepon, email: p.email,
-    wa: normalHp_(p.wa_publik || ''), sosial: sosialSppg_(p), peta: p.lat && p.lng ? 'https://www.google.com/maps/search/?api=1&query=' + Number(p.lat) + ',' + Number(p.lng) : '', logo: p.logo_url, kepala: p.kepala_nama, yayasan: p.yayasan, logoYayasan: p.logo_yayasan_url || '', logoBgn: LOGO_BGN, mitra: p.mitra || '', logoMitra: p.logo_mitra_url || '', nomor: p.nomor || '' },
+    wa: normalHp_(p.wa_publik || ''), sosial: sosialSppg_(p), legal: legalPublik_(), peta: p.lat && p.lng ? 'https://www.google.com/maps/search/?api=1&query=' + Number(p.lat) + ',' + Number(p.lng) : '', logo: p.logo_url, kepala: p.kepala_nama, yayasan: p.yayasan, logoYayasan: p.logo_yayasan_url || '', logoBgn: LOGO_BGN, mitra: p.mitra || '', logoMitra: p.logo_mitra_url || '', nomor: p.nomor || '' },
     tentang: {
       bgn: p.tentang_bgn || TENTANG_BGN_BAWAAN,
       yayasan: p.tentang_yayasan || (p.yayasan ? p.yayasan + ' adalah mitra Badan Gizi Nasional yang menyelenggarakan dan bertanggung jawab atas operasional ' + (p.nama || 'SPPG ini') + '.' : ''),
@@ -5871,6 +5871,7 @@ function rampingkanSemua_() {
 }
 
 var KET_TABEL = {
+  LISENSI: 'Legalitas dapur: SLHS, sertifikat halal, NIB, dll. beserta masa berlaku.', SERTIFIKAT: 'Sertifikat petugas (mis. keamanan pangan Kemenkes) per orang.', DOKUMEN_STANDAR: 'Pustaka SOP, juknis, pedoman, dan peraturan (tautan berkas).',
   PROFIL_SPPG: 'Identitas SPPG (nama, alamat, kepala, logo, lokasi dapur).', PENGATURAN: 'Pengaturan portal (kunci → nilai).', DIVISI: 'Divisi relawan dan aturannya.',
   JABATAN: 'Jabatan relawan (dasar tarif).', SHIFT: 'Jam kerja per divisi.', INSTANSI: 'Sekolah & Posyandu penerima, identitas BGN, acuan porsi, status pendataan.',
   ORANG: 'Data diri semua orang (relawan, staf, PIC, pemasok).', RELAWAN: 'Keanggotaan relawan: divisi, jabatan, status.', STAF: 'Staf: jabatan dan asal (BGN/relawan kantor/yayasan).',
@@ -5890,6 +5891,7 @@ var KET_TABEL = {
   PERANGKAT_APP: 'Perangkat sidik jari/Face ID & notifikasi.', PENGADUAN: 'Pengaduan publik.', PEJABAT: 'Pejabat penanda tangan menurut jabatan.'
 };
 var KET_KOLOM = {
+  berkas_id: 'ID berkas Drive (sertifikat hasil impor folder).', tampil_berkas: 'YA = pengunjung website boleh membuka berkas lisensi.', diingatkan: 'Status terakhir yang sudah diberitahukan ke Admin (SEGERA/HABIS).', untuk: 'SEMUA = semua petugas bisa membaca; PENGELOLA = hanya pengelola.',
   wa_publik: 'Nomor WhatsApp yang ditampilkan di website publik (tombol Chat WhatsApp).', instagram: 'Akun Instagram SPPG; tampil sebagai ikon di website publik.', tiktok: 'Akun TikTok SPPG.', facebook: 'Halaman Facebook SPPG.', youtube: 'Kanal YouTube SPPG.',
   id: 'Kode unik baris. Jangan diubah.', sppg_id: 'Kode SPPG (otomatis).', dibuat_pada: 'Waktu dibuat (otomatis).', dibuat_oleh: 'Akun pembuat (otomatis).', diubah_pada: 'Waktu terakhir diubah (otomatis).',
   diubah_oleh: 'Akun pengubah terakhir (otomatis).', uid_rfid: 'UID chip kartu RFID (diisi otomatis saat dipasangkan di alat). Jangan diketik manual.',
@@ -6129,6 +6131,184 @@ skema_('PERANGKAT_ABSEN', { awalan: 'ALT', kolom: [
   { k: 'terakhir_online', t: 't' }, { k: 'versi_program', t: 't' }, { k: 'antrean', t: 't' }, { k: 'mati_diberitahu', t: 't' },
   { k: 'rssi', t: 't' }, { k: 'menyala_detik', t: 't' }, { k: 'memori', t: 't' }, { k: 'suhu_chip', t: 't' }, { k: 'perintah', t: 't' }, { k: 'perintah_pada', t: 't' }
 ]});
+
+// ---------- 13.18 LEGALITAS DAPUR, SERTIFIKAT PETUGAS, SOP & JUKNIS ----------
+skema_('LISENSI', { awalan: 'LIS', kolom: [
+  { k: 'id' }, { k: 'jenis', t: 'p', p: ['SLHS', 'HALAL', 'NIB', 'PIRT', 'LAINNYA'], w: 1 }, { k: 'nama', t: 't' },
+  { k: 'nomor', t: 't' }, { k: 'penerbit', t: 't' }, { k: 'terbit', t: 'd' }, { k: 'berlaku_sampai', t: 'd' },
+  { k: 'tautan', t: 'u' }, { k: 'publik', t: 'p', p: ['YA', 'TIDAK'], bawaan: 'YA' }, { k: 'tampil_berkas', t: 'p', p: ['YA', 'TIDAK'], bawaan: 'TIDAK' },
+  { k: 'catatan', t: 't' }, { k: 'diingatkan', t: 't' }
+]});
+skema_('SERTIFIKAT', { awalan: 'SRT', kolom: [
+  { k: 'id' }, { k: 'orang_id', t: 't', w: 1 }, { k: 'jenis', t: 'p', p: ['KEAMANAN_PANGAN', 'PELATIHAN', 'LAINNYA'], bawaan: 'KEAMANAN_PANGAN' },
+  { k: 'nama', t: 't' }, { k: 'nomor', t: 't' }, { k: 'penerbit', t: 't' }, { k: 'mulai', t: 'd' }, { k: 'selesai', t: 'd' },
+  { k: 'berlaku_sampai', t: 'd' }, { k: 'tautan', t: 'u' }, { k: 'berkas_id', t: 't' }, { k: 'catatan', t: 't' }
+]});
+skema_('DOKUMEN_STANDAR', { awalan: 'STD', kolom: [
+  { k: 'id' }, { k: 'jenis', t: 'p', p: ['SOP', 'JUKNIS', 'PEDOMAN', 'PERATURAN', 'LAINNYA'], bawaan: 'SOP' }, { k: 'judul', t: 't', w: 1 },
+  { k: 'nomor', t: 't' }, { k: 'versi', t: 't' }, { k: 'berlaku', t: 'd' }, { k: 'divisi_id', t: 't' }, { k: 'tautan', t: 'u' },
+  { k: 'ringkas', t: 'tp' }, { k: 'untuk', t: 'p', p: ['SEMUA', 'PENGELOLA'], bawaan: 'SEMUA' }, { k: 'publik', t: 'p', p: ['YA', 'TIDAK'], bawaan: 'TIDAK' },
+  { k: 'status', t: 'p', p: ['AKTIF', 'ARSIP'], bawaan: 'AKTIF' }
+]});
+(function () {
+  var B = PENGATURAN_BAWAAN;
+  B.LEGAL_INGAT_HARI = ['60', 'Legalitas · ingatkan Admin sekian hari sebelum lisensi/sertifikat habis berlaku'];
+  B.LEGAL_TAMPIL_PUBLIK = ['YA', 'Legalitas · tampilkan lisensi dapur dan jumlah petugas bersertifikat di website publik (YA/TIDAK)'];
+  B.SERTIFIKAT_NAMA_BAWAAN = ['Kursus Keamanan Pangan Siap Saji bagi Penjamah Pangan', 'Sertifikat petugas · nama pelatihan bawaan saat impor'];
+  B.SERTIFIKAT_PENERBIT_BAWAAN = ['Kementerian Kesehatan RI', 'Sertifikat petugas · penerbit bawaan saat impor'];
+})();
+var NAMA_LISENSI = { SLHS: 'Sertifikat Laik Higiene Sanitasi (SLHS)', HALAL: 'Sertifikat Halal', NIB: 'Nomor Induk Berusaha (NIB)', PIRT: 'Izin PIRT', LAINNYA: 'Izin lainnya' };
+
+function pengelolaLegal_(ctx) { return !!(ctx.admin || (ctx.hak.ORANG && ctx.hak.ORANG.cakupan === 'SEMUA' && TINGKAT[ctx.hak.ORANG.tingkat] >= 2)); }
+/** Status berlaku: BERLAKU, SEGERA (≤ LEGAL_INGAT_HARI), HABIS, atau TETAP (tanpa tanggal habis). */
+function statusBerlaku_(sampai) {
+  if (!sampai) return { status: 'TETAP', sisa: null };
+  var sisa = Math.round((new Date(sampai + 'T00:00:00Z') - new Date(hariIni_() + 'T00:00:00Z')) / 86400000);
+  var batas = angka_(nilaiPengaturan_('LEGAL_INGAT_HARI') || 60);
+  return { status: sisa < 0 ? 'HABIS' : sisa <= batas ? 'SEGERA' : 'BERLAKU', sisa: sisa };
+}
+function barisLisensi_(x) {
+  var s = statusBerlaku_(x.berlaku_sampai);
+  return { id: x.id, jenis: x.jenis, nama: x.nama || NAMA_LISENSI[x.jenis] || x.jenis, nomor: x.nomor, penerbit: x.penerbit, terbit: x.terbit, berlaku_sampai: x.berlaku_sampai,
+    tautan: x.tautan, publik: x.publik, tampil_berkas: x.tampil_berkas, catatan: x.catatan, status: s.status, sisa: s.sisa };
+}
+function barisSertifikat_(x, peta) {
+  var s = statusBerlaku_(x.berlaku_sampai), o = peta ? peta[x.orang_id] : cari_('ORANG', x.orang_id);
+  return { id: x.id, orang_id: x.orang_id, orang: o ? o.nama : '', jenis: x.jenis, nama: x.nama, nomor: x.nomor, penerbit: x.penerbit, mulai: x.mulai, selesai: x.selesai,
+    berlaku_sampai: x.berlaku_sampai, tautan: x.tautan || (x.berkas_id ? 'https://drive.google.com/file/d/' + x.berkas_id + '/view' : ''), catatan: x.catatan, status: s.status, sisa: s.sisa };
+}
+/** Petugas aktif (relawan + staf) yang diharapkan bersertifikat keamanan pangan. */
+function petugasLegal_() {
+  var ada = {}, r = [];
+  baca_('RELAWAN', function (x) { return x.status === 'AKTIF'; }).forEach(function (x) { if (!ada[x.orang_id]) { ada[x.orang_id] = 1; r.push({ orang_id: x.orang_id, jenis: 'Relawan', divisi_id: x.divisi_id }); } });
+  baca_('STAF', function (x) { return x.status === 'AKTIF'; }).forEach(function (x) { if (!ada[x.orang_id]) { ada[x.orang_id] = 1; r.push({ orang_id: x.orang_id, jenis: 'Staf', divisi_id: '' }); } });
+  return r;
+}
+function ringkasSertifikat_() {
+  var punya = {};
+  baca_('SERTIFIKAT', function (x) { return x.jenis === 'KEAMANAN_PANGAN' && statusBerlaku_(x.berlaku_sampai).status !== 'HABIS'; }).forEach(function (x) { punya[x.orang_id] = 1; });
+  var p = petugasLegal_();
+  return { total: p.length, bersertifikat: p.filter(function (x) { return punya[x.orang_id]; }).length };
+}
+function dokumenUntuk_(ctx, kelola) {
+  var div = ctx.relawan ? ctx.relawan.divisi_id : '';
+  return baca_('DOKUMEN_STANDAR', function (x) {
+    if (x.status === 'ARSIP' && !kelola) return false;
+    if (kelola) return true;
+    return x.untuk !== 'PENGELOLA' && (!x.divisi_id || x.divisi_id === div);
+  }).map(function (x) { return { id: x.id, jenis: x.jenis, judul: x.judul, nomor: x.nomor, versi: x.versi, berlaku: x.berlaku, divisi_id: x.divisi_id, tautan: x.tautan, ringkas: x.ringkas, untuk: x.untuk, publik: x.publik, status: x.status }; })
+    .sort(function (a, b) { return (a.jenis + a.judul).localeCompare(b.jenis + b.judul); });
+}
+function normalNama_(s) { return String(s || '').toUpperCase().replace(/\.[A-Z0-9]{2,4}$/, '').replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim(); }
+
+function aLegal(d, ctx) {
+  d = d || {};
+  var kelola = pengelolaLegal_(ctx);
+  if (d.aksi === 'saya' || !kelola && (!d.aksi || d.aksi === 'data')) {
+    return { sertifikat: baca_('SERTIFIKAT', function (x) { return x.orang_id === ctx.akun.orang_id; }).map(function (x) { return barisSertifikat_(x); }),
+      dokumen: dokumenUntuk_(ctx, false), lisensi: baca_('LISENSI').map(barisLisensi_), kelola: false };
+  }
+  if (!kelola) throw galat_('AKSES', 'Hanya Admin/pengelola data orang.');
+  if (!d.aksi || d.aksi === 'data') {
+    var peta = peta_('ORANG'), srt = baca_('SERTIFIKAT'), punya = {};
+    srt.forEach(function (x) { (punya[x.orang_id] = punya[x.orang_id] || []).push(x.id); });
+    return {
+      kelola: true, lisensi: baca_('LISENSI').map(barisLisensi_),
+      sertifikat: srt.map(function (x) { return barisSertifikat_(x, peta); }),
+      petugas: petugasLegal_().map(function (p) { return { orang_id: p.orang_id, nama: (peta[p.orang_id] || {}).nama || '', jenis: p.jenis, divisi_id: p.divisi_id, sertifikat: punya[p.orang_id] || [] }; })
+        .sort(function (a, b) { return a.nama.localeCompare(b.nama); }),
+      dokumen: dokumenUntuk_(ctx, true), divisi: baca_('DIVISI').map(function (x) { return { id: x.id, nama: x.nama }; }),
+      bawaan: { nama: nilaiPengaturan_('SERTIFIKAT_NAMA_BAWAAN'), penerbit: nilaiPengaturan_('SERTIFIKAT_PENERBIT_BAWAAN'), ingat: angka_(nilaiPengaturan_('LEGAL_INGAT_HARI') || 60), publik: nilaiPengaturan_('LEGAL_TAMPIL_PUBLIK') !== 'TIDAK' },
+      ringkas: ringkasSertifikat_()
+    };
+  }
+  return denganKunci_(function () {
+    var TABEL = { Lisensi: 'LISENSI', Sertifikat: 'SERTIFIKAT', Dokumen: 'DOKUMEN_STANDAR' };
+    var m = String(d.aksi).match(/^(simpan|hapus)(Lisensi|Sertifikat|Dokumen)$/);
+    if (m) {
+      var tabel = TABEL[m[2]];
+      if (m[1] === 'hapus') { hapusLunak_(tabel, d.id, ctx); return { ok: 1 }; }
+      var isi = {}; SKEMA[tabel].kolom.forEach(function (k) { if (k.k !== 'id' && d.data && d.data[k.k] !== undefined) isi[k.k] = d.data[k.k]; });
+      if (tabel === 'SERTIFIKAT' && !cari_('ORANG', isi.orang_id || (d.id && cari_(tabel, d.id) || {}).orang_id)) throw galat_('ISIAN', 'Pilih petugas pemilik sertifikat.');
+      if (isi.berlaku_sampai && isi.terbit && isi.berlaku_sampai < isi.terbit) throw galat_('ISIAN', 'Tanggal berlaku sampai tidak boleh sebelum tanggal terbit.');
+      if (tabel === 'LISENSI') isi.diingatkan = '';
+      var hasil = d.id ? (ubah_(tabel, d.id, isi, ctx), cari_(tabel, d.id)) : tambah_(tabel, isi, ctx);
+      CacheService.getScriptCache().remove('publik:' + VERSI + ':' + hariIni_());
+      return { id: hasil.id };
+    }
+    if (d.aksi === 'impor') return imporSertifikat_(d, ctx);
+    throw galat_('ISIAN', 'Aksi tidak dikenal.');
+  });
+}
+
+/** Impor sertifikat petugas: dari folder Drive (nama file = nama petugas) dan/atau baris tempel (nama, nomor, mulai, selesai). */
+function imporSertifikat_(d, ctx) {
+  var orang = petugasLegal_().map(function (p) { var o = cari_('ORANG', p.orang_id) || {}; return { id: p.orang_id, nama: o.nama || '', kunci: normalNama_(o.nama) }; });
+  var cocokkan = function (nama) {
+    var k = normalNama_(nama); if (!k) return null;
+    var pas = orang.filter(function (o) { return o.kunci === k; });
+    if (pas.length === 1) return pas[0];
+    var awal = orang.filter(function (o) { return o.kunci.indexOf(k + ' ') === 0 || k.indexOf(o.kunci + ' ') === 0; });
+    return awal.length === 1 ? awal[0] : null;
+  };
+  var item = [];
+  if (d.folder) {
+    var idF = (String(d.folder).match(/folders\/([A-Za-z0-9_-]{10,})/) || String(d.folder).match(/^([A-Za-z0-9_-]{20,})$/) || [])[1];
+    if (!idF) throw galat_('ISIAN', 'Tautan folder Drive tidak dikenali.');
+    var folder;
+    try { folder = DriveApp.getFolderById(idF); folder.getName(); }
+    catch (e) { throw galat_('AKSES', 'Folder tidak bisa dibuka akun Google Portal (' + Session.getEffectiveUser().getEmail() + '). Bagikan folder itu ke akun tersebut (Lihat), lalu coba lagi.'); }
+    var it = folder.getFiles(), n = 0;
+    while (it.hasNext() && n < 500) { var f = it.next(); n++; if (/pdf|image/.test(f.getMimeType())) item.push({ nama: f.getName(), berkas_id: f.getId() }); }
+  }
+  (d.baris || []).forEach(function (b) { if (b && b.nama) item.push({ nama: b.nama, nomor: b.nomor, mulai: b.mulai, selesai: b.selesai, berkas_id: b.berkas_id || '' }); });
+  if (!item.length) throw galat_('ISIAN', 'Tidak ada berkas atau baris untuk diimpor.');
+  var ada = baca_('SERTIFIKAT'), hasil = { baru: 0, diperbarui: 0, cocok: [], tidakCocok: [] };
+  var namaB = nilaiPengaturan_('SERTIFIKAT_NAMA_BAWAAN'), penerbitB = nilaiPengaturan_('SERTIFIKAT_PENERBIT_BAWAAN');
+  var gabung = {};
+  item.forEach(function (x) { var o = cocokkan(x.nama); if (!o) { hasil.tidakCocok.push(String(x.nama).trim()); return; } var g = gabung[o.id] = gabung[o.id] || { orang: o }; Object.keys(x).forEach(function (k) { if (x[k]) g[k] = x[k]; }); });
+  if (d.pratinjau) { hasil.cocok = Object.keys(gabung).map(function (k) { return { nama: gabung[k].orang.nama, berkas: String(gabung[k].nama).trim(), nomor: gabung[k].nomor || '' }; }); return hasil; }
+  Object.keys(gabung).forEach(function (oid) {
+    var g = gabung[oid];
+    var lama = ada.filter(function (s) { return s.orang_id === oid && s.jenis === 'KEAMANAN_PANGAN' && ((g.berkas_id && s.berkas_id === g.berkas_id) || (g.nomor && s.nomor === g.nomor) || (!s.nomor && !s.berkas_id)); })[0]
+      || ada.filter(function (s) { return s.orang_id === oid && s.jenis === 'KEAMANAN_PANGAN'; })[0];
+    var isi = { orang_id: oid, jenis: 'KEAMANAN_PANGAN' };
+    if (g.berkas_id) isi.berkas_id = g.berkas_id;
+    if (g.nomor) isi.nomor = String(g.nomor).trim();
+    if (g.mulai) isi.mulai = g.mulai; if (g.selesai) isi.selesai = g.selesai;
+    if (lama) { if (!lama.nama) isi.nama = namaB; if (!lama.penerbit) isi.penerbit = penerbitB; ubah_('SERTIFIKAT', lama.id, isi, ctx); hasil.diperbarui++; }
+    else { isi.nama = namaB; isi.penerbit = penerbitB; tambah_('SERTIFIKAT', isi, ctx); hasil.baru++; }
+    hasil.cocok.push(g.orang.nama);
+  });
+  CacheService.getScriptCache().remove('publik:' + VERSI + ':' + hariIni_());
+  return hasil;
+}
+
+/** Website publik: lisensi dapur (tanpa berkas kecuali diizinkan), jumlah petugas bersertifikat (tanpa nama), dokumen publik. */
+function legalPublik_() {
+  if (nilaiPengaturan_('LEGAL_TAMPIL_PUBLIK') === 'TIDAK') return null;
+  var lis = baca_('LISENSI', function (x) { return x.publik !== 'TIDAK'; }).map(barisLisensi_).map(function (x) {
+    return { jenis: x.jenis, nama: x.nama, nomor: x.nomor, penerbit: x.penerbit, berlaku_sampai: x.berlaku_sampai, status: x.status, tautan: x.tampil_berkas === 'YA' ? x.tautan : '' };
+  });
+  var dok = baca_('DOKUMEN_STANDAR', function (x) { return x.publik === 'YA' && x.status !== 'ARSIP'; }).map(function (x) { return { jenis: x.jenis, judul: x.judul, nomor: x.nomor, tautan: x.tautan }; });
+  var rs = ringkasSertifikat_();
+  if (!lis.length && !dok.length && !rs.bersertifikat) return null;
+  return { lisensi: lis, sertifikasi: rs, dokumen: dok };
+}
+
+/** Pengingat harian ke Admin: lisensi yang segera/sudah habis (sekali per status). */
+function ingatkanLegal_() {
+  var admin = baca_('PERAN', function (p) { return p.kode === 'ADMIN'; })[0];
+  var akun = admin ? baca_('AKUN_PERAN', function (x) { return x.peran_id === admin.id; }).map(function (x) { return x.akun_id; }) : [];
+  baca_('LISENSI').forEach(function (x) {
+    var s = statusBerlaku_(x.berlaku_sampai);
+    if (s.status !== 'SEGERA' && s.status !== 'HABIS') return;
+    if (x.diingatkan === s.status) return;
+    var nama = x.nama || NAMA_LISENSI[x.jenis] || x.jenis;
+    beritahu_(akun, s.status === 'HABIS' ? nama + ' sudah habis berlaku' : nama + ' segera habis', s.status === 'HABIS' ? 'Berlaku sampai ' + tglPanjang_(x.berlaku_sampai) + '. Segera urus perpanjangan.' : 'Tinggal ' + s.sisa + ' hari (sampai ' + tglPanjang_(x.berlaku_sampai) + '). Siapkan perpanjangan.', '#/pengaturan/legalitas');
+    ubah_('LISENSI', x.id, { diingatkan: s.status }, { akun: null }, true);
+  });
+}
 
 (function () {
   var B = PENGATURAN_BAWAAN;
@@ -6671,7 +6851,7 @@ function aRfid(d) {
   A('ttdOrang', null, null, aTtdOrang); A('raporRelawan', null, null, aRaporRelawan); A('raporDokumen', 'DOKUMEN', 'UBAH', aRaporDokumen); A('relawanTeladan', null, null, aRelawanTeladan);
   A('suratMinta', null, null, aSuratMinta); A('suratSaya', null, null, aSuratSaya); A('suratDaftarRelawan', 'DOKUMEN', 'UBAH', aSuratDaftarRelawan); A('suratBuatRelawan', 'DOKUMEN', 'UBAH', aSuratBuatRelawan);
   A('menuTinjau', 'MENU', 'LIHAT', aMenuTinjau); A('siklusDaftar', 'MENU', 'LIHAT', aSiklusDaftar); A('siklusSimpan', 'MENU', 'UBAH', aSiklusSimpan); A('siklusTerapkan', 'MENU', 'UBAH', aSiklusTerapkan);
-  A('kartuAksi', null, null, aKartuAksi); A('kartuGambar', null, null, aKartuGambar); A('alatAbsen', null, null, aAlatAbsen); A('rfid', null, null, aRfid, true);
+  A('legal', null, null, aLegal); A('kartuAksi', null, null, aKartuAksi); A('kartuGambar', null, null, aKartuGambar); A('alatAbsen', null, null, aAlatAbsen); A('rfid', null, null, aRfid, true);
   A('kartuKerja', null, null, aKartuKerja); A('tugasHarian', null, null, aTugasHarian); A('tugasTandai', null, null, aTugasTandai); A('liburInstansi', 'PENERIMA', 'LIHAT', aLiburInstansi);
   // Tulis massal: baris baru ditulis sekaligus di akhir.
   ['akunMassal', 'imporLama', 'imporOrang', 'imporInstansi', 'imporMenuAwal', 'labIsi', 'penerimaImpor'].forEach(function (n) { if (AKSI[n]) AKSI[n].massal = 1; });
@@ -7153,6 +7333,7 @@ function cadanganHarian() {
       if (Object.keys(tahun).length) cadangkanSemua_(Object.keys(tahun));
     }
     rampingkanSemua_();
+    try { ingatkanLegal_(); } catch (e2) { catatGalat_(e2); }
     rapikanOtomatis_(150000);
   } catch (e) { catatGalat_(e); }
 }
