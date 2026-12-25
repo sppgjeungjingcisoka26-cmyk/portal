@@ -1,9 +1,13 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '1.26.0';
+  var VERSI = '1.27.0';
   /** Catatan pembaruan (tampil di Pengaturan › Sistem › Tentang sistem). Tambahkan baris baru di atas setiap rilis. */
   var RILIS = [
+    ['1.27', '25 Des 2026', ['Pengajuan biaya: nomor otomatis (mis. 04/IX/2026), rincian barang dengan subtotal, terbilang, rekening tujuan, dan tanda tangan berjenjang (pemohon → Pengawas Keuangan → Kepala SPPG → Yayasan) dalam PDF berkop',
+      'Status pengajuan: menunggu, disetujui, ditolak dengan alasan, dibayar; tombol Salin untuk pengajuan rutin',
+      'Pengajuan yang disetujui langsung mengurangi plafon kebutuhan harian per kategori di halaman Anggaran',
+      'Dokumen kini mendukung tabel berkolom (rincian barang) di tampilan, PDF, dan Word']],
     ['1.26', '25 Des 2026', ['Gizi bahan dari TKPI 2020 (1.145 bahan): cari saat menambah bahan, atau lengkapi semua bahan yang belum bergizi sekaligus dengan pratinjau',
       'Acuan AKG per kelompok sasaran (PAUD, SD, SMP, SMA, ibu hamil/menyusui, balita) menjadi usulan target gizi porsi kecil & besar; angka dan persen porsi makan diatur di Pengaturan',
       'Istilah "Upah" diganti "Insentif" (relawan & PIC) di seluruh portal',
@@ -503,7 +507,7 @@
   };
   function modulDariRute(r) { return r === 'saya' ? 'SAYA' : r.toUpperCase(); }
   function namaModul(k) { var m = (S.sesi.menu || []).filter(function (x) { return x.k === k; })[0]; return m ? m.nama : (k === 'SAYA' ? 'Profil Saya' : k); }
-  function bolehLihat(r) { return r === 'saya' || (S.sesi.menu || []).some(function (m) { return m.k === r.toUpperCase(); }); }
+  function bolehLihat(r) { return r === 'saya' || r === 'pengajuan' || (S.sesi.menu || []).some(function (m) { return m.k === r.toUpperCase(); }); }
   function hak(k) { return (S.sesi.hak || {})[k] || { tingkat: '', cakupan: '' }; }
   function bolehUbah(k) { var h = hak(k); return (h.tingkat === 'UBAH' || h.tingkat === 'SETUJU'); }
 

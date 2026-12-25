@@ -640,6 +640,7 @@
     var blok = [];
     String(teks || '').replace(/\r/g, '').split('\n').forEach(function (l) {
       var m;
+      if (/^#\|/.test(l)) { var g = l.slice(2).split('|'), ak = blok[blok.length - 1]; if (ak && ak.jenis === 'grid') ak.baris.push(g); else blok.push({ jenis: 'grid', baris: [g] }); return; }
       if (/^\|/.test(l)) { var c = l.slice(1).split('|'), b = { jenis: 'baris', label: c[0], nilai: c.slice(1).join('|') }, akhir = blok[blok.length - 1]; if (akhir && akhir.jenis === 'tabel') akhir.baris.push(b); else blok.push({ jenis: 'tabel', baris: [b] }); }
       else if ((m = l.match(/^(\d+)\.\s+(.*)$/))) blok.push({ jenis: 'no', no: m[1], teks: m[2] });
       else if (!l.trim()) blok.push({ jenis: 'jeda' });
@@ -651,6 +652,7 @@
   function isiHtml(teks) {
     var tebal = function (x) { return String(x || '').split('**').map(function (y, i) { return i % 2 ? '<b>' + esc(y) + '</b>' : esc(y); }).join(''); };
     return '<div class="isi-dok2">' + uraiIsi(teks).map(function (b) {
+      if (b.jenis === 'grid') return '<div class="gulir"><table class="isi-grid">' + b.baris.map(function (r, i) { return '<tr>' + r.map(function (s, j) { var tag = i ? 'td' : 'th', kanan = i && j && /^[\d.,\sRp*-]+$/.test(s); return '<' + tag + (kanan ? ' style="text-align:right"' : '') + '>' + tebal(s) + '</' + tag + '>'; }).join('') + '</tr>'; }).join('') + '</table></div>';
       if (b.jenis === 'tabel') return '<table class="isi-label">' + b.baris.map(function (r) { return '<tr><td>' + tebal(r.label) + '</td><td>:</td><td>' + tebal(r.nilai) + '</td></tr>'; }).join('') + '</table>';
       if (b.jenis === 'no') return '<div class="isi-no"><span>' + esc(b.no) + '.</span><div>' + tebal(b.teks) + '</div></div>';
       if (b.jenis === 'jeda') return '<div class="isi-jeda"></div>';

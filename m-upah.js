@@ -29,12 +29,13 @@
   function vUpah(main, sub) {
     var h = P.hak('UPAH');
     if (h.cakupan !== 'SEMUA') { main.innerHTML = '<div id="wadah"></div>'; return uSaya($('#wadah')); }
-    var tabs = [['anggaran', 'Anggaran'], ['rekap', 'Rekap & slip'], ['tarif', 'Tarif relawan'], ['insentif', 'Insentif PIC'], ['pita', 'Pita PM'], ['periode', 'Periode']];
+    var tabs = [['anggaran', 'Anggaran'], ['pengajuan', 'Pengajuan biaya'], ['rekap', 'Rekap & slip'], ['tarif', 'Tarif relawan'], ['insentif', 'Insentif PIC'], ['pita', 'Pita PM'], ['periode', 'Periode']];
     sub = tabs.some(function (t) { return t[0] === sub; }) ? sub : 'rekap';
     main.innerHTML = P.tabHtml(tabs, sub, 'upah') + '<div id="wadah"></div>';
     P.pasangTab(main);
     var w = $('#wadah');
     if (sub === 'anggaran' && P.vAnggaran) return P.vAnggaran(w);
+    if (sub === 'pengajuan' && P.vPengajuan) return P.vPengajuan(w);
     if (sub === 'tarif') return uTarif(w);
     if (sub === 'pita') return P.vGenerik(w, 'PITA_PM', 'Persen tarif menurut jumlah penerima manfaat (PM) hari itu, mis. ≤1.000 PM = 80%. Kosongkan bila tarif tidak mengikuti PM.');
     if (sub === 'insentif') return uInsentif(w);

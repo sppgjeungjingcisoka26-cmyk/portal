@@ -14,17 +14,22 @@
     if (!rentang) rentang = { dari: t.slice(0, 8) + '01', sampai: t };
     w.innerHTML = '<div class="kepala-hal"><div><h2 style="margin:0">Anggaran harian</h2><p class="mute kecil">Anggaran = jumlah porsi (PM porsi kecil & besar' +
       ' + sampel) × biaya per porsi dari BGN, dipecah menjadi bahan baku, sewa fasilitas, dan operasional.</p></div></div>' +
-      '<div class="baris" style="flex-wrap:wrap;gap:8px;align-items:flex-end"><button class="btn kecil" data-r="bulan">Bulan ini</button><button class="btn kecil" data-r="lalu">Bulan lalu</button><button class="btn kecil" data-r="minggu">Minggu ini</button>' +
+      '<div class="baris" style="flex-wrap:wrap;gap:8px;align-items:flex-end"><button class="btn kecil" data-r="hari">Hari ini</button><button class="btn kecil" data-r="besok">Besok</button><button class="btn kecil" data-r="bulan">Bulan ini</button><button class="btn kecil" data-r="lalu">Bulan lalu</button><button class="btn kecil" data-r="minggu">Minggu ini</button>' +
       A.pilihTanggal('ag_d', rentang.dari, 'Dari') + A.pilihTanggal('ag_s', rentang.sampai, 'Sampai') + '<button class="btn utama" id="ag_ok">Tampilkan</button></div>' +
       '<div id="ag_isi" style="margin-top:12px"><div class="kerangka"></div></div><div id="ag_pagu" style="margin-top:18px"></div>';
     $$('[data-r]', w).forEach(function (b) { b.onclick = function () {
       var r = b.dataset.r, tt = tglLokal();
+      if (r === 'hari') rentang = { dari: tt, sampai: tt };
+      if (r === 'besok') { var bs = A.geser(tt, 1); rentang = { dari: bs, sampai: bs }; }
       if (r === 'bulan') rentang = { dari: tt.slice(0, 8) + '01', sampai: tt };
       if (r === 'minggu') rentang = { dari: A.senin(tt), sampai: tt };
       if (r === 'lalu') { var d = new Date(tt.slice(0, 8) + '01T00:00:00'); d.setDate(0); var akhir = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); rentang = { dari: akhir.slice(0, 8) + '01', sampai: akhir }; }
       P.vAnggaran(w);
     }; });
-    $('#ag_ok', w).onclick = function () { rentang = { dari: $('#ag_d', w).value, sampai: $('#ag_s', w).value }; P.vAnggaran(w); };
+    $('#ag_ok', w).onclick = function () { var d1 = $('#ag_d', w).value, s1 = $('#ag_s', w).value; rentang = { dari: d1, sampai: s1 && s1 >= d1 ? s1 : d1 }; P.vAnggaran(w); };
+    $('#ag_d', w).addEventListener('change', function () { var s1 = $('#ag_s', w); if (!s1.value || s1.value < this.value) s1.value = this.value; });
+    var aktif = rentang.dari === rentang.sampai ? (rentang.dari === t ? 'hari' : rentang.dari === A.geser(t, 1) ? 'besok' : '') : rentang.dari === t.slice(0, 8) + '01' && rentang.sampai === t ? 'bulan' : '';
+    $$('[data-r]', w).forEach(function (b) { b.classList.toggle('utama', b.dataset.r === aktif); });
     var isi = $('#ag_isi', w);
     P.api('anggaran', rentang).then(function (g) {
       var T = g.total, R = g.realisasi, totalReal = R.bahan + R.sewa + R.operasional;
