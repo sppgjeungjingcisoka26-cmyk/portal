@@ -29,7 +29,7 @@
   function vUpah(main, sub) {
     var h = P.hak('UPAH');
     if (h.cakupan !== 'SEMUA') { main.innerHTML = '<div id="wadah"></div>'; return uSaya($('#wadah')); }
-    var tabs = [['anggaran', 'Anggaran'], ['pengajuan', 'Pengajuan biaya'], ['rekap', 'Rekap & slip'], ['tarif', 'Tarif relawan'], ['insentif', 'Insentif PIC'], ['pita', 'Pita PM'], ['periode', 'Periode']];
+    var tabs = [['anggaran', 'Anggaran'], ['pengajuan', 'Pengajuan biaya'], ['rekap', 'Rekap & slip'], ['tarif', 'Tarif relawan'], ['insentif', 'Insentif PIC'], ['pita', 'Jenjang PM'], ['periode', 'Periode']];
     sub = tabs.some(function (t) { return t[0] === sub; }) ? sub : 'rekap';
     main.innerHTML = P.tabHtml(tabs, sub, 'upah') + '<div id="wadah"></div>';
     P.pasangTab(main);
@@ -37,28 +37,58 @@
     if (sub === 'anggaran' && P.vAnggaran) return P.vAnggaran(w);
     if (sub === 'pengajuan' && P.vPengajuan) return P.vPengajuan(w);
     if (sub === 'tarif') return uTarif(w);
-    if (sub === 'pita') return P.vGenerik(w, 'PITA_PM', 'Persen tarif menurut jumlah penerima manfaat (PM) hari itu, mis. ≤1.000 PM = 80%. Kosongkan bila tarif tidak mengikuti PM.');
+    if (sub === 'pita') {
+      w.innerHTML = '<div class="kartu" id="pt_kartu" style="margin-bottom:14px"><div class="kerangka"></div></div><div id="pt_daftar"></div>';
+      P.api('pengaturanBaca').then(function (p) {
+        var aktif = ((p.nilai.TARIF_IKUT_PM || {}).nilai || 'TIDAK') === 'YA', ubah = P.hak('UPAH').tingkat === 'UBAH' || P.hak('UPAH').tingkat === 'SETUJU' || P.S.sesi.admin;
+        $('#pt_kartu').innerHTML = '<div class="baris antara" style="flex-wrap:wrap;gap:10px"><div style="flex:1;min-width:220px"><h2 style="margin:0">Jenjang PM untuk tarif relawan</h2><p class="kecil mute" style="margin:4px 0 0">Seperti insentif PIC yang memakai jenjang jumlah penerima, tarif relawan bisa mengikuti <b>jenjang jumlah PM</b> hari itu: tarif jabatan × persen jenjang (mis. ≤1.000 PM = 80%, 1.001–3.000 PM = 100%). Bila tidak diaktifkan, tarif selalu 100%.</p></div>' +
+          '<label class="chip" style="align-self:center"><input type="checkbox" id="pt_aktif"' + (aktif ? ' checked' : '') + (ubah ? '' : ' disabled') + '> ' + (aktif ? 'Aktif' : 'Tidak aktif') + '</label></div>';
+        var c = $('#pt_aktif'); if (c && ubah) c.onchange = function () {
+          var nilai = c.checked ? 'YA' : 'TIDAK'; c.disabled = true;
+          P.api('pengaturanSimpan', { nilai: { TARIF_IKUT_PM: nilai } }).then(function () { c.disabled = false; c.parentNode.lastChild.textContent = ' ' + (c.checked ? 'Aktif' : 'Tidak aktif'); P.toast(c.checked ? 'Jenjang PM diaktifkan untuk tarif relawan.' : 'Jenjang PM dimatikan; tarif 100%.'); }, function (e) { c.disabled = false; c.checked = !c.checked; P.galat(e); });
+        };
+      }, function () { $('#pt_kartu').remove(); });
+      return P.vGenerik($('#pt_daftar'), 'PITA_PM', 'Daftar jenjang PM dan persen tarifnya. Berlaku hanya bila jenjang PM diaktifkan di atas.');
+    }
     if (sub === 'insentif') return uInsentif(w);
     if (sub === 'periode') {
-      w.innerHTML = '<div class="kartu" style="margin-bottom:14px"><h2 style="margin-top:0">Apa itu periode?</h2><p class="kecil" style="margin:0 0 8px">Periode adalah rentang tanggal untuk <b>menghitung dan membayar</b> insentif relawan dan PIC, serta untuk penilaian kinerja. Satu daftar periode ini dipakai bersama di Upah, Rekap, dan Penilaian — cukup dibuat di sini.</p>' +
-        '<p class="kecil mute" style="margin:0 0 10px">Alurnya: Terbuka → dikunci Akuntan → diperiksa Pengawas Keuangan → disetujui Kepala SPPG → dibayar. Menu dan jadwal tidak memakai periode.</p>' +
-        '<div class="baris">' + A.pilihSelect('pr_j', 'Buat otomatis', [['BULAN', 'Per bulan'], ['DUA', 'Per dua minggu (1–15, 16–akhir)']], 'BULAN') +
-        A.pilihTanggal('pr_m', A.tglLokal().slice(0, 8) + '01', 'Mulai bulan') + '<label class="f mini"><span>Berapa bulan</span><input id="pr_n" inputmode="numeric" value="3"></label>' +
-        '<button class="btn" id="pr_buat" style="align-self:flex-end">Buat periode</button></div></div><div id="pr_daftar"></div>';
-      P.vGenerik($('#pr_daftar'), 'PERIODE', 'Daftar periode.');
-      $('#pr_buat').onclick = function () {
-        var b = this, jenis = $('#pr_j').value, n = Math.max(1, Math.min(12, Number($('#pr_n').value) || 1)), m0 = $('#pr_m').value.slice(0, 7), daftar = [];
-        var BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-        for (var i = 0; i < n; i++) {
-          var y = Number(m0.slice(0, 4)), mo = Number(m0.slice(5, 7)) - 1 + i; y += Math.floor(mo / 12); mo = mo % 12;
-          var mm = String(mo + 1).padStart(2, '0'), akhir = new Date(y, mo + 1, 0).getDate(), nm = BLN[mo] + ' ' + y;
-          if (jenis === 'BULAN') daftar.push({ nama: 'Periode ' + nm, mulai: y + '-' + mm + '-01', selesai: y + '-' + mm + '-' + akhir });
-          else { daftar.push({ nama: 'Periode 1–15 ' + nm, mulai: y + '-' + mm + '-01', selesai: y + '-' + mm + '-15' }); daftar.push({ nama: 'Periode 16–' + akhir + ' ' + nm, mulai: y + '-' + mm + '-16', selesai: y + '-' + mm + '-' + akhir }); }
+      w.innerHTML = '<div class="kartu" style="margin-bottom:14px"><h2 style="margin-top:0">Periode pembayaran</h2><p class="kecil" style="margin:0 0 8px">Periode adalah rentang tanggal untuk <b>menghitung dan membayar</b>. Siklusnya berbeda per jenis: <b>insentif relawan</b> dan <b>sewa fasilitas</b> mingguan, <b>insentif PIC</b> dua mingguan (bisa diubah di Pengaturan › Semua pengaturan › Periode bayar). Periode relawan juga dipakai untuk penilaian kinerja.</p>' +
+        '<p class="kecil mute" style="margin:0 0 10px">Alurnya sama untuk semua jenis: Terbuka → dikunci Akuntan → diperiksa Pengawas Keuangan → disetujui Kepala SPPG → dibayar.</p>' +
+        '<div class="baris" style="flex-wrap:wrap;gap:8px">' + A.pilihSelect('pr_jenis', 'Untuk', [['RELAWAN', 'Insentif relawan'], ['PIC', 'Insentif PIC'], ['SEWA', 'Sewa fasilitas'], ['SEMUA', 'Relawan & PIC sekaligus']], 'RELAWAN') +
+        A.pilihSelect('pr_j', 'Siklus', [['MINGGU', 'Per minggu'], ['DUA_MINGGU', 'Per dua minggu'], ['BULAN', 'Per bulan']], 'MINGGU') +
+        A.pilihTanggal('pr_m', A.tglLokal(), 'Mulai dari') + '<label class="f mini"><span>Jumlah periode</span><input id="pr_n" inputmode="numeric" value="4"></label>' +
+        '<button class="btn utama" id="pr_buat" style="align-self:flex-end">Buat periode</button></div><p class="kecil mute" id="pr_contoh" style="margin:6px 0 0"></p></div><div id="pr_daftar"></div>';
+      P.vGenerik($('#pr_daftar'), 'PERIODE', 'Daftar periode semua jenis.');
+      var siklus = { RELAWAN: 'MINGGU', PIC: 'DUA_MINGGU', SEWA: 'MINGGU', SEMUA: 'BULAN' }, hariMulai = 1;
+      P.api('pengaturanBaca').then(function (p) { var n = p.nilai || {}; ['RELAWAN', 'PIC', 'SEWA'].forEach(function (j) { if (n['PERIODE_' + j]) siklus[j] = n['PERIODE_' + j].nilai; }); hariMulai = Number((n.PERIODE_HARI_MULAI || {}).nilai) || 1; $('#pr_j').value = siklus[$('#pr_jenis').value]; contoh(); }, function () {});
+      var BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+      var NAMA_J = { RELAWAN: 'Relawan', PIC: 'PIC', SEWA: 'Sewa', SEMUA: 'Periode' };
+      var pendek = function (t) { return Number(t.slice(8, 10)) + ' ' + BLN[Number(t.slice(5, 7)) - 1].slice(0, 3) + ' ' + t.slice(0, 4); };
+      function susun() {
+        var jenis = $('#pr_jenis').value, sk = $('#pr_j').value, n = Math.max(1, Math.min(26, Number($('#pr_n').value) || 1)), t0 = $('#pr_m').value || A.tglLokal(), daftar = [];
+        if (sk === 'BULAN') {
+          for (var i = 0; i < n; i++) {
+            var y = Number(t0.slice(0, 4)), mo = Number(t0.slice(5, 7)) - 1 + i; y += Math.floor(mo / 12); mo = mo % 12;
+            var mm = String(mo + 1).padStart(2, '0'), akhir = new Date(y, mo + 1, 0).getDate();
+            daftar.push({ nama: NAMA_J[jenis] + ' · ' + BLN[mo] + ' ' + y, mulai: y + '-' + mm + '-01', selesai: y + '-' + mm + '-' + String(akhir).padStart(2, '0') });
+          }
+        } else {
+          var d = new Date(t0 + 'T00:00:00'), hariIni = d.getDay() || 7, mundur = (hariIni - hariMulai + 7) % 7;
+          var mulai = A.geser(t0, -mundur), panjang = sk === 'MINGGU' ? 7 : 14;
+          for (var k = 0; k < n; k++) { var a = A.geser(mulai, k * panjang), b2 = A.geser(a, panjang - 1); daftar.push({ nama: NAMA_J[jenis] + ' · ' + pendek(a) + ' – ' + pendek(b2), mulai: a, selesai: b2 }); }
         }
+        return daftar.map(function (x) { x.jenis = jenis; return x; });
+      }
+      function contoh() { var d = susun(); $('#pr_contoh').textContent = d.length ? 'Contoh: ' + d[0].nama + (d.length > 1 ? ', ' + d[1].nama + (d.length > 2 ? ', …' : '') : '') : ''; }
+      $('#pr_jenis').onchange = function () { $('#pr_j').value = siklus[this.value]; contoh(); };
+      ['pr_j', 'pr_m', 'pr_n'].forEach(function (id) { $('#' + id).addEventListener('change', contoh); $('#' + id).addEventListener('input', contoh); });
+      contoh();
+      $('#pr_buat').onclick = function () {
+        var b = this, daftar = susun();
         P.sibuk(b, true);
         var hasil = { ok: 0, lewat: 0 };
-        daftar.reduce(function (pr, x) { return pr.then(function () { return P.api('simpan', { entitas: 'PERIODE', data: { nama: x.nama, mulai: x.mulai, selesai: x.selesai, status: 'TERBUKA' } }).then(function () { hasil.ok++; }, function () { hasil.lewat++; }); }); }, Promise.resolve())
-          .then(function () { P.sibuk(b, false); P.toast(hasil.ok + ' periode dibuat' + (hasil.lewat ? ', ' + hasil.lewat + ' sudah ada' : '') + '.'); P.vGenerik($('#pr_daftar'), 'PERIODE', 'Daftar periode.'); });
+        daftar.reduce(function (pr, x) { return pr.then(function () { return P.api('simpan', { entitas: 'PERIODE', data: { nama: x.nama, jenis: x.jenis, mulai: x.mulai, selesai: x.selesai, status: 'TERBUKA' } }).then(function () { hasil.ok++; }, function () { hasil.lewat++; }); }); }, Promise.resolve())
+          .then(function () { P.sibuk(b, false); P.toast(hasil.ok + ' periode dibuat' + (hasil.lewat ? ', ' + hasil.lewat + ' sudah ada' : '') + '.'); P.vGenerik($('#pr_daftar'), 'PERIODE', 'Daftar periode semua jenis.'); });
       };
       return;
     }
@@ -69,7 +99,8 @@
   function uSaya(w) {
     w.innerHTML = '<div class="kerangka"></div><div class="kerangka"></div>';
     Promise.all([P.api('slipSaya', {}), P.api('daftar', { entitas: 'PERIODE' }).catch(function () { return { baris: [] }; })]).then(function (x) {
-      var slip = x[0], per = (x[1].baris || []).filter(function (p) { return p.status === 'TERBUKA'; }).sort(function (a, b) { return a.mulai < b.mulai ? 1 : -1; });
+      var jenisSaya = P.S.sesi && P.S.sesi.relawan ? 'RELAWAN' : 'PIC';
+      var slip = x[0], per = (x[1].baris || []).filter(function (p) { return p.status === 'TERBUKA' && ['SEMUA', '', undefined, jenisSaya].indexOf(p.jenis) >= 0; }).sort(function (a, b) { return a.mulai < b.mulai ? 1 : -1; });
       var kini = A.tglLokal(), jalan = per.filter(function (p) { return p.mulai <= kini; })[0] || per[0];
       w.innerHTML = '<div class="kepala-hal"><div><h1 style="margin:0">Insentif saya</h1><p class="mute kecil">Slip tampil di sini setelah disahkan Akuntan dan Kepala SPPG.</p></div></div>' +
         (jalan ? '<div class="kartu kartu-perkiraan" id="us_jalan"><div class="kerangka"></div></div>' : '') +
@@ -156,10 +187,17 @@
         $('#ur_np').onclick = function () { A.tombolTambahPeriode(function (id) { uRekap.p = id; uRekap(w); }); };
         return;
       }
-      var pid = uRekap.p && per.some(function (x) { return x.id === uRekap.p; }) ? uRekap.p : per[0].id;
-      w.innerHTML = '<div class="baris">' + A.pilihSelect('ur_p', 'Periode', per.map(function (x) { return { id: x.id, nama: x.nama + ' · ' + (STATUS_PER[x.status] || [x.status])[0] }; }), pid) +
+      var JN = { SEMUA: 'Relawan & PIC', RELAWAN: 'Relawan', PIC: 'PIC', SEWA: 'Sewa fasilitas' }, jenisAda = ['SEMUA_J'].concat(['RELAWAN', 'PIC', 'SEWA', 'SEMUA'].filter(function (j) { return per.some(function (x) { return (x.jenis || 'SEMUA') === j; }); }));
+      if (!uRekap.j || jenisAda.indexOf(uRekap.j) < 0) uRekap.j = 'SEMUA_J';
+      var perJ = per.filter(function (x) { return uRekap.j === 'SEMUA_J' || (x.jenis || 'SEMUA') === uRekap.j; });
+      var kini = A.tglLokal(), bukanSewa = function (x) { return uRekap.j !== 'SEMUA_J' || (x.jenis || 'SEMUA') !== 'SEWA'; },
+        bawaan = perJ.filter(function (x) { return x.mulai <= kini && x.selesai >= kini && bukanSewa(x); })[0] || perJ.filter(function (x) { return x.selesai < kini && bukanSewa(x); })[0] || perJ[0];
+      var pid = uRekap.p && perJ.some(function (x) { return x.id === uRekap.p; }) ? uRekap.p : bawaan.id;
+      w.innerHTML = '<div class="baris" style="flex-wrap:wrap">' + (jenisAda.length > 2 ? A.pilihSelect('ur_j', 'Jenis', jenisAda.map(function (j) { return [j, j === 'SEMUA_J' ? 'Semua jenis' : JN[j]]; }), uRekap.j) : '') +
+        A.pilihSelect('ur_p', 'Periode', perJ.map(function (x) { return { id: x.id, nama: x.nama + ' · ' + (STATUS_PER[x.status] || [x.status])[0] }; }), pid) +
         '<button class="btn" id="ur_np" style="align-self:flex-end">' + P.ikon('tambah') + ' Periode</button></div><div id="ur_h"><div class="kerangka"></div></div>';
       $('#ur_p').onchange = function () { uRekap.p = this.value; uRekap(w); };
+      var uj = $('#ur_j'); if (uj) uj.onchange = function () { uRekap.j = this.value; uRekap.p = null; uRekap(w); };
       $('#ur_np').onclick = function () { A.tombolTambahPeriode(function (id) { uRekap.p = id; uRekap(w); }); };
       P.api('upahRekap', { periode_id: pid }).then(function (r) { gambarRekap($('#ur_h'), r, function () { uRekap(w); }); }, function (e) { P.gagalMuat($('#ur_h'), e, function () { uRekap(w); }); });
     }, function (e) { P.gagalMuat(w, e, function () { uRekap(w); }); });

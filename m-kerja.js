@@ -529,7 +529,7 @@
   function nRelawan(w) {
     w.innerHTML = '<div class="kerangka"></div>';
     P.api('daftar', { entitas: 'PERIODE' }).then(function (pr) {
-      var per = pr.baris.slice().sort(function (a, b) { return a.mulai < b.mulai ? 1 : -1; });
+      var per = pr.baris.filter(function (p) { return p.jenis !== 'PIC' && p.jenis !== 'SEWA'; }).sort(function (a, b) { return a.mulai < b.mulai ? 1 : -1; });
       if (!per.length) { w.innerHTML = P.kosong('Belum ada periode', 'Penilaian dibuat per periode. Buat periode di Insentif › Periode.'); return; }
       var pid = nRelawan.p || per[0].id;
       w.innerHTML = '<div class="baris">' + A.pilihSelect('nr_p', 'Periode', per, pid) + '</div><div id="nr_h"><div class="kerangka"></div></div>';

@@ -1,9 +1,12 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '1.28.0';
+  var VERSI = '1.29.0';
   /** Catatan pembaruan (tampil di Pengaturan › Sistem › Tentang sistem). Tambahkan baris baru di atas setiap rilis. */
   var RILIS = [
+    ['1.29', '25 Des 2026', ['Periode pembayaran per jenis: insentif relawan mingguan, insentif PIC dua mingguan, sewa fasilitas mingguan (siklus & hari mulai minggu diatur di Pengaturan)',
+      'Rekap sewa fasilitas per periode (porsi dibiayai × sewa per porsi) mengikuti alur pengesahan yang sama dan tercatat sebagai realisasi sewa di Anggaran',
+      'Jenjang PM untuk tarif relawan bisa diaktifkan/dimatikan langsung di tab Jenjang PM']],
     ['1.28', '25 Des 2026', ['Pengaturan dirapikan: beranda kartu berikon per kelompok (Identitas, Organisasi, Keuangan, Operasional, Mutu & legalitas, Sistem) dengan pencarian',
       'Setiap halaman pengaturan punya kepala yang sama dan pintasan ke halaman sekelompok',
       'Halaman baru "Semua pengaturan": semua angka dan aturan (anggaran, sampel, gizi, mutu, legalitas, kartu, dll.) bisa diubah per kelompok',
