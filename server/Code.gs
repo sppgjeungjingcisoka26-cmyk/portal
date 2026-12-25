@@ -24,7 +24,7 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '1.29.0';
+var VERSI = '1.30.0';
 var VERSI_RILIS = '2026-12-25';
 var VERSI_SKEMA = 24;
 var ZONA_BAWAAN = 'Asia/Jakarta';
@@ -1379,7 +1379,7 @@ function aBeranda(d, ctx) {
       { k: 'shift', label: 'Isi shift', selesai: hasil.ringkas.shift > 0 },
       { k: 'relawan', label: 'Tambahkan relawan', selesai: rel.length > 0 },
       { k: 'instansi', label: 'Tambahkan instansi penerima manfaat', selesai: hasil.ringkas.instansi > 0 },
-      { k: 'tarif', label: 'Isi tarif relawan per jabatan', selesai: baca_('TARIF').length > 0 },
+      { k: 'tarif', label: 'Isi insentif relawan per jabatan', selesai: baca_('TARIF').length > 0 },
       { k: 'menu', label: 'Isi Bank Menu (bisa impor data awal)', selesai: baca_('HIDANGAN').length > 0 },
       { k: 'wa', label: 'Sambungkan WhatsApp untuk lupa sandi', selesai: waAktif_() }
     ];
@@ -2111,15 +2111,15 @@ skema_('PENGAJUAN', { awalan: 'AJN', kolom: [
   { k: 'diputus_oleh', t: 't' }, { k: 'catatan', t: 't' }
 ]});
 
-skema_('TARIF', { awalan: 'TRF', modul: 'UPAH', judul: 'Tarif relawan per hari', kolom: [
+skema_('TARIF', { awalan: 'TRF', modul: 'UPAH', judul: 'Insentif relawan per hari', kolom: [
   { k: 'id' }, { k: 'jabatan_id', l: 'Jabatan', t: 'r', ref: 'JABATAN', w: 1 },
-  { k: 'berlaku_mulai', l: 'Berlaku mulai', t: 'd', w: 1 }, { k: 'nominal', l: 'Tarif per hari hadir (Rp)', t: 'n', w: 1 },
+  { k: 'berlaku_mulai', l: 'Berlaku mulai', t: 'd', w: 1 }, { k: 'nominal', l: 'Insentif per hari hadir (Rp)', t: 'n', w: 1 },
   { k: 'divisi_id', l: 'Divisi (kosong = semua divisi)', t: 'r', ref: 'DIVISI' },
   { k: 'orang_id', l: 'Tarif khusus untuk orang (opsional)', t: 't' }, { k: 'catatan', l: 'Catatan', t: 't' }
 ], unik: [['jabatan_id', 'divisi_id', 'orang_id', 'berlaku_mulai']], tampil: ['jabatan_id', 'divisi_id', 'berlaku_mulai', 'nominal'] });
-skema_('PITA_PM', { awalan: 'PIT', modul: 'UPAH', judul: 'Persen tarif menurut jumlah PM', kolom: [
+skema_('PITA_PM', { awalan: 'PIT', modul: 'UPAH', judul: 'Persen insentif menurut jumlah PM', kolom: [
   { k: 'id' }, { k: 'nama', l: 'Nama pita', t: 't', w: 1 }, { k: 'pm_min', l: 'PM dari', t: 'n', w: 1 },
-  { k: 'pm_max', l: 'PM sampai', t: 'n', w: 1 }, { k: 'persen', l: 'Persen tarif (%)', t: 'n', w: 1 }
+  { k: 'pm_max', l: 'PM sampai', t: 'n', w: 1 }, { k: 'persen', l: 'Persen insentif (%)', t: 'n', w: 1 }
 ], unik: [['nama']], tampil: ['nama', 'pm_min', 'pm_max', 'persen'] });
 skema_('TARIF_INSENTIF', { awalan: 'TIN', modul: 'UPAH', judul: 'Insentif PIC per hari', kolom: [
   { k: 'id' }, { k: 'nama', l: 'Nama', t: 't', w: 1 },
@@ -2248,7 +2248,7 @@ PENGATURAN_BAWAAN.HARI_KERJA = ['1,2,3,4,5', 'Hari operasional bawaan (1=Senin �
 PENGATURAN_BAWAAN.PERAN_GABUNG = ['YA', 'Pengawas Keuangan = Akuntan dan Pengawas Gizi = Ahli Gizi (satu orang, tanpa langkah periksa terpisah). YA/TIDAK'];
 PENGATURAN_BAWAAN.FOLDER_NOTA = ['', 'Folder Google Drive tempat invoice/nota pemasok disimpan (tautan atau ID folder)'];
 PERAN_BAWAAN.push({ kode: 'PEMASOK', nama: 'Pemasok (supplier)', ket: 'Melihat pesanan bahan per hari dan mengunggah invoice/nota', hak: 'BERANDA:LIHAT:DIRI,GUDANG:LIHAT:DIRI,INFORMASI:LIHAT:SEMUA' });
-PENGATURAN_BAWAAN.TARIF_IKUT_PM = ['TIDAK', 'Tarif relawan mengikuti pita jumlah PM (YA/TIDAK)'];
+PENGATURAN_BAWAAN.TARIF_IKUT_PM = ['TIDAK', 'Insentif relawan mengikuti jenjang jumlah PM (YA/TIDAK)'];
 PENGATURAN_BAWAAN.PEMBULATAN = ['1000', 'Pembulatan insentif harian (Rp)'];
 PENGATURAN_BAWAAN.FORMAT_NOMOR = ['{no}/{kode}/{sppg}/{bulan}/{tahun}', 'Format nomor surat'];
 PENGATURAN_BAWAAN.KODE_SPPG_SURAT = ['SPPG', 'Singkatan SPPG di nomor surat'];
@@ -3736,7 +3736,7 @@ function aRekapKehadiran(d, ctx) {
 }
 
 // ---------- 13.8 UPAH, INSENTIF ----------
-/** Tarif harian seseorang pada tanggal t. Urutan: tarif khusus orang → jabatan di divisinya → jabatan untuk semua divisi. */
+/** Insentif harian seseorang pada tanggal t. Urutan: insentif khusus orang → jabatan di divisinya → jabatan untuk semua divisi. */
 function tarifPada_(r, t) {
   if (typeof r === 'string') r = { jabatan_id: r };
   var semua = baca_('TARIF', function (y) { return y.berlaku_mulai <= t; });
@@ -4031,7 +4031,7 @@ function aTarifKisi(d, ctx) {
 function aTarifSimpan(d, ctx) {
   if (TINGKAT[ctx.hak.UPAH.tingkat] < 2 || ctx.hak.UPAH.cakupan !== 'SEMUA') throw galat_('AKSES', 'Hanya pengelola insentif.');
   var n = Math.round(angka_(d.nominal));
-  if (!(n > 0)) throw galat_('ISIAN', 'Isi tarif per hari.');
+  if (!(n > 0)) throw galat_('ISIAN', 'Isi insentif per hari.');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.berlaku_mulai || '')) throw galat_('ISIAN', 'Isi tanggal berlaku.');
   if (!d.jabatan_id) throw galat_('ISIAN', 'Pilih jabatan.');
   // Hari yang sudah masuk rekap terkunci tidak boleh berubah tarifnya.
@@ -4048,7 +4048,7 @@ function aTarifHapus(d, ctx) {
   if (TINGKAT[ctx.hak.UPAH.tingkat] < 2 || ctx.hak.UPAH.cakupan !== 'SEMUA') throw galat_('AKSES', 'Hanya pengelola insentif.');
   var x = cari_('TARIF', d.id); if (!x) throw galat_('TIDAK_ADA', 'Tarif tidak ditemukan.');
   if (baca_('PERIODE', function (p) { return p.status !== 'TERBUKA' && p.selesai >= x.berlaku_mulai && p.mulai <= hariIni_(); }).length && x.berlaku_mulai <= hariIni_())
-    throw galat_('ISIAN', 'Tarif ini sudah dipakai di rekap yang terkunci. Buat tarif baru dengan tanggal berlaku berikutnya.');
+    throw galat_('ISIAN', 'Insentif ini sudah dipakai di rekap yang terkunci. Buat insentif baru dengan tanggal berlaku berikutnya.');
   return denganKunci_(function () { return hapusLunak_('TARIF', x.id, ctx); });
 }
 
@@ -5902,7 +5902,7 @@ var KET_TABEL = {
   PENGAJUAN_BIAYA: 'Pengajuan biaya (kebutuhan harian/pengadaan) beserta rincian barang, rekening tujuan, dan status persetujuan/pembayaran.', INSPEKSI: 'Inspeksi mandiri SLHS, ceklis kebersihan harian, dan hasil audit HACCP (grade A/B/C).', SAMPAH: 'Logbook sampah harian per jenis (kg) dan tujuan pembuangan.',
   LISENSI: 'Legalitas dapur: SLHS, sertifikat halal, NIB, dll. beserta masa berlaku.', SERTIFIKAT: 'Sertifikat petugas (mis. keamanan pangan Kemenkes) per orang.', DOKUMEN_STANDAR: 'Pustaka SOP, juknis, pedoman, dan peraturan (tautan berkas).',
   PROFIL_SPPG: 'Identitas SPPG (nama, alamat, kepala, logo, lokasi dapur).', PENGATURAN: 'Pengaturan portal (kunci → nilai).', DIVISI: 'Divisi relawan dan aturannya.',
-  JABATAN: 'Jabatan relawan (dasar tarif).', SHIFT: 'Jam kerja per divisi.', INSTANSI: 'Sekolah & Posyandu penerima, identitas BGN, acuan porsi, status pendataan.',
+  JABATAN: 'Jabatan relawan (dasar insentif).', SHIFT: 'Jam kerja per divisi.', INSTANSI: 'Sekolah & Posyandu penerima, identitas BGN, acuan porsi, status pendataan.',
   ORANG: 'Data diri semua orang (relawan, staf, PIC, pemasok).', RELAWAN: 'Keanggotaan relawan: divisi, jabatan, status.', STAF: 'Staf: jabatan dan asal (BGN/relawan kantor/yayasan).',
   PIC_INSTANSI: 'PIC tiap instansi dan jabatannya.', AKUN: 'Akun masuk (nomor HP, sandi teracak).', PERAN: 'Daftar peran.', HAK: 'Hak akses tiap peran per modul.',
   AKUN_PERAN: 'Peran yang dimiliki tiap akun.', SESI: 'Sesi masuk yang aktif.', ATURAN_KOLOM: 'Aturan isian data diri (wajib/boleh ubah).', AJUAN_UBAH_DATA: 'Ajuan perubahan data diri.',
@@ -5912,7 +5912,7 @@ var KET_TABEL = {
   MENU_HARIAN: 'Kalender menu per tanggal.', HARI_OPERASIONAL: 'Hari layanan dan libur.', PORSI_HARIAN: 'Perubahan porsi per instansi per hari (libur sekolah, dll.).',
   PENERIMA: 'Data penerima manfaat (BNBA) per instansi — berisi NIK, rahasia.', PERIODE: 'Periode insentif dan status pengesahannya.', JADWAL: 'Jadwal shift relawan per tanggal.',
   SCAN: 'Presensi datang & pulang dari kartu RFID (alat SIPRES), pindai QR, dan aplikasi HP.', SCAN_DITOLAK: 'Absen yang ditolak (semua cara) beserta alasannya.', KOREKSI: 'Koreksi kehadiran.', PENGAJUAN: 'Izin, sakit, cuti, tukar shift.',
-  TARIF: 'Tarif harian relawan.', PITA_PM: 'Standar pita penerima manfaat.', TARIF_INSENTIF: 'Tarif insentif PIC.', REKAP_TERKUNCI: 'Rekap insentif relawan/PIC yang dikunci & slip.',
+  TARIF: 'Insentif harian relawan.', PITA_PM: 'Standar pita penerima manfaat.', TARIF_INSENTIF: 'Tarif insentif PIC.', REKAP_TERKUNCI: 'Rekap insentif relawan/PIC yang dikunci & slip.',
   SIKLUS_MENU: 'Siklus menu berulang.', TUGAS_HIDANGAN: 'Kartu kerja hidangan.', TUGAS_SELESAI: 'Tugas dapur yang selesai.', LIBUR_INSTANSI: 'Libur & kegiatan instansi.',
   PERMINTAAN_SURAT: 'Permintaan surat dari relawan.', KOREKSI_UPAH: 'Koreksi insentif.', PENILAIAN_RELAWAN: 'Penilaian kinerja relawan.', PENERIMAAN: 'Konfirmasi penerimaan makanan oleh PIC.',
   MUTASI_STOK: 'Keluar-masuk stok gudang.', TEMPLATE_DOKUMEN: 'Template surat & dokumen.', DOKUMEN: 'Dokumen & surat (BAST, surat jalan, SPK, ...).', DOKUMEN_PIHAK: 'Penanda tangan tiap dokumen.',
