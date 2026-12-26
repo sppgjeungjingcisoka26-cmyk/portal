@@ -1,9 +1,12 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '1.30.0';
+  var VERSI = '1.31.0';
   /** Catatan pembaruan (tampil di Pengaturan › Sistem › Tentang sistem). Tambahkan baris baru di atas setiap rilis. */
   var RILIS = [
+    ['1.31', '26 Des 2026', ['Kepala halaman ringkas: tombol Tambah kini berupa ikon di samping kolom cari, dan setiap daftar punya kolom cari',
+      'Judul tidak diulang: di halaman Pengaturan cukup satu judul dan catatannya di atas (Divisi, Jabatan, Shift, Peran, Isian data diri)',
+      'Struktur standar baru: Staf BGN (Pimpinan SPPG, Ahli Gizi, Akuntan), Pengelola Operasional, Produksi di bawah Juru Utama Masak (Head Chef), Operasional Produksi, dan Distribusi (Pengemudi, Asisten Pengemudi)']],
     ['1.30', '26 Des 2026', ['Tampilan disegarkan: kontrol lebih ringkas, dropdown berpanah, kolom cari dan saringan dalam satu baris, tanggal tidak lagi meluber di HP',
       'Anggaran: pilihan rentang (hari ini, besok, minggu ini, bulan ini, bulan lalu, pilih tanggal) dalam satu dropdown dan langsung tampil tanpa tombol',
       'Gerak halus: halaman, kartu, dan daftar muncul bertahap; tombol memantul saat ditekan; tab aktif otomatis terlihat; mengikuti pengaturan "kurangi gerakan" di HP',
@@ -996,12 +999,12 @@
     var info = g ? g[2].filter(function (y) { return y[0] === sub; })[0] : null;
     var saudara = g ? g[2].filter(function (y) { return y[0].charAt(0) !== '#' && ada[y[0]]; }) : [];
     main.innerHTML = '<div class="pg-kepala"><a class="btn kecil pg-kembali" href="#/pengaturan" aria-label="' + esc(t('Kembali ke Pengaturan')) + '">' + ikon('pengaturan') + '<span>' + esc(t('Pengaturan')) + '</span></a>' +
-      '<div class="pg-judul"><span class="kecil mute">' + esc(t(g ? g[0] : 'Lainnya')) + '</span><h1>' + esc(t(ada[sub])) + '</h1>' + (info ? '<p class="mute kecil">' + esc(t(info[1])) + '</p>' : '') + '</div></div>' +
+      '<div class="pg-judul"><h1>' + esc(t(ada[sub])) + '</h1>' + (info ? '<p class="mute kecil">' + esc(t(info[1])) + '</p>' : '') + '</div></div>' +
       (saudara.length > 1 ? '<div class="pg-saudara gulir">' + saudara.map(function (y) { return '<a href="#/pengaturan/' + y[0] + '" class="' + (y[0] === sub ? 'on' : '') + '">' + esc(t(ada[y[0]])) + '</a>'; }).join('') + '</div>' : '') +
       '<div id="wadah"></div>';
     var w = $('#wadah');
     if (ext[sub]) return ext[sub][1](w, ubah);
-    if (sub === 'divisi') return vGenerik(w, 'DIVISI', 'Nama divisi bebas. Divisi "selalu masuk" tidak ikut libur giliran. Isi "Di bawah divisi" untuk susunan bertingkat (mis. Persiapan di bawah Tata Boga).', { setelahDaftar: function (wd, r, segar) { if (window.Portal.kartuStruktur) window.Portal.kartuStruktur(wd, segar, ubah); } });
+    if (sub === 'divisi') return vGenerik(w, 'DIVISI', 'Nama divisi bebas. Divisi "selalu masuk" tidak ikut libur giliran. Isi "Di bawah divisi" untuk susunan bertingkat (mis. Persiapan di bawah Juru Utama Masak).', { setelahDaftar: function (wd, r, segar) { if (window.Portal.kartuStruktur) window.Portal.kartuStruktur(wd, segar, ubah); } });
     if (sub === 'jabatan') return vGenerik(w, 'JABATAN', 'Jabatan menentukan tarif insentif relawan. Kosongkan divisi bila berlaku untuk semua divisi.');
     if (sub === 'shift') return vGenerik(w, 'SHIFT', 'Shift yang melewati tengah malam dicatat sesuai aturan hari yang dipilih.');
     if (sub === 'peran') return vPeran(w, ubah);
@@ -1233,5 +1236,46 @@
     hak: hak, bolehUbah: bolehUbah, jalur: jalur, RUTE: RUTE, PUBLIK: PUBLIK, logoHtml: logoHtml, terapkanMerk: terapkanMerk, vMasuk: function (x) { vMasuk(x); },
     simpan: simpan, app: app, BERANDA: [], SAYA: [], PENGATURAN: {}, ORANG: {}, AKSI: {}, DETAIL_ORANG: []
   };
+  /* Kepala halaman ringkas (1.31): tombol tambah berikon pindah ke samping kotak cari (dibuatkan kotak cari bila belum ada),
+     dan judul yang sama dengan judul halaman Pengaturan tidak diulang — catatannya naik ke kepala halaman. */
+  function samaJudul(a, b) { a = String(a || '').trim().toLowerCase(); b = String(b || '').trim().toLowerCase(); return !!a && !!b && (a === b || a.indexOf(b) >= 0 || b.indexOf(a) >= 0); }
+  function rapikanKepala() {
+    $$('.kepala-hal:not([data-rapi])').forEach(function (kh) {
+      kh.setAttribute('data-rapi', '1');
+      if (kh.closest('.lembar')) return;
+      var tb = [].filter.call(kh.querySelectorAll('.btn.utama'), function (b) { return b.innerHTML.indexOf(IKON.tambah) >= 0; })[0];
+      var cari = null, daftar = null, s = kh.nextElementSibling;
+      while (s) {
+        if (s.classList.contains('cari')) { cari = s; break; }
+        if (s.classList.contains('daftar')) { daftar = s; break; }
+        if (s.classList.contains('kepala-hal') || s.classList.contains('kartu')) break;
+        s = s.nextElementSibling;
+      }
+      if (tb) {
+        var label = tb.textContent.replace(/\s+/g, ' ').trim() || t('Tambah');
+        [].slice.call(tb.childNodes).forEach(function (n) { if (n.nodeType === 3) tb.removeChild(n); });
+        tb.classList.add('cari-tambah'); tb.title = label; tb.setAttribute('aria-label', label);
+        if (!cari && daftar) {
+          cari = document.createElement('div'); cari.className = 'cari';
+          var inp = document.createElement('input'); inp.type = 'search'; inp.placeholder = t('Cari…'); inp.setAttribute('aria-label', t('Cari'));
+          inp.oninput = function () { var q = inp.value.toLowerCase(); [].forEach.call(daftar.children, function (it) { it.style.display = !q || it.textContent.toLowerCase().indexOf(q) >= 0 ? '' : 'none'; }); };
+          cari.appendChild(inp); daftar.parentNode.insertBefore(cari, daftar);
+        }
+        if (cari) { var ci = cari.querySelector('input'); cari.insertBefore(tb, ci ? ci.nextSibling : cari.firstChild); }
+      }
+      var pj = document.querySelector('main .pg-judul'), h = kh.querySelector('h1,h2');
+      if (pj && h && kh.closest('#wadah') && samaJudul(h.textContent, (pj.querySelector('h1') || {}).textContent)) {
+        var p = kh.querySelector('p'), pt = pj.querySelector('p');
+        if (p && p.textContent.trim()) { if (!pt) { pt = document.createElement('p'); pt.className = 'mute kecil'; pj.appendChild(pt); } pt.textContent = p.textContent; }
+        var blok = h.parentNode !== kh ? h.parentNode : null;
+        if (blok) blok.parentNode.removeChild(blok); else { h.parentNode.removeChild(h); if (p) p.parentNode.removeChild(p); }
+        kh.classList.add('kh-tanpa-judul');
+      }
+      if (!kh.textContent.trim() && !kh.querySelector('button,a,input,select,label')) kh.classList.add('kh-kosong');
+    });
+  }
+  document.addEventListener('DOMContentLoaded', function () {
+    try { new MutationObserver(rapikanKepala).observe(document.body, { childList: true, subtree: true }); } catch (e) { /* peramban lama: tampilan biasa */ }
+  });
   document.addEventListener('DOMContentLoaded', mulai);
 })();

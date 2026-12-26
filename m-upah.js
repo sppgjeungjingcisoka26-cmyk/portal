@@ -330,19 +330,24 @@
           r.bolehUbah ? '<button class="btn utama" id="tf_tambah">' + P.ikon('tambah') + ' Insentif</button>' : '') +
         '<div class="baris">' + A.pilihTanggal('tf_t', t, 'Insentif pada tanggal') + '</div>' +
         (r.tanpaTarif.length ? '<div class="pesan galat">' + r.tanpaTarif.length + ' relawan aktif belum punya insentif: ' + esc(r.tanpaTarif.slice(0, 6).map(function (x) { return x.nama + ' (' + (x.jabatan || 'tanpa jabatan') + ')'; }).join(', ')) + (r.tanpaTarif.length > 6 ? ', …' : '') + '</div>' : '') +
-        '<div class="kisi-tarif">' + kel.map(function (g) {
-          return '<div class="kartu tarif-divisi"><h3>' + esc(g.d.nama) + '</h3>' + g.sel.map(function (c, i) {
-            return '<button class="tarif-sel" data-d="' + esc(g.d.id) + '" data-j="' + esc(c.jabatan_id) + '"><span><b>' + esc(nJ(c.jabatan_id)) + '</b><small>' + (c.orang ? c.orang + ' orang' : 'belum ada orang') + (c.dariUmum ? ' · ikut tarif umum' : '') + '</small></span>' +
-              '<span class="tarif-angka">' + (c.berlaku ? A.rp(c.berlaku) : '<i class="mute">belum ada</i>') + (c.akan ? '<small>' + A.rp(c.akan.nominal) + ' mulai ' + P.tglIndo(c.akan.mulai) + '</small>' : '') + '</span></button>';
-          }).join('') + '</div>';
-        }).join('') + '</div>' +
-        '<h3>Insentif khusus orang</h3>' + (r.khusus.length ? '<div class="daftar">' + r.khusus.map(function (k) {
-          return '<div class="item"><span class="inisial">' + P.inisial(k.nama) + '</span><span class="t"><b>' + esc(k.nama) + '</b><span>' + esc(nJ(k.jabatan_id)) + ' · mulai ' + P.tglIndo(k.mulai) + (k.catatan ? ' · ' + esc(k.catatan) : '') + '</span></span><b>' + A.rp(k.nominal) + '</b>' +
-            (r.bolehUbah ? '<button class="tombol-ikon" data-hk="' + esc(k.id) + '" aria-label="Hapus">' + P.ikon('x') + '</button>' : '') + '</div>';
-        }).join('') + '</div>' : '<p class="kecil mute">Belum ada. Pakai untuk orang dengan tarif berbeda dari jabatannya (mis. masa percobaan).</p>') +
+        '<div class="cari"><input id="tf_q" type="search" placeholder="Cari divisi atau jabatan…" aria-label="Cari"></div>' +
+        (kel.length ? '<div class="kisi-tarif gulir"><table class="mx tabel-tarif"><thead><tr><th>Jabatan</th><th class="ka">Orang</th><th class="ka">Insentif / hari</th></tr></thead>' + kel.map(function (g) {
+          return '<tbody data-g><tr class="tt-grup"><th colspan="3">' + esc(g.d.nama) + '</th></tr>' + g.sel.map(function (c) {
+            return '<tr class="tarif-sel" tabindex="0" data-d="' + esc(g.d.id) + '" data-j="' + esc(c.jabatan_id) + '" data-q="' + esc((g.d.nama + ' ' + nJ(c.jabatan_id)).toLowerCase()) + '"><td><b>' + esc(nJ(c.jabatan_id)) + '</b>' + (c.dariUmum ? '<small>ikut tarif umum</small>' : '') + '</td>' +
+              '<td class="ka">' + (c.orang || '<span class="mute">–</span>') + '</td><td class="ka tarif-angka">' + (c.berlaku ? A.rp(c.berlaku) : '<i class="mute">belum ada</i>') + (c.akan ? '<small>' + A.rp(c.akan.nominal) + ' mulai ' + P.tglIndo(c.akan.mulai) + '</small>' : '') + '</td></tr>';
+          }).join('') + '</tbody>';
+        }).join('') + '</table></div>' : P.kosong('Belum ada insentif', r.bolehUbah ? 'Tambahkan dengan tombol tambah.' : '')) +
+        '<h3>Insentif khusus orang</h3>' + (r.khusus.length ? '<div class="gulir"><table class="mx tabel-tarif"><thead><tr><th>Nama</th><th>Jabatan</th><th>Mulai</th><th class="ka">Insentif / hari</th>' + (r.bolehUbah ? '<th></th>' : '') + '</tr></thead><tbody>' + r.khusus.map(function (k) {
+          return '<tr><td><b>' + esc(k.nama) + '</b>' + (k.catatan ? '<small>' + esc(k.catatan) + '</small>' : '') + '</td><td>' + esc(nJ(k.jabatan_id)) + '</td><td>' + P.tglIndo(k.mulai) + '</td><td class="ka tarif-angka">' + A.rp(k.nominal) + '</td>' +
+            (r.bolehUbah ? '<td class="ka"><button class="tombol-ikon" data-hk="' + esc(k.id) + '" aria-label="Hapus">' + P.ikon('x') + '</button></td>' : '') + '</tr>';
+        }).join('') + '</tbody></table></div>' : '<p class="kecil mute">Belum ada. Pakai untuk orang dengan tarif berbeda dari jabatannya (mis. masa percobaan).</p>') +
         (r.bolehUbah ? '<button class="btn" id="tf_khusus" style="margin-top:8px">' + P.ikon('tambah') + ' Insentif khusus orang</button>' : '');
       $('#tf_t').onchange = function () { uTarif.t = this.value; uTarif(w); };
-      $$('.tarif-sel', w).forEach(function (b) { b.onclick = function () {
+      $('#tf_q').oninput = function () {
+        var q = this.value.toLowerCase().trim();
+        $$('tbody[data-g]', w).forEach(function (tb) { var ada = 0; $$('.tarif-sel', tb).forEach(function (tr) { var ok = !q || tr.dataset.q.indexOf(q) >= 0; tr.style.display = ok ? '' : 'none'; ada += ok; }); tb.style.display = ada ? '' : 'none'; });
+      };
+      $$('.tarif-sel', w).forEach(function (b) { b.onkeydown = function (e) { if (e.key === 'Enter') b.onclick(); }; b.onclick = function () {
         var c = r.sel.filter(function (x) { return x.divisi_id === b.dataset.d && x.jabatan_id === b.dataset.j; })[0];
         formTarif(r, { divisi_id: b.dataset.d, jabatan_id: b.dataset.j, nominal: c.berlaku || '', riwayat: c.riwayat }, function () { uTarif(w); });
       }; });

@@ -904,3 +904,27 @@ main>*{animation:naikHalus .32s var(--lengkung) both}
 .alat-saring .f>span{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .alat-saring .f{position:relative}
 .alat-saring .btn.kecil{min-height:42px}
+/* 1.31 kepala ringkas: tombol tambah berikon di samping cari, judul tidak diulang */
+.cari-tambah{flex:none;width:42px;min-width:42px;height:42px;min-height:42px;padding:0!important;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;gap:0}
+.cari-tambah .ikon{width:21px;height:21px;margin:0;stroke-width:2.4}
+.cari>input{order:0}.cari>.cari-tambah{order:1}.cari>select,.cari>label,.cari>.btn:not(.cari-tambah){order:2}
+.kh-kosong{display:none!important}
+.kepala-hal.kh-tanpa-judul{justify-content:flex-end;margin-bottom:10px}
+.kepala-hal.kh-tanpa-judul>.baris{margin-left:auto}
+@media (max-width:640px){
+  .cari{display:flex;flex-wrap:wrap;gap:6px}
+  .cari>input[type=search],.cari>input{flex:1 1 0;min-width:0}
+  .cari>select{flex:0 1 118px;min-width:0}
+  .cari:has(> select ~ select)>input[type=search],.cari:has(> select ~ select)>input{flex:1 1 60%}
+  .cari:has(> select ~ select)>select{flex:1 1 calc(50% - 3px);max-width:none}
+}
+/* 1.31 insentif relawan berbentuk tabel */
+.kisi-tarif.gulir{display:block;margin:4px 0 18px}
+.tabel-tarif{width:100%}
+.tabel-tarif .ka{text-align:right;white-space:nowrap}
+.tabel-tarif td small{display:block;color:var(--mute);font-size:12px;font-weight:500}
+.tabel-tarif .tt-grup th{text-align:left;font-size:12.5px;letter-spacing:.02em;text-transform:uppercase;color:var(--mute);background:var(--bg);padding-top:10px}
+.tabel-tarif tr.tarif-sel{display:table-row;cursor:pointer}
+.tabel-tarif tr.tarif-sel:hover td,.tabel-tarif tr.tarif-sel:focus td{background:color-mix(in srgb,var(--utama) 6%,transparent)}
+.tabel-tarif .tarif-angka{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}
+.tabel-tarif .tarif-angka small{color:var(--kuning);font-weight:600}
