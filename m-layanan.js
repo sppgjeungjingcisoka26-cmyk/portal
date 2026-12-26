@@ -767,6 +767,7 @@
     w.innerHTML = '<div class="kartu" style="margin-top:14px"><h2>Tanda tangan digital</h2><p class="kecil mute">Dipakai saat Anda menandatangani BAST, PKS, dan surat. Setiap penandatanganan tetap meminta kata sandi.</p><div id="sy_t"><div class="kerangka"></div></div></div>';
     P.api('ttdSaya').then(function (t) {
       var pad = null;
+      if (!$('#sy_t')) return; // halaman sudah berpindah
       $('#sy_t').innerHTML = (t.ada ? '<div class="ttd-simpan"><img src="' + t.gambar + '" alt="Tanda tangan Anda"></div>' : '<p class="mute">Belum ada.</p>') + '<button class="btn" id="sy_u">' + (t.ada ? 'Ganti' : 'Buat') + ' tanda tangan</button><div id="sy_p"></div>';
       $('#sy_u').onclick = function () {
         if (!pad) { pad = padTtd($('#sy_p')); this.textContent = 'Simpan tanda tangan'; return; }

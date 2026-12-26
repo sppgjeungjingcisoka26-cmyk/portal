@@ -155,8 +155,9 @@
     return xlsx().then(function (X) {
       var wb = X.utils.book_new();
       lembar.forEach(function (l) {
-        var sh = X.utils.aoa_to_sheet([l.kepala].concat(l.baris));
-        sh['!cols'] = l.kepala.map(function (k) { return { wch: Math.max(10, Math.min(40, String(k).length + 4)) }; });
+        var atas = l.atas || [], sh = X.utils.aoa_to_sheet(atas.concat([l.kepala], l.baris, l.bawah || []));
+        sh['!cols'] = l.kepala.map(function (k, i) { var maks = Math.max.apply(null, [String(k).length].concat(l.baris.map(function (b) { return String(b[i] == null ? '' : b[i]).length; }))); return { wch: Math.max(6, Math.min(40, maks + 2)) }; });
+        if (atas.length) sh['!merges'] = atas.map(function (b, i) { return b.length === 1 ? { s: { r: i, c: 0 }, e: { r: i, c: Math.max(0, l.kepala.length - 1) } } : null; }).filter(Boolean);
         X.utils.book_append_sheet(wb, sh, l.nama.slice(0, 31));
       });
       X.writeFile(wb, namaBerkas);

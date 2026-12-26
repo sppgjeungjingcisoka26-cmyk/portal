@@ -95,14 +95,5 @@
 
   // Rute untuk peran tanpa menu Insentif (mis. Asisten Lapangan, Petugas Gudang, penanda tangan dari luar keuangan).
   P.RUTE.pengajuan = function (main) { main.innerHTML = '<div id="wadah"></div>'; P.vPengajuan($('#wadah')); };
-  // Profil Saya: pintasan bila boleh mengajukan atau ada yang perlu ditandatangani.
-  P.SAYA.push(function (main) {
-    P.api('pengajuanBiaya', {}).then(function (d) {
-      var ttd = d.baris.filter(function (x) { return x.perluTtdSaya; }).length;
-      if (!d.bolehAjukan && !ttd) return;
-      var k = document.createElement('div'); k.className = 'kartu'; k.style.marginTop = '14px'; k.id = 'saya_pengajuan';
-      k.innerHTML = '<h2>' + esc(P.t ? P.t('Pengajuan biaya') : 'Pengajuan biaya') + '</h2><p class="kecil mute">' + (ttd ? '<b>' + ttd + ' pengajuan menunggu tanda tangan Anda.</b> ' : '') + 'Ajukan pengadaan kebutuhan harian dan pantau persetujuannya.</p><a class="btn' + (ttd ? ' utama' : '') + '" href="#/pengajuan">Buka pengajuan biaya</a>';
-      main.appendChild(k);
-    }, function () {});
-  });
+  // 1.32: pintasan di Profil Saya dihapus; pengajuan dibuka dari menu Insentif atau dari notifikasi tanda tangan.
 })(window.Portal);

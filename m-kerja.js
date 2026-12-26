@@ -437,28 +437,109 @@
   }
 
   // ---------- Rekap ----------
+  // ---------- Rekap (1.32): harian & mingguan berbentuk tabel per hari; bulanan ringkasan ----------
+  var HARI3 = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+  var SEL = { HADIR: ['✓', 'h', 'Hadir'], TERLAMBAT: ['T', 't', 'Terlambat'], IZIN: ['I', 'i', 'Izin'], SAKIT: ['S', 's', 'Sakit'], ALFA: ['A', 'a', 'Alfa'], CUTI: ['C', 'c', 'Cuti'],
+    LIBUR_GILIRAN: ['LP', 'lp', 'Libur pergiliran'], LUPA_PULANG: ['?', 't', 'Lupa pulang (perlu koreksi)'], SEDANG_BEKERJA: ['•', 'b', 'Sedang bekerja'], BELUM_ABSEN: ['·', 'b', 'Belum waktunya'],
+    BELUM_MASUK: ['·', 'b', 'Belum waktunya'], BELUM_WAKTU: ['·', 'b', 'Belum waktunya'], TERJADWAL: ['·', 'b', 'Belum waktunya'], BATAL: ['', 'l', 'Batal'] };
+  var LEGENDA = [['✓', 'h', 'Hadir'], ['T', 't', 'Terlambat'], ['I', 'i', 'Izin'], ['S', 's', 'Sakit'], ['A', 'a', 'Alfa'], ['C', 'c', 'Cuti'], ['·', 'b', 'Belum waktunya'], ['', 'l', 'Libur'], ['LP', 'lp', 'Libur pergiliran']];
+  function tglObj(t) { var p = String(t).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function tglStr(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function rentangRekap(mode, mulai, sampai) {
+    var d = tglObj(mulai || A.tglLokal());
+    if (mode === 'hari') return { dari: tglStr(d), sampai: tglStr(d) };
+    if (mode === 'minggu') { d.setDate(d.getDate() - d.getDay()); var e = new Date(d); e.setDate(e.getDate() + 6); return { dari: tglStr(d), sampai: tglStr(e) }; } // minggu diawali hari Minggu
+    if (mode === 'bulan') { var a = new Date(d.getFullYear(), d.getMonth(), 1), z = new Date(d.getFullYear(), d.getMonth() + 1, 0); return { dari: tglStr(a), sampai: tglStr(z) }; }
+    var s2 = sampai && sampai >= tglStr(d) ? sampai : tglStr(d); return { dari: tglStr(d), sampai: s2 };
+  }
   function kRekap(w) {
-    var r0 = kRekap.r || { dari: A.tglLokal().slice(0, 8) + '01', sampai: A.tglLokal() };
-    w.innerHTML = '<div class="baris">' + A.pilihTanggal('kr_d', r0.dari, 'Dari') + A.pilihTanggal('kr_s', r0.sampai, 'Sampai') + '<button class="btn utama" id="kr_ok" style="align-self:flex-end">Tampilkan</button></div><div id="kr_h"><div class="kerangka"></div></div>';
-    $('#kr_ok').onclick = function () { kRekap.r = { dari: $('#kr_d').value, sampai: $('#kr_s').value }; kRekap(w); };
-    P.api('rekapKehadiran', r0).then(function (b) {
-      var K = ['HADIR', 'TERLAMBAT', 'ALFA', 'IZIN', 'SAKIT', 'CUTI', 'LIBUR_GILIRAN', 'LUPA_PULANG'];
-      $('#kr_h').innerHTML = '<div class="baris" style="justify-content:flex-end;margin-bottom:8px"><button class="btn" id="kr_x">Unduh Excel</button></div>' +
-        (function () {
-          var uang = b.some(function (x) { return x.insentif !== undefined; });
-          var kep = ['Nama', 'Divisi', 'Jadwal', 'Hadir', 'Telat', 'Alfa', 'Izin/Sakit/Cuti', 'Libur', 'Lupa pulang', '%'].concat(uang ? ['Hari dibayar', 'Insentif/hari', 'Total insentif'] : []);
-          var baris = b.map(function (x) {
-            return [esc(x.nama), esc(x.divisi), x.jadwal, x.HADIR, x.TERLAMBAT, x.ALFA ? '<b class="merah-teks">' + x.ALFA + '</b>' : 0, x.IZIN + x.SAKIT + x.CUTI, x.LIBUR_GILIRAN, x.LUPA_PULANG, '<b>' + x.persen + '%</b>']
-              .concat(uang ? [x.hariBayar, x.tarif ? A.rp(x.tarif) : '<span class="lencana kuning">tarif kosong</span>', '<b>' + A.rp(x.insentif) + '</b>'] : []);
+    var st = kRekap.st = kRekap.st || { mode: 'minggu', mulai: A.tglLokal(), sampai: '' };
+    var rg = rentangRekap(st.mode, st.mulai, st.sampai), hariN = Math.round((tglObj(rg.sampai) - tglObj(rg.dari)) / 864e5) + 1;
+    var kisi = st.mode !== 'bulan' && hariN <= 16; // harian, mingguan, atau rentang pendek: tabel per hari
+    var bolehKoreksi = P.bolehUbah('KEHADIRAN') && P.hak('KEHADIRAN').cakupan !== 'DIRI';
+    w.innerHTML = '<div class="alat-saring"><label class="f saring-pilih"><span class="sr">Jangka</span><select id="kr_j" aria-label="Jangka rekap">' +
+      [['hari', 'Harian'], ['minggu', 'Mingguan'], ['bulan', 'Bulanan'], ['pilih', 'Pilih tanggal…']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === st.mode ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
+      A.pilihTanggal('kr_m', st.mulai, st.mode === 'pilih' ? 'Dari' : 'Mulai') + (st.mode === 'pilih' ? A.pilihTanggal('kr_s', rg.sampai, 'Sampai') : '') +
+      '<button class="btn kecil" id="kr_kini">Hari ini</button><span class="ag-rentang kecil mute">' + esc(rg.dari === rg.sampai ? P.tglIndo(rg.dari) : P.tglIndo(rg.dari) + ' – ' + P.tglIndo(rg.sampai)) + '</span></div>' +
+      '<div id="kr_h" style="margin-top:12px"><div class="kerangka" data-teks="Menyusun rekap…"></div></div>';
+    var ulang = function () { kRekap(w); };
+    $('#kr_j').onchange = function () { st.mode = this.value; ulang(); };
+    $('#kr_m').onchange = function () { st.mulai = this.value || A.tglLokal(); ulang(); };
+    var ks = $('#kr_s'); if (ks) ks.onchange = function () { st.sampai = this.value; ulang(); };
+    $('#kr_kini').onclick = function () { st.mulai = A.tglLokal(); st.sampai = ''; ulang(); };
+    P.api('rekapKehadiran', { dari: rg.dari, sampai: rg.sampai, rinci: kisi ? 1 : 0 }).then(function (b) {
+      var uang = b.some(function (x) { return x.insentif !== undefined; });
+      var tanggal = [], d = tglObj(rg.dari), z = tglObj(rg.sampai);
+      for (; d <= z; d.setDate(d.getDate() + 1)) tanggal.push(tglStr(d));
+      if (kisi) { var dipakai = tanggal.filter(function (t) { return b.some(function (x) { return x.hari && x.hari[t]; }); }); if (dipakai.length) tanggal = dipakai; } // hari tanpa jadwal sama sekali (mis. Sabtu) tidak ditampilkan
+      var divisi = {}; b.forEach(function (x) { if (x.divisi) divisi[x.divisi_id || x.divisi] = x.divisi; });
+      var q = '', fDiv = '', fSt = '';
+      var jml = function (k) { return b.reduce(function (a, x) { return a + (x[k] || 0); }, 0); };
+      var terjadwal = function (x) { return x.jadwal - x.LIBUR_GILIRAN - (x.lain || 0); };
+      var chip = function (n, l, kelas) { return '<span class="rk-chip ' + (kelas || '') + '"><b>' + n + '</b> ' + l + '</span>'; };
+      $('#kr_h').innerHTML = '<div class="rk-ringkas">' + (uang ? chip(A.rp(jml('insentif')), 'Total insentif', 'utama') : '') + chip(jml('HADIR') + jml('TERLAMBAT'), 'Hadir') + chip(jml('TERLAMBAT'), 'Terlambat') +
+        chip(jml('IZIN'), 'Izin') + chip(jml('SAKIT'), 'Sakit') + chip(jml('ALFA'), 'Alfa', jml('ALFA') ? 'merah' : '') + chip(jml('CUTI'), 'Cuti') + chip(jml('LIBUR_GILIRAN'), 'Libur pergiliran') + '</div>' +
+        '<div class="cari"><input id="kr_q" type="search" placeholder="Cari nama…" aria-label="Cari nama">' +
+        '<select id="kr_dv" aria-label="Divisi"><option value="">Semua divisi</option>' + Object.keys(divisi).sort(function (a, c) { return divisi[a].localeCompare(divisi[c]); }).map(function (k) { return '<option value="' + esc(k) + '">' + esc(divisi[k]) + '</option>'; }).join('') + '</select>' +
+        '<select id="kr_st" aria-label="Status"><option value="">Semua status</option>' + [['ALFA', 'Ada alfa'], ['TERLAMBAT', 'Ada terlambat'], ['IZIN', 'Ada izin'], ['SAKIT', 'Ada sakit'], ['CUTI', 'Ada cuti'], ['LUPA_PULANG', 'Lupa pulang']].map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('') + '</select>' +
+        '<button class="btn kecil" id="kr_x">Unduh Excel</button></div>' +
+        (kisi ? '<div class="rk-legenda">' + LEGENDA.map(function (l) { return '<span><i class="rk-' + l[1] + '">' + esc(l[0]) + '</i>' + l[2] + '</span>'; }).join('') + '</div>' : '') +
+        (kisi && bolehKoreksi ? '<p class="kecil mute" style="margin:4px 0 8px">Ketuk kotak hari untuk mengoreksi absen (mis. lupa tempel kartu, salah status). Koreksi tercatat dengan alasan dan bisa dibatalkan.</p>' : '') +
+        '<div id="kr_t"></div>';
+      function saring() {
+        return b.filter(function (x) { return (!q || x.nama.toLowerCase().indexOf(q) >= 0) && (!fDiv || (x.divisi_id || x.divisi) === fDiv) && (!fSt || x[fSt] > 0); });
+      }
+      function gambar() {
+        var rows = saring();
+        if (!kisi) {
+          var kep = ['No', 'Nama', 'Divisi', 'Jadwal', 'Hadir', 'Telat', 'Alfa', 'Izin/Sakit/Cuti', 'Libur', '%'].concat(uang ? ['Insentif/hari', 'Total insentif'] : []);
+          var br = rows.map(function (x, i) {
+            return [i + 1, '<b>' + esc(x.nama) + '</b>', esc(x.divisi), terjadwal(x), x.HADIR + x.TERLAMBAT, x.TERLAMBAT, x.ALFA ? '<b class="merah-teks">' + x.ALFA + '</b>' : 0, x.IZIN + x.SAKIT + x.CUTI, x.LIBUR_GILIRAN, '<b>' + x.persen + '%</b>']
+              .concat(uang ? [x.tarif ? A.rp(x.tarif) : '<span class="lencana kuning">belum ada</span>', '<b>' + A.rp(x.insentif) + '</b>'] : []);
           });
-          if (uang && b.length) {
-            var tot = b.reduce(function (a, x) { return a + (x.insentif || 0); }, 0), hb = b.reduce(function (a, x) { return a + (x.hariBayar || 0); }, 0);
-            baris.push({ attr: ' class="total"', sel: ['<b>Total</b>', '', '', '', '', '', '', '', '', '', '<b>' + hb + '</b>', '', '<b>' + A.rp(tot) + '</b>'] });
-          }
-          return (uang ? '<p class="kecil mute">Insentif dihitung dari hari dibayar (hadir/terlambat) × tarif harian sesuai divisi dan jabatan pada tanggal itu. Rekap resmi dan slip ada di menu Insentif.</p>' : '') +
-            A.tabel(kep, baris, { kosong: 'Tidak ada jadwal pada rentang ini.' });
-        })();
-      $('#kr_x').onclick = function () { A.tulisExcel('Rekap kehadiran ' + r0.dari + ' sd ' + r0.sampai + '.xlsx', [{ nama: 'Rekap', kepala: ['Nama', 'Divisi', 'Jadwal'].concat(K, ['Persen hadir']).concat(b.some(function (x) { return x.insentif !== undefined; }) ? ['Hari dibayar', 'Insentif per hari', 'Total insentif'] : []), baris: b.map(function (x) { return [x.nama, x.divisi, x.jadwal].concat(K.map(function (k) { return x[k]; }), [x.persen]).concat(x.insentif !== undefined ? [x.hariBayar, x.tarif, x.insentif] : []); }) }]).catch(P.galat); };
+          if (uang && rows.length) br.push({ attr: ' class="total"', sel: ['', '<b>Total</b>', '', '', '', '', '', '', '', '', '', '<b>' + A.rp(rows.reduce(function (a, x) { return a + (x.insentif || 0); }, 0)) + '</b>'] });
+          $('#kr_t').innerHTML = A.tabel(kep, br, { kosong: 'Tidak ada jadwal pada rentang ini.' });
+          return;
+        }
+        var th = '<tr><th class="rk-no">No</th><th class="rk-nama">Nama</th><th>Divisi</th>' + (uang ? '<th>No. Rekening</th>' : '') +
+          tanggal.map(function (t) { var o = tglObj(t); return '<th class="rk-hari">' + HARI3[o.getDay()] + '<small>' + o.getDate() + ' ' + P.tglIndo(t).split(' ')[1] + '</small></th>'; }).join('') +
+          '<th class="ka">Hadir</th><th class="ka">Terjadwal</th>' + (uang ? '<th class="ka">Insentif /hari</th><th class="ka">Total insentif</th>' : '') + '</tr>';
+        var tb = rows.map(function (x, i) {
+          return '<tr><td class="rk-no">' + (i + 1) + '</td><td class="rk-nama"><b>' + esc(x.nama) + '</b></td><td>' + esc(x.divisi) + '</td>' + (uang ? '<td class="rk-rek">' + esc(x.rekening || '–') + (x.bank ? '<small>' + esc(x.bank) + '</small>' : '') + '</td>' : '') +
+            tanggal.map(function (t) {
+              var c = x.hari && x.hari[t], m = c ? (SEL[c.s] || ['·', 'b', c.s]) : ['', 'l', 'Libur'];
+              var judul = m[2] + (c && c.m ? ' · masuk ' + c.m : '') + (c && c.p ? ' · pulang ' + c.p : '') + (c && c.t ? ' · telat ' + c.t + ' mnt' : '') + (c && c.k ? ' · dikoreksi' : '');
+              return '<td class="rk-sel rk-' + m[1] + (c && c.k ? ' rk-kor' : '') + (c && bolehKoreksi ? ' rk-klik' : '') + '"' + (c ? ' data-o="' + esc(x.orang_id) + '" data-t="' + t + '"' : '') + ' title="' + esc(judul) + '">' + esc(m[0]) + '</td>';
+            }).join('') +
+            '<td class="ka"><b>' + (x.HADIR + x.TERLAMBAT) + '</b></td><td class="ka">' + terjadwal(x) + '</td>' +
+            (uang ? '<td class="ka">' + (x.tarif ? A.rp(x.tarif) : '<span class="lencana kuning">belum ada</span>') + '</td><td class="ka"><b>' + A.rp(x.insentif) + '</b></td>' : '') + '</tr>';
+        }).join('');
+        var kol = 3 + (uang ? 1 : 0) + tanggal.length;
+        var kaki = uang && rows.length ? '<tr class="total"><td></td><td colspan="' + (kol - 1) + '"><b>Total</b></td><td class="ka"><b>' + rows.reduce(function (a, x) { return a + x.HADIR + x.TERLAMBAT; }, 0) + '</b></td><td class="ka">' + rows.reduce(function (a, x) { return a + terjadwal(x); }, 0) + '</td><td></td><td class="ka"><b>' + A.rp(rows.reduce(function (a, x) { return a + (x.insentif || 0); }, 0)) + '</b></td></tr>' : '';
+        $('#kr_t').innerHTML = rows.length ? '<div class="gulir rk-gulir"><table class="mx rk-tabel"><thead>' + th + '</thead><tbody>' + tb + kaki + '</tbody></table></div>' : P.kosong('Tidak ada jadwal', 'Ubah jangka, tanggal, atau saringan.');
+        if (bolehKoreksi) $$('#kr_t [data-o]').forEach(function (el) { el.onclick = function () {
+          var x = b.filter(function (y) { return y.orang_id === el.dataset.o; })[0], c = x.hari[el.dataset.t];
+          koreksi({ id: c.j, nama: x.nama, tanggal: el.dataset.t, mulai: c.mu, selesai: c.se, statusAkhir: c.s, masukJam: c.m, pulangJam: c.p, dikoreksi: !!c.k }, ulang);
+        }; });
+      }
+      $('#kr_q').oninput = function () { q = this.value.toLowerCase(); gambar(); };
+      $('#kr_dv').onchange = function () { fDiv = this.value; gambar(); };
+      $('#kr_st').onchange = function () { fSt = this.value; gambar(); };
+      $('#kr_x').onclick = function () {
+        var rows = saring(), judul = 'Rekap kehadiran ' + (rg.dari === rg.sampai ? rg.dari : rg.dari + ' sd ' + rg.sampai);
+        var kepala, baris;
+        if (kisi) {
+          kepala = ['No', 'Nama', 'Divisi'].concat(uang ? ['Bank', 'No. Rekening'] : [], tanggal.map(function (t) { var o = tglObj(t); return HARI3[o.getDay()] + ' ' + o.getDate() + ' ' + P.tglIndo(t).split(' ')[1]; }), ['Hadir', 'Terjadwal'], uang ? ['Insentif per hari', 'Total insentif'] : []);
+          baris = rows.map(function (x, i) { return [i + 1, x.nama, x.divisi].concat(uang ? [x.bank || '', x.rekening || ''] : [], tanggal.map(function (t) { var c = x.hari && x.hari[t]; return c ? (SEL[c.s] || ['·'])[0] : ''; }), [x.HADIR + x.TERLAMBAT, terjadwal(x)], uang ? [x.tarif || 0, x.insentif || 0] : []); });
+        } else {
+          kepala = ['No', 'Nama', 'Divisi', 'Jadwal', 'Hadir', 'Terlambat', 'Alfa', 'Izin', 'Sakit', 'Cuti', 'Libur pergiliran', 'Persen hadir'].concat(uang ? ['Insentif per hari', 'Total insentif'] : []);
+          baris = rows.map(function (x, i) { return [i + 1, x.nama, x.divisi, terjadwal(x), x.HADIR + x.TERLAMBAT, x.TERLAMBAT, x.ALFA, x.IZIN, x.SAKIT, x.CUTI, x.LIBUR_GILIRAN, x.persen].concat(uang ? [x.tarif || 0, x.insentif || 0] : []); });
+        }
+        if (uang && rows.length) { var tot = new Array(kepala.length).fill(''); tot[1] = 'TOTAL'; tot[kepala.length - 1] = rows.reduce(function (a, x) { return a + (x.insentif || 0); }, 0); baris.push(tot); }
+        A.tulisExcel(judul + '.xlsx', [{ nama: 'Rekap', atas: [[judul.toUpperCase()], [P.S.sesi.sppg.nama || ''], ['Periode: ' + (rg.dari === rg.sampai ? P.tglIndo(rg.dari) : P.tglIndo(rg.dari) + ' – ' + P.tglIndo(rg.sampai))], []], kepala: kepala, baris: baris,
+          bawah: kisi ? [[], ['Keterangan: ✓ Hadir · T Terlambat · I Izin · S Sakit · A Alfa · C Cuti · LP Libur pergiliran · (kosong) Libur · · Belum waktunya']] : [] }]);
+      };
+      gambar();
     }, function (e) { P.gagalMuat($('#kr_h'), e, function () { kRekap(w); }); });
   }
 

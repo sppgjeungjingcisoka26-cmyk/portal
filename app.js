@@ -1,9 +1,17 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '1.31.1';
+  var VERSI = '1.32.0';
   /** Catatan pembaruan (tampil di Pengaturan › Sistem › Tentang sistem). Tambahkan baris baru di atas setiap rilis. */
   var RILIS = [
+    ['1.32', '26 Des 2026', ['Profil Saya khusus data diri: unggah foto profil (tampil di kanan atas menggantikan inisial), ketuk foto untuk melihatnya besar',
+      'Ketuk foto/inisial di kanan atas langsung membuka Profil Saya',
+      'Pengaturan untuk semua orang: Akun & keamanan (kata sandi, sidik jari/Face ID, perangkat terhubung), Notifikasi (nada & getar), Tampilan & bahasa, Aplikasi di HP ini, Bantuan & informasi; tombol Keluar di paling bawah',
+      'Pengaturan sistem SPPG dipisah di bawahnya dan hanya tampil untuk pengelola',
+      'Pintasan Pengajuan biaya di Profil Saya dihapus (tetap di menu Insentif dan notifikasi)',
+      'Foto profil bisa diunggah dari galeri atau diambil langsung dengan kamera; tampil bulat di kepala aplikasi dan beranda',
+      'Rekap kehadiran baru: pilih Harian, Mingguan (diawali hari Minggu), Bulanan, atau Pilih tanggal; tabel per hari berisi No, Nama, Divisi, No. Rekening, status tiap hari, Hadir, Terjadwal, Insentif/hari, dan Total insentif; unduh Excel dengan format yang sama',
+      'Koreksi absen langsung dari rekap: ketuk kotak hari untuk mengubah status/jam beserta alasan; tanda titik menandai absen yang sudah dikoreksi']],
     ['1.31', '26 Des 2026', ['Kepala halaman ringkas: tombol Tambah kini berupa ikon di samping kolom cari, dan setiap daftar punya kolom cari',
       'Judul tidak diulang: di halaman Pengaturan cukup satu judul dan catatannya di atas (Divisi, Jabatan, Shift, Peran, Isian data diri)',
       'Struktur standar baru: Staf BGN (Pimpinan SPPG, Ahli Gizi, Akuntan), Pengelola Operasional, Pengelola Operasional (Admin, Pengawas Lapangan, Head Chef), Operasional Produksi, Operasional, dan Distribusi (Pengemudi, Asisten Pengemudi)',
@@ -250,6 +258,8 @@
     syarat: 'M6 2h9l5 5v15H6zM14 2v6h6M9 12h6M9 16h6M9 8h2',
     perisai: 'M12 22s8-3.5 8-10V5l-8-3-8 3v7c0 6.5 8 10 8 10zM9 12l2 2 4-4',
     lonceng: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',
+    ponsel: 'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2',
+    kamera: 'M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
     x: 'M6 6l12 12M18 6 6 18', tambah: 'M12 5v14M5 12h14', keluar: 'M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3',
     lokasi: 'M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z', mata: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'
   };
@@ -274,6 +284,7 @@
   /* Ikon aplikasi (tab peramban & layar utama iPhone): logo SPPG dari Pengaturan; bila belum ada, logo BGN. */
   function pasangIkonApp(src) {
     if (!src) return;
+    if (simpan.get('logoApp') !== src) simpan.set('logoApp', src);
     ['icon', 'apple-touch-icon'].forEach(function (rel) {
       var ic = document.querySelector('link[rel="' + rel + '"]') || document.head.appendChild(Object.assign(document.createElement('link'), { rel: rel }));
       if (ic.getAttribute('href') !== src) { ic.removeAttribute('type'); ic.href = src; }
@@ -517,7 +528,7 @@
   // ---------- kerangka aplikasi ----------
   var RUTE = {
     beranda: vBeranda, menu: segera, jadwal: segera, kehadiran: segera, upah: segera, orang: vOrang, penerima: vPenerima,
-    dokumen: segera, gudang: segera, penilaian: segera, informasi: segera, pengaturan: vPengaturan, saya: function (main, sub) { if (sub === 'tampilan' && window.Portal.vTampilan) return window.Portal.vTampilan(main); vSaya(main); }
+    dokumen: segera, gudang: segera, penilaian: segera, informasi: segera, pengaturan: vPengaturan, saya: function (main, sub) { if (sub === 'tampilan') { location.hash = '#/pengaturan/tampilan'; return; } vSaya(main); }
   };
   /** Halaman tanpa masuk: #/daftar/<token>, #/cek/<kode>, #/info, #/adu */
   var PUBLIK = { masuk: function () { if (S.sesi) { location.hash = '#/beranda'; return; } vMasuk(); } };
@@ -538,7 +549,7 @@
   };
   function modulDariRute(r) { return r === 'saya' ? 'SAYA' : r.toUpperCase(); }
   function namaModul(k) { var m = (S.sesi.menu || []).filter(function (x) { return x.k === k; })[0]; return m ? m.nama : (k === 'SAYA' ? 'Profil Saya' : k); }
-  function bolehLihat(r) { return r === 'saya' || r === 'pengajuan' || (S.sesi.menu || []).some(function (m) { return m.k === r.toUpperCase(); }); }
+  function bolehLihat(r) { return r === 'saya' || r === 'pengajuan' || r === 'pengaturan' || (S.sesi.menu || []).some(function (m) { return m.k === r.toUpperCase(); }); }
   function hak(k) { return (S.sesi.hak || {})[k] || { tingkat: '', cakupan: '' }; }
   function bolehUbah(k) { var h = hak(k); return (h.tingkat === 'UBAH' || h.tingkat === 'SETUJU'); }
 
@@ -559,6 +570,7 @@
   function kerangka(aktif) {
     var s = S.sesi;
     var menu = s.menu.map(function (m) { return { r: m.k.toLowerCase(), nama: t(m.nama) }; });
+    if (!menu.some(function (m) { return m.r === 'pengaturan'; })) menu.push({ r: 'pengaturan', nama: t('Pengaturan') }); // pengaturan pribadi untuk semua orang
     var samping = menu.map(function (m) { return '<a href="#/' + m.r + '" class="' + (m.r === aktif ? 'aktif' : '') + '">' + ikon(m.r) + esc(m.nama) + '</a>'; }).join('');
     // Bilah bawah sesuai peran: yang paling sering dipakai lebih dulu.
     var urut = s.admin ? null : s.relawan ? ['beranda', 'kehadiran', 'jadwal', 'upah'] : s.pic ? ['beranda', 'penerima', 'menu', 'upah'] : null;
@@ -573,34 +585,36 @@
       '<a href="#/saya" class="' + (aktif === 'saya' ? 'aktif' : '') + '">' + ikon('saya') + esc(t('Profil Saya')) + '</a></nav>' +
       '<div class="isi"><header class="atas"><div class="atas-kiri"><a class="merk-hp" href="#/beranda" aria-label="Beranda">' + duaLogo + '<span class="merk-t"><b>' + esc(s.sppg.nama || 'Portal SPPG') + '</b><small>' + esc(idSppg) + '</small></span></a><span class="judul">' + esc(judul) + '</span></div>' +
       '<div class="atas-kanan"><button class="lonceng" id="lonceng" aria-label="' + esc(t('Notifikasi')) + '">' + ikon('lonceng') + '<i class="titik" hidden></i></button>' +
-      '<button class="avatar" id="akunku" aria-label="Akun saya">' + (s.orang.foto ? '<img src="' + esc(s.orang.foto) + '" alt="">' : inisial(s.orang.panggilan || s.orang.nama)) + '</button></div></header>' +
+      '<button class="avatar" id="akunku" aria-label="Profil Saya">' + (s.orang.foto ? '<img src="' + esc(s.orang.foto) + '" alt="">' : inisial(s.orang.panggilan || s.orang.nama)) + '</button></div></header>' +
       '<main id="main"></main>' + kredit() + '</div><nav class="bawah" aria-label="Menu bawah">' + bawah + '</nav></div>';
-    $('#akunku').onclick = menuAkun;
+    $('#akunku').onclick = function () { location.hash = '#/saya'; };
     $('#lonceng').onclick = bukaLonceng;
     isiLonceng();
     $('#lainnya').onclick = function () {
       var isi = '<div class="menu-semua"><div class="ms-merk">' + duaLogo + '<div><b>' + esc(s.sppg.nama || 'Portal SPPG') + '</b><small>' + esc(idSppg) + '</small></div></div><nav>' +
         menu.map(function (m) { return '<a href="#/' + m.r + '" class="' + (m.r === aktif ? 'aktif' : '') + '">' + ikon(m.r) + '<span>' + esc(m.nama) + '</span></a>'; }).join('') +
         '<a href="#/saya" class="' + (aktif === 'saya' ? 'aktif' : '') + '">' + ikon('saya') + '<span>' + esc(t('Profil Saya')) + '</span></a>' +
-        '<button type="button" id="ms_keluar">' + ikon('keluar') + '<span>' + esc(t('Keluar')) + '</span></button></nav>' + kredit() + '</div>';
+        '</nav>' + kredit() + '</div>';
       var l = lembar({ judul: t('Semua menu'), isi: isi });
       $('.lembar', l.root).classList.add('lembar-menu');
       $$('a', l.root).forEach(function (a) { a.addEventListener('click', function () { l.tutup(); }); });
-      $('#ms_keluar', l.root).onclick = function () { l.tutup(); api('keluar').catch(function () {}); keluarLokal(); };
     };
   }
 
   // ---------- lonceng notifikasi: perlu tindakan + pengumuman ----------
   function pengumumanDibaca() { try { return JSON.parse(simpan.get('pgmDibaca') || '[]'); } catch (e) { return []; } }
-  function isiLonceng(data) {
+  function isiLonceng(data, segar) {
     var tampil = function (r) {
       var b = $('#lonceng'); if (!b || !r) return;
       var dibaca = pengumumanDibaca(), n = (r.tindakan || []).reduce(function (x, a) { return x + (Number(a.jumlah) || 0); }, 0) + (r.pengumuman || []).filter(function (p) { return dibaca.indexOf(p.id) < 0; }).length;
       var t0 = $('.titik', b); t0.hidden = !n; t0.textContent = n > 99 ? '99+' : n;
+      var lalu = S.notifN; S.notifN = n; // nada & getar saat jumlah notifikasi bertambah ketika aplikasi terbuka
+      if (lalu != null && n > lalu && window.Portal.putarNada) window.Portal.putarNada();
       b.setAttribute('aria-label', t('Notifikasi') + (n ? ' (' + n + ')' : ''));
     };
     if (data) return tampil(data);
-    api('infoSaya').then(tampil, function () {});
+    api('infoSaya', {}, !!segar).then(tampil, function () {});
+    if (!S.cekNotif) S.cekNotif = setInterval(function () { if (S.sesi && document.visibilityState === 'visible' && $('#lonceng')) isiLonceng(null, true); }, 180000); // cek tiap 3 menit saat aplikasi terbuka
   }
   function bukaLonceng() {
     var l = lembar({ judul: t('Notifikasi'), isi: '<div class="kerangka"></div>' });
@@ -615,19 +629,6 @@
       simpan.set('pgmDibaca', JSON.stringify(pg.map(function (p) { return p.id; }).concat(dibaca).slice(0, 200)));
       isiLonceng(r);
     }, function (e) { l.bd.innerHTML = '<p class="mute">' + esc(e.pesan || 'Notifikasi belum bisa dimuat.') + '</p>'; });
-  }
-
-  function menuAkun() {
-    var s = S.sesi;
-    var l = lembar({ judul: s.orang.nama || 'Akun', isi: '<p class="mute">' + esc(s.peran.map(function (p) { return p.nama; }).join(', ')) + ' · ' + esc(hpTampil(s.akun.login)) + '</p>' +
-      '<div class="daftar"><a class="item" href="#/saya">' + ikon('saya') + '<span class="t"><b>' + esc(t('Profil Saya')) + '</b><span>' + esc(t('Data diri, kata sandi, tampilan, aplikasi')) + '</span></span></a>' +
-      '<a class="item" href="#/saya/tampilan">' + ikon('palet') + '<span class="t"><b>' + esc(t('Tampilan & bahasa')) + '</b><span>' + esc(t('Tema, warna, ukuran huruf, bahasa')) + '</span></span></a>' +
-      '<a class="item" href="#/bantuan">' + ikon('bantuan') + '<span class="t"><b>' + esc(t('Bantuan & FAQ')) + '</b><span>' + esc(t('Cara pakai dan pertanyaan umum')) + '</span></span></a>' +
-      '<a class="item" href="#/syarat">' + ikon('syarat') + '<span class="t"><b>' + esc(t('Syarat & Ketentuan')) + '</b><span>' + esc(t('Aturan penggunaan portal')) + '</span></span></a>' +
-      '<a class="item" href="#/privasi">' + ikon('perisai') + '<span class="t"><b>' + esc(t('Kebijakan Privasi')) + '</b><span>' + esc(t('Data yang disimpan dan cara melindunginya')) + '</span></span></a>' +
-      '<button class="item" id="ak_keluar">' + ikon('keluar') + '<span class="t"><b>' + esc(t('Keluar')) + '</b></span></button></div>' });
-    $$('a', l.root).forEach(function (a) { a.onclick = function () { l.tutup(); }; });
-    $('#ak_keluar').onclick = function () { l.tutup(); api('keluar').catch(function () {}); keluarLokal(); };
   }
 
   function segera(main, sub, r) {
@@ -881,7 +882,7 @@
     muat.then(function (d) {
       var o = d.orang, det = d.detail || {};
       var es = r.orangDef.kolom.filter(function (k) { return ESENSIAL.indexOf(k.k) >= 0; });
-      var lain = r.orangDef.kolom.filter(function (k) { return ESENSIAL.indexOf(k.k) < 0; });
+      var lain = r.orangDef.kolom.filter(function (k) { return ESENSIAL.indexOf(k.k) < 0 && k.k !== 'foto_url'; }); // foto diunggah sendiri dari Profil Saya
       var detKol = r.detailDef.kolom;
       var isi = '<h3 style="margin-top:0">Data diri</h3>' + es.map(function (k) { return inputKolom(k, o[k.k], null, { awalan: 'o_' }); }).join('') +
         '<details style="margin-bottom:12px"><summary class="tautan" style="list-style:none;cursor:pointer">Tampilkan isian lengkap (' + lain.length + ')</summary>' +
@@ -892,7 +893,7 @@
       lembar({ judul: x ? 'Ubah ' + (o.nama || '') : 'Tambah ' + { RELAWAN: 'relawan', STAF: 'staf', PIC: 'PIC' }[jenis], isi: isi, tombol: [
         { label: 'Batal', klik: function (l) { l.tutup(); } },
         { label: 'Simpan', kelas: 'utama', klik: function (l, btn) {
-          var orang = bacaKolom(l.root, r.orangDef.kolom, 'o_'); if (o.id) orang.id = o.id;
+          var orang = bacaKolom(l.root, r.orangDef.kolom.filter(function (k) { return k.k !== 'foto_url'; }), 'o_'); if (o.id) orang.id = o.id;
           var detail = bacaKolom(l.root, detKol, 'd_'); if (det.id) detail.id = det.id;
           var akun = !x && $('#buatakun', l.root) && $('#buatakun', l.root).checked;
           sibuk(btn, true);
@@ -961,9 +962,9 @@
   // ---------- pengaturan ----------
   /* Beranda Pengaturan: kartu berikon per kelompok. Halaman tambahan dari modul (P.PENGATURAN) otomatis masuk kelompoknya, atau "Lainnya". */
   var GRUP_PENGATURAN = [
-    ['Identitas & tampilan', 'Siapa SPPG ini dan bagaimana tampil di layar, dokumen, dan website.', [
+    ['Identitas SPPG', 'Siapa SPPG ini dan bagaimana tampil di dokumen dan website.', [
       ['profil', 'Nama, alamat, logo, kontak & media sosial, lokasi dapur', 'beranda'], ['kop', 'Kop surat untuk semua dokumen dan PDF', 'dokumen'],
-      ['aplikasi', 'Website publik, S&K, privasi, bantuan, aplikasi HP', 'informasi'], ['tampilan', 'Warna, tema, ukuran huruf, bahasa', 'palet']]],
+      ['aplikasi', 'Website publik, S&K, privasi, bantuan, aplikasi HP', 'informasi']]],
     ['Organisasi & akses', 'Struktur dapur, peran pengguna, dan siapa yang menandatangani.', [
       ['divisi', 'Divisi relawan dan aturan liburnya', 'orang'], ['jabatan', 'Jabatan relawan (dasar insentif)', 'penilaian'], ['shift', 'Jam kerja per shift', 'jadwal'],
       ['peran', 'Peran pengguna dan hak tiap menu', 'perisai'], ['isian', 'Kolom data diri yang boleh diubah sendiri', 'syarat'], ['pejabat', 'Kepala SPPG, Pengawas Keuangan, Yayasan, dll.', 'dokumen']]],
@@ -977,9 +978,16 @@
     ['Sistem', 'Semua angka & aturan, kesehatan sistem, dan database.', [
       ['lanjutan', 'Semua pengaturan per kelompok (anggaran, gizi, mutu, legalitas, …)', 'pengaturan'], ['sistem', 'Versi, domain, cadangan, kesehatan', 'informasi'], ['database', 'Pembaruan, arsip, dan pembersihan data', 'gudang']]]
   ];
-  var NAMA_INTI = { profil: 'Profil SPPG', divisi: 'Divisi', jabatan: 'Jabatan', shift: 'Shift', peran: 'Peran & hak akses', isian: 'Isian data diri', wa: 'WhatsApp', tampilan: 'Tampilan & bahasa', sistem: 'Sistem' };
+  var NAMA_INTI = { profil: 'Profil SPPG', divisi: 'Divisi', jabatan: 'Jabatan', shift: 'Shift', peran: 'Peran & hak akses', isian: 'Isian data diri', wa: 'WhatsApp', sistem: 'Sistem' };
+  /* Pengaturan pribadi (1.32): untuk semua orang, apa pun perannya. Pengaturan sistem SPPG hanya untuk pemegang hak Pengaturan. */
+  var GRUP_PRIBADI = ['Akun & aplikasi', 'Untuk akun Anda sendiri dan HP yang sedang dipakai.', [
+    ['akun', 'Kata sandi, sidik jari / Face ID, perangkat yang terhubung', 'perisai'], ['notifikasi', 'Notifikasi di HP, nada & getar, notifikasi uji', 'lonceng'],
+    ['tampilan', 'Tema, warna, ukuran huruf, bahasa', 'palet'], ['hp', 'Pasang aplikasi, versi, muat ulang', 'ponsel'], ['bantuan', 'Bantuan & FAQ, syarat & ketentuan, kebijakan privasi', 'bantuan']]];
+  var NAMA_PRIBADI = { akun: 'Akun & keamanan', notifikasi: 'Notifikasi', tampilan: 'Tampilan & bahasa', hp: 'Aplikasi di HP ini', bantuan: 'Bantuan & informasi' };
+  function punyaSistem() { return !!(S.sesi && (S.sesi.admin || (S.sesi.menu || []).some(function (m) { return m.k === 'PENGATURAN'; }))); }
   function halamanPengaturan() {
     var ext = window.Portal.PENGATURAN || {}, ada = {};
+    if (!punyaSistem()) return ada;
     Object.keys(NAMA_INTI).forEach(function (k) { ada[k] = NAMA_INTI[k]; });
     Object.keys(ext).forEach(function (k) { if (!ext[k][2] || ext[k][2]()) ada[k] = ext[k][0]; });
     return ada;
@@ -997,17 +1005,63 @@
     }).join('');
     var lain = Object.keys(ada).filter(function (k) { return !dipakai[k]; });
     if (lain.length) grup += '<section class="pg-grup"><h2>' + esc(t('Lainnya')) + '</h2><div class="pg-kisi">' + lain.map(function (k) { return kartu('#/pengaturan/' + k, ada[k], '', 'pengaturan'); }).join('') + '</div></section>';
-    main.innerHTML = '<div class="pg-kepala-utama"><div><h1 style="margin:0">' + esc(t('Pengaturan')) + '</h1><p class="mute kecil" style="margin:4px 0 0">' + esc(t('Semua acuan portal diatur di sini; tidak ada angka yang ditulis mati di sistem.')) + '</p></div>' +
+    var sistem = punyaSistem();
+    var pribadi = '<section class="pg-grup"><h2>' + esc(t(GRUP_PRIBADI[0])) + '</h2><p class="kecil mute">' + esc(t(GRUP_PRIBADI[1])) + '</p><div class="pg-kisi">' +
+      GRUP_PRIBADI[2].map(function (x) { return kartu('#/pengaturan/' + x[0], NAMA_PRIBADI[x[0]], x[1], x[2]); }).join('') + '</div></section>';
+    grup = pribadi + (sistem && grup ? '<div class="pg-bagian"><h2>' + esc(t('Pengaturan sistem SPPG')) + '</h2><p class="kecil mute">' + esc(t('Hanya untuk pengelola. Berlaku untuk semua pengguna portal.')) + '</p></div>' + grup : '') +
+      '<div class="pg-keluar"><button class="btn bahaya penuh" id="pg_keluar">' + ikon('keluar') + ' ' + esc(t('Keluar')) + '</button><p class="kecil mute">' + esc(t('Masuk sebagai')) + ' ' + esc(S.sesi.orang.nama || '') + ' · ' + esc(t('Versi')) + ' ' + VERSI + '</p></div>';
+    main.innerHTML = '<div class="pg-kepala-utama"><div><h1 style="margin:0">' + esc(t('Pengaturan')) + '</h1><p class="mute kecil" style="margin:4px 0 0">' + esc(t(sistem ? 'Akun dan aplikasi Anda di atas; pengaturan sistem SPPG di bawahnya.' : 'Akun, notifikasi, tampilan, dan bantuan.')) + '</p></div>' +
       '<input id="pg_cari" type="search" placeholder="' + esc(t('Cari pengaturan…')) + '" aria-label="Cari pengaturan"></div>' + grup;
+    $('#pg_keluar', main).onclick = function () { konfirmasi(t('Keluar dari portal?'), t('Anda perlu masuk lagi dengan nomor HP dan kata sandi (atau sidik jari/Face ID).'), t('Keluar'), true).then(function (ya) { if (ya) { api('keluar').catch(function () {}); keluarLokal(); } }); };
     $('#pg_cari', main).oninput = function () {
       var q = this.value.toLowerCase();
       $$('.pg-kartu', main).forEach(function (k) { k.style.display = !q || k.textContent.toLowerCase().indexOf(q) >= 0 ? '' : 'none'; });
       $$('.pg-grup', main).forEach(function (g) { g.style.display = $$('.pg-kartu', g).some(function (k) { return k.style.display !== 'none'; }) ? '' : 'none'; });
     };
   }
+  /** Halaman pengaturan pribadi: akun & keamanan, notifikasi, tampilan, aplikasi HP, bantuan. */
+  function vPengaturanPribadi(main, sub) {
+    var P = window.Portal, info = GRUP_PRIBADI[2].filter(function (y) { return y[0] === sub; })[0];
+    main.innerHTML = '<div class="pg-kepala"><a class="btn kecil pg-kembali" href="#/pengaturan" aria-label="' + esc(t('Kembali ke Pengaturan')) + '">' + ikon('pengaturan') + '<span>' + esc(t('Pengaturan')) + '</span></a>' +
+      '<div class="pg-judul"><h1>' + esc(t(NAMA_PRIBADI[sub])) + '</h1><p class="mute kecil">' + esc(t(info[1])) + '</p></div></div>' +
+      '<div class="pg-saudara gulir">' + GRUP_PRIBADI[2].map(function (y) { return '<a href="#/pengaturan/' + y[0] + '" class="' + (y[0] === sub ? 'on' : '') + '">' + esc(t(NAMA_PRIBADI[y[0]])) + '</a>'; }).join('') + '</div><div id="wadah"></div>';
+    var w = $('#wadah');
+    if (sub === 'tampilan') return P.vTampilan ? P.vTampilan(w, true) : null;
+    if (sub === 'akun') {
+      w.innerHTML = '<div class="kartu"><h2>' + esc(t('Kata sandi')) + '</h2>' + fInput('lama', t('Kata sandi sekarang'), '', { t: 'sandi' }) + fInput('baru', t('Kata sandi baru'), '', { t: 'sandi', ket: 'Minimal 8 karakter, berisi huruf dan angka. Perangkat lain akan dikeluarkan.' }) +
+        '<div class="baris" style="justify-content:flex-end"><button class="btn" id="s_sandi">' + esc(t('Ganti kata sandi')) + '</button></div></div>' +
+        '<div class="kartu" style="margin-top:14px"><h2>' + esc(t('Masuk & perangkat')) + '</h2><div id="pp_ap"><div class="kerangka"></div></div></div>';
+      $('#s_sandi').onclick = function () {
+        var b = this; sibuk(b, true);
+        api('gantiSandi', { lama: $('#f_lama').value, baru: $('#f_baru').value }).then(function () { sibuk(b, false); $('#f_lama').value = ''; $('#f_baru').value = ''; toast('Kata sandi diganti. Perangkat lain sudah dikeluarkan.'); }, function (e) { sibuk(b, false); galat(e); });
+      };
+      if (P.kartuAplikasi) P.kartuAplikasi($('#pp_ap'), 'akun');
+      return;
+    }
+    if (sub === 'notifikasi') {
+      w.innerHTML = '<div class="kartu"><h2>' + esc(t('Izin notifikasi')) + '</h2><div id="pp_nt"><div class="kerangka"></div></div></div>' +
+        '<div class="kartu" style="margin-top:14px"><h2>' + esc(t('Nada & getar')) + '</h2><div id="pp_nd"></div></div>';
+      if (P.kartuAplikasi) P.kartuAplikasi($('#pp_nt'), 'notif');
+      if (P.kartuNada) P.kartuNada($('#pp_nd'));
+      return;
+    }
+    if (sub === 'hp') {
+      w.innerHTML = '<div class="kartu"><h2>' + esc(t('Aplikasi di HP ini')) + '</h2><div id="pp_hp"><div class="kerangka"></div></div></div>';
+      if (P.kartuAplikasi) P.kartuAplikasi($('#pp_hp'), 'hp');
+      return;
+    }
+    if (sub === 'bantuan') {
+      w.innerHTML = '<div class="kartu"><div class="daftar">' +
+        [['#/bantuan', 'bantuan', 'Bantuan & FAQ', 'Cara pakai dan pertanyaan umum'], ['#/syarat', 'syarat', 'Syarat & Ketentuan', 'Aturan penggunaan portal'], ['#/privasi', 'perisai', 'Kebijakan Privasi', 'Data yang disimpan dan cara melindunginya']].map(function (x) {
+          return '<a class="item" href="' + x[0] + '">' + ikon(x[1]) + '<span class="t"><b>' + esc(t(x[2])) + '</b><span>' + esc(t(x[3])) + '</span></span></a>';
+        }).join('') + '</div><p class="kecil mute" style="margin:10px 0 0">' + esc(t('Versi')) + ' ' + VERSI + '</p></div>';
+    }
+  }
   function vPengaturan(main, sub) {
     var ubah = bolehUbah('PENGATURAN');
+    if (NAMA_PRIBADI[sub]) return vPengaturanPribadi(main, sub);
     var ext = window.Portal.PENGATURAN || {}, ada = halamanPengaturan();
+    if (sub && !ada[sub]) history.replaceState(null, '', '#/pengaturan'); // halaman sistem tanpa hak → kembali ke Pengaturan
     if (!sub || !ada[sub]) return berandaPengaturan(main);
     var g = GRUP_PENGATURAN.filter(function (x) { return x[2].some(function (y) { return y[0] === sub; }); })[0];
     var info = g ? g[2].filter(function (y) { return y[0] === sub; })[0] : null;
@@ -1024,7 +1078,6 @@
     if (sub === 'peran') return vPeran(w, ubah);
     if (sub === 'isian') return vIsian(w, ubah);
     if (sub === 'sistem') return vSistem(w);
-    if (sub === 'tampilan' && window.Portal.vTampilan) return window.Portal.vTampilan(w, true);
     w.innerHTML = '<div class="kerangka"></div><div class="kerangka"></div>';
     api('pengaturanBaca').then(function (p) {
       if (sub === 'wa') return vWa(w, p, ubah);
@@ -1191,22 +1244,44 @@
   }
 
   // ---------- profil saya ----------
+  /** Memotong gambar menjadi persegi (tengah) berukuran sisi px, JPEG; kualitas diturunkan sampai muat di satu sel spreadsheet. */
+  function fotoPersegi(file, sisi) {
+    return new Promise(function (ok, gagal) {
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () {
+        try {
+          var c = document.createElement('canvas'); c.width = c.height = sisi;
+          var m = Math.min(img.naturalWidth, img.naturalHeight), x = (img.naturalWidth - m) / 2, y = (img.naturalHeight - m) / 2, g = c.getContext('2d');
+          g.fillStyle = '#fff'; g.fillRect(0, 0, sisi, sisi); g.drawImage(img, x, y, m, m, 0, 0, sisi, sisi);
+          var q = 0.85, data = c.toDataURL('image/jpeg', q);
+          while (data.length > 45000 && q > 0.35) { q -= 0.1; data = c.toDataURL('image/jpeg', q); }
+          URL.revokeObjectURL(url); data.length > 45000 ? gagal() : ok(data);
+        } catch (e) { gagal(e); }
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); gagal(); };
+      img.src = url;
+    });
+  }
   function vSaya(main) {
     api('profilSaya').then(function (p) {
       var kl = p.kelengkapan;
       var ubahLabel = { YA: '', AJUAN: 'lewat persetujuan', TIDAK: 'dikunci' };
-      var h = '<div class="kartu" style="margin-bottom:14px"><div class="baris"><span class="avatar" style="width:56px;height:56px;font-size:20px">' + inisial(S.sesi.orang.nama) + '</span><div><h1 style="margin:0">' + esc(S.sesi.orang.nama) + '</h1><span class="mute kecil">' + esc(hpTampil(S.sesi.akun.login)) + '</span></div></div>' +
+      var foto = S.sesi.orang.foto || '';
+      var h = '<div class="kartu profil-kepala" style="margin-bottom:14px"><div class="baris" style="gap:14px;align-items:center">' +
+        '<button type="button" class="profil-foto" id="s_foto" aria-label="' + esc(t(foto ? 'Lihat foto profil' : 'Unggah foto profil')) + '">' + (foto ? '<img src="' + esc(foto) + '" alt="">' : '<span>' + inisial(S.sesi.orang.panggilan || S.sesi.orang.nama) + '</span>') + '<i>' + ikon('kamera') + '</i></button>' +
+        '<div style="min-width:0"><h1 style="margin:0">' + esc(S.sesi.orang.nama) + '</h1><span class="mute kecil">' + esc(hpTampil(S.sesi.akun.login)) + '</span>' +
+        '<div class="baris" style="gap:6px;margin-top:8px;flex-wrap:wrap"><label class="btn kecil">' + esc(t(foto ? 'Ganti foto' : 'Unggah foto')) + '<input type="file" id="s_foto_f" accept="image/*" hidden></label>' +
+          '<label class="btn kecil">' + ikon('kamera') + ' ' + esc(t('Ambil foto')) + '<input type="file" id="s_foto_k" accept="image/*" capture="user" hidden></label>' + (foto ? '<button class="btn kecil" id="s_foto_h">' + esc(t('Hapus foto')) + '</button>' : '') + '</div></div></div>' +
         '<div class="angka4" style="margin-top:12px">' + p.ringkas.map(function (x) { return '<div><span class="kecil mute">' + esc(x.l) + '</span><div><b>' + esc(x.v) + '</b></div></div>'; }).join('') + '</div>' +
         (kl.total ? '<div style="margin-top:12px"><div class="baris antara kecil"><span>Kelengkapan data</span><b>' + kl.terisi + ' dari ' + kl.total + '</b></div><div class="batang" style="margin-top:6px"><i style="width:' + kl.persen + '%"></i></div></div>' : '') + '</div>';
+      p.kolom = p.kolom.filter(function (k) { return k.k !== 'foto_url'; }); // foto diatur lewat tombol di atas
       h += '<div class="kartu"><h2>' + esc(t('Data diri')) + '</h2><p class="kecil mute">Kolom bertanda "lewat persetujuan" dikirim ke pengelola dulu sebelum berubah.</p>' + p.kolom.map(function (k) {
         var cat = ubahLabel[k.ubah] + (k.ajuan ? ' · menunggu: ' + (k.t === 'hp' ? hpTampil(k.ajuan.nilai) : k.ajuan.nilai) : '');
         return inputKolom({ k: k.k, l: k.l, t: k.t, p: k.p, pl: k.pl, w: k.wajib }, k.nilai, null, { awalan: 's_', kunci: k.ubah === 'TIDAK', catatan: cat });
       }).join('') + '<label class="f" id="alasanw" hidden><span class="wajib">Alasan perubahan</span><textarea id="s_alasan" placeholder="Mis. ganti nomor HP, salah ketik NIK"></textarea></label>' +
         '<div class="baris" style="justify-content:flex-end"><button class="btn utama" id="s_simpan">' + esc(t('Simpan data diri')) + '</button></div></div>';
-      h += '<div class="kartu" style="margin-top:14px"><h2>' + esc(t('Kata sandi')) + '</h2>' + fInput('lama', t('Kata sandi sekarang'), '', { t: 'sandi' }) + fInput('baru', t('Kata sandi baru'), '', { t: 'sandi', ket: 'Minimal 8 karakter, berisi huruf dan angka.' }) +
-        '<div class="baris" style="justify-content:flex-end"><button class="btn" id="s_sandi">' + esc(t('Ganti kata sandi')) + '</button></div></div>';
-      h += '<a class="kartu item-tampilan" href="#/saya/tampilan" style="margin-top:14px"><span class="ikon-tampilan">' + ikon('palet') + '</span><span class="t"><b>' + esc(t('Tampilan & bahasa')) + '</b><span class="kecil mute">' + esc(t('Tema, warna, ukuran huruf, kepadatan, bahasa aplikasi')) + '</span></span><span class="mute">›</span></a><div id="saya_rapor"></div><div id="saya_ext"></div>' +
-        '<div style="margin-top:14px"><button class="btn bahaya penuh" id="s_keluar">' + ikon('keluar') + ' ' + esc(t('Keluar')) + '</button></div>';
+      h += '<div id="saya_rapor"></div><div id="saya_ext"></div>' +
+        '<a class="kartu item-tampilan" href="#/pengaturan" style="margin-top:14px"><span class="ikon-tampilan">' + ikon('pengaturan') + '</span><span class="t"><b>' + esc(t('Pengaturan')) + '</b><span class="kecil mute">' + esc(t('Kata sandi, notifikasi, tampilan, bantuan, dan keluar')) + '</span></span><span class="mute">›</span></a>';
       main.innerHTML = h;
       var asal = {}; p.kolom.forEach(function (k) { asal[k.k] = k; });
       function periksaAlasan() {
@@ -1223,12 +1298,25 @@
           toast(r.ajuan ? 'Tersimpan. ' + r.ajuan + ' perubahan menunggu persetujuan.' : 'Data diri tersimpan.'); vSaya(main);
         }, function (e) { sibuk(b, false); galat(e); });
       };
-      $('#s_sandi').onclick = function () {
-        var b = this; sibuk(b, true);
-        api('gantiSandi', { lama: $('#f_lama').value, baru: $('#f_baru').value }).then(function () { sibuk(b, false); $('#f_lama').value = ''; $('#f_baru').value = ''; toast('Kata sandi diganti. Perangkat lain sudah dikeluarkan.'); }, function (e) { sibuk(b, false); galat(e); });
+      // Foto profil: diperkecil di HP (persegi 320 px, JPEG) lalu disimpan; ketuk foto untuk melihatnya besar.
+      var simpanFoto = function (data, b) {
+        if (b) sibuk(b, true);
+        return api('fotoProfil', { foto: data }).then(function (r) {
+          S.sesi.orang.foto = r.foto || ''; toast(t(r.foto ? 'Foto profil tersimpan.' : 'Foto profil dihapus.'));
+          var av = $('#akunku'); if (av) av.innerHTML = r.foto ? '<img src="' + esc(r.foto) + '" alt="">' : inisial(S.sesi.orang.panggilan || S.sesi.orang.nama);
+          vSaya(main);
+        }, function (e) { if (b) sibuk(b, false); galat(e); });
       };
-      $$('[data-pref]', main).forEach(function (s) { s.onchange = function () { if (s.value) simpan.set(s.dataset.pref, s.value); else simpan.del(s.dataset.pref); terapkanPreferensi(); }; });
-      $('#s_keluar').onclick = function () { api('keluar').catch(function () {}); keluarLokal(); };
+      $('#s_foto_k').onchange = $('#s_foto_f').onchange = function () {
+        var f = this.files && this.files[0]; if (!f) return;
+        if (!/^image\//.test(f.type)) return galat({ pesan: t('Pilih berkas gambar (JPG/PNG).') });
+        fotoPersegi(f, 320).then(function (data) { simpanFoto(data); }, function () { galat({ pesan: t('Foto tidak bisa dibaca. Coba foto lain.') }); });
+      };
+      var fh = $('#s_foto_h'); if (fh) fh.onclick = function () { konfirmasi(t('Hapus foto profil?'), t('Kepala aplikasi kembali menampilkan inisial nama.'), t('Hapus'), true).then(function (ya) { if (ya) simpanFoto('', fh); }); };
+      $('#s_foto').onclick = function () {
+        if (!foto) return $('#s_foto_f').click();
+        lembar({ judul: S.sesi.orang.nama, isi: '<div class="foto-tinjau"><img src="' + esc(foto) + '" alt="' + esc(t('Foto profil')) + '"></div><p class="kecil mute" style="text-align:center;margin:10px 0 0">' + esc(t('Foto disimpan persegi; di kepala aplikasi dan beranda tampil bulat.')) + '</p>' });
+      };
       (window.Portal.SAYA || []).forEach(function (f) { f(main); });
     }, function (e) { gagalMuat(main, e, function () { vSaya(main); }); });
   }
