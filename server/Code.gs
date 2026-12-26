@@ -24,7 +24,7 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '1.30.0';
+var VERSI = '1.31.0';
 var VERSI_RILIS = '2026-12-25';
 var VERSI_SKEMA = 24;
 var ZONA_BAWAAN = 'Asia/Jakarta';
@@ -86,7 +86,7 @@ var SKEMA = {
     { k: 'urutan', l: 'Urutan', t: 'n' }, { k: 'tetap_masuk', l: 'Selalu masuk (tidak ikut libur giliran)', t: 'b' },
     { k: 'shift_id', l: 'Shift bawaan divisi', t: 'r', ref: 'SHIFT' },
     { k: 'kuota_libur', l: 'Libur giliran per hari (orang)', t: 'n' },
-    { k: 'kelompok', l: 'Kelompok (mis. Tata Boga, Staf BGN)', t: 't' }, { k: 'induk_id', l: 'Di bawah divisi (mis. Persiapan di bawah Tata Boga)', t: 'r', ref: 'DIVISI' },
+    { k: 'kelompok', l: 'Kelompok (mis. Produksi, Staf BGN)', t: 't' }, { k: 'induk_id', l: 'Di bawah divisi (mis. Persiapan di bawah Juru Utama Masak)', t: 'r', ref: 'DIVISI' },
     { k: 'keterangan', l: 'Keterangan', t: 'tp' },
     { k: 'status', l: 'Status', t: 'p', p: ['AKTIF', 'NONAKTIF'], bawaan: 'AKTIF' }
   ], unik: [['nama']], tampil: ['nama', 'kode', 'urutan', 'status'] },
@@ -5383,7 +5383,7 @@ function publik_() {
   baca_('JABATAN').forEach(function (x) { namaJab[x.id] = x.nama; });
   var relAktif = baca_('RELAWAN', function (r) { return r.status === 'AKTIF'; });
   var PIMPINAN = [['JURU_UTAMA_MASAK', 'Juru Utama Masak', /juru\s*utama|kepala\s*dapur|chef/i], ['ASLAP', 'Asisten Lapangan', /asisten\s*lapangan|aslap/i],
-    ['PENGAWAS_KEUANGAN', 'Pengawas Keuangan', /pengawas\s*keuangan/i], ['PENGAWAS_GIZI', 'Pengawas Gizi', /pengawas\s*gizi/i]];
+    ['PENGAWAS_KEUANGAN', 'Pengawas Keuangan', /pengawas\s*keuangan|akuntan/i], ['PENGAWAS_GIZI', 'Pengawas Gizi', /pengawas\s*gizi|ahli\s*gizi/i]];
   var cocokPimpinan = function (teks) { return PIMPINAN.some(function (q) { return q[2].test(teks || ''); }); };
   var unik = function (d) { var o = {}; return d.filter(function (n) { if (!n || o[n]) return false; o[n] = 1; return true; }); };
   var kepala = unik(pejabat.filter(function (x) { return x.kode === 'KEPALA_SPPG'; }).map(function (x) { return x.nama; })
@@ -6782,13 +6782,26 @@ function aPengajuanBiaya(d, ctx) {
 }
 
 // ---------- 13.23 STRUKTUR ORGANISASI: daftar jabatan & divisi standar (dari Pengaturan), diterapkan tanpa menghapus/mengganti data ----------
-PENGATURAN_BAWAAN.STRUKTUR_STANDAR = ['Staf Badan Gizi Nasional|Kepala SPPG|Manajemen|STAF_BGN|\nStaf Badan Gizi Nasional|Pengawas Gizi|Pengawasan Gizi|STAF_BGN|\nStaf Badan Gizi Nasional|Pengawas Keuangan|Pengawasan Keuangan|STAF_BGN|\n' +
-  'Pengelola Operasional|Asisten Lapangan|Operasional|RELAWAN|\nPengelola Operasional|Admin|Administrasi|RELAWAN|\n' +
-  'Tata Boga|Juru Utama Masak|Tata Boga|RELAWAN|\nTata Boga|Koordinator Persiapan|Persiapan|RELAWAN|Tata Boga\nTata Boga|Petugas Persiapan|Persiapan|RELAWAN|Tata Boga\n' +
-  'Tata Boga|Koordinator Pengolahan|Pengolahan|RELAWAN|Tata Boga\nTata Boga|Petugas Pengolahan|Pengolahan|RELAWAN|Tata Boga\nTata Boga|Koordinator Pemorsian|Pemorsian|RELAWAN|Tata Boga\nTata Boga|Petugas Pemorsian|Pemorsian|RELAWAN|Tata Boga\n' +
-  'Pencucian|Koordinator Pencucian|Pencucian|RELAWAN|\nPencucian|Petugas Pencucian|Pencucian|RELAWAN|\n' +
-  'Distribusi|Koordinator Distribusi|Distribusi|RELAWAN|\nDistribusi|Pengemudi|Distribusi|RELAWAN|\nDistribusi|Asisten Pengemudi|Distribusi|RELAWAN|\n' +
-  'Keamanan|Koordinator Keamanan|Keamanan|RELAWAN|\nKeamanan|Petugas Keamanan|Keamanan|RELAWAN|\nKebersihan|Koordinator Kebersihan|Kebersihan|RELAWAN|\nKebersihan|Petugas Kebersihan|Kebersihan|RELAWAN|',
+PENGATURAN_BAWAAN.STRUKTUR_STANDAR = ['Staf Badan Gizi Nasional|Pimpinan SPPG|Kepala SPPG|STAF_BGN|\n' +
+  'Staf Badan Gizi Nasional|Ahli Gizi|Pengawasan Gizi|STAF_BGN|\n' +
+  'Staf Badan Gizi Nasional|Akuntan|Pengawasan Keuangan|STAF_BGN|\n' +
+  'Pengelola Operasional|Admin|Administrasi|RELAWAN|\n' +
+  'Pengelola Operasional|Pengawas Lapangan|Asisten Lapangan|RELAWAN|\n' +
+  'Produksi|Head Chef|Juru Utama Masak|RELAWAN|\n' +
+  'Produksi|Koordinator Persiapan|Persiapan|RELAWAN|Juru Utama Masak\n' +
+  'Produksi|Petugas Persiapan|Persiapan|RELAWAN|Juru Utama Masak\n' +
+  'Produksi|Koordinator Pengolahan|Pengolahan|RELAWAN|Juru Utama Masak\n' +
+  'Produksi|Petugas Pengolahan|Pengolahan|RELAWAN|Juru Utama Masak\n' +
+  'Produksi|Koordinator Pemorsian|Pemorsian|RELAWAN|Juru Utama Masak\n' +
+  'Produksi|Petugas Pemorsian|Pemorsian|RELAWAN|Juru Utama Masak\n' +
+  'Operasional Produksi|Koordinator Pencucian|Pencucian|RELAWAN|\n' +
+  'Operasional Produksi|Petugas Pencucian|Pencucian|RELAWAN|\n' +
+  'Operasional Produksi|Koordinator Keamanan|Keamanan|RELAWAN|\n' +
+  'Operasional Produksi|Petugas Keamanan|Keamanan|RELAWAN|\n' +
+  'Operasional Produksi|Koordinator Kebersihan|Kebersihan|RELAWAN|\n' +
+  'Operasional Produksi|Petugas Kebersihan|Kebersihan|RELAWAN|\n' +
+  'Distribusi|Pengemudi|Distribusi|RELAWAN|\n' +
+  'Distribusi|Asisten Pengemudi|Distribusi|RELAWAN|',
   'Organisasi · struktur standar, satu jabatan per baris: Kelompok|Jabatan|Divisi|RELAWAN atau STAF_BGN|Divisi induk (opsional)'];
 function strukturStandar_() {
   return String(nilaiPengaturan_('STRUKTUR_STANDAR') || '').split('\n').map(function (b) {
