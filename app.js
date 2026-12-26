@@ -1,9 +1,17 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '1.34.0';
+  var VERSI = '1.35.0';
   /** Catatan pembaruan (tampil di Pengaturan › Sistem › Tentang sistem). Tambahkan baris baru di atas setiap rilis. */
   var RILIS = [
+    ['1.35', '27 Des 2026', ['Pendataan mengikuti aturan template BNBA: balita di bawah 5 tahun; ibu hamil wajib HPHT dan tidak lebih dari 42 minggu; ibu menyusui wajib data anak di bawah 2 tahun; ibu harus perempuan 10–55 tahun',
+      'NIK ibu harus logis terhadap balita (NIK perempuan, ibu minimal 12 tahun lebih tua, tidak sama dengan NIK balita); NIK anak tidak sama dengan NIK ibu',
+      'Data ganda ditolak: NIK/NISN yang sudah terdata di Posyandu/sekolah lain, lengkap dengan nama & instansinya',
+      'Belakang kartu: "Kartu milik …, bila ditemukan hubungi … atau antarkan ke SPPG" tanpa mengulang alamat (sudah ada di depan)',
+      'SIPRES 1.3 diatur dari Portal tanpa membongkar kotak: ganti Wi-Fi, buka hotspot pengaturan, matikan (siaga)/aktifkan, kirim atau hapus antrean, nyalakan ulang, perbarui program',
+      'Alat membuka hotspot pengaturan sendiri bila Wi-Fi gagal lebih dari 3 menit; jam aktif alat bisa diatur (di luar jam alat siaga)',
+      'Pengiriman alat ke Portal lebih andal (pengalihan diikuti sendiri, batas waktu 25 detik) dan kegagalan kirim dilaporkan ke Portal beserta artinya',
+      'Tidak ada jam ganda: layar angka 4 digit menampilkan jam besar (atau jumlah hadir, bisa dipilih) dan LCD menampilkan jumlah hadir & status sambungan']],
     ['1.34', '27 Des 2026', ['Kartu petugas bergaya kop surat: logo BGN & SPPG utuh di kiri-kanan (tanpa lapisan putih), Badan Gizi Nasional, National Nutrition Agency, nama SPPG, yayasan, alamat, telepon & email, garis ganda, lalu identitas petugas lengkap',
       'Belakang kartu lebih ringkas: petunjuk absensi & peringatan berukuran kecil; tulisan "QR Absensi" (bukan cadangan/alternatif); kartu hilang: "Kartu milik …, bila ditemukan hubungi … atau kembalikan ke SPPG, alamat"',
       'NIK wajib cocok dengan tanggal lahir (digit 7–12 = DDMMYY, perempuan +40) dan jenis kelamin, untuk data orang dan penerima manfaat (termasuk NIK anak)',
