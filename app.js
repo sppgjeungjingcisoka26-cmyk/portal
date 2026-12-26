@@ -6,7 +6,7 @@
   var RILIS = [
     ['1.31', '26 Des 2026', ['Kepala halaman ringkas: tombol Tambah kini berupa ikon di samping kolom cari, dan setiap daftar punya kolom cari',
       'Judul tidak diulang: di halaman Pengaturan cukup satu judul dan catatannya di atas (Divisi, Jabatan, Shift, Peran, Isian data diri)',
-      'Struktur standar baru: Staf BGN (Pimpinan SPPG, Ahli Gizi, Akuntan), Pengelola Operasional, Produksi di bawah Juru Utama Masak (Head Chef), Operasional Produksi, dan Distribusi (Pengemudi, Asisten Pengemudi)']],
+      'Struktur standar baru: Staf BGN (Pimpinan SPPG, Ahli Gizi, Akuntan), Pengelola Operasional, Pengelola Operasional (Admin, Pengawas Lapangan, Head Chef), Operasional Produksi, Operasional, dan Distribusi (Pengemudi, Asisten Pengemudi)']],
     ['1.30', '26 Des 2026', ['Tampilan disegarkan: kontrol lebih ringkas, dropdown berpanah, kolom cari dan saringan dalam satu baris, tanggal tidak lagi meluber di HP',
       'Anggaran: pilihan rentang (hari ini, besok, minggu ini, bulan ini, bulan lalu, pilih tanggal) dalam satu dropdown dan langsung tampil tanpa tombol',
       'Gerak halus: halaman, kartu, dan daftar muncul bertahap; tombol memantul saat ditekan; tab aktif otomatis terlihat; mengikuti pengaturan "kurangi gerakan" di HP',
@@ -1004,7 +1004,7 @@
       '<div id="wadah"></div>';
     var w = $('#wadah');
     if (ext[sub]) return ext[sub][1](w, ubah);
-    if (sub === 'divisi') return vGenerik(w, 'DIVISI', 'Nama divisi bebas. Divisi "selalu masuk" tidak ikut libur giliran. Isi "Di bawah divisi" untuk susunan bertingkat (mis. Persiapan di bawah Juru Utama Masak).', { setelahDaftar: function (wd, r, segar) { if (window.Portal.kartuStruktur) window.Portal.kartuStruktur(wd, segar, ubah); } });
+    if (sub === 'divisi') return vGenerik(w, 'DIVISI', 'Nama divisi bebas. Divisi "selalu masuk" tidak ikut libur giliran. Isi "Di bawah divisi" bila perlu susunan bertingkat.', { setelahDaftar: function (wd, r, segar) { if (window.Portal.kartuStruktur) window.Portal.kartuStruktur(wd, segar, ubah); } });
     if (sub === 'jabatan') return vGenerik(w, 'JABATAN', 'Jabatan menentukan tarif insentif relawan. Kosongkan divisi bila berlaku untuk semua divisi.');
     if (sub === 'shift') return vGenerik(w, 'SHIFT', 'Shift yang melewati tengah malam dicatat sesuai aturan hari yang dipilih.');
     if (sub === 'peran') return vPeran(w, ubah);
