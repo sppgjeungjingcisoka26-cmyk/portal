@@ -1032,3 +1032,13 @@ button.pd-item{cursor:pointer}button.pd-item:hover{border-color:color-mix(in srg
 .pp-minggu{display:flex;flex-direction:column;gap:6px;margin-top:10px}
 .pp-hari-baris{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border:1px solid var(--garis);border-radius:12px;background:var(--kartu);font:inherit;color:inherit;cursor:pointer;text-align:left}
 .pp-hari-baris.libur{background:var(--lembut)}.pp-hari-baris.beda{border-color:color-mix(in srgb,var(--kuning) 45%,var(--garis))}
+
+/* ---- 1.35 Alat absen SIPRES: status jelas ---- */
+.al-kartu{border:1px solid var(--garis);border-radius:16px;padding:14px;margin-top:12px;display:flex;flex-direction:column;gap:10px;background:var(--kartu)}
+.al-atas{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.al-atas>div{display:flex;flex-direction:column;gap:2px}.al-nama{font-size:18px}
+.al-status{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:var(--lembut)}.al-status>div{display:flex;flex-direction:column;gap:2px}
+.al-titik{width:12px;height:12px;border-radius:50%;margin-top:5px;flex:none;background:var(--abu)}
+.al-kartu.hijau .al-titik{background:var(--hijau)}.al-kartu.merah .al-titik{background:var(--merah)}.al-kartu.kuning .al-titik{background:var(--kuning)}.al-kartu.biru .al-titik{background:var(--biru)}
+.al-kartu.hijau .al-status{background:color-mix(in srgb,var(--hijau) 9%,var(--kartu))}.al-kartu.merah .al-status{background:color-mix(in srgb,var(--merah) 8%,var(--kartu))}.al-kartu.kuning .al-status{background:color-mix(in srgb,var(--kuning) 10%,var(--kartu))}
+.al-aksi{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,128px),1fr));gap:8px}.al-aksi .btn{justify-content:center;text-align:center}
+.al-tunggu{margin:0}.al-galat summary,.al-lain summary,.al-langkah summary{cursor:pointer;color:var(--mute)}.al-lain .baris{margin-top:8px}

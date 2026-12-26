@@ -1310,6 +1310,18 @@
     if (/WIFI PUTUS/.test(g)) return 'Wi-Fi alat terputus.';
     return '';
   }
+  /** Status alat dalam bahasa sehari-hari: [judul, kelas warna, penjelasan]. */
+  function statusAlat(a) {
+    if (a.status !== 'AKTIF') return ['Nonaktif', 'abu', 'Alat tidak dipakai. Ubah statusnya bila ingin dipakai lagi.'];
+    if (!a.adaKunci) return ['Belum disiapkan', 'kuning', 'Buat kunci, unduh programnya, lalu upload ke alat lewat kabel USB.'];
+    if (!a.terakhir) return ['Belum pernah tersambung', 'merah', 'Pastikan alat menyala dan Wi-Fi (2,4 GHz) benar. Bila Wi-Fi salah, alat membuka hotspot SIPRES-01-SETUP sendiri setelah 3 menit.'];
+    if (!a.online) return ['Tidak tersambung', 'merah', 'Terakhir melapor ' + String(a.terakhir).slice(5) + '. Periksa daya listrik dan Wi-Fi alat. Relawan tetap bisa absen: tempelan disimpan di alat lalu dikirim saat tersambung.'];
+    if (a.siaga || a.siagaJam) return ['Siaga', 'abu', a.siaga ? 'Alat dimatikan dari Portal: tidak menerima kartu. Ketuk Aktifkan alat untuk menyalakan.' : 'Di luar jam aktif alat; alat menyala lagi otomatis pada jam aktif.'];
+    if (a.galat) return ['Tersambung, tapi kiriman gagal', 'merah', artiGalat(a.galat) || 'Alat tidak berhasil membaca jawaban Portal.'];
+    if (a.antrean) return ['Ada ' + a.antrean + ' absen menunggu terkirim', 'kuning', 'Ketuk Kirim antrean. Bila itu tempelan uji coba (kartu belum terdaftar), buang lewat Perintah lain › Hapus antrean.'];
+    if (a.mode) return ['Menunggu kartu dipasangkan', 'biru', 'Tempelkan kartu yang akan dipasangkan ke alat sekarang.'];
+    return ['Siap dipakai', 'hijau', 'Alat tersambung dan menerima kartu.'];
+  }
   function sehatAlat(a) {
     var r = a.rssi, sinyal = r >= -60 ? ['Kuat', 'hijau'] : r >= -72 ? ['Sedang', 'kuning'] : ['Lemah', 'merah'];
     var dtk = a.menyala || 0, lama = dtk >= 86400 ? Math.floor(dtk / 86400) + ' hari' : dtk >= 3600 ? Math.floor(dtk / 3600) + ' jam' : Math.max(1, Math.floor(dtk / 60)) + ' menit';
@@ -1326,22 +1338,37 @@
         '<div class="kartu"><div class="baris antara"><h2 style="margin:0">Alat SIPRES</h2>' + (ubah ? '<button class="btn utama" id="al_t">' + P.ikon('tambah') + ' Tambah alat</button>' : '') + '</div>' +
         '<p class="kecil mute">Alat ESP32 + RC522 sesuai Panduan Alat Absen. Setiap alat punya ID dan kunci sendiri; kunci hanya ditampilkan sekali saat dibuat.</p>' +
         (d.alat.length ? d.alat.map(function (a) {
-          return '<div class="kp-alat"><div><b>' + esc(a.nama) + '</b>' + (a.status !== 'AKTIF' ? ' ' + A.lencana('Nonaktif', '') : a.online ? ' ' + A.lencana('Tersambung', 'hijau') : ' ' + A.lencana(a.terakhir ? 'Tidak tersambung' : 'Belum pernah tersambung', 'merah')) + (a.mode ? ' ' + A.lencana('Mode daftar', 'biru') : '') +
-            (a.perintah ? ' ' + A.lencana('Menunggu: ' + (NAMA_PERINTAH[a.perintah] || a.perintah), 'kuning') : '') +
-            (a.siaga ? ' ' + A.lencana('Siaga (dimatikan dari Portal)', '') : a.siagaJam ? ' ' + A.lencana('Siaga: di luar jam aktif', '') : '') +
-            '<div class="kecil mute">' + esc([a.id, a.lokasi, a.terakhir && 'terakhir ' + a.terakhir.slice(5), a.versi && 'program ' + a.versi, a.antrean && a.antrean + ' antrean offline', !a.adaKunci && 'belum punya kunci'].filter(Boolean).join(' · ')) + '</div>' +
-            (a.rssi !== null && a.rssi !== undefined ? '<div class="kp-sehat">' + sehatAlat(a) + '</div>' : '') +
-            (a.galat ? '<div class="kotak-info bahaya kecil" style="margin-top:6px">Kiriman terakhir gagal' + (a.galatPada ? ' (' + esc(a.galatPada.slice(5)) + ')' : '') + ': <code>' + esc(a.galat) + '</code>' + (artiGalat(a.galat) ? '<br>' + esc(artiGalat(a.galat)) : '') + '</div>' : '') + '</div>' +
-            (ubah ? '<div class="baris">' + (a.status === 'AKTIF' && a.adaKunci ? '<button class="btn kecil" data-perintah="' + esc(a.id) + '">Perintah</button>' : '') + '<button class="btn kecil" data-stiker="' + esc(a.id) + '">Stiker bungkus</button><button class="btn kecil" data-label="' + esc(a.id) + '">Label alat</button><button class="btn kecil" data-kunci="' + esc(a.id) + '">' + (a.adaKunci ? 'Kunci baru' : 'Buat kunci') + '</button><button class="btn kecil" data-ubah="' + esc(a.id) + '">Ubah</button></div>' : '') + '</div>';
+          // 1.35: status dengan bahasa sehari-hari + tombol tindakan yang jelas
+          var st = statusAlat(a), lama = !a.versi || Number(a.versi) < 1.3;
+          return '<div class="al-kartu ' + st[1] + '"><div class="al-atas"><div><b class="al-nama">' + esc(a.nama) + '</b><span class="kecil mute">' + esc([a.lokasi, a.versi && 'program ' + a.versi].filter(Boolean).join(' · ')) + '</span></div>' +
+            (ubah ? '<button class="btn kecil" data-ubah="' + esc(a.id) + '">Ubah</button>' : '') + '</div>' +
+            '<div class="al-status"><span class="al-titik"></span><div><b>' + esc(st[0]) + '</b><span class="kecil">' + esc(st[2]) + '</span></div></div>' +
+            (a.perintah ? '<p class="kecil al-tunggu">⏳ Menunggu alat menjalankan: <b>' + esc(NAMA_PERINTAH[a.perintah] || a.perintah) + '</b> (±30 detik bila tersambung)</p>' : '') +
+            (a.galat ? '<details class="al-galat"><summary class="kecil">Detail kegagalan kirim' + (a.galatPada ? ' · ' + esc(a.galatPada.slice(5)) : '') + '</summary><p class="kecil"><code>' + esc(a.galat) + '</code></p></details>' : '') +
+            (a.rssi !== null && a.rssi !== undefined ? '<div class="kp-sehat">' + sehatAlat(a) + (a.terakhir ? '<span>🕑 Lapor ' + esc(a.terakhir.slice(11, 16)) + '</span>' : '') + '</div>' : '') +
+            (ubah && a.status === 'AKTIF' && lama && a.adaKunci ? '<div class="kotak-info kecil">Alat masih memakai program ' + esc(a.versi || 'lama') + '. Pasang program <b>1.3</b> sekali lewat kabel USB agar Wi-Fi, siaga, dan antrean bisa diatur dari sini: ketuk <b>Unduh program 1.3</b>, upload di Arduino IDE, selesai.</div>' : '') +
+            (ubah && a.status === 'AKTIF' ? '<div class="al-aksi">' +
+              (a.adaKunci ? '<button class="btn" data-cepat="SIAGA" data-a="' + esc(a.id) + '">' + (a.siaga ? '▶ Aktifkan alat' : '⏸ Matikan alat') + '</button>' +
+                '<button class="btn" data-cepat="WIFI" data-a="' + esc(a.id) + '">📶 Ganti Wi-Fi</button>' +
+                (a.antrean ? '<button class="btn" data-cepat="SINKRON" data-a="' + esc(a.id) + '">⤴ Kirim ' + a.antrean + ' antrean</button>' : '') +
+                '<a class="btn" href="#/kehadiran/kartu">🪪 Pasangkan kartu</a>' +
+                '<button class="btn" data-perintah="' + esc(a.id) + '">⋯ Perintah lain</button>' : '') +
+              (lama || !a.adaKunci ? '<button class="btn utama" data-kunci="' + esc(a.id) + '">' + (a.adaKunci ? 'Unduh program 1.3' : 'Buat kunci & unduh program') + '</button>' : '') + '</div>' : '') +
+            (ubah ? '<details class="al-lain"><summary class="kecil">Cetak stiker/label · kunci baru</summary><div class="baris"><button class="btn kecil" data-stiker="' + esc(a.id) + '">Stiker bungkus</button><button class="btn kecil" data-label="' + esc(a.id) + '">Label alat</button>' + (lama ? '' : '<button class="btn kecil" data-kunci="' + esc(a.id) + '">Kunci baru</button>') + '</div></details>' : '') + '</div>';
         }).join('') : P.kosong('Belum ada alat', 'Tambahkan alat, lalu buat kunci dan unduh programnya.')) + '</div>' +
-        (ubah ? '<div class="kartu" style="margin-top:14px"><h2>Pembaruan program lewat Wi-Fi</h2>' +
+        '<details class="kartu al-langkah" style="margin-top:14px"' + (d.alat.some(function (a) { return a.versi; }) ? '' : ' open') + '><summary><b>Cara memakai alat absen (4 langkah)</b></summary><ol class="kecil" style="padding-left:18px;margin:8px 0">' +
+          '<li><b>Tambah alat</b> lalu <b>Buat kunci & unduh program</b>; upload ke alat lewat kabel USB (sekali saja).</li>' +
+          '<li>Alat tersambung Wi-Fi dan statusnya di sini menjadi <b>Siap dipakai</b>. Ganti Wi-Fi kapan saja lewat tombol <b>Ganti Wi-Fi</b>.</li>' +
+          '<li><b>Pasangkan kartu</b> tiap relawan: Kehadiran › Kartu petugas › pilih nama › Pasangkan kartu RFID, lalu tempel kartu saat layar alat menampilkan MODE DAFTAR.</li>' +
+          '<li>Ubah <b>Absen dengan kartu RFID</b> menjadi Aktif di bawah. Relawan cukup menempelkan kartu saat masuk dan pulang.</li></ol></details>' +
+        (ubah ? '<details class="kartu" style="margin-top:14px"><summary><b>Lanjutan: pembaruan program lewat Wi-Fi</b></summary>' +
           '<p class="kecil mute">Setelah alat memakai program 1.3 (pasang sekali lewat kabel USB), versi berikutnya cukup diunggah di sini lalu dikirim ke alat tanpa membuka kotak. Bila pembaruan gagal, alat tetap memakai program lama.</p>' +
           (d.program ? '<dl class="ts-dl"><dt>Program siap kirim</dt><dd>versi ' + esc(d.program.versi) + ' · ' + Math.round(d.program.ukuran / 1024) + ' KB</dd><dt>Diunggah</dt><dd>' + esc(String(d.program.waktu || '').slice(0, 16)) + '</dd></dl>' : '<p class="kecil">Belum ada program yang diunggah.</p>') +
           '<ol class="kecil" style="padding-left:18px;margin:8px 0">' +
             '<li>Unduh <b>Program umum</b> (tanpa ID & kunci alat, tanpa Wi-Fi).</li>' +
             '<li>Di Arduino IDE: buka file itu › <b>Sketch › Export Compiled Binary</b>. Ambil file <code>.bin</code> (bukan yang berakhiran bootloader/partitions/merged).</li>' +
             '<li>Unggah di sini, lalu buka <b>Perintah › Perbarui program</b> di tiap alat.</li></ol>' +
-          '<div class="baris"><button class="btn" id="al_umum">Unduh program umum (.ino)</button><button class="btn utama" id="al_bin">Unggah program (.bin)</button></div></div>' : '') +
+          '<div class="baris"><button class="btn" id="al_umum">Unduh program umum (.ino)</button><button class="btn utama" id="al_bin">Unggah program (.bin)</button></div></details>' : '') +
         '<div class="kartu" style="margin-top:14px"><h2>Aturan absen kartu</h2>' +
           A.pilihSelect('al_aktif', 'Absen dengan kartu RFID', [['TIDAK', 'Belum aktif (alat hanya untuk memasangkan kartu)'], ['YA', 'Aktif']], v('RFID_AKTIF')) +
           '<label class="f"><span>' + esc(n.ABSEN_JEDA_GANDA_MENIT.keterangan) + '</span><input id="al_jeda" inputmode="numeric" value="' + esc(v('ABSEN_JEDA_GANDA_MENIT')) + '"></label>' +
@@ -1402,6 +1429,8 @@
             r.readAsDataURL(fl);
           } }] });
       };
+      $$('[data-cepat]', w).forEach(function (b) { b.onclick = function () { bukaPerintah(b.dataset.a, b.dataset.cepat); }; });
+      function bukaPerintah(idAlat, langsung) { var tombolP = w.querySelector('[data-perintah="' + idAlat + '"]'); if (tombolP) { tombolP.dataset.langsung = langsung || ''; tombolP.click(); } }
       $$('[data-perintah]', w).forEach(function (b) { b.onclick = function () {
         var a = d.alat.filter(function (x) { return x.id === b.dataset.perintah; })[0];
         var bisaPerbarui = d.program && d.program.versi !== a.versi;
@@ -1428,6 +1457,7 @@
           if (tb.dataset.p === 'PERBARUI') P.konfirmasi('Perbarui program ' + a.nama + '?', 'Lakukan di luar jam absen. Selama ±1–3 menit alat tidak bisa dipakai absen; petugas bisa pindai QR.', 'Perbarui').then(function (y) { if (y) kirimP(); });
           else kirimP();
         }; });
+        var lgs = b.dataset.langsung; b.dataset.langsung = ''; if (lgs) { var t2 = l.root.querySelector('[data-p="' + lgs + '"]'); if (t2) { if (lgs === 'WIFI' || lgs === 'SIAGA' || lgs === 'SINKRON') l.root.style.visibility = 'hidden'; t2.click(); if (lgs !== 'SIAGA' && lgs !== 'SINKRON') l.tutup(); } }
       }; });
       var bt = $('#al_t'); if (bt) bt.onclick = function () { simpanAlat(null); };
       $$('[data-kunci]', w).forEach(function (b) { b.onclick = function () { var a = d.alat.filter(function (x) { return x.id === b.dataset.kunci; })[0]; P.konfirmasi('Buat kunci baru?', 'Kunci lama langsung tidak berlaku; program alat harus diisi kunci baru.', 'Buat').then(function (y) { if (y) buatKunci(a.id, a.nama); }); }; });
