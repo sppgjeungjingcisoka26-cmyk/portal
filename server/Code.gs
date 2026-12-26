@@ -24,9 +24,9 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '1.34.0';
+var VERSI = '1.35.0';
 var VERSI_RILIS = '2026-12-27';
-var VERSI_SKEMA = 24;
+var VERSI_SKEMA = 25;
 var ZONA_BAWAAN = 'Asia/Jakarta';
 
 var META = ['sppg_id', 'dibuat_pada', 'dibuat_oleh', 'diubah_pada', 'diubah_oleh', 'dihapus'];
@@ -794,8 +794,80 @@ function periksaNikLahir_(nama, o, berubah) {
     if (kena(['identity_code', 'type', 'tanggal_lahir', 'gender']) && o.type === 'nik') pesan = cocokNikLahir_(o.identity_code, o.tanggal_lahir, o.gender);
     if (!pesan && kena(['nik', 'tanggal_lahir', 'gender'])) pesan = cocokNikLahir_(o.nik, o.tanggal_lahir, o.gender);
     if (!pesan && kena(['identity_code_anak', 'tanggal_lahir_anak'])) pesan = cocokNikLahir_(o.identity_code_anak, o.tanggal_lahir_anak, '', 'NIK anak');
+    if (!pesan) pesan = logikaPenerima_(o, berubah);
   }
   if (pesan) throw galat_('ISIAN', pesan);
+}
+function bulanAntara_(a, b) {
+  if (!/^\d{4}-\d{2}-\d{2}/.test(a || '') || !/^\d{4}-\d{2}-\d{2}/.test(b || '')) return null;
+  var m = (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7));
+  if (Number(b.slice(8, 10)) < Number(a.slice(8, 10))) m--;
+  return m;
+}
+/** Tanggal lahir menurut NIK (abad dipilih yang masuk akal terhadap hari ini) → 'YYYY-MM-DD' atau ''. */
+function lahirDariNik_(nik) {
+  nik = String(nik || '').replace(/\D/g, ''); if (nik.length !== 16) return '';
+  var dd = Number(nik.substr(6, 2)); if (dd > 40) dd -= 40;
+  var yy = Number(nik.substr(10, 2)), th = 2000 + yy; if (th > Number(hariIni_().slice(0, 4))) th -= 100;
+  return th + '-' + nik.substr(8, 2) + '-' + ('0' + dd).slice(-2);
+}
+/** Aturan pendataan BNBA (1.35): masa balita, ibu hamil, ibu menyusui, kecocokan NIK ibu–anak, dan data ganda antar instansi. */
+function logikaPenerima_(o, berubah) {
+  var kena = function (d) { return !berubah || d.some(function (k) { return berubah[k]; }); };
+  var kini = hariIni_(), sub = String(o.sub_kategori || '').toLowerCase(), umur = bulanAntara_(o.tanggal_lahir, kini);
+  var kolomUtama = ['tanggal_lahir', 'gender', 'sub_kategori', 'hpht', 'tanggal_lahir_anak', 'identity_code_anak', 'identity_code_ibu', 'nama_anak', 'nama_ibu', 'identity_code', 'type'];
+  if (!kena(kolomUtama)) return '';
+  if (o.tanggal_lahir && o.tanggal_lahir > kini) return 'Tanggal lahir tidak boleh setelah hari ini.';
+  if (/balita/.test(sub)) {
+    if (umur !== null && umur >= 60) return 'Balita harus berusia di bawah 5 tahun (0–59 bulan). Usia saat ini ' + Math.floor(umur / 12) + ' tahun ' + (umur % 12) + ' bulan.';
+    var nikIbu = String(o.identity_code_ibu || '').replace(/\D/g, '');
+    if (nikIbu) {
+      if (nikIbu.length !== 16) return 'NIK ibu harus 16 angka.';
+      if (Number(nikIbu.substr(6, 2)) <= 40) return 'NIK ibu menunjukkan laki-laki (tanggal lahir di NIK tidak ditambah 40). Periksa NIK ibu.';
+      if (nikIbu === String(o.identity_code || '').replace(/\D/g, '')) return 'NIK ibu tidak boleh sama dengan NIK balita.';
+      var bedaIbu = bulanAntara_(lahirDariNik_(nikIbu), o.tanggal_lahir);
+      if (bedaIbu !== null && bedaIbu < 12 * 12) return 'Tidak logis: menurut NIK ibu, ibu baru berusia ' + Math.floor(bedaIbu / 12) + ' tahun saat balita lahir. Periksa NIK ibu atau tanggal lahir balita.';
+    }
+  }
+  if (/hamil|menyusui/.test(sub)) {
+    if (o.gender && o.gender !== 'P') return 'Ibu hamil/menyusui harus berjenis kelamin perempuan.';
+    if (umur !== null && (umur < 10 * 12 || umur > 55 * 12)) return 'Usia ibu ' + Math.floor(umur / 12) + ' tahun tidak wajar untuk ibu hamil/menyusui (10–55 tahun). Periksa tanggal lahir.';
+  }
+  if (/hamil/.test(sub)) {
+    if (!o.hpht) return 'Ibu hamil wajib diisi HPHT (hari pertama haid terakhir).';
+    if (o.hpht > kini) return 'HPHT tidak boleh setelah hari ini.';
+    var usiaHamil = bulanAntara_(o.hpht, kini);
+    if (usiaHamil !== null && usiaHamil >= 10) return 'HPHT ' + usiaHamil + ' bulan lalu: kehamilan lebih dari 42 minggu tidak wajar. Bila sudah melahirkan, ubah menjadi Ibu Menyusui.';
+  }
+  if (/menyusui/.test(sub)) {
+    if (!o.nama_anak || !o.tanggal_lahir_anak) return 'Ibu menyusui wajib diisi nama dan tanggal lahir anak.';
+    if (o.tanggal_lahir_anak > kini) return 'Tanggal lahir anak tidak boleh setelah hari ini.';
+    var umurAnak = bulanAntara_(o.tanggal_lahir_anak, kini);
+    if (umurAnak !== null && umurAnak >= 24) return 'Ibu menyusui berlaku sampai anak berusia 2 tahun (0–23 bulan). Anak sudah ' + umurAnak + ' bulan.';
+    var bedaAnak = bulanAntara_(o.tanggal_lahir, o.tanggal_lahir_anak);
+    if (bedaAnak !== null && bedaAnak < 12 * 12) return 'Tidak logis: ibu baru berusia ' + Math.floor(bedaAnak / 12) + ' tahun saat anak lahir. Periksa tanggal lahir ibu atau anak.';
+    var nikAnak = String(o.identity_code_anak || '').replace(/\D/g, '');
+    if (nikAnak && nikAnak === String(o.identity_code || '').replace(/\D/g, '')) return 'NIK anak tidak boleh sama dengan NIK ibu.';
+  }
+  // data ganda: orang yang sama sudah terdata di instansi lain (atau di instansi ini sebagai baris lain)
+  if (kena(['identity_code', 'nik', 'identity_code_anak'])) {
+    var kode = String(o.identity_code || '').replace(/\s/g, ''), nik = String(o.nik || '').replace(/\D/g, '');
+    var kembar = kode || nik ? baca_('PENERIMA', function (x) {
+      if (x.id === o.id) return false;
+      var xk = String(x.identity_code || '').replace(/\s/g, ''), xn = String(x.nik || '').replace(/\D/g, '');
+      return (kode && (xk === kode || xn === kode)) || (nik && (xn === nik || xk === nik));
+    })[0] : null;
+    if (kembar) {
+      var ins = cari_('INSTANSI', kembar.instansi_id) || {};
+      return 'Data ganda: ' + (o.type === 'nisn' ? 'NISN' : 'NIK') + ' ini sudah terdata atas nama ' + kembar.nama_lengkap + ' di ' + (ins.nama || 'instansi lain') + '. Satu orang hanya boleh terdata di satu instansi.';
+    }
+    var nikAnak2 = String(o.identity_code_anak || '').replace(/\D/g, '');
+    if (nikAnak2 && /menyusui/.test(sub)) {
+      var anakGanda = baca_('PENERIMA', function (x) { return x.id !== o.id && String(x.identity_code_anak || '').replace(/\D/g, '') === nikAnak2 && /menyusui/i.test(x.sub_kategori || ''); })[0];
+      if (anakGanda) return 'Data ganda: anak dengan NIK ini sudah tercatat untuk ibu menyusui ' + anakGanda.nama_lengkap + ' di ' + ((cari_('INSTANSI', anakGanda.instansi_id) || {}).nama || 'instansi lain') + '.';
+    }
+  }
+  return '';
 }
 
 function defKolom_(nama, k) {
@@ -6278,7 +6350,8 @@ skema_('PERANGKAT_ABSEN', { awalan: 'ALT', kolom: [
   { k: 'id' }, { k: 'nama', t: 't', w: 1 }, { k: 'lokasi', t: 't' }, { k: 'kunci_hash', t: 't' }, { k: 'garam', t: 't' },
   { k: 'status', t: 'p', p: ['AKTIF', 'NONAKTIF'], bawaan: 'AKTIF' }, { k: 'mode', t: 't' }, { k: 'mode_untuk', t: 't' }, { k: 'mode_sampai', t: 't' },
   { k: 'terakhir_online', t: 't' }, { k: 'versi_program', t: 't' }, { k: 'antrean', t: 't' }, { k: 'mati_diberitahu', t: 't' },
-  { k: 'rssi', t: 't' }, { k: 'menyala_detik', t: 't' }, { k: 'memori', t: 't' }, { k: 'suhu_chip', t: 't' }, { k: 'perintah', t: 't' }, { k: 'perintah_pada', t: 't' }
+  { k: 'rssi', t: 't' }, { k: 'menyala_detik', t: 't' }, { k: 'memori', t: 't' }, { k: 'suhu_chip', t: 't' }, { k: 'perintah', t: 't' }, { k: 'perintah_pada', t: 't' },
+  { k: 'perintah_isi', t: 't' }, { k: 'siaga', t: 't' }, { k: 'galat_terakhir', t: 't' }, { k: 'galat_pada', t: 't' }
 ]});
 
 // ---------- 13.18 LEGALITAS DAPUR, SERTIFIKAT PETUGAS, SOP & JUKNIS ----------
@@ -7033,6 +7106,8 @@ function ingatkanLegal_() {
   B.ABSEN_JEDA_GANDA_MENIT = ['2', 'Tempel/pindai ulang dalam sekian menit dianggap sama (semua cara absen)'];
   B.RFID_OFFLINE_MAKS_JAM = ['12', 'Absen yang tersimpan di alat saat internet putus diterima paling lama sekian jam'];
   B.RFID_ALAT_MATI_MENIT = ['30', 'Beri tahu Admin bila alat absen tidak tersambung lebih dari sekian menit'];
+  B.RFID_JAM_AKTIF = ['', 'Jam alat absen aktif menerima kartu, mis. 04:00-20:00 (kosong = selalu aktif; di luar jam alat siaga)'];
+  B.RFID_LAYAR_ANGKA = ['JAM', 'Isi layar angka 4 digit di alat: JAM (jam besar) atau HADIR (jumlah hadir hari ini)'];
   KET_TABEL.KARTU = 'Kartu petugas fisik (RFID + QR): nomor, UID, status, riwayat penerbitan.';
   KET_TABEL.PERANGKAT_ABSEN = 'Alat absen RFID: nama, lokasi, kunci (teracak), status tersambung.';
 })();
@@ -7040,7 +7115,7 @@ function ingatkanLegal_() {
 var KARTU_SELESAI = { DIGANTI: 1, DITARIK: 1, KEDALUWARSA: 1 };
 var PILIH_KARTU = {
   KARTU_GAYA: ['BERSIH', 'PENUH', 'PITA'], KARTU_STAF: ['YA', 'TIDAK'], KARTU_METODE: ['RFID_QR', 'QR', 'RFID', 'PORTAL', 'SEMUA'],
-  KARTU_CETAK_TATA: ['PER_KARTU', 'A4_8', 'KUSTOM'], KARTU_CETAK_TANDA: ['YA', 'TIDAK'], RFID_AKTIF: ['YA', 'TIDAK']
+  KARTU_CETAK_TATA: ['PER_KARTU', 'A4_8', 'KUSTOM'], KARTU_CETAK_TANDA: ['YA', 'TIDAK'], RFID_AKTIF: ['YA', 'TIDAK'], RFID_LAYAR_ANGKA: ['JAM', 'HADIR']
 };
 
 /** Memeriksa isian Pengaturan kartu/RFID sebelum disimpan. */
@@ -7063,6 +7138,7 @@ function periksaAturKartu_(k, v) {
     });
   }
   if (k === 'KARTU_TEMPLAT_AKTIF' && !/^[\w-]{0,30}$/.test(v)) throw galat_('ISIAN', 'Template aktif tidak dikenal.');
+  if (k === 'RFID_JAM_AKTIF' && v && !/^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$/.test(v)) throw galat_('ISIAN', 'Jam aktif alat ditulis seperti 04:00-20:00, atau kosongkan.');
 }
 
 function pengelolaKartu_(ctx) {
@@ -7316,11 +7392,20 @@ function aKartuGambar(d, ctx) {
 
 // ----- alat absen -----
 function alatOnline_(a) { return !!(a.terakhir_online && menit_(jamKini_()) - menit_(a.terakhir_online) <= Math.max(3, angka_(nilaiPengaturan_('RFID_ALAT_MATI_MENIT') || 30))); }
+/** Di luar RFID_JAM_AKTIF alat siaga (tidak menerima kartu). Mendukung rentang lewat tengah malam, mis. 20:00-04:00. */
+function siagaJam_() {
+  var j = String(nilaiPengaturan_('RFID_JAM_AKTIF') || ''), m = /^(\d\d):(\d\d)-(\d\d):(\d\d)$/.exec(j);
+  if (!m) return false;
+  var kini = jamKini_().slice(11, 16), a = m[1] + ':' + m[2], b = m[3] + ':' + m[4];
+  return a <= b ? !(kini >= a && kini < b) : !(kini >= a || kini < b);
+}
+var PERINTAH_ALAT = ['RESTART', 'BUNYI', 'SINKRON', 'PERBARUI', 'HAPUS_ANTREAN', 'SETUP_WIFI', 'WIFI'];
 function daftarAlat_() {
   return baca_('PERANGKAT_ABSEN').map(function (a) {
     return { id: a.id, nama: a.nama, lokasi: a.lokasi, status: a.status, online: alatOnline_(a), terakhir: a.terakhir_online, versi: a.versi_program,
       antrean: angka_(a.antrean), adaKunci: !!a.kunci_hash, mode: a.mode === 'DAFTAR' && a.mode_sampai >= sekarang_() ? 'DAFTAR' : '',
-      rssi: a.rssi ? angka_(a.rssi) : null, menyala: angka_(a.menyala_detik), memori: angka_(a.memori), suhu: a.suhu_chip ? angka_(a.suhu_chip) : null, perintah: a.perintah || '' };
+      rssi: a.rssi ? angka_(a.rssi) : null, menyala: angka_(a.menyala_detik), memori: angka_(a.memori), suhu: a.suhu_chip ? angka_(a.suhu_chip) : null, perintah: a.perintah || '',
+      siaga: a.siaga === 'YA', siagaJam: siagaJam_(), galat: a.galat_terakhir || '', galatPada: a.galat_pada || '' };
   });
 }
 function hashKunciAlat_(kunci, garam) { return hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, garam + ':' + kunci, Utilities.Charset.UTF_8)); }
@@ -7364,9 +7449,20 @@ function aAlatAbsen(d, ctx) {
     }
     if (d.aksi === 'hapus') { ubah_('PERANGKAT_ABSEN', a.id, { status: 'NONAKTIF', kunci_hash: '', mode: '' }, ctx); return { alat: daftarAlat_() }; }
     if (d.aksi === 'perintah') {
-      if (['RESTART', 'BUNYI', 'SINKRON', 'PERBARUI'].indexOf(d.perintah) < 0) throw galat_('ISIAN', 'Perintah tidak dikenal.');
+      if (PERINTAH_ALAT.indexOf(d.perintah) < 0) throw galat_('ISIAN', 'Perintah tidak dikenal.');
       if (d.perintah === 'PERBARUI' && !programAlat_()) throw galat_('ISIAN', 'Unggah program (.bin) dulu di bagian Pembaruan program.');
-      ubah_('PERANGKAT_ABSEN', a.id, { perintah: d.perintah, perintah_pada: sekarang_() }, ctx);
+      var isi = '';
+      if (d.perintah === 'WIFI') { // ganti Wi-Fi dari Portal: dikirim sekali ke alat lalu langsung dihapus dari Portal
+        var wn = String(d.wifi_nama || '').trim(), wp = String(d.wifi_sandi || '');
+        if (!wn || wn.length > 32 || wp.length > 63 || /[\\"]/.test(wn + wp)) throw galat_('ISIAN', 'Nama Wi-Fi 1–32 huruf, sandi maks. 63 huruf, tanpa tanda " atau \\.');
+        isi = JSON.stringify({ s: wn, p: wp });
+      }
+      ubah_('PERANGKAT_ABSEN', a.id, { perintah: d.perintah, perintah_pada: sekarang_(), perintah_isi: isi }, ctx, d.perintah === 'WIFI');
+      if (d.perintah === 'WIFI') audit_(ctx, 'UBAH', 'PERANGKAT_ABSEN', a.id, { perintah: 'WIFI → ' + String(d.wifi_nama || '').trim() });
+      return { alat: daftarAlat_() };
+    }
+    if (d.aksi === 'siaga') { // matikan/hidupkan penerimaan kartu dari jauh; alat tetap tersambung
+      ubah_('PERANGKAT_ABSEN', a.id, { siaga: d.siaga ? 'YA' : '' }, ctx);
       return { alat: daftarAlat_() };
     }
     throw galat_('AKSI', 'Aksi alat tidak dikenal.');
@@ -7481,6 +7577,7 @@ function rfidSatu_(a, uidMentah, bukti) {
     return jawabAlat_('KARTU TERPASANG', namaLcd_(namaOrang_(k.orang_id)), 2, { daftar: true });
   }
   if (nilaiPengaturan_('RFID_AKTIF') !== 'YA') return jawabAlat_('ABSEN KARTU', 'BELUM AKTIF', 3);
+  if (!bukti.tersinkron && (a.siaga === 'YA' || siagaJam_())) return jawabAlat_('ALAT SIAGA', 'DI LUAR JAM', 3);
   var cocok = baca_('KARTU', function (x) { return x.uid_rfid === uid && !KARTU_SELESAI[x.status]; });
   var kt = cocok.filter(function (x) { return x.status === 'AKTIF'; })[0] || cocok[0];
   if (!kt) { tolakAbsen_('', 'RFID', 'Kartu belum terdaftar (UID ' + uid + ') di ' + a.nama); return jawabAlat_('KARTU BELUM', 'TERDAFTAR', 3); }
@@ -7510,19 +7607,21 @@ function aRfid(d) {
   var patch = {};
   if (!a.terakhir_online || menit_(kini) - menit_(a.terakhir_online) >= 2 || a.mati_diberitahu) { patch.terakhir_online = kini.slice(0, 16); patch.mati_diberitahu = ''; }
   if (d.versi && d.versi !== a.versi_program) patch.versi_program = String(d.versi).slice(0, 20);
+  if (d.galat !== undefined && String(d.galat) !== String(a.galat_terakhir || '')) { patch.galat_terakhir = String(d.galat).slice(0, 80); patch.galat_pada = d.galat ? kini.slice(0, 16) : ''; }
   if (d.antrean !== undefined && String(d.antrean) !== String(a.antrean)) patch.antrean = String(angka_(d.antrean));
   if (jenis === 'PING' && d.rssi !== undefined && (!a.rssi || menit_(kini) - menit_(a.terakhir_online || kini) >= 2 || patch.terakhir_online)) {
     patch.rssi = String(angka_(d.rssi)); patch.menyala_detik = String(angka_(d.uptime)); patch.memori = String(angka_(d.heap)); patch.suhu_chip = String(Math.round(angka_(d.suhu)));
   }
   if (jenis === 'OTA') return otaPotongan_(d);
-  var dasar = { jam: kini, rfidAktif: nilaiPengaturan_('RFID_AKTIF') === 'YA', nama: teksLcd_(a.nama) };
+  var dasar = { jam: kini, rfidAktif: nilaiPengaturan_('RFID_AKTIF') === 'YA', nama: teksLcd_(a.nama), siaga: a.siaga === 'YA' || siagaJam_(), angka: nilaiPengaturan_('RFID_LAYAR_ANGKA') || 'JAM' };
   return denganKunci_(function () {
-    if (jenis === 'PING' && a.perintah) { patch.perintah = ''; patch.perintah_pada = ''; }
+    if (jenis === 'PING' && a.perintah) { patch.perintah = ''; patch.perintah_pada = ''; patch.perintah_isi = ''; }
     if (Object.keys(patch).length) ubah_('PERANGKAT_ABSEN', a.id, patch, { akun: null }, true);
     if (jenis === 'PING') {
       var daftar = a.mode === 'DAFTAR' && a.mode_sampai >= kini, hd = hadirHariIni_(), x = { mode: daftar ? 'DAFTAR' : '', hadir: hd.hadir, total: hd.total };
       if (a.perintah) {
         x.perintah = a.perintah;
+        if (a.perintah === 'WIFI') { try { var wi = JSON.parse(a.perintah_isi || '{}'); x.wifiNama = wi.s || ''; x.wifiSandi = wi.p || ''; } catch (e) { delete x.perintah; } }
         if (a.perintah === 'PERBARUI') { var pg = programAlat_(); if (pg && pg.versi !== a.versi_program) { x.otaVersi = pg.versi; x.otaUkuran = pg.ukuran; x.otaMd5 = pg.md5; } else delete x.perintah; }
       }
       return jawabAlat_(daftar ? 'MODE DAFTAR' : '', daftar ? namaLcd_(namaOrang_((cari_('KARTU', a.mode_untuk) || {}).orang_id)) : '', 0, Object.assign(dasar, x));
