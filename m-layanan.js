@@ -44,7 +44,23 @@
     if (!pPorsi.t && akhirPekan(t)) t = hariKerja(t, 1);
     w.innerHTML = '<div class="kerangka"></div>';
     P.api('porsiData', { dari: t, sampai: t }).then(function (r) {
-      var h = r.hari[0] || {}, ubah = r.bolehUbah;
+      var h = r.hari[0] || {}, ubah = r.bolehUbah, ringkas = P.hak('PENERIMA').cakupan === 'INSTANSI' || r.instansi.length <= 3;
+      var navHari = '<div class="pp-nav"><button class="btn" id="ph_k" aria-label="Hari sebelumnya">‹</button>' + A.pilihTanggal('ph_t', t) + '<button class="btn" id="ph_n" aria-label="Hari berikutnya">›</button></div>' +
+        '<div class="pp-hari"><b>' + esc(A.namaHari(t)) + ', ' + esc(P.tglIndo(t)) + '</b>' + (h.buka ? A.lencana('Hari operasional', 'hijau') : A.lencana('Libur / tidak operasional', 'kuning')) + '</div>';
+      if (ringkas) {
+        // 1.34: PIC/instansi sedikit → kartu per instansi dengan angka besar, tanpa tabel lebar
+        w.innerHTML = '<div class="kartu pp-kepala">' + navHari + '</div>' +
+          r.instansi.map(function (x) {
+            var p = x.hari[0] || { kecil: 0, besar: 0 }, beda = p.kecil !== x.acuan_kecil || p.besar !== x.acuan_besar;
+            var angka = function (kunci, label, nil) { return '<label class="pp-angka"><span>' + label + '</span>' + (ubah ? '<input class="mini-in" data-k="' + kunci + '" inputmode="numeric" value="' + nil + '" aria-label="' + label + ' ' + esc(x.nama) + '">' : '<b>' + nil + '</b>') + '</label>'; };
+            return '<div class="kartu pp-ins' + (beda ? ' beda' : '') + '" data-i="' + esc(x.id) + '" data-ak="' + x.acuan_kecil + '" data-ab="' + x.acuan_besar + '" data-k0="' + p.kecil + '" data-b0="' + p.besar + '">' +
+              '<div class="pp-ins-atas"><b>' + esc(x.nama) + '</b>' + (beda ? A.lencana('Diubah dari acuan', 'kuning') : '') + '</div>' +
+              '<div class="pp-angka2">' + angka('k', 'Porsi kecil', p.kecil) + angka('b', 'Porsi besar', p.besar) + '</div>' +
+              '<p class="kecil mute">Acuan: ' + x.acuan_kecil + ' kecil · ' + x.acuan_besar + ' besar' + (p.keterangan ? ' · ' + esc(p.keterangan) : '') + '</p></div>';
+          }).join('') +
+          (r.instansi.length > 1 ? '<p class="kecil"><b>Total: <span id="ph_tk">' + h.kecil + '</span> kecil · <span id="ph_tb">' + h.besar + '</span> besar</b></p>' : '<span id="ph_tk" hidden></span><span id="ph_tb" hidden></span>') +
+          (ubah ? '<div class="kartu"><label class="f"><span>Keterangan perubahan (opsional)</span><input id="ph_ket" placeholder="mis. libur sekolah, ujian, kegiatan"></label><div class="pp-tombol"><button class="btn" id="ph_nol">Libur hari ini (0)</button><button class="btn" id="ph_acuan">Kembali ke acuan</button><button class="btn utama" id="ph_s">Simpan</button></div><p class="kecil mute">Isi 0 dan 0 bila libur. Sabtu dan Minggu dilewati tombol ‹ ›.</p></div>' : '<p class="kecil mute">Sabtu dan Minggu dilewati tombol ‹ ›.</p>');
+      } else
       w.innerHTML = '<div class="kepala-hal"><div class="baris" style="gap:6px"><button class="btn kecil" id="ph_k" aria-label="Hari sebelumnya">‹</button>' + A.pilihTanggal('ph_t', t) + '<button class="btn kecil" id="ph_n" aria-label="Hari berikutnya">›</button></div>' +
         '<div>' + (h.buka ? A.lencana('Hari operasional', 'hijau') : A.lencana('Libur / tidak operasional', 'kuning')) + ' <b>' + esc(A.namaHari(t)) + '</b></div></div>' +
         '<p class="kecil mute">Porsi per instansi untuk tanggal ini. ' + (ubah ? 'Ubah angkanya langsung (isi 0 dan 0 bila sekolah libur), lalu tekan Simpan. Angka yang sama dengan acuan berarti kembali normal.' : '') + ' Sabtu dan Minggu dilewati tombol ‹ ›.</p>' +
@@ -59,13 +75,13 @@
       $('#ph_n').onclick = function () { pPorsi.t = hariKerja(t, 1); pPorsiHari(w, induk); };
       $('#ph_t').onchange = function () { pPorsi.t = this.value; pPorsiHari(w, induk); };
       if (!ubah) return;
-      var total = function () { var k = 0, b = 0; $$('tr[data-i]', w).forEach(function (tr) { k += Number($('[data-k=k]', tr).value) || 0; b += Number($('[data-k=b]', tr).value) || 0; }); $('#ph_tk').textContent = k; $('#ph_tb').textContent = b; };
+      var total = function () { var k = 0, b = 0; $$('[data-i]', w).forEach(function (tr) { k += Number($('[data-k=k]', tr).value) || 0; b += Number($('[data-k=b]', tr).value) || 0; }); $('#ph_tk').textContent = k; $('#ph_tb').textContent = b; };
       $$('.mini-in', w).forEach(function (i) { i.oninput = total; });
       $('#ph_nol').onclick = function () { $$('.mini-in', w).forEach(function (i) { i.value = 0; }); total(); };
-      $('#ph_acuan').onclick = function () { $$('tr[data-i]', w).forEach(function (tr) { $('[data-k=k]', tr).value = tr.dataset.ak; $('[data-k=b]', tr).value = tr.dataset.ab; }); total(); };
+      $('#ph_acuan').onclick = function () { $$('[data-i]', w).forEach(function (tr) { $('[data-k=k]', tr).value = tr.dataset.ak; $('[data-k=b]', tr).value = tr.dataset.ab; }); total(); };
       $('#ph_s').onclick = function () {
         var b = this, grup = {};
-        $$('tr[data-i]', w).forEach(function (tr) {
+        $$('[data-i]', w).forEach(function (tr) {
           var k = Number($('[data-k=k]', tr).value) || 0, bs = Number($('[data-k=b]', tr).value) || 0;
           if (String(k) === tr.dataset.k0 && String(bs) === tr.dataset.b0) return;
           var kembali = String(k) === tr.dataset.ak && String(bs) === tr.dataset.ab, kunci = kembali ? 'acuan' : k + '|' + bs;
@@ -90,6 +106,20 @@
       // Sabtu & Minggu disembunyikan bila tidak operasional.
       var idx = r.hari.map(function (h, i) { return i; }).filter(function (i) { return r.hari[i].buka || !akhirPekan(r.hari[i].tanggal); });
       var hari = idx.map(function (i) { return r.hari[i]; });
+      if (P.hak('PENERIMA').cakupan === 'INSTANSI' && r.instansi.length === 1) {
+        var x1 = r.instansi[0];
+        w.innerHTML = '<div class="kartu pp-kepala"><div class="pp-nav"><button class="btn" id="pp_k" aria-label="Minggu sebelumnya">‹</button><b class="pp-rentang">' + P.tglIndo(dari) + ' – ' + P.tglIndo(sampai) + '</b><button class="btn" id="pp_n" aria-label="Minggu berikutnya">›</button></div>' +
+          '<p class="kecil mute" style="margin:6px 0 0">' + esc(x1.nama) + ' · acuan ' + x1.acuan_kecil + ' kecil · ' + x1.acuan_besar + ' besar</p></div>' +
+          '<div class="pp-minggu">' + idx.map(function (i) {
+            var p = x1.hari[i], hb = r.hari[i].buka, beda = hb && (p.kecil !== x1.acuan_kecil || p.besar !== x1.acuan_besar);
+            return '<button type="button" class="pp-hari-baris' + (hb ? '' : ' libur') + (beda ? ' beda' : '') + '" data-hr="' + r.hari[i].tanggal + '"><span><b>' + esc(A.namaHari(r.hari[i].tanggal)) + '</b><span class="kecil mute"> ' + esc(P.tglIndo(r.hari[i].tanggal)) + '</span></span>' +
+              '<span>' + (hb ? '<b>' + p.kecil + '</b> kecil · <b>' + p.besar + '</b> besar' : A.lencana('Libur', 'kuning')) + '</span></button>';
+          }).join('') + '</div><p class="kecil mute">Ketuk hari untuk mengubah porsinya (mis. libur sekolah, ujian).</p>';
+        $('#pp_k').onclick = function () { pPorsiMinggu.d = A.geser(dari, -7); pPorsiMinggu(w, induk); };
+        $('#pp_n').onclick = function () { pPorsiMinggu.d = A.geser(dari, 7); pPorsiMinggu(w, induk); };
+        $$('[data-hr]', w).forEach(function (b) { b.onclick = function () { pPorsi.t = b.dataset.hr; pPorsi.m = 'hari'; pPorsi(induk); }; });
+        return;
+      }
       w.innerHTML = '<div class="kepala-hal"><div class="baris" style="gap:6px"><button class="btn kecil" id="pp_k">‹</button><b>' + P.tglIndo(dari) + ' – ' + P.tglIndo(sampai) + '</b><button class="btn kecil" id="pp_n">›</button></div>' +
         (r.bolehUbah ? '<div class="baris"><button class="btn" id="pp_libur">Ubah beberapa hari sekaligus</button><a class="btn" href="#/penerima/bnba">Acuan dari Pendataan</a></div>' : '') + '</div>' +
         '<p class="kecil mute">Porsi = acuan instansi pada hari operasional, kecuali yang diubah (libur sekolah, ujian, dll.). Sabtu/Minggu tidak ditampilkan bila libur. Ketuk nama hari untuk mengubah porsi hari itu.</p>' +
@@ -216,24 +246,33 @@
     var ins = d.instansi.filter(function (x) { return x.id === iid; })[0] || {}, prof = d.profil || { terbuka: true };
     var pos = ins.jenis === 'POSYANDU', q = '';
     var semua = P.hak('PENERIMA').cakupan === 'SEMUA';
-    w.innerHTML = '<div class="kepala-hal"><div>' + (r.instansi.length > 1 ? '<button class="tautan" id="bi_kembali">‹ Semua instansi</button>' : '') + '<h2 style="margin:4px 0 0">' + esc(ins.nama) + '</h2><p class="mute kecil">' + d.baris.length + ' penerima · ' + ins.kecil + ' porsi kecil · ' + ins.besar + ' porsi besar</p></div>' +
-      '<div class="baris">' + (d.pengelola ? (prof.terbuka ? '<button class="btn" id="bi_kunci">🔒 Kunci pendataan</button>' : '<button class="btn" id="bi_buka">Buka pendataan ulang</button>') : '') +
-      (d.bolehUbah && semua ? '<label class="btn">Unggah Excel<input type="file" id="bi_f" accept=".xlsx,.xls" hidden></label>' : '') +
-      (d.bolehUbah ? '<button class="btn utama" id="bi_t">' + P.ikon('tambah') + ' Tambah penerima</button>' : '') +
-      '<button class="btn" id="bi_x">Unduh Excel</button><button class="btn" id="bi_fm">Unduh formulir (PDF)</button>' + (semua && d.bolehUbah ? '<button class="btn" id="bi_a">Jadikan acuan</button>' : '') +
-      (semua && P.bolehUbah('DOKUMEN') ? '<button class="btn" id="bi_spk">Buat SPK</button>' : '') + '</div></div>' +
-      '<p class="kecil mute" style="margin:-4px 0 10px">' + (!semua ? 'Isi data setiap penerima di sini. ' : '') + '"Unduh Excel" = berkas impor BNBA (Import-3B) yang sudah terisi. "Unduh formulir" = Formulir Pendataan PM format BGN (identitas, rekap, lampiran) siap cetak dan ditandatangani.' +
-        (semua && d.profil && (!d.profil.npsn || !d.profil.tgl_mulai_mbg || !d.profil.lat) ? ' Lengkapi data instansi (ID/NPSN, tanggal mulai MBG, titik lokasi, jam terima) di tab Instansi agar formulir terisi penuh.' : '') + '</p>' +
-      (prof.terbuka ? (prof.pendataan === 'DIBUKA' ? '<div class="pesan sukses">Pendataan ulang dibuka' + (prof.pendataan_sampai ? ' sampai ' + P.tglIndo(prof.pendataan_sampai) : '') + (prof.pendataan_ket ? ' · ' + esc(prof.pendataan_ket) : '') + '. Perbarui data penerima: tambah yang baru, ubah, atau hapus yang sudah tidak berhak.</div>' : '') :
-        '<div class="pesan info">🔒 Pendataan dikunci. ' + (d.pengelola ? 'PIC hanya bisa melihat data. Tekan "Buka pendataan ulang" bila perlu diperbarui.' : 'Data hanya bisa dilihat. Pendataan akan dibuka lagi oleh Admin saat pendataan ulang.') + '</div>') +
+    // 1.34: tampilan ringkas & ramah HP — kartu ringkasan, satu tombol utama, daftar penerima berbentuk kartu.
+    var statPd = function (l, v) { return '<div class="pd-stat"><b>' + v + '</b><span>' + esc(l) + '</span></div>'; };
+    w.innerHTML = '<div class="kartu pd-kepala">' + (r.instansi.length > 1 ? '<button class="tautan" id="bi_kembali">‹ Semua instansi</button>' : '') +
+      '<div class="pd-judul"><h2>' + esc(ins.nama) + '</h2>' + (prof.terbuka ? A.lencana(prof.pendataan === 'DIBUKA' ? 'Pendataan dibuka' : 'Bisa diisi', 'hijau') : A.lencana('Dikunci', '')) + '</div>' +
+      '<div class="pd-stats">' + statPd('Penerima', d.baris.length) + statPd('Porsi kecil', ins.kecil || 0) + statPd('Porsi besar', ins.besar || 0) + '</div>' +
+      (d.bolehUbah ? '<button class="btn utama penuh" id="bi_t">' + P.ikon('tambah') + ' Tambah penerima</button>' : '') +
+      '<div class="pd-aksi"><button class="btn" id="bi_x">Excel BNBA</button><button class="btn" id="bi_fm">Formulir PDF</button>' +
+        (d.bolehUbah && semua ? '<label class="btn">Unggah Excel<input type="file" id="bi_f" accept=".xlsx,.xls" hidden></label>' : '') +
+        (semua && d.bolehUbah ? '<button class="btn" id="bi_a">Jadikan acuan</button>' : '') + (semua && P.bolehUbah('DOKUMEN') ? '<button class="btn" id="bi_spk">Buat SPK</button>' : '') +
+        (d.pengelola ? (prof.terbuka ? '<button class="btn" id="bi_kunci">Kunci pendataan</button>' : '<button class="btn" id="bi_buka">Buka pendataan ulang</button>') : '') + '</div>' +
+      '<details class="pd-info"><summary class="kecil">Apa isi Excel BNBA dan Formulir PDF?</summary><p class="kecil mute">Excel BNBA = berkas impor BNBA (Import-3B) yang sudah terisi dari data di bawah. Formulir PDF = Formulir Pendataan PM format BGN (identitas, rekap, lampiran) siap cetak dan ditandatangani.' +
+        (semua && d.profil && (!d.profil.npsn || !d.profil.tgl_mulai_mbg || !d.profil.lat) ? ' Lengkapi data instansi (ID/NPSN, tanggal mulai MBG, titik lokasi, jam terima) di tab Instansi agar formulir terisi penuh.' : '') + '</p></details></div>' +
+      (prof.terbuka ? (prof.pendataan === 'DIBUKA' ? '<div class="pesan sukses">Pendataan ulang dibuka' + (prof.pendataan_sampai ? ' sampai ' + P.tglIndo(prof.pendataan_sampai) : '') + (prof.pendataan_ket ? ' · ' + esc(prof.pendataan_ket) : '') + '. Tambah yang baru, ubah, atau hapus yang sudah tidak berhak.</div>' : '') :
+        '<div class="pesan info">Pendataan dikunci. ' + (d.pengelola ? 'PIC hanya bisa melihat data. Tekan "Buka pendataan ulang" bila perlu diperbarui.' : 'Data hanya bisa dilihat. Pendataan akan dibuka lagi oleh Admin saat pendataan ulang.') + '</div>') +
       kartuInstansi(d, iid) +
-      '<div class="cari"><input id="bi_q" type="search" placeholder="Cari nama…"></div><div id="bi_d"></div>';
+      '<div class="cari"><input id="bi_q" type="search" placeholder="Cari nama penerima…"></div><div id="bi_d" class="pd-daftar"></div>';
     function gambar() {
       var b = d.baris.filter(function (x) { return !q || x.nama_lengkap.toLowerCase().indexOf(q) >= 0; });
-      $('#bi_d').innerHTML = A.tabel(['Nama', 'Lahir', 'JK', 'Identitas', 'Sub-kategori', 'Porsi', ''], b.map(function (x) {
-        var masa = cekMasa(x);
-        return [esc(x.nama_lengkap) + (masa ? '<br>' + A.lencana(masa, 'kuning') : ''), P.tglIndo(x.tanggal_lahir), esc(x.gender), esc((x.type || '').toUpperCase() + ' ' + (x.identity_code || '')), esc(namaSubkat(x.sub_kategori)), A.lencana(x.porsi === 'KECIL' ? 'Kecil' : 'Besar', x.porsi === 'KECIL' ? 'biru' : '') + (x.menerima === 'YA' ? '' : ' ' + A.lencana('tidak menerima')), d.bolehUbah ? '<button class="tautan" data-p="' + esc(x.id) + '">Ubah</button>' : ''];
-      }), { kosong: semua ? 'Belum ada data. Tambah penerima atau unggah Excel sesuai templat resmi.' : 'Belum ada data. Tekan "Tambah penerima" untuk mulai mendata.' });
+      if (!b.length) { $('#bi_d').innerHTML = P.kosong(q ? 'Tidak ditemukan' : 'Belum ada penerima', q ? 'Coba nama lain.' : (semua ? 'Tambah penerima atau unggah Excel sesuai templat resmi.' : 'Tekan "Tambah penerima" untuk mulai mendata.')); return; }
+      $('#bi_d').innerHTML = b.map(function (x) {
+        var masa = cekMasa(x), kode = String(x.identity_code || ''), samar = kode.length > 4 && !semua ? '••••' + kode.slice(-4) : kode;
+        var isi = '<span class="pd-nama"><b>' + esc(x.nama_lengkap) + '</b>' + A.lencana(x.porsi === 'KECIL' ? 'Porsi kecil' : 'Porsi besar', x.porsi === 'KECIL' ? 'biru' : '') + '</span>' +
+          '<span class="kecil mute">' + esc(namaSubkat(x.sub_kategori)) + ' · ' + (x.gender === 'P' ? 'Perempuan' : 'Laki-laki') + ' · lahir ' + esc(P.tglIndo(x.tanggal_lahir)) + '</span>' +
+          '<span class="kecil mute">' + esc((x.type || '').toUpperCase()) + ' ' + esc(samar) + '</span>' +
+          (masa || x.menerima !== 'YA' ? '<span>' + (masa ? A.lencana(masa, 'kuning') : '') + (x.menerima === 'YA' ? '' : ' ' + A.lencana('tidak menerima')) + '</span>' : '');
+        return d.bolehUbah ? '<button type="button" class="pd-item" data-p="' + esc(x.id) + '">' + isi + '<span class="pd-ubah" aria-hidden="true">›</span></button>' : '<div class="pd-item">' + isi + '</div>';
+      }).join('');
       $$('[data-p]', w).forEach(function (e) { e.onclick = function () { formPenerima(d, iid, d.baris.filter(function (x) { return x.id === e.dataset.p; })[0], function () { pBnba(w); }); }; });
     }
     var kb = $('#bi_kembali'); if (kb) kb.onclick = function () { pBnba.i = ''; pBnba(w); };
@@ -1194,21 +1233,21 @@
   P.PENGATURAN.lab = ['Lab uji', function (w) {
     w.innerHTML = '<div class="kerangka"></div>';
     P.api('labStatus').then(function (st) {
-      w.innerHTML = '<div class="kartu"><h2 style="margin-top:0">Lab uji</h2><p class="kecil mute">Mengisi data uji lengkap supaya semua alur bisa dicoba di HP: 6 relawan (1 koordinator), 1 petugas absen, SD dan Posyandu uji dengan PIC-nya, shift yang sedang berjalan, jadwal 7 hari, dan akun semuanya. Semua bernama <b>[UJI]</b> dan bisa dihapus lagi dengan satu tombol. Data asli tidak tersentuh.</p>' +
+      w.innerHTML = '<div class="kartu"><h2 style="margin-top:0">Lab uji</h2><p class="kecil mute">Mengisi data uji lengkap supaya setiap peran bisa dicoba di HP: relawan biasa (Persiapan, Pengolahan, Pemorsian), koordinator, Juru Utama Masak, Asisten Lapangan, Kepala SPPG, Akuntan, Ahli Gizi, petugas absen, serta SD dan Posyandu uji dengan PIC-nya. Ikut dibuat jadwal 7 hari (shift divisi masing-masing), periode insentif uji, dan penerima contoh. Semua bernama <b>[UJI]</b>; satu tombol menghapus semuanya, termasuk absen, koreksi, penerima, dan pengajuan yang dibuat selama uji. Data asli tidak tersentuh.</p>' +
         (st.ada ? '<div class="pesan info">Data uji sedang ada (' + st.orang + ' orang).</div><button class="btn bahaya penuh" id="lab_h">Hapus semua data uji</button>' : '<button class="btn utama penuh" id="lab_i">Isi data uji</button>') +
         '<div id="lab_r" style="margin-top:12px"></div>' +
-        '<h3>Langkah uji yang disarankan</h3><ol class="kecil"><li>Cetak kartu: Kehadiran › Kartu QR, pilih yang bernama [UJI].</li><li>Masuk di HP lain sebagai <b>[UJI] Petugas Absen</b> → Pindai → pindai kartu [UJI] Relawan.</li><li>Masuk sebagai [UJI] Relawan 1 → Kartu absen → lihat jadwal; Admin lihat Papan hari ini.</li><li>Masuk sebagai [UJI] PIC SD → konfirmasi penerimaan; Dokumen → tanda tangan BAST.</li><li>Selesai: hapus data uji.</li></ol></div>';
+        '<h3>Langkah uji yang disarankan</h3><ol class="kecil"><li>Masuk di HP/peramban lain dengan akun tiap peran untuk melihat tampilannya (relawan, koordinator, Juru Utama Masak, Kepala SPPG, Akuntan, Ahli Gizi, PIC).</li><li>Sebagai <b>[UJI] Petugas Absen</b>: Pindai → pindai kartu [UJI] Relawan.</li><li>Sebagai [UJI] Relawan → Kartu absen → lihat jadwal; Admin lihat Papan hari ini dan Rekap.</li><li>Sebagai [UJI] PIC → konfirmasi penerimaan, Pendataan, Porsi.</li><li>Selesai uji: tekan <b>Hapus semua data uji</b>.</li></ol></div>';
       var i = $('#lab_i'); if (i) i.onclick = function () {
         P.sibuk(i, true);
         P.api('labIsi', {}).then(function (r) {
-          $('#lab_r').innerHTML = '<p>Shift uji ' + esc(r.shift) + ' · ' + r.jadwal + ' jadwal.</p>' + tabelAkun(r.akun.map(function (a) { return { nama: a.nama, login: a.login, sandi: a.sandi }; }));
+          $('#lab_r').innerHTML = '<p>' + r.akun.length + ' akun · ' + r.jadwal + ' jadwal · ' + r.periode + ' periode · ' + r.penerima + ' penerima contoh.</p>' + tabelAkun(r.akun.map(function (a) { return { nama: a.nama + (a.sebagai ? ' — ' + a.sebagai : ''), login: a.login, sandi: a.sandi }; }));
           $('[data-xls]', w).onclick = function () { unduhAkun(r.akun, 'Akun lab uji'); };
           $('[data-cetak]', w).onclick = function () { window.print(); };
           i.remove(); ORANG_CACHE = null;
         }, function (e) { P.sibuk(i, false); P.galat(e); });
       };
       var h = $('#lab_h'); if (h) h.onclick = function () {
-        P.konfirmasi('Hapus semua data uji?', 'Orang, akun, jadwal, instansi, dan PIC bernama [UJI] dihapus. Data asli tidak tersentuh.', 'Hapus', true).then(function (ya) {
+        P.konfirmasi('Hapus semua data uji?', 'Semua orang, akun, jadwal, periode, instansi, penerima, serta absen/koreksi/pengajuan yang dibuat selama uji dihapus. Data asli tidak tersentuh.', 'Hapus', true).then(function (ya) {
           if (!ya) return; P.sibuk(h, true);
           P.api('labHapus', {}).then(function (r) { P.toast(r.dihapus + ' data uji dihapus.'); ORANG_CACHE = null; P.PENGATURAN.lab[1](w); }, function (e) { P.sibuk(h, false); P.galat(e); });
         });

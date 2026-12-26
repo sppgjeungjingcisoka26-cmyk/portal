@@ -260,6 +260,26 @@
 
   /** Membaca berkas gambar menjadi data URL kecil. jenis 'ttd': latar putih dibuat transparan dan dipotong rapat (PNG);
    *  'logo': persegi maksSisi (PNG bila muat, selain itu JPEG). Berkas yang sudah cukup kecil dipakai apa adanya. */
+  /** Versi resolusi tinggi untuk disimpan di Drive Portal (1.33): sisi terpanjang ≤ maks px; PNG bila sumbernya
+   *  PNG/WebP/GIF (transparansi logo terjaga), selain itu JPEG kualitas 0,92. */
+  function gambarHd(f, maks) {
+    return new Promise(function (ok, gagal) {
+      var url = URL.createObjectURL(f), img = new Image();
+      img.onload = function () {
+        try {
+          var sk = Math.min(1, (maks || 1024) / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.naturalWidth * sk)); c.height = Math.max(1, Math.round(img.naturalHeight * sk));
+          var x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+          var png = /png|webp|gif/.test(f.type || '');
+          if (!png) { x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); }
+          x.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+          ok(c.toDataURL(png ? 'image/png' : 'image/jpeg', 0.92));
+        } catch (e) { gagal(e); }
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); gagal(new Error('Gambar tidak bisa dibaca.')); };
+      img.src = url;
+    });
+  }
   function gambarKeDataUrl(f, o) {
     o = o || {};
     return new Promise(function (ok, gagal) {
@@ -304,7 +324,7 @@
   }
 
   P.alat = {
-    gambarKeDataUrl: gambarKeDataUrl,
+    gambarKeDataUrl: gambarKeDataUrl, gambarHd: gambarHd,
     tglLokal: tglLokal, geser: geser, senin: senin, namaHari: namaHari, HARI: HARI, rp: rp, angka: angka, muatSkrip: muatSkrip, muatJson: muatJson,
     bacaBerkas: bacaBerkas, unduhBase64: unduhBase64, unduhBlob: unduhBlob, unduhBerkas: unduhBerkas, bacaExcel: bacaExcel, tulisExcel: tulisExcel, xlsx: xlsx,
     qrSvg: qrSvg, tabel: tabel, kepalaHal: kepalaHal, pilihTanggal: pilihTanggal, pilihSelect: pilihSelect, lencana: lencana, lencanaHadir: lencanaHadir,

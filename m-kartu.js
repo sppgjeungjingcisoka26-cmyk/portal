@@ -1,4 +1,4 @@
-/* Portal SPPG — Kartu petugas RFID + QR: penggambar kartu (canvas), file cetak PDF, poster, halaman kartu, Pengaturan kartu & alat absen. */
+/* Portal SPPG — Kartu petugas RFID + QR: template desain (landscape/potret), penggambar kartu (canvas), file cetak PDF 600 dpi, poster, halaman kartu, editor desain & alat absen. */
 (function (P) {
   'use strict';
   var esc = P.esc, $ = P.$, $$ = P.$$, A = P.alat;
@@ -43,24 +43,101 @@
     return A.muatSkrip('lib/qrcode.js?v=1.4.4').then(function () { var q = window.qrcode(0, 'M'); q.addData(teks); q.make(); return q; });
   }
 
-  // ---------- data kartu dari jawaban kartuData ----------
-  function warnaKartu(atur, sppg, k) {
-    var w = String(atur.warna || 'UNGU');
-    if (/^#[0-9a-f]{6}$/i.test(w)) return w;
-    if (w === 'SPPG' && /^#[0-9a-f]{6}$/i.test(sppg.warna || '')) return sppg.warna;
-    if (w === 'DIVISI') return k.kategori === 'STAF' ? '#334155' : A.warnaDivisi(k.divisi);
-    return UNGU;
+  // ---------- template desain kartu (1.33) ----------
+  var METODE = { RFID: 'RFID', QR: 'QR', PORTAL: 'PORTAL SPPG', RFID_QR: 'RFID · QR', SEMUA: 'RFID · QR · PORTAL' };
+  var NAMA_METODE = { RFID: 'RFID saja', QR: 'QR Code saja', PORTAL: 'Portal SPPG saja', RFID_QR: 'RFID + QR', SEMUA: 'RFID + QR + Portal SPPG' };
+  var PETUNJUK_METODE = {
+    RFID: ['Tempelkan kartu ke alat absen saat *masuk* & *pulang*.', 'Tunggu bunyi *bip* dan nama Anda tampil di layar.', 'Kartu hanya untuk pemiliknya, *jangan dipinjamkan*.'],
+    QR: ['Tunjukkan *QR* kartu ini ke petugas/kios absen saat *masuk* & *pulang*.', 'Tunggu sampai muncul tanda *berhasil*.', 'Kartu hanya untuk pemiliknya, *jangan dipinjamkan*.'],
+    PORTAL: ['Masuk *Portal SPPG* dengan akun Anda.', 'Tekan *Absen* saat *masuk* & *pulang*; lokasi HP aktif di dapur.', 'Pastikan muncul tanda *berhasil*.'],
+    RFID_QR: ['Tempelkan kartu ke alat absen saat *masuk* & *pulang*.', 'Bisa juga dengan memindai *QR* di samping.', 'Pastikan muncul tanda *berhasil*.'],
+    SEMUA: ['Tempelkan kartu ke alat absen saat *masuk* & *pulang*.', 'Bisa juga dengan memindai *QR* di samping.', 'Atau absen langsung di aplikasi *Portal SPPG*.', 'Pastikan absensi tercatat *berhasil*.']
+  };
+  var PALET_BGN = { utama: '#5b2a86', sekunder: '#c9a227' };
+  var HILANG_UMUM = '*Menemukan kartu ini?* Kembalikan ke {nama_sppg}, {alamat} · {telepon}';
+  var HILANG_PERSONAL = '*Kartu milik {nama}.* Bila ditemukan, hubungi {hp_pemilik} atau kembalikan ke {nama_sppg}, {alamat}.';
+  var TAMPIL_AWAL = { LOGO_BGN: 1, LOGO_SPPG: 1, INGGRIS: 1, YAYASAN: 1, ID_SPPG: 1, ALAMAT: 1, KONTAK: 1, FOTO: 1, JABATAN: 1, DIVISI: 1, ID: 1, BERLAKU: 1, STATUS: 0 };
+  var PERINGATAN_AWAL = [{ ikon: 'apd', teks: 'APD lengkap' }, { ikon: 'diri', teks: 'Diri bersih' }, { ikon: 'alat', teks: 'Alat bersih' }, { ikon: 'pangan', teks: 'Higiene pangan' }];
+  var GAYA_PRESET = {
+    MINIMALIS: { kepala: 'PUTIH', ornamen: 'TANPA', bingkai: 'TANPA', sudut: 'BULAT' },
+    FORMAL: { kepala: 'KOP', ornamen: 'GARIS', bingkai: 'TIPIS', sudut: 'TEGAS' },
+    INSTITUSIONAL: { kepala: 'PENUH', ornamen: 'LENGKUNG', bingkai: 'TANPA', sudut: 'BULAT' }
+  };
+  function salin(o) { return JSON.parse(JSON.stringify(o)); }
+  function warnaSah(x, cad) { return /^#[0-9a-f]{6}$/i.test(x || '') ? String(x).toLowerCase() : cad; }
+  function pilihan(v, daftar, cad) { return daftar.indexOf(v) >= 0 ? v : cad; }
+  function templatAwal(id, nama) {
+    return { id: id || 'bawaan', nama: nama || 'Bawaan', orientasi: 'LANDSCAPE', kepala: 'KOP', sumberWarna: 'BGN',
+      palet: { utama: PALET_BGN.utama, sekunder: PALET_BGN.sekunder, latar: '#ffffff', teks: '#1d1630', ornamen: PALET_BGN.utama }, ornamenIkut: true,
+      sudut: 'BULAT', bingkai: 'TANPA', ornamen: 'TANPA', gaya: 'FORMAL', tampil: salin(TAMPIL_AWAL), ukuran: { foto: 'M', logo: 'M', nama: 'M' },
+      metode: 'RFID_QR', petunjukOtomatis: true, petunjuk: [], peringatanJudul: 'PERHATIAN! WAJIB DIPATUHI', peringatan: salin(PERINGATAN_AWAL), hilang: { mode: 'PERSONAL', teks: '' } };
   }
-  /** Menyiapkan satu kartu: gambar, QR, warna. r = jawaban kartuData, k = satu petugas, ganti = {foto/logo data URL dari server}. */
-  function siapkan(r, k, ganti) {
-    ganti = ganti || {};
-    return Promise.all([siapHuruf(), muatGambar(r.logo_bgn), muatGambar(ganti.logo || r.sppg.logo_url), A.tampil(r.atur, 'FOTO') ? muatGambar(ganti[k.orang_id] || k.foto) : null, qrMatriks(k.kode)])
-      .then(function (x) { return { r: r, k: k, bgn: x[1], logo: x[2], foto: x[3], qr: x[4], warna: warnaKartu(r.atur, r.sppg, k) }; });
+  /** Melengkapi template (dari server/editor) dengan nilai bawaan; nilai tak dikenal diganti bawaan. */
+  function normTemplat(t) {
+    var a = templatAwal(), h = (t && t.hilang) || {};
+    t = t || {};
+    var o = { id: String(t.id || a.id).slice(0, 30), nama: String(t.nama || a.nama).slice(0, 60),
+      orientasi: pilihan(t.orientasi, ['LANDSCAPE', 'POTRET'], 'LANDSCAPE'), kepala: pilihan(t.kepala, ['KOP', 'PUTIH', 'PENUH', 'PITA'], 'KOP'),
+      sumberWarna: pilihan(t.sumberWarna, ['BGN', 'SPPG', 'DIVISI', 'KUSTOM'], 'BGN'), palet: {}, ornamenIkut: t.ornamenIkut !== false,
+      sudut: pilihan(t.sudut, ['BULAT', 'TEGAS'], 'BULAT'), bingkai: pilihan(t.bingkai, ['TANPA', 'TIPIS', 'TEBAL'], 'TANPA'),
+      ornamen: pilihan(t.ornamen, ['TANPA', 'GARIS', 'LENGKUNG', 'GEOMETRIS'], 'TANPA'), gaya: pilihan(t.gaya, ['MINIMALIS', 'FORMAL', 'INSTITUSIONAL', 'KUSTOM'], 'MINIMALIS'),
+      tampil: {}, ukuran: {}, metode: pilihan(t.metode, Object.keys(METODE), 'RFID_QR'), petunjukOtomatis: t.petunjukOtomatis !== false,
+      petunjuk: (Array.isArray(t.petunjuk) ? t.petunjuk : []).map(function (x) { return String(x).slice(0, 200); }).filter(Boolean).slice(0, 6),
+      peringatanJudul: t.peringatanJudul != null && t.peringatanJudul !== '' ? String(t.peringatanJudul).slice(0, 60) : a.peringatanJudul,
+      peringatan: (Array.isArray(t.peringatan) ? t.peringatan : a.peringatan).filter(function (p) { return p && String(p.teks || '').trim(); }).slice(0, 5)
+        .map(function (p) { return { ikon: IKON[p.ikon] ? p.ikon : 'perisai', teks: String(p.teks).slice(0, 40) }; }),
+      hilang: { mode: pilihan(h.mode, ['UMUM', 'PERSONAL'], 'PERSONAL'), teks: String(h.teks || '').slice(0, 400) } };
+    Object.keys(a.palet).forEach(function (k) { o.palet[k] = warnaSah((t.palet || {})[k], a.palet[k]); });
+    Object.keys(TAMPIL_AWAL).forEach(function (k) { o.tampil[k] = t.tampil && t.tampil[k] !== undefined ? (t.tampil[k] ? 1 : 0) : TAMPIL_AWAL[k]; });
+    ['foto', 'logo', 'nama'].forEach(function (k) { o.ukuran[k] = pilihan((t.ukuran || {})[k], ['S', 'M', 'L'], 'M'); });
+    return o;
+  }
+  function petunjukTemplat(t) {
+    if (!t.petunjukOtomatis && t.petunjuk.length) return t.petunjuk;
+    return PETUNJUK_METODE[t.metode].map(function (x) { return t.orientasi === 'POTRET' ? x.replace('di samping', 'di atas') : x; });
+  }
+  function adaQr(t) { return ['QR', 'RFID_QR', 'SEMUA'].indexOf(t.metode) >= 0; }
+  function adaRfid(t) { return ['RFID', 'RFID_QR', 'SEMUA'].indexOf(t.metode) >= 0; }
+  /** Template lama (server sebelum 1.33) → template baru, supaya kartu tetap tergambar sama. */
+  function templatDariAtur(at) {
+    var t = templatAwal(), w = String(at.warna || 'UNGU');
+    t.kepala = 'KOP';
+    t.sumberWarna = w === 'SPPG' ? 'SPPG' : w === 'DIVISI' ? 'DIVISI' : /^#/.test(w) ? 'KUSTOM' : 'BGN';
+    if (/^#/.test(w)) t.palet.utama = w.toLowerCase();
+    ['FOTO', 'DIVISI', 'ID', 'BERLAKU', 'STATUS'].forEach(function (k) { t.tampil[k] = at.tampil && at.tampil[k] ? 1 : 0; });
+    t.metode = METODE[at.metode] ? at.metode : 'RFID_QR';
+    if ((at.petunjuk || []).join(' ').indexOf('Portal') >= 0 && t.metode === 'RFID_QR') t.metode = 'SEMUA';
+    if (at.peringatanJudul) t.peringatanJudul = at.peringatanJudul;
+    if (at.peringatan && at.peringatan.length) t.peringatan = at.peringatan;
+    return t;
+  }
+  /** Template yang dipakai: id tertentu, atau template bawaan (aktif) dari Pengaturan. */
+  function templatDari(r, id) {
+    var at = (r && r.atur) || {}, daftar = at.templat || [], cari = id || at.templatAktif;
+    if (!daftar.length) return normTemplat(templatDariAtur(at));
+    return normTemplat(daftar.filter(function (x) { return x && x.id === cari; })[0] || daftar[0]);
+  }
+  function paletKartu(t, sppg, k) {
+    var p = salin(t.palet), u = p.utama;
+    if (t.sumberWarna === 'BGN') u = PALET_BGN.utama;
+    else if (t.sumberWarna === 'SPPG') u = warnaSah((sppg || {}).warna, PALET_BGN.utama);
+    else if (t.sumberWarna === 'DIVISI') u = k && k.kategori === 'STAF' ? '#334155' : warnaSah(A.warnaDivisi((k && k.divisi) || ''), PALET_BGN.utama);
+    p.utama = u; if (t.ornamenIkut) p.ornamen = u;
+    return p;
+  }
+  function warnaKartu(atur, sppg, k) { return paletKartu(templatDari({ atur: atur }), sppg, k).utama; }
+  /** Menyiapkan satu kartu: gambar, QR, warna. r = jawaban kartuData, k = satu petugas, ganti = {foto/logo resolusi tinggi}, t = template. */
+  function siapkan(r, k, ganti, t) {
+    ganti = ganti || {}; t = t || templatDari(r);
+    var p = paletKartu(t, r.sppg, k);
+    return Promise.all([siapHuruf(), t.tampil.LOGO_BGN ? muatGambar(ganti.bgn || r.logo_bgn) : null, t.tampil.LOGO_SPPG ? muatGambar(ganti.logo || r.sppg.logo_url) : null,
+      t.tampil.FOTO ? muatGambar(ganti[k.orang_id] || k.foto) : null, adaQr(t) ? qrMatriks(k.kode || 'CONTOH') : null])
+      .then(function (x) { return { r: r, k: k, t: t, bgn: x[1], logo: x[2], foto: x[3], qr: x[4], p: p, warna: p.utama }; });
   }
   A.tampil = function (atur, b) { return !!(atur && atur.tampil && atur.tampil[b]); };
 
   // ---------- teks ----------
-  function huruf(c, s, berat, ukPt, keluarga) { c.font = berat + ' ' + (ukPt * PT * s).toFixed(2) + 'px ' + (keluarga || HURUF); }
+  function huruf(c, s, berat, ukPt, keluarga) { var k = keluarga || HURUF, gaya = ''; if (/^italic /.test(k)) { gaya = 'italic '; k = k.slice(7); } c.font = gaya + berat + ' ' + (ukPt * PT * s).toFixed(2) + 'px ' + k; }
   function teksSpasi(c, t, x, y, spasi, rata) {
     t = String(t); var lebar = 0, i;
     for (i = 0; i < t.length; i++) lebar += c.measureText(t[i]).width + (i < t.length - 1 ? spasi : 0);
@@ -125,116 +202,331 @@
     huruf(c, s, 700, 3.4); c.fillStyle = '#8a78a3'; c.textAlign = 'center'; c.fillText('LOGO', x + d / 2, y + d / 2 - 0.2 * s); c.fillText('SPPG', x + d / 2, y + d / 2 + 1.3 * s); c.restore();
   }
 
-  /** Menggambar satu sisi kartu ke canvas baru. o: { pxmm, bleed (mm), bulat } */
+  // ---------- penggambar kartu (landscape & potret) ----------
+  function ukuranKartu(t) { return t && t.orientasi === 'POTRET' ? [KH, KW] : [KW, KH]; }
+  var UK_FOTO = { S: 0.86, M: 1, L: 1.14 }, UK_LOGO = { S: 8, M: 9.6, L: 11.2 }, UK_NAMA = { S: 8.6, M: 9.8, L: 11.2 };
+
+  /** Menggambar satu sisi kartu ke canvas baru. o: { pxmm, bleed (mm), bulat, zonaChip } */
   function gambarSisi(d, sisi, o) {
     o = o || {};
+    var t = d.t, uk = ukuranKartu(t), W = uk[0], H = uk[1];
     var s = o.pxmm || 12, b = o.bleed || 0, cv = document.createElement('canvas');
-    cv.width = Math.round((KW + 2 * b) * s); cv.height = Math.round((KH + 2 * b) * s);
-    var c = cv.getContext('2d'), X = function (mm) { return (mm + b) * s; }, Y = X;
-    c.textBaseline = 'alphabetic';
-    if (o.bulat) { kotakBulat(c, 0, 0, cv.width, cv.height, 3.18 * s); c.clip(); }
-    c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height);
-    (sisi === 'belakang' ? belakang : depan)(c, d, s, X, Y, b, cv);
+    cv.width = Math.round((W + 2 * b) * s); cv.height = Math.round((H + 2 * b) * s);
+    var c = cv.getContext('2d'), X = function (mm) { return (mm + b) * s; };
+    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.textBaseline = 'alphabetic';
+    if (o.bulat && t.sudut !== 'TEGAS') { kotakBulat(c, 0, 0, cv.width, cv.height, 3.18 * s); c.clip(); }
+    c.fillStyle = d.p.latar; c.fillRect(0, 0, cv.width, cv.height);
+    var g = { c: c, d: d, t: t, p: d.p, s: s, X: X, Y: X, b: b, cv: cv, W: W, H: H, potret: H > W };
+    ornamenLatar(g);
+    (sisi === 'belakang' ? belakang : depan)(g);
+    bingkai(g);
+    if (o.zonaChip) zonaChip(g);
     return cv;
   }
+  function warnaTeks(g, a) { var c = g.c; c.fillStyle = g.p.teks; c.globalAlpha = a == null ? 1 : a; }
+  function pulihAlpha(g) { g.c.globalAlpha = 1; }
+  function ukurPas(g, teks, ukMaks, ukMin, lebarMm, berat, keluarga) {
+    var uk = ukMaks; huruf(g.c, g.s, berat, uk, keluarga);
+    while (g.c.measureText(teks).width > lebarMm * g.s && uk > ukMin) { uk -= 0.1; huruf(g.c, g.s, berat, uk, keluarga); }
+    return uk;
+  }
+  function potongTeks(g, teks, lebarMm) { var x = String(teks || ''); while (x.length > 4 && g.c.measureText(x).width > lebarMm * g.s) x = x.slice(0, -2) + '…'; return x; }
 
-  function depan(c, d, s, X, Y, b, cv) {
-    var r = d.r, k = d.k, at = r.atur, sp = r.sppg, w = d.warna, gaya = at.gaya || 'BERSIH';
-    // kepala
-    if (gaya === 'PENUH') { c.fillStyle = w; c.fillRect(0, 0, cv.width, Y(14.6)); }
-    if (gaya === 'PITA') { c.save(); c.fillStyle = w; c.beginPath(); c.moveTo(X(KW - 17), 0); c.lineTo(cv.width, 0); c.lineTo(cv.width, Y(17) ); c.closePath(); c.fill(); c.restore(); }
-    var lg = 9.6, ly = 2.6;
-    [[d.bgn, 3], [d.logo, KW - 3 - lg]].forEach(function (z, i) {
-      if (gaya === 'PENUH' || (gaya === 'PITA' && i === 1)) { c.fillStyle = '#fff'; c.beginPath(); c.arc(X(z[1] + lg / 2), Y(ly + lg / 2), (lg / 2 + 0.5) * s, 0, Math.PI * 2); c.fill(); }
-      if (z[0]) gambarContain(c, z[0], X(z[1] + 0.3), Y(ly + 0.3), (lg - 0.6) * s, (lg - 0.6) * s); else if (i === 1) logoKosong(c, X(z[1]), Y(ly), lg * s, s);
-    });
-    var tengah = X(KW / 2), terang = gaya === 'PENUH';
-    huruf(c, s, 800, 6.4); c.fillStyle = terang ? '#fff' : '#262033'; teksSpasi(c, at.judul || 'BADAN GIZI NASIONAL', tengah, Y(6.3), 0.8 * s * PT * 1.1, 'tengah');
-    var nmS = String(sp.nama || 'SPPG').toUpperCase(), ukS = 6;
-    huruf(c, s, 800, ukS); while (c.measureText(nmS).width > 54 * s && ukS > 4.4) { ukS -= 0.2; huruf(c, s, 800, ukS); }
-    c.fillStyle = terang ? '#fff' : w; c.textAlign = 'center'; c.fillText(nmS, tengah, Y(9.2));
-    var k3 = [sp.yayasan, sp.id_sppg ? 'ID SPPG ' + sp.id_sppg : ''].filter(Boolean).join(' · ');
-    if (k3) { var uk3 = 4.5; huruf(c, s, 500, uk3); while (c.measureText(k3).width > 56 * s && uk3 > 3.6) { uk3 -= 0.1; huruf(c, s, 500, uk3); } c.fillStyle = terang ? '#eadff7' : '#6b6478'; c.fillText(k3, tengah, Y(11.6)); }
-    if (gaya !== 'PENUH') { var gr = c.createLinearGradient(X(3), 0, X(KW - 3), 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.15, w); gr.addColorStop(0.85, w); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.globalAlpha = 0.55; c.fillStyle = gr; c.fillRect(X(3), Y(14.2), (KW - 6) * s, 0.3 * s); c.globalAlpha = 1; }
-    // badan
-    var adaFoto = A.tampil(at, 'FOTO'), fx = 3.6, fy = 18, fw = 19.5, fh = 24.5, tx = adaFoto ? fx + fw + 3.4 : 5.5, lebarT = KW - tx - 3.2;
-    if (adaFoto) {
-      c.save(); kotakBulat(c, X(fx - 0.8), Y(fy - 0.8), (fw + 1.6) * s, (fh + 1.6) * s, 2.4 * s); c.fillStyle = w; c.fill();
-      kotakBulat(c, X(fx - 0.5), Y(fy - 0.5), (fw + 1) * s, (fh + 1) * s, 2.1 * s); c.fillStyle = '#fff'; c.fill();
-      kotakBulat(c, X(fx), Y(fy), fw * s, fh * s, 1.8 * s); c.clip();
-      if (d.foto) gambarCover(c, d.foto, X(fx), Y(fy), fw * s, fh * s);
-      else { c.fillStyle = '#ece6f4'; c.fillRect(X(fx), Y(fy), fw * s, fh * s); huruf(c, s, 800, 20); c.fillStyle = w; c.textAlign = 'center'; c.fillText(P.inisial(k.panggilan || k.nama), X(fx + fw / 2), Y(fy + fh / 2 + 2.6)); }
+  // ---------- ornamen, bingkai, zona chip ----------
+  function ornamenLatar(g) {
+    var c = g.c, s = g.s, X = g.X, Y = g.Y, W = g.W, H = g.H, o = g.p.ornamen, j = g.t.ornamen, m = Math.min(W, H);
+    if (j === 'LENGKUNG') {
+      c.save(); c.strokeStyle = o; c.fillStyle = o;
+      c.globalAlpha = 0.07; c.lineWidth = 5 * s; c.beginPath(); c.arc(X(W + 4), Y(H * 0.62), m * 0.62 * s, 0, Math.PI * 2); c.stroke();
+      c.globalAlpha = 0.13; c.lineWidth = 0.5 * s; c.beginPath(); c.arc(X(W + 4), Y(H * 0.62), (m * 0.62 + 4.2) * s, 0, Math.PI * 2); c.stroke();
+      c.globalAlpha = 0.05; c.beginPath(); c.arc(X(-6), Y(H + 4), m * 0.45 * s, 0, Math.PI * 2); c.fill();
+      c.restore();
+    } else if (j === 'GEOMETRIS') {
+      c.save(); c.strokeStyle = o; c.lineWidth = 0.25 * s; var r = 2.4, pusatY = H * (g.potret ? 0.62 : 0.7);
+      for (var i = 0; i < 9; i++) for (var k = 0; k < 9; k++) {
+        var cx = W - 1 - i * r * 1.5, cy = pusatY - 8 + k * r * 1.732 + (i % 2) * r * 0.866;
+        var dx = W - cx, dy = cy - pusatY, jarak = Math.sqrt(dx * dx + dy * dy), a = 0.16 - jarak * 0.0085;
+        if (a <= 0.012 || cy > H + r || cy < -r) continue;
+        c.globalAlpha = a; c.beginPath();
+        for (var q = 0; q < 6; q++) { var sd = Math.PI / 3 * q, px = X(cx + Math.cos(sd) * r * 0.92), py = Y(cy + Math.sin(sd) * r * 0.92); if (q) c.lineTo(px, py); else c.moveTo(px, py); }
+        c.closePath(); c.stroke();
+      }
       c.restore();
     }
-    var lbl = (at.label || {})[k.kategori] || k.kategori || 'RELAWAN';
-    // nama: maks 2 baris, mengecil sendiri
-    var nama = String(k.nama || '').toUpperCase(), ukN = 9.8, bN;
-    for (; ukN >= 6.6; ukN -= 0.2) { huruf(c, s, 800, ukN); bN = pecahKaya(c, nama, lebarT * s, s, ukN, 800); if (bN.length <= 2) break; }
-    var tingN = ukN * PT * 1.08, dv = A.tampil(at, 'DIVISI') && k.divisi ? k.divisi : '', jab = k.jabatan || (k.kategori === 'STAF' ? 'Staf' : 'Relawan');
-    var tinggi = 4 + 1.4 + bN.length * tingN + 0.6 + 2.6 + (dv ? 2.3 : 0) + (A.tampil(at, 'ID') ? 3.2 : 0) + (A.tampil(at, 'BERLAKU') ? 2.4 : 0);
-    var y = (adaFoto ? fy + fh / 2 : 30.5) - tinggi / 2;
-    huruf(c, s, 800, 5); var pl = c.measureText(lbl).width + lbl.length * 0.55 * s + 3.6 * s;
-    kotakBulat(c, X(tx), Y(y), pl, 3.2 * s, 1.6 * s); c.fillStyle = w; c.fill(); c.fillStyle = '#fff'; teksSpasi(c, lbl, X(tx) + 1.8 * s, Y(y + 2.3), 0.55 * s, 'kiri');
-    if (A.tampil(at, 'STATUS')) { var sx = X(tx) + pl + 1.2 * s; huruf(c, s, 800, 4.4); var sw = c.measureText('AKTIF').width + 2.6 * s; kotakBulat(c, sx, Y(y + 0.2), sw, 2.8 * s, 1.4 * s); c.strokeStyle = '#16a34a'; c.lineWidth = 0.25 * s; c.stroke(); c.fillStyle = '#15803d'; c.textAlign = 'left'; c.fillText('AKTIF', sx + 1.3 * s, Y(y + 2.15)); }
-    y += 3.2 + 1.4;
-    bN.forEach(function (ln, i) { huruf(c, s, 800, ukN); c.fillStyle = '#1d1630'; c.textAlign = 'left'; c.fillText(ln.map(function (p) { return p.t; }).join('').trim(), X(tx), Y(y + tingN * (i + 1) - tingN * 0.18)); });
-    y += bN.length * tingN + 0.6;
-    huruf(c, s, 600, 6.4); c.fillStyle = '#3d3550'; var jb = jab; while (c.measureText(jb).width > lebarT * s && jb.length > 4) jb = jb.slice(0, -2) + '…'; c.fillText(jb, X(tx), Y(y + 2.2)); y += 2.6;
-    if (dv) { huruf(c, s, 500, 5.6); c.fillStyle = '#7a7288'; c.fillText(dv, X(tx), Y(y + 2)); y += 2.3; }
-    if (A.tampil(at, 'ID')) { huruf(c, s, 700, 4.2); c.fillStyle = '#8c839b'; var wId = teksSpasi(c, 'ID', X(tx), Y(y + 2.8), 0.4 * s, 'kiri'); huruf(c, s, 700, 6.2, MONO); c.fillStyle = '#2b2340'; c.fillText(k.nomor || '', X(tx) + wId + 1.4 * s, Y(y + 2.8)); y += 3.2; }
-    if (A.tampil(at, 'BERLAKU')) { huruf(c, s, 500, 4.6); c.fillStyle = '#7a7288'; c.fillText(k.berlaku ? 'Berlaku s.d. ' + P.tglIndo(k.berlaku) : 'Berlaku selama aktif', X(tx), Y(y + 2.2)); }
-    // pita bawah
-    var ph = 6.4, py = KH - ph;
-    c.fillStyle = gaya === 'PENUH' ? '#f3eef9' : w; c.fillRect(0, Y(py), cv.width, cv.height - Y(py));
-    var tw = gaya === 'PENUH' ? w : '#fff';
-    huruf(c, s, 800, 5); c.fillStyle = tw; teksSpasi(c, 'KARTU PETUGAS', X(3.8), Y(py + 4.05), 1 * s * PT * 1.4, 'kiri');
-    var mt = at.metode === 'QR' ? 'QR' : 'RFID · QR'; huruf(c, s, 800, 5); var wm = teksSpasi(c, mt, X(KW - 3.8), Y(py + 4.05), 0.3 * s, 'kanan');
-    if (at.metode !== 'QR') ikonRfid(c, X(KW - 3.8) - wm - 2.6 * s, Y(py + 3.2), 3.6 * s, tw);
+  }
+  function garisOrnamen(g, y) {
+    if (g.t.ornamen !== 'GARIS') return;
+    var c = g.c, s = g.s; c.save(); c.fillStyle = g.p.ornamen;
+    c.fillRect(g.X(3), g.Y(y), (g.W - 6) * s, Math.max(1, 0.26 * s)); c.globalAlpha = 0.55; c.fillRect(g.X(3), g.Y(y + 0.65), (g.W - 6) * s, Math.max(1, 0.12 * s)); c.restore();
+  }
+  function bingkai(g) {
+    if (g.t.bingkai === 'TANPA') return;
+    var c = g.c, s = g.s, tb = g.t.bingkai === 'TEBAL' ? 0.8 : 0.35, m = 1.4 + tb / 2;
+    c.save(); c.strokeStyle = g.p.ornamen; c.lineWidth = tb * s;
+    kotakBulat(c, g.X(m), g.Y(m), (g.W - 2 * m) * s, (g.H - 2 * m) * s, (g.t.sudut === 'BULAT' ? 2.2 : 0.05) * s); c.stroke(); c.restore();
+  }
+  /** Panduan di editor saja (tidak ikut dicetak): area modul chip & lintasan antena di dalam kartu. */
+  function zonaChip(g) {
+    var c = g.c, s = g.s, X = g.X, Y = g.Y, W = g.W, H = g.H;
+    c.save(); c.setLineDash([1.2 * s, 0.8 * s]); c.lineWidth = Math.max(1, 0.3 * s); c.strokeStyle = '#d85a30';
+    kotakBulat(c, X(3), Y(3), (W - 6) * s, (H - 6) * s, 1.5 * s); c.stroke();
+    var zx = g.potret ? W - 28.8 : 10.25, zy = g.potret ? 10.25 : 19.2, zw = g.potret ? 9.6 : 12.35, zh = g.potret ? 12.35 : 9.6;
+    c.fillStyle = 'rgba(216,90,48,.12)'; kotakBulat(c, X(zx), Y(zy), zw * s, zh * s, 1 * s); c.fill(); c.stroke();
+    c.setLineDash([]); huruf(c, s, 700, 3.6); c.fillStyle = '#b4441f'; c.textAlign = 'center';
+    c.fillText('CHIP', X(zx + zw / 2), Y(zy + zh / 2 + 0.6)); c.textAlign = 'left'; c.fillText('ANTENA', X(4), Y(H - 4)); c.restore();
   }
 
-  function belakang(c, d, s, X, Y, b, cv) {
-    var r = d.r, k = d.k, at = r.atur, sp = r.sppg, w = d.warna;
-    var bf = 10.6, kiri = 3.4, lebarK = 51.6, atasBf = KH - bf;
-    // QR
-    var qw = 23.5, qx = KW - 3.4 - qw, qy = 3;
-    kotakBulat(c, X(qx), Y(qy), qw * s, qw * s, 1.6 * s); c.fillStyle = '#fff'; c.fill(); c.strokeStyle = '#e4dcef'; c.lineWidth = 0.3 * s; c.stroke();
-    var n = d.qr.getModuleCount(), sel = (qw - 3.2) / n; c.fillStyle = '#000';
-    for (var i = 0; i < n; i++) for (var j = 0; j < n; j++) if (d.qr.isDark(i, j)) c.fillRect(X(qx + 1.6 + j * sel), Y(qy + 1.6 + i * sel), Math.ceil(sel * s * 100) / 100 + 0.4, Math.ceil(sel * s * 100) / 100 + 0.4);
-    huruf(c, s, 800, 4.8); c.fillStyle = w; teksSpasi(c, 'QR CADANGAN', X(qx + qw / 2), Y(qy + qw + 2.4), 0.45 * s, 'tengah');
-    huruf(c, s, 600, 4.6, MONO); c.fillStyle = '#4a4458'; c.textAlign = 'center'; c.fillText((k.nomor || '') + ' · kartu ' + (k.kartu_ke || 1), X(qx + qw / 2), Y(qy + qw + 4.5));
-    // kiri: petunjuk + peringatan, huruf menyesuaikan agar muat
-    var tinggiMaks = atasBf - 3 - 1.2, pet = at.petunjuk || [], per = at.peringatan || [], adaIkon = per.length > 0, uk = 5.9, susun;
-    for (; uk >= 4.2; uk -= 0.1) {
-      susun = pet.map(function (t) { return pecahKaya(c, t, (lebarK - 3.2) * s, s, uk); });
-      var tb = susun.reduce(function (a, x) { return a + x.length; }, 0) * uk * PT * 1.28 + pet.length * 0.45;
-      if (2.6 + tb + (adaIkon ? 2.2 + 2.4 + 11.5 : 0) <= tinggiMaks) break;
+  // ---------- kepala kartu ----------
+  function logoKartu(g, img, x, y, lg, latarPutih, kosong) {
+    var c = g.c, s = g.s, X = g.X, Y = g.Y;
+    if (img) gambarContain(c, img, X(x), Y(y), lg * s, lg * s); else if (kosong) logoKosong(c, X(x), Y(y), lg * s, s); // logo utuh, tanpa lapisan putih (1.34)
+  }
+  /** Menggambar kepala (logo, instansi, SPPG, yayasan/ID, alamat gaya kop). Mengembalikan tinggi kepala dalam mm. */
+  /** Kepala gaya kop surat (1.34): logo utuh kiri-kanan; BADAN GIZI NASIONAL, National Nutrition Agency, SPPG, yayasan, alamat, telepon & email; garis ganda. */
+  function kepalaKop(g) {
+    var c = g.c, s = g.s, X = g.X, Y = g.Y, t = g.t, d = g.d, sp = d.r.sppg, at = d.r.atur || {}, W = g.W, p = g.p, tengah = X(W / 2);
+    var adaB = !!t.tampil.LOGO_BGN, adaS = !!t.tampil.LOGO_SPPG, adaLogo = adaB || adaS, lg = UK_LOGO[t.ukuran.logo] + (g.potret ? 1 : 2.4);
+    var judul = at.judul || 'BADAN GIZI NASIONAL', nmS = String(sp.nama || 'SPPG').toUpperCase();
+    var k3 = [t.tampil.YAYASAN ? sp.yayasan : '', t.tampil.ID_SPPG && sp.id_sppg ? 'ID SPPG ' + sp.id_sppg : ''].filter(Boolean).join(' · ');
+    var alamat = t.tampil.ALAMAT ? String(sp.alamat_kartu || sp.alamat || '') : '';
+    var kontak = t.tampil.KONTAK ? [sp.telepon ? 'Telp. ' + P.hpTampil(sp.telepon) : '', sp.email ? 'Email: ' + sp.email : ''].filter(Boolean).join(' · ') : '';
+    var baris = function (teks, uk, berat, warna, a, yy, miring) { huruf(c, s, berat, uk, miring ? 'italic ' + HURUF : HURUF); c.fillStyle = warna; c.globalAlpha = a; c.textAlign = 'center'; c.fillText(teks, tengah, Y(yy)); c.globalAlpha = 1; };
+    var y, lebar, alamatB = [];
+    if (!g.potret) {
+      lebar = W - 2 * (3 + (adaLogo ? lg + 1.2 : 0));
+      y = 3.9;
+      ukurPas(g, judul, 6.2, 4.6, lebar, 800); c.fillStyle = p.teks; teksSpasi(c, judul, tengah, Y(y), 0.5 * s * PT, 'tengah');
+      if (t.tampil.INGGRIS) { y += 2.0; huruf(c, s, 600, 3.9, 'italic ' + HURUF); c.fillStyle = p.utama; teksSpasi(c, 'NATIONAL NUTRITION AGENCY', tengah, Y(y), 0.35 * s * PT, 'tengah'); }
+      y += 2.7; baris(nmS, ukurPas(g, nmS, 6.4, 4.4, lebar, 800), 800, p.utama, 1, y);
+      if (k3) { y += 2.2; baris(k3, ukurPas(g, k3, 4.2, 3.3, lebar, 600), 600, p.teks, 0.8, y); }
+      if (alamat) {
+        var ukA = ukurPas(g, alamat, 3.9, 3.4, lebar, 500);
+        if (c.measureText(alamat).width <= lebar * s) { y += 1.95; baris(alamat, ukA, 500, p.teks, 0.75, y); }
+        else { alamatB = pecahKaya(c, alamat, lebar * s, s, 3.6, 500).slice(0, 2); alamatB.forEach(function (b) { y += 1.75; baris(b.map(function (q) { return q.t; }).join('').trim(), 3.6, 500, p.teks, 0.75, y); }); }
+      }
+      if (kontak) { y += 1.95; baris(kontak, ukurPas(g, kontak, 3.9, 3.3, lebar, 500), 500, p.teks, 0.75, y); }
+      var tinggi = Math.max(y + 1.9, lg + 4);
+      if (adaB) logoKartu(g, d.bgn, 3, (tinggi - 0.6 - lg) / 2, lg, false, false);
+      if (adaS) logoKartu(g, d.logo, W - 3 - lg, (tinggi - 0.6 - lg) / 2, lg, false, true);
+    } else {
+      var lebarJ = W - 2 * (3 + (adaLogo ? lg + 0.8 : 0));
+      if (adaB) logoKartu(g, d.bgn, 3, 2.6, lg, false, false);
+      if (adaS) logoKartu(g, d.logo, W - 3 - lg, 2.6, lg, false, true);
+      var tengahLogo = 2.6 + (adaLogo ? lg / 2 : 2);
+      ukurPas(g, judul, 5.6, 3.6, lebarJ, 800); c.fillStyle = p.teks; c.textAlign = 'center'; c.fillText(judul, tengah, Y(tengahLogo + (t.tampil.INGGRIS ? -0.2 : 0.7)));
+      if (t.tampil.INGGRIS) { huruf(c, s, 600, Math.min(3.6, ukurPas(g, 'NATIONAL NUTRITION AGENCY', 3.6, 2.8, lebarJ, 600)), 'italic ' + HURUF); c.fillStyle = p.utama; c.fillText('NATIONAL NUTRITION AGENCY', tengah, Y(tengahLogo + 1.8)); }
+      y = 2.6 + (adaLogo ? lg : 5) + 3.2; lebar = W - 6;
+      baris(nmS, ukurPas(g, nmS, 6.6, 4.2, lebar, 800), 800, p.utama, 1, y);
+      if (k3) { y += 2.3; baris(k3, ukurPas(g, k3, 4.2, 3.2, lebar, 600), 600, p.teks, 0.8, y); }
+      if (alamat) { alamatB = pecahKaya(c, alamat, lebar * s, s, 3.6, 500).slice(0, 3); alamatB.forEach(function (b) { y += 1.8; baris(b.map(function (q) { return q.t; }).join('').trim(), 3.6, 500, p.teks, 0.75, y); }); }
+      if (kontak) { y += 1.9; baris(kontak, ukurPas(g, kontak, 3.7, 3.0, lebar, 500), 500, p.teks, 0.75, y); }
+      tinggi = y + 1.9;
     }
-    var y = 3;
-    huruf(c, s, 800, 5.2); c.fillStyle = w; teksSpasi(c, 'PETUNJUK ABSENSI', X(kiri), Y(y + 1.9), 0.5 * s, 'kiri'); y += 2.8;
-    var tl = uk * PT * 1.28;
+    c.fillStyle = p.utama; c.fillRect(X(3), Y(tinggi - 0.7), (W - 6) * s, 0.45 * s); c.fillRect(X(3), Y(tinggi), (W - 6) * s, 0.15 * s);
+    return tinggi + 0.3;
+  }
+  function kepala(g) {
+    if (g.t.kepala === 'KOP') return kepalaKop(g);
+    var c = g.c, s = g.s, X = g.X, Y = g.Y, t = g.t, d = g.d, sp = d.r.sppg, at = d.r.atur || {}, W = g.W, p = g.p;
+    var lg = UK_LOGO[t.ukuran.logo], penuh = t.kepala === 'PENUH', adaB = !!t.tampil.LOGO_BGN, adaS = !!t.tampil.LOGO_SPPG;
+    var judul = at.judul || 'BADAN GIZI NASIONAL', nmS = String(sp.nama || 'SPPG').toUpperCase();
+    var k3 = [t.tampil.YAYASAN ? sp.yayasan : '', t.tampil.ID_SPPG && sp.id_sppg ? 'ID SPPG ' + sp.id_sppg : ''].filter(Boolean).join(' · ');
+    var alamat = t.tampil.ALAMAT ? String(sp.alamat_kartu || sp.alamat || '') : '';
+    var cJudul = penuh ? '#fff' : p.teks, cNama = penuh ? '#fff' : p.utama, tengah = X(W / 2), tinggi, y, uk;
+    var tulis = function (teks, warna, a, yy) { c.fillStyle = warna; c.globalAlpha = a; c.textAlign = 'center'; c.fillText(teks, tengah, Y(yy)); c.globalAlpha = 1; };
+    if (!g.potret) {
+      tinggi = Math.max(lg + 4.6, 9.2 + (k3 ? 2.4 : 0) + (alamat ? 2.3 : 0) + 3);
+      if (penuh) { c.fillStyle = p.utama; c.fillRect(0, 0, g.cv.width, Y(tinggi)); }
+      if (t.kepala === 'PITA') { c.fillStyle = p.utama; c.beginPath(); c.moveTo(X(W - 17), 0); c.lineTo(g.cv.width, 0); c.lineTo(g.cv.width, Y(17)); c.closePath(); c.fill(); }
+      var ly = (tinggi - lg) / 2 - 0.2, lebarT = W - 2 * (3 + (adaB || adaS ? lg + 1.4 : 0));
+      if (adaB) logoKartu(g, d.bgn, 3, ly, lg, penuh, false);
+      if (adaS) logoKartu(g, d.logo, W - 3 - lg, ly, lg, penuh || t.kepala === 'PITA', true);
+      var y0 = (tinggi - (9.2 + (k3 ? 2.4 : 0) + (alamat ? 2.3 : 0) - 3.4)) / 2 + 3.0;
+      huruf(c, s, 800, 6.4); c.fillStyle = cJudul; teksSpasi(c, judul, tengah, Y(y0), 0.8 * s * PT * 1.1, 'tengah');
+      uk = ukurPas(g, nmS, 6, 4.4, lebarT, 800); tulis(nmS, cNama, 1, y0 + 2.9); y = y0 + 2.9;
+      if (k3) { ukurPas(g, k3, 4.5, 3.5, lebarT + 2, 500); y += 2.4; tulis(k3, penuh ? '#fff' : p.teks, penuh ? 0.85 : 0.62, y); }
+      if (alamat) { ukurPas(g, alamat, 4.1, 3.2, lebarT + 2, 500); y += 2.3; tulis(potongTeks(g, alamat, lebarT + 2), penuh ? '#fff' : p.teks, penuh ? 0.85 : 0.62, y); }
+    } else {
+      var adaLogo = adaB || adaS, baris1 = 2.6 + (adaLogo ? lg : 3.4);
+      var alamatB = [];
+      if (alamat) { alamatB = pecahKaya(c, alamat, (W - 7) * s, s, 3.9, 500).slice(0, 2); }
+      tinggi = baris1 + 3.6 + (k3 ? 2.5 : 0) + alamatB.length * 2.1 + 2.4;
+      if (penuh) { c.fillStyle = p.utama; c.fillRect(0, 0, g.cv.width, Y(tinggi)); }
+      if (t.kepala === 'PITA') { c.fillStyle = p.utama; c.beginPath(); c.moveTo(X(W - 13), 0); c.lineTo(g.cv.width, 0); c.lineTo(g.cv.width, Y(13)); c.closePath(); c.fill(); }
+      if (adaB) logoKartu(g, d.bgn, 3, 2.6, lg, penuh, false);
+      if (adaS) logoKartu(g, d.logo, W - 3 - lg, 2.6, lg, penuh || t.kepala === 'PITA', true);
+      var lebarJ = W - 2 * (3 + (adaLogo ? lg + 1 : 0));
+      ukurPas(g, judul, 6, 3.6, lebarJ, 800); c.fillStyle = cJudul; c.textAlign = 'center';
+      c.fillText(judul, tengah, Y(adaLogo ? 2.6 + lg / 2 + 0.9 : 5));
+      y = baris1 + 3.4; ukurPas(g, nmS, 6.8, 4.2, W - 6, 800); tulis(nmS, cNama, 1, y);
+      if (k3) { ukurPas(g, k3, 4.5, 3.3, W - 6, 500); y += 2.5; tulis(k3, penuh ? '#fff' : p.teks, penuh ? 0.85 : 0.62, y); }
+      alamatB.forEach(function (bar) { y += 2.1; huruf(c, s, 500, 3.9); tulis(bar.map(function (q) { return q.t; }).join('').trim(), penuh ? '#fff' : p.teks, penuh ? 0.85 : 0.62, y); });
+    }
+    if (!penuh) {
+      var gr = c.createLinearGradient(X(3), 0, X(W - 3), 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.15, p.utama); gr.addColorStop(0.85, p.utama); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      c.globalAlpha = 0.55; c.fillStyle = gr; c.fillRect(X(3), Y(tinggi - 0.4), (W - 6) * s, 0.3 * s); c.globalAlpha = 1;
+    } else if (p.sekunder !== p.utama) { c.fillStyle = p.sekunder; c.fillRect(0, Y(tinggi), g.cv.width, 0.6 * s); }
+    return tinggi;
+  }
+
+  // ---------- badan depan ----------
+  function fotoKartu(g, fx, fy, fw, fh) {
+    var c = g.c, s = g.s, X = g.X, Y = g.Y, k = g.d.k, p = g.p, r = g.t.sudut === 'TEGAS' ? 0.5 : 1.8;
+    c.save(); kotakBulat(c, X(fx - 0.8), Y(fy - 0.8), (fw + 1.6) * s, (fh + 1.6) * s, (r + 0.6) * s); c.fillStyle = p.utama; c.fill();
+    kotakBulat(c, X(fx - 0.5), Y(fy - 0.5), (fw + 1) * s, (fh + 1) * s, (r + 0.3) * s); c.fillStyle = '#fff'; c.fill();
+    kotakBulat(c, X(fx), Y(fy), fw * s, fh * s, r * s); c.clip();
+    if (g.d.foto) gambarCover(c, g.d.foto, X(fx), Y(fy), fw * s, fh * s);
+    else { c.fillStyle = '#fff'; c.fillRect(X(fx), Y(fy), fw * s, fh * s); c.globalAlpha = 0.13; c.fillStyle = p.utama; c.fillRect(X(fx), Y(fy), fw * s, fh * s); c.globalAlpha = 1;
+      huruf(c, s, 800, Math.min(20, fw * 1.02)); c.fillStyle = p.utama; c.textAlign = 'center'; c.fillText(P.inisial(k.panggilan || k.nama || '?'), X(fx + fw / 2), Y(fy + fh / 2 + fw * 0.13)); }
+    c.restore();
+  }
+  /** Mengukur blok identitas (label, nama ≤2 baris, jabatan, divisi, ID, berlaku). */
+  function ukurBlok(g, lebar) {
+    var c = g.c, s = g.s, t = g.t, k = g.d.k, at = g.d.r.atur || {};
+    var nama = String(k.nama || '').toUpperCase(), ukN = UK_NAMA[t.ukuran.nama], bN;
+    for (; ukN >= 6.2; ukN -= 0.2) { huruf(c, s, 800, ukN); bN = pecahKaya(c, nama, lebar * s, s, ukN, 800); if (bN.length <= 2) break; }
+    var b = { lbl: (at.label || {})[k.kategori] || k.kategori || 'RELAWAN', bN: bN, ukN: ukN, tingN: ukN * PT * 1.08,
+      jab: t.tampil.JABATAN ? (k.jabatan || (k.kategori === 'STAF' ? 'Staf' : 'Relawan')) : '', dv: t.tampil.DIVISI && k.divisi ? k.divisi : '', lebar: lebar };
+    b.tinggi = 3.2 + 1.4 + bN.length * b.tingN + 0.6 + (b.jab ? 2.6 : 0) + (b.dv ? 2.3 : 0) + (t.tampil.ID ? 3.2 : 0) + (t.tampil.BERLAKU ? 2.4 : 0);
+    return b;
+  }
+  function tulisBlok(g, b, x, y, tengah) {
+    var c = g.c, s = g.s, X = g.X, Y = g.Y, t = g.t, k = g.d.k, p = g.p;
+    huruf(c, s, 800, 5); var pl = c.measureText(b.lbl).width + b.lbl.length * 0.55 * s + 3.6 * s;
+    var sw = 0; if (t.tampil.STATUS) { huruf(c, s, 800, 4.4); sw = c.measureText('AKTIF').width + 2.6 * s; }
+    var lebarPil = pl + (sw ? sw + 1.2 * s : 0), px = tengah ? X(x) - lebarPil / 2 : X(x);
+    kotakBulat(c, px, Y(y), pl, 3.2 * s, (t.sudut === 'TEGAS' ? 0.5 : 1.6) * s); c.fillStyle = p.utama; c.fill();
+    huruf(c, s, 800, 5); c.fillStyle = '#fff'; teksSpasi(c, b.lbl, px + 1.8 * s, Y(y + 2.3), 0.55 * s, 'kiri');
+    if (sw) { var sx = px + pl + 1.2 * s; huruf(c, s, 800, 4.4); kotakBulat(c, sx, Y(y + 0.2), sw, 2.8 * s, 1.4 * s); c.strokeStyle = '#16a34a'; c.lineWidth = 0.25 * s; c.stroke(); c.fillStyle = '#15803d'; c.textAlign = 'left'; c.fillText('AKTIF', sx + 1.3 * s, Y(y + 2.15)); }
+    y += 3.2 + 1.4;
+    var rata = tengah ? 'center' : 'left';
+    b.bN.forEach(function (ln, i) { huruf(c, s, 800, b.ukN); warnaTeks(g, 1); c.textAlign = rata; c.fillText(ln.map(function (q) { return q.t; }).join('').trim(), X(x), Y(y + b.tingN * (i + 1) - b.tingN * 0.18)); });
+    y += b.bN.length * b.tingN + 0.6;
+    if (b.jab) { huruf(c, s, 600, 6.4); warnaTeks(g, 0.86); c.textAlign = rata; c.fillText(potongTeks(g, b.jab, b.lebar), X(x), Y(y + 2.2)); y += 2.6; }
+    if (b.dv) { huruf(c, s, 500, 5.6); warnaTeks(g, 0.62); c.textAlign = rata; c.fillText(potongTeks(g, b.dv, b.lebar), X(x), Y(y + 2)); y += 2.3; }
+    if (t.tampil.ID) {
+      huruf(c, s, 700, 6.2, MONO); var wN = c.measureText(k.nomor || '').width; huruf(c, s, 700, 4.2); var wL = c.measureText('ID').width + 0.4 * s;
+      var ix = tengah ? X(x) - (wL + 1.4 * s + wN) / 2 : X(x);
+      c.fillStyle = p.sekunder !== '#ffffff' ? p.sekunder : p.teks; c.globalAlpha = 0.9; var wId = teksSpasi(c, 'ID', ix, Y(y + 2.8), 0.4 * s, 'kiri'); c.globalAlpha = 1;
+      huruf(c, s, 700, 6.2, MONO); warnaTeks(g, 0.9); c.textAlign = 'left'; c.fillText(k.nomor || '', ix + wId + 1.4 * s, Y(y + 2.8)); y += 3.2;
+    }
+    if (t.tampil.BERLAKU) { huruf(c, s, 500, 4.6); warnaTeks(g, 0.62); c.textAlign = rata; c.fillText(k.berlaku ? 'Berlaku s.d. ' + P.tglIndo(k.berlaku) : 'Berlaku selama aktif', X(x), Y(y + 2.2)); }
+    pulihAlpha(g);
+  }
+  function pitaBawah(g, py, ph) {
+    var c = g.c, s = g.s, X = g.X, Y = g.Y, t = g.t, p = g.p, W = g.W, penuh = t.kepala === 'PENUH';
+    if (penuh) { c.fillStyle = p.latar; c.fillRect(0, Y(py), g.cv.width, g.cv.height - Y(py)); c.globalAlpha = 0.1; c.fillStyle = p.utama; c.fillRect(0, Y(py), g.cv.width, g.cv.height - Y(py)); c.globalAlpha = 1; }
+    else { c.fillStyle = p.utama; c.fillRect(0, Y(py), g.cv.width, g.cv.height - Y(py)); if (p.sekunder !== p.utama) { c.fillStyle = p.sekunder; c.fillRect(0, Y(py), g.cv.width, 0.5 * s); } }
+    var tw = penuh ? p.utama : '#fff', mt = METODE[t.metode], uk = g.potret ? 4.4 : 5, rf = adaRfid(t);
+    for (; uk > 3.4; uk -= 0.1) { huruf(c, s, 800, uk); var lebar = c.measureText('KARTU PETUGAS').width * 1.18 + c.measureText(mt).width + (rf ? 3.6 * s : 0); if (lebar < (W - 9) * s) break; }
+    var by = py + ph / 2 + uk * PT * 0.36;
+    huruf(c, s, 800, uk); c.fillStyle = tw; teksSpasi(c, 'KARTU PETUGAS', X(3.6), Y(by), uk * 0.2 * s * PT * 1.4, 'kiri');
+    var wm = teksSpasi(c, mt, X(W - 3.6), Y(by), 0.3 * s, 'kanan');
+    if (rf) ikonRfid(c, X(W - 3.6) - wm - 2.4 * s, Y(by - uk * PT * 0.35), (uk * 0.72) * s, tw);
+  }
+  function depan(g) {
+    var t = g.t, W = g.W, H = g.H, adaFoto = !!t.tampil.FOTO;
+    var kh = kepala(g); garisOrnamen(g, kh + 0.6);
+    var ph = g.potret ? 7 : 6.4, py = H - ph, b;
+    if (!g.potret) {
+      var atas = kh + 3, bawah = py - 2.2, tersedia = bawah - atas;
+      var fh = Math.min(24.5 * UK_FOTO[t.ukuran.foto], tersedia), fw = fh * 0.796, fx = 3.6, fy = atas + (tersedia - fh) / 2;
+      var tx = adaFoto ? fx + fw + 3.4 : 5.5;
+      b = ukurBlok(g, W - tx - 3.2);
+      if (adaFoto) fotoKartu(g, fx, fy, fw, fh);
+      tulisBlok(g, b, tx, Math.max(atas - 0.6, (adaFoto ? fy + fh / 2 : (atas + bawah) / 2) - b.tinggi / 2), false);
+    } else {
+      b = ukurBlok(g, W - (t.bingkai === 'TANPA' ? 6 : 8));
+      var atas2 = kh + 3, bawah2 = py - 2.4, ruang = bawah2 - atas2;
+      var fh2 = adaFoto ? Math.max(0, Math.min(31 * UK_FOTO[t.ukuran.foto], ruang - b.tinggi - 3)) : 0, fw2 = fh2 * 0.796;
+      var total = (fh2 > 8 ? fh2 + 3 : 0) + b.tinggi, y = atas2 + Math.max(0, (ruang - total) / 2);
+      if (fh2 > 8) { fotoKartu(g, (W - fw2) / 2, y, fw2, fh2); y += fh2 + 3; }
+      tulisBlok(g, b, W / 2, y, true);
+    }
+    garisOrnamen(g, py - 1.7);
+    pitaBawah(g, py, ph);
+  }
+
+  // ---------- belakang ----------
+  function gambarQr(g, qx, qy, qw) {
+    var c = g.c, s = g.s, X = g.X, Y = g.Y, q = g.d.qr;
+    kotakBulat(c, X(qx), Y(qy), qw * s, qw * s, (g.t.sudut === 'TEGAS' ? 0.4 : 1.6) * s); c.fillStyle = '#fff'; c.fill(); c.strokeStyle = 'rgba(0,0,0,.12)'; c.lineWidth = 0.3 * s; c.stroke();
+    var n = q.getModuleCount(), sel = (qw - 3.2) / n; c.fillStyle = '#000';
+    for (var i = 0; i < n; i++) for (var j = 0; j < n; j++) if (q.isDark(i, j)) c.fillRect(X(qx + 1.6 + j * sel), Y(qy + 1.6 + i * sel), Math.ceil(sel * s * 100) / 100 + 0.4, Math.ceil(sel * s * 100) / 100 + 0.4);
+  }
+  function teksHilang(g) {
+    var t = g.t, sp = g.d.r.sppg, k = g.d.k, personal = t.hilang.mode === 'PERSONAL';
+    var tel = sp.telepon ? P.hpTampil(sp.telepon) : '';
+    return isiTemplat(t.hilang.teks || (personal ? HILANG_PERSONAL : HILANG_UMUM), { nama_sppg: sp.nama || 'SPPG', telepon: tel, alamat: sp.alamat_kartu || sp.alamat || '',
+      nama: k.nama || '', hp_pemilik: k.hp ? P.hpTampil(k.hp) : tel });
+  }
+  function pitaHilang(g, atas) {
+    var c = g.c, s = g.s, X = g.X, Y = g.Y, W = g.W, H = g.H, p = g.p, bf = H - atas, baris = teksHilang(g), ukh = 4.75, semua;
+    c.fillStyle = p.latar; c.fillRect(0, Y(atas), g.cv.width, g.cv.height - Y(atas));
+    c.globalAlpha = 0.07; c.fillStyle = p.utama; c.fillRect(0, Y(atas), g.cv.width, g.cv.height - Y(atas)); c.globalAlpha = 1;
+    c.fillStyle = p.utama; c.fillRect(0, Y(atas), g.cv.width, 0.5 * s);
+    for (; ukh >= 3.4; ukh -= 0.1) { semua = []; baris.forEach(function (x) { semua = semua.concat(pecahKaya(c, x, (W - 6.8) * s, s, ukh)); }); if (semua.length * ukh * PT * 1.36 <= bf - 2.2) break; }
+    var th = ukh * PT * 1.36, y0 = atas + 0.5 + (bf - 0.5 - semua.length * th) / 2 + th * 0.78;
+    tulisKaya(c, semua, X(3.4), Y(y0), th * s, s, ukh, p.teks, 500);
+  }
+  /** Petunjuk bernomor + peringatan berikon di area (x, y, lebar, tinggiMaks). */
+  function petunjukPeringatan(g, x, y, lebar, tinggiMaks, kolomMaks) {
+    var c = g.c, s = g.s, X = g.X, Y = g.Y, t = g.t, p = g.p, pet = petunjukTemplat(t), per = t.peringatan, adaIkon = per.length > 0;
+    var kol = Math.min(per.length, kolomMaks || 5) || 1, barisIkon = adaIkon ? Math.ceil(per.length / kol) : 0, uk = 5.0, susun, TB = 8.2; // 1.34: lebih kecil & ringkas
+    for (; uk >= 3.6; uk -= 0.1) {
+      susun = pet.map(function (x2) { return pecahKaya(c, x2, (lebar - 2.8) * s, s, uk); });
+      var tb = susun.reduce(function (a, x2) { return a + x2.length; }, 0) * uk * PT * 1.26 + pet.length * 0.35;
+      if (2.5 + tb + (adaIkon ? 1.3 + 2.7 + barisIkon * TB : 0) <= tinggiMaks) break;
+    }
+    huruf(c, s, 800, 4.5); c.fillStyle = p.utama; teksSpasi(c, 'PETUNJUK ABSENSI', X(x), Y(y + 1.7), 0.42 * s, 'kiri'); y += 2.5;
+    var tl = uk * PT * 1.26;
     susun.forEach(function (bar, i) {
-      huruf(c, s, 700, uk); c.fillStyle = '#2f2840'; c.textAlign = 'left'; c.fillText((i + 1) + '.', X(kiri), Y(y + tl * 0.82));
-      tulisKaya(c, bar, X(kiri + 3), Y(y + tl * 0.82), tl * s, s, uk, '#2f2840', 500);
-      y += bar.length * tl + 0.45;
+      huruf(c, s, 700, uk); c.fillStyle = p.teks; c.textAlign = 'left'; c.fillText((i + 1) + '.', X(x), Y(y + tl * 0.82));
+      tulisKaya(c, bar, X(x + 2.7), Y(y + tl * 0.82), tl * s, s, uk, p.teks, 500);
+      y += bar.length * tl + 0.35;
     });
-    if (adaIkon) {
-      y += 1.6; huruf(c, s, 800, 5.2); c.fillStyle = '#b42318'; teksSpasi(c, at.peringatanJudul || 'PERHATIAN! WAJIB DIPATUHI', X(kiri), Y(y + 1.9), 0.45 * s, 'kiri'); y += 3.1;
-      var kol = lebarK / Math.max(per.length, 1);
-      per.forEach(function (p, i) {
-        var cx = kiri + kol * i + kol / 2;
-        c.fillStyle = '#fdecea'; c.beginPath(); c.arc(X(cx), Y(y + 3.5), 3.5 * s, 0, Math.PI * 2); c.fill();
-        gambarIkon(c, p.ikon, X(cx), Y(y + 3.5), 4.4 * s, '#b42318', 1.9);
-        var lb = String(p.teks || ''), ukl = 4.5; huruf(c, s, 700, ukl); while (c.measureText(lb).width > (kol - 0.6) * s && ukl > 3.4) { ukl -= 0.1; huruf(c, s, 700, ukl); }
-        c.fillStyle = '#3d3550'; c.textAlign = 'center'; c.fillText(lb, X(cx), Y(y + 9));
-      });
+    if (!adaIkon) return;
+    y += 1.3; huruf(c, s, 800, 4.5); c.fillStyle = '#b42318'; teksSpasi(c, t.peringatanJudul || 'PERHATIAN! WAJIB DIPATUHI', X(x), Y(y + 1.7), 0.4 * s, 'kiri'); y += 2.7;
+    var lk = lebar / kol;
+    per.forEach(function (q, i) {
+      var cc = i % kol, rr = Math.floor(i / kol), sisa = per.length - rr * kol, isi = Math.min(kol, sisa), geser = (kol - isi) * lk / 2;
+      var cx = x + geser + lk * cc + lk / 2, cy = y + rr * TB + 2.7;
+      c.fillStyle = '#fdecea'; c.beginPath(); c.arc(X(cx), Y(cy), 2.7 * s, 0, Math.PI * 2); c.fill();
+      gambarIkon(c, q.ikon, X(cx), Y(cy), 3.4 * s, '#b42318', 1.9);
+      var lb = String(q.teks || ''), ukl = 4.0; huruf(c, s, 700, ukl); while (c.measureText(lb).width > (lk - 0.6) * s && ukl > 3.1) { ukl -= 0.1; huruf(c, s, 700, ukl); }
+      c.fillStyle = p.teks; c.globalAlpha = 0.85; c.textAlign = 'center'; c.fillText(lb, X(cx), Y(cy + 4.5)); c.globalAlpha = 1;
+    });
+  }
+  function belakang(g) {
+    var c = g.c, s = g.s, X = g.X, Y = g.Y, t = g.t, k = g.d.k, p = g.p, W = g.W, H = g.H, qr = adaQr(t) && g.d.qr;
+    var judulQr = 'QR ABSENSI', nomor = (k.nomor || '') + ' · kartu ' + (k.kartu_ke || 1);
+    if (!g.potret) {
+      var bf = 10.6, atasBf = H - bf;
+      if (qr) {
+        var qw = 23.5, qx = W - 3.4 - qw, qy = 3;
+        gambarQr(g, qx, qy, qw);
+        huruf(c, s, 800, 4.8); c.fillStyle = p.utama; teksSpasi(c, judulQr, X(qx + qw / 2), Y(qy + qw + 2.4), 0.45 * s, 'tengah');
+        huruf(c, s, 600, 4.6, MONO); warnaTeks(g, 0.8); c.textAlign = 'center'; c.fillText(nomor, X(qx + qw / 2), Y(qy + qw + 4.5)); pulihAlpha(g);
+        petunjukPeringatan(g, 3.4, 3, 51.6, atasBf - 3 - 1.2, 5);
+      } else {
+        huruf(c, s, 600, 4.4, MONO); warnaTeks(g, 0.7); c.textAlign = 'right'; c.fillText(nomor, X(W - 3.4), Y(4.9)); pulihAlpha(g);
+        petunjukPeringatan(g, 3.4, 3, W - 6.8, atasBf - 3 - 1.2, 5);
+      }
+      garisOrnamen(g, atasBf - 1.5);
+      pitaHilang(g, atasBf);
+    } else {
+      var bf2 = 14, atas2 = H - bf2, y = 3.4;
+      if (qr) {
+        var qw2 = 25, qx2 = (W - qw2) / 2;
+        gambarQr(g, qx2, y, qw2);
+        huruf(c, s, 800, 4.8); c.fillStyle = p.utama; teksSpasi(c, judulQr, X(W / 2), Y(y + qw2 + 2.5), 0.45 * s, 'tengah');
+        huruf(c, s, 600, 4.6, MONO); warnaTeks(g, 0.8); c.textAlign = 'center'; c.fillText(nomor, X(W / 2), Y(y + qw2 + 4.7)); pulihAlpha(g);
+        y += qw2 + 7;
+      } else { huruf(c, s, 600, 4.6, MONO); warnaTeks(g, 0.75); c.textAlign = 'center'; c.fillText(nomor, X(W / 2), Y(y + 1.8)); pulihAlpha(g); y += 4.4; }
+      petunjukPeringatan(g, 3.4, y, W - 6.8, atas2 - y - 1.2, t.peringatan.length === 4 ? 4 : 3);
+      garisOrnamen(g, atas2 - 1.5);
+      pitaHilang(g, atas2);
     }
-    // pita kartu hilang
-    c.fillStyle = '#f2f0f5'; c.fillRect(0, Y(atasBf), cv.width, cv.height - Y(atasBf)); c.fillStyle = w; c.fillRect(0, Y(atasBf), cv.width, 0.5 * s);
-    var baris = isiTemplat(at.hilang, { nama_sppg: sp.nama || 'SPPG', telepon: sp.telepon ? P.hpTampil(sp.telepon) : '', alamat: sp.alamat_kartu || sp.alamat || '' });
-    var ukh = 4.75, semua;
-    for (; ukh >= 3.6; ukh -= 0.1) { semua = []; baris.forEach(function (t) { semua = semua.concat(pecahKaya(c, t, (KW - 6.8) * s, s, ukh)); }); if (semua.length * ukh * PT * 1.36 <= bf - 2.2) break; }
-    var th = ukh * PT * 1.36, y0 = atasBf + 0.5 + (bf - 0.5 - semua.length * th) / 2 + th * 0.78;
-    tulisKaya(c, semua, X(3.4), Y(y0), th * s, s, ukh, '#4a4458', 500);
   }
 
   // ---------- PDF (gambar JPEG per halaman, tanpa pustaka) ----------
@@ -270,30 +562,39 @@
       c.beginPath(); c.moveTo(p[0], p[1] + sy * g); c.lineTo(p[0], p[1] + sy * (g + l)); c.stroke();
     });
   }
-  /** Membuat file cetak sesuai Pengaturan › Kartu › Cetak. kemajuan(n, total). */
-  function buatFileCetak(r, daftar, kemajuan) {
-    var ct = r.atur.cetak || {}, tata = ct.tata || 'PER_KARTU', halaman = [], ganti = {};
-    var perluProxy = daftar.some(function (k) { return /^https:/.test(k.foto || ''); }) || /^https:/.test(r.sppg.logo_url || '');
-    return (perluProxy ? P.api('kartuGambar', { orang_ids: daftar.map(function (k) { return k.orang_id; }) }).catch(function () { return {}; }) : Promise.resolve({})).then(function (g) {
+  /** Foto & logo resolusi tinggi untuk cetak (dari Drive Portal), diambil per 10 orang supaya jawaban server tidak terlalu besar. */
+  function ambilGambarCetak(daftar) {
+    var ids = daftar.map(function (k) { return k.orang_id; }).filter(function (x) { return x && x !== 'contoh' && x.charAt(0) !== '_'; }), potong = [], hasil = {};
+    for (var i = 0; i < ids.length; i += 10) potong.push(ids.slice(i, i + 10));
+    if (!potong.length) potong.push([]);
+    return potong.reduce(function (pr, isi, n) {
+      return pr.then(function () { return P.api('kartuGambar', { orang_ids: isi, logo: n === 0 }).then(function (g) { Object.assign(hasil, g || {}); }, function () {}); });
+    }, Promise.resolve()).then(function () { return hasil; });
+  }
+  /** Membuat file cetak sesuai Pengaturan › Kartu › File cetak. t = template (kosong = template bawaan). kemajuan(n, total). */
+  function buatFileCetak(r, daftar, kemajuan, t) {
+    t = t || templatDari(r);
+    var ct = r.atur.cetak || {}, tata = ct.tata || 'PER_KARTU', halaman = [], ganti = {}, uk = ukuranKartu(t), KWt = uk[0], KHt = uk[1];
+    return ambilGambarCetak(daftar).then(function (g) {
       ganti = g || {};
       if (tata === 'PER_KARTU') {
-        var b = Math.max(0, Math.min(5, Number(ct.bleed) || 0)), s = 11.82;
+        var b = Math.max(0, Math.min(5, Number(ct.bleed) || 0)), s = 23.62; // 600 dpi
         return daftar.reduce(function (pr, k, i) {
-          return pr.then(function () { return siapkan(r, k, ganti); }).then(function (d) {
+          return pr.then(function () { return siapkan(r, k, ganti, t); }).then(function (d) {
             kemajuan && kemajuan(i + 1, daftar.length);
-            return ['depan', 'belakang'].reduce(function (p2, sisi) { return p2.then(function () { var cv = gambarSisi(d, sisi, { pxmm: s, bleed: b }); return jpegDari(cv).then(function (j) { cv.width = 0; j.wmm = KW + 2 * b; j.hmm = KH + 2 * b; halaman.push(j); }); }); }, Promise.resolve());
+            return ['depan', 'belakang'].reduce(function (p2, sisi) { return p2.then(function () { var cv = gambarSisi(d, sisi, { pxmm: s, bleed: b }); return jpegDari(cv, 0.95).then(function (j) { cv.width = 0; j.wmm = KWt + 2 * b; j.hmm = KHt + 2 * b; halaman.push(j); }); }); }, Promise.resolve());
           });
         }, Promise.resolve());
       }
-      // lembar A4 (8 kartu atau kustom); belakang dicerminkan agar pas bolak-balik
-      var ku = ct.kustom || [], b2 = tata === 'A4_8' ? Math.max(0, Math.min(5, Number(ct.bleed) || 0)) : 0;
-      var kol = tata === 'A4_8' ? 2 : (ku[0] || 2), brs = tata === 'A4_8' ? 4 : (ku[1] || 5);
-      var KWb = KW + 2 * b2, KHb = KH + 2 * b2, gx = tata === 'A4_8' ? 6 : (ku[4] || 0), gy = tata === 'A4_8' ? 6 : (ku[5] || 0);
+      // lembar A4 (8 kartu landscape / 9 kartu potret, atau kustom); belakang dicerminkan agar pas bolak-balik
+      var ku = ct.kustom || [], b2 = tata === 'A4_8' ? Math.max(0, Math.min(5, Number(ct.bleed) || 0)) : 0, potret = KHt > KWt;
+      var kol = tata === 'A4_8' ? (potret ? 3 : 2) : (ku[0] || 2), brs = tata === 'A4_8' ? (potret ? 3 : 4) : (ku[1] || 5);
+      var KWb = KWt + 2 * b2, KHb = KHt + 2 * b2, gx = tata === 'A4_8' ? 6 : (ku[4] || 0), gy = tata === 'A4_8' ? 6 : (ku[5] || 0);
       var kx = tata === 'A4_8' ? (210 - (kol * KWb + (kol - 1) * gx)) / 2 : (ku[2] || 0), ky = tata === 'A4_8' ? (297 - (brs * KHb + (brs - 1) * gy)) / 2 : (ku[3] || 0);
-      var per = kol * brs, s2 = 11.82, lembar = [];
+      var per = kol * brs, s2 = 14, lembar = []; // ±355 dpi: tajam, tetap aman untuk memori HP
       for (var i0 = 0; i0 < daftar.length; i0 += per) lembar.push(daftar.slice(i0, i0 + per));
       return lembar.reduce(function (pr, isi, li) {
-        return pr.then(function () { return Promise.all(isi.map(function (k) { return siapkan(r, k, ganti); })); }).then(function (ds) {
+        return pr.then(function () { return Promise.all(isi.map(function (k) { return siapkan(r, k, ganti, t); })); }).then(function (ds) {
           kemajuan && kemajuan(Math.min((li + 1) * per, daftar.length), daftar.length);
           return ['depan', 'belakang'].reduce(function (p2, sisi) {
             return p2.then(function () {
@@ -304,9 +605,9 @@
                 if (sisi === 'belakang') x = 210 - x - KWb;
                 var kc = gambarSisi(d, sisi, { pxmm: s2, bleed: b2, bulat: !b2 });
                 c.drawImage(kc, x * s2, y * s2); kc.width = 0;
-                if (tata === 'A4_8' && ct.tanda) tandaPotong(c, (x + b2) * s2, (y + b2) * s2, KW * s2, KH * s2, s2, b2);
+                if (tata === 'A4_8' && ct.tanda) tandaPotong(c, (x + b2) * s2, (y + b2) * s2, KWt * s2, KHt * s2, s2, b2);
               });
-              return jpegDari(cv, 0.9).then(function (j) { cv.width = 0; j.wmm = 210; j.hmm = 297; halaman.push(j); });
+              return jpegDari(cv, 0.93).then(function (j) { cv.width = 0; j.wmm = 210; j.hmm = 297; halaman.push(j); });
             });
           }, Promise.resolve());
         });
@@ -347,14 +648,17 @@
   }
 
   // ---------- pratinjau ----------
-  function pratinjau(wadah, r, k, pxmm) {
-    wadah.innerHTML = '<div class="kp-sisi"><div class="kerangka" style="aspect-ratio:85.6/54"></div><div class="kerangka" style="aspect-ratio:85.6/54"></div></div>';
-    return siapkan(r, k).then(function (d) {
+  function pratinjau(wadah, r, k, pxmm, t) {
+    t = t || templatDari(r);
+    var uk = ukuranKartu(t), rasio = uk[0] + '/' + uk[1], potret = uk[1] > uk[0];
+    wadah.innerHTML = '<div class="kp-sisi' + (potret ? ' potret' : '') + '"><div class="kerangka" style="aspect-ratio:' + rasio + '"></div><div class="kerangka" style="aspect-ratio:' + rasio + '"></div></div>';
+    return siapkan(r, k, null, t).then(function (d) {
       var g = ['depan', 'belakang'].map(function (s) { var cv = gambarSisi(d, s, { pxmm: pxmm || 10, bulat: true }); var u = cv.toDataURL('image/png'); cv.width = 0; return u; });
-      wadah.innerHTML = '<div class="kp-sisi"><img src="' + g[0] + '" alt="Kartu sisi depan"><img src="' + g[1] + '" alt="Kartu sisi belakang (QR cadangan)"></div>';
+      wadah.innerHTML = '<div class="kp-sisi' + (potret ? ' potret' : '') + '"><img src="' + g[0] + '" alt="Kartu sisi depan"><img src="' + g[1] + '" alt="Kartu sisi belakang' + (adaQr(t) ? ' (QR absensi)' : '') + '"></div>';
     });
   }
   P.kartuPratinjau = pratinjau;
+  P.kartuTemplat = { norm: normTemplat, awal: templatAwal, dari: templatDari };
 
   // ---------- Kehadiran › Kartu petugas ----------
   var STATUS_KARTU = { DISIAPKAN: ['Belum dipasang', 'kuning'], AKTIF: ['Aktif', 'hijau'], DIBLOKIR: ['Diblokir', 'merah'] };
@@ -375,7 +679,7 @@
     P.api('kartuData', {}).then(function (r) {
       var f = { q: '', div: '', st: '' }, pilih = {}, lp = r.laporan || {};
       var alatInfo = (r.perangkat || []).filter(function (a) { return a.status === 'AKTIF'; });
-      w.innerHTML = A.kepalaHal('Kartu petugas', 'Satu kartu, dua cara absen: tempel kartu RFID di alat (utama) atau pindai QR di belakang kartu (cadangan). Tampilan, teks, dan tata letak cetak diatur di Pengaturan › Kartu petugas.',
+      w.innerHTML = A.kepalaHal('Kartu petugas', 'Satu kartu untuk absen: tempel kartu RFID di alat atau pindai QR di belakang kartu. Tampilan, teks, dan tata letak cetak diatur di Pengaturan › Kartu petugas.',
         '<div class="baris"><a class="btn" href="#/pengaturan/kartu">' + P.ikon('pengaturan') + ' Atur kartu</a><button class="btn" id="kp_poster">Poster A5</button><button class="btn utama" id="kp_cetak">Unduh PDF cetak</button></div>') +
         '<div class="kp-ringkas">' +
           '<button class="kp-angka" data-st="BELUM_CETAK"><b>' + (lp.belumCetak || 0) + '</b><span>belum dicetak</span></button>' +
@@ -427,10 +731,19 @@
 
   function cetak(r, daftar, tombol, sesudah) {
     if (!daftar.length) return P.toast('Tidak ada kartu untuk dicetak.', true);
-    var tata = { PER_KARTU: 'per kartu (untuk percetakan kartu ID)', A4_8: 'lembar A4 isi 8 kartu', KUSTOM: 'tata letak kustom A4' }[r.atur.cetak.tata] || '';
-    var l = P.lembar({ judul: 'Membuat file cetak', isi: '<p>' + daftar.length + ' kartu · ' + esc(tata) + '</p><div class="kp-bar"><i id="kc_bar"></i></div><p class="kecil mute" id="kc_t">Menyiapkan…</p>' });
+    var semua = (r.atur.templat || []).map(normTemplat);
+    if (semua.length < 2) return jalankanCetak(r, daftar, tombol, sesudah, templatDari(r));
+    P.lembar({ judul: 'Pilih template kartu', isi: A.pilihSelect('kc_tpl', 'Template', semua.map(function (t) { return [t.id, t.nama + ' · ' + (t.orientasi === 'POTRET' ? 'potret' : 'landscape')]; }), r.atur.templatAktif) +
+      '<p class="kecil mute">' + daftar.length + ' kartu dibuat dengan template ini. Template bawaan diatur di Pengaturan › Kartu petugas.</p>', tombol: [
+      { label: 'Batal', klik: function (x) { x.tutup(); } },
+      { label: 'Buat PDF', kelas: 'utama', klik: function (x) { var id = $('#kc_tpl', x.root).value; x.tutup(); jalankanCetak(r, daftar, tombol, sesudah, templatDari(r, id)); } }] });
+  }
+  function jalankanCetak(r, daftar, tombol, sesudah, tpl) {
+    var potret = tpl.orientasi === 'POTRET';
+    var tata = { PER_KARTU: 'per kartu 600 dpi (untuk percetakan kartu ID)', A4_8: 'lembar A4 isi ' + (potret ? 9 : 8) + ' kartu', KUSTOM: 'tata letak kustom A4' }[r.atur.cetak.tata] || '';
+    var l = P.lembar({ judul: 'Membuat file cetak', isi: '<p>' + daftar.length + ' kartu · ' + esc(tpl.nama) + ' (' + (potret ? 'potret' : 'landscape') + ') · ' + esc(tata) + '</p><div class="kp-bar"><i id="kc_bar"></i></div><p class="kecil mute" id="kc_t">Menyiapkan foto & logo resolusi tinggi…</p>' });
     if (tombol) P.sibuk(tombol, true);
-    buatFileCetak(r, daftar, function (n, t) { var b = $('#kc_bar', l.root); if (b) b.style.width = Math.round(n / t * 100) + '%'; var x = $('#kc_t', l.root); if (x) x.textContent = n + ' dari ' + t + ' kartu'; })
+    buatFileCetak(r, daftar, function (n, t) { var b = $('#kc_bar', l.root); if (b) b.style.width = Math.round(n / t * 100) + '%'; var x = $('#kc_t', l.root); if (x) x.textContent = n + ' dari ' + t + ' kartu'; }, tpl)
       .then(function (pdf) {
         if (tombol) P.sibuk(tombol, false);
         var nama = 'Kartu petugas ' + (daftar.length === 1 ? daftar[0].nama : daftar.length + ' orang') + '.pdf';
@@ -525,7 +838,7 @@
     P.api('kartuData', { saya: true }).then(function (r) {
       var k = r.kartu[0];
       if (!k) { w.innerHTML = P.kosong('Kartu belum tersedia', 'Hubungi Admin.'); return; }
-      w.innerHTML = '<p class="mute kecil" style="text-align:center">' + (r.atur.metode === 'QR' ? 'Tunjukkan QR kartu ke petugas absen.' : 'Tempelkan kartu ke alat absen. Alat bermasalah atau kartu tertinggal? Tunjukkan QR di layar ini ke petugas — QR-nya sama dengan kartu cetak.') + '</p>' +
+      w.innerHTML = '<p class="mute kecil" style="text-align:center">' + ({ QR: 'Tunjukkan QR kartu ke petugas absen.', RFID: 'Tempelkan kartu ke alat absen saat masuk dan pulang.', PORTAL: 'Absen lewat Portal SPPG dengan akun Anda; kartu ini tanda pengenal petugas.' }[templatDari(r).metode] || 'Tempelkan kartu ke alat absen, atau tunjukkan QR di layar ini ke petugas — QR-nya sama dengan kartu cetak.') + '</p>' +
         '<div class="kp-saya" id="ks_p"></div>' +
         '<p class="kecil mute" style="text-align:center">Naikkan kecerahan layar supaya mudah dipindai. Kartu hilang? Segera lapor Admin agar kartu diblokir.</p>' +
         (absenHp ? '<div class="kartu" style="margin-top:14px"><b>Tidak ada alat atau petugas?</b><p class="kecil mute">Absen lewat aplikasi: harus berada di dapur (lokasi HP aktif) dan swafoto.</p><button class="btn penuh" id="qr_hp">' + P.ikon('lokasi') + ' Absen lewat aplikasi</button></div>' : '') + '<div id="qr_jd"></div>';
@@ -541,88 +854,229 @@
     }, P.galat);
   };
 
-  // ---------- Pengaturan › Kartu petugas ----------
-  var PERSIS = 'Tempelkan kartu pada perangkat RFID Reader saat melakukan absensi masuk dan pulang.\nApabila perangkat RFID mengalami gangguan, gunakan QR Code sebagai alternatif absensi.\nPastikan status absensi berhasil tercatat pada sistem.';
-  var RINGKAS = 'Tempelkan kartu ke alat absen saat *masuk* & *pulang*.\nAlat bermasalah? Pindai *QR* di samping.\nPastikan muncul tanda *berhasil*.';
+  // ---------- Pengaturan › Kartu petugas: editor desain visual (1.33) ----------
+  var CONTOH = {
+    _REL: { orang_id: '_REL', nama: 'Nama Relawan Contoh', panggilan: 'Contoh', kategori: 'RELAWAN', jabatan: 'Petugas', divisi: 'Pengolahan', nomor: 'REL-0001', kartu_ke: 1, kode: 'CONTOH KARTU - TIDAK BERLAKU', hp: '' },
+    _STF: { orang_id: '_STF', nama: 'Nama Staf Contoh', panggilan: 'Contoh', kategori: 'STAF', jabatan: 'Ahli Gizi', divisi: '', nomor: 'STF-0001', kartu_ke: 1, kode: 'CONTOH KARTU - TIDAK BERLAKU', hp: '' }
+  };
+  function seg(jalur, opsi, nilai, dis) {
+    return '<div class="seg-tab ke-seg" data-seg="' + jalur + '" role="group">' + opsi.map(function (o) {
+      var aktif = o[0] === nilai; return '<button type="button" class="btn kecil' + (aktif ? ' utama' : '') + '" data-v="' + esc(o[0]) + '" aria-pressed="' + aktif + '"' + dis + '>' + esc(o[1]) + '</button>';
+    }).join('') + '</div>';
+  }
+  function bagian(judul, isi, buka) { return '<details class="kartu ke-bag"' + (buka ? ' open' : '') + '><summary><b>' + esc(judul) + '</b></summary><div class="ke-isi">' + isi + '</div></details>'; }
+  function idBaru(daftar) { var n = daftar.length + 1, id; do { id = 'tpl' + n++; } while (daftar.some(function (t) { return t.id === id; })); return id; }
+  function ambilJalur(o, jalur) { return jalur.split('.').reduce(function (a, k) { return a == null ? a : a[k]; }, o); }
+  function aturJalur(o, jalur, v) { var k = jalur.split('.'), a = o; for (var i = 0; i < k.length - 1; i++) a = a[k[i]]; a[k[k.length - 1]] = v; }
+
   P.PENGATURAN.kartu = ['Kartu petugas', function (w, ubah) {
     w.innerHTML = '<div class="kerangka"></div>';
     Promise.all([P.api('pengaturanBaca'), P.api('kartuData', { ringkas: true })]).then(function (x) {
       var p = x[0], r = x[1], n = p.nilai, v = function (k) { return (n[k] || {}).nilai || ''; }, dis = ubah ? '' : ' disabled';
-      var contoh = r.kartu[0] || { orang_id: 'contoh', nama: 'Nama Petugas Contoh', kategori: 'RELAWAN', jabatan: 'Juru Masak', divisi: 'Pengolahan', nomor: 'REL-0001', kartu_ke: 1, kode: 'CONTOH KARTU - TIDAK BERLAKU' };
-      var tampil = {}; v('KARTU_TAMPIL').split(',').forEach(function (t) { tampil[t.trim()] = 1; });
-      var warna = v('KARTU_WARNA'), warnaPil = /^#/.test(warna) ? 'KODE' : warna;
+      var daftar = ((r.atur.templat && r.atur.templat.length) ? r.atur.templat : [templatDariAtur(r.atur)]).map(normTemplat);
+      var aktifId = daftar.some(function (t) { return t.id === r.atur.templatAktif; }) ? r.atur.templatAktif : daftar[0].id;
+      var cur = daftar.filter(function (t) { return t.id === aktifId; })[0], sisi = 'depan', zona = false, contohId = (r.kartu.filter(function (k) { return k.kategori === 'RELAWAN'; })[0] || {}).orang_id || '_REL';
+      var logoBgn = v('KARTU_LOGO_BGN'), logoBgnHd, berubah = false;
       var ta = function (id, k, baris, ket) { return '<label class="f"><span>' + esc(ket) + '</span><textarea id="' + id + '" rows="' + baris + '"' + dis + '>' + esc(v(k)) + '</textarea></label>'; };
-      w.innerHTML = '<div class="kp-atur"><div class="kp-atur-kiri">' +
-        '<div class="kartu"><h2>Tampilan</h2>' +
-          A.pilihSelect('ka_gaya', 'Gaya', [['BERSIH', 'Bersih (kepala putih)'], ['PENUH', 'Kepala penuh berwarna'], ['PITA', 'Pita sudut']], v('KARTU_GAYA')) +
-          A.pilihSelect('ka_warna', 'Warna utama', [['UNGU', 'Ungu BGN'], ['SPPG', 'Warna SPPG (Profil)'], ['DIVISI', 'Warna per divisi'], ['KODE', 'Kode warna sendiri']], warnaPil) +
-          '<label class="f" id="ka_kode_w"' + (warnaPil === 'KODE' ? '' : ' hidden') + '><span>Kode warna</span><input type="color" id="ka_kode" value="' + esc(/^#/.test(warna) ? warna : '#5b2a86') + '"' + dis + '></label>' +
-          '<div class="chip-daftar">' + [['FOTO', 'Foto'], ['DIVISI', 'Divisi'], ['ID', 'ID petugas'], ['BERLAKU', 'Masa berlaku'], ['STATUS', 'Tulisan AKTIF']].map(function (t) { return '<label class="chip"><input type="checkbox" data-tp="' + t[0] + '"' + (tampil[t[0]] ? ' checked' : '') + dis + '> ' + t[1] + '</label>'; }).join('') + '</div>' +
-          A.pilihSelect('ka_metode', 'Cara absen tertulis di kartu', [['RFID_QR', 'RFID · QR'], ['QR', 'QR saja']], v('KARTU_METODE')) +
-          A.pilihSelect('ka_staf', 'Staf ikut mendapat kartu', [['YA', 'Ya'], ['TIDAK', 'Tidak']], v('KARTU_STAF')) +
-          '<div class="baris"><label class="f" style="flex:1"><span>Label relawan | staf</span><input id="ka_label" value="' + esc(v('KARTU_LABEL')) + '"' + dis + '></label><label class="f" style="flex:1"><span>Awalan ID relawan | staf</span><input id="ka_awalan" value="' + esc(v('KARTU_AWALAN')) + '"' + dis + '></label></div>' +
-          '<label class="f"><span>Judul instansi</span><input id="ka_judul" value="' + esc(v('KARTU_JUDUL')) + '"' + dis + '></label>' +
-          '<div class="baris" style="align-items:center"><span class="logo-bulat ada-logo" style="margin:0;width:48px;height:48px"><img id="ka_bgn_pv" src="' + esc(v('KARTU_LOGO_BGN') || r.logo_bgn) + '" alt=""></span><div class="kecil mute" style="flex:1">Logo BGN: ' + (v('KARTU_LOGO_BGN') ? 'file unggahan' : 'logo resmi bawaan Portal') + '</div>' +
-            (ubah ? '<label class="btn kecil">Ganti<input type="file" accept="image/png,image/jpeg" id="ka_bgn_f" hidden></label>' + (v('KARTU_LOGO_BGN') ? '<button class="btn kecil" id="ka_bgn_x">Pakai bawaan</button>' : '') : '') + '</div>' +
-          '<p class="kecil mute">Nama SPPG, logo SPPG, ID SPPG, yayasan, telepon dan alamat diambil dari <a href="#/pengaturan/profil">Profil SPPG</a>' + (r.sppg.telepon ? '' : ' — <b class="teks-merah">telepon/WA belum diisi</b>') + '.</p></div>' +
-        '<div class="kartu"><h2>Teks belakang kartu</h2>' +
-          ta('ka_pet', 'KARTU_PETUNJUK', 3, 'Petunjuk absensi (satu baris = satu nomor; *kata* = tebal)') +
-          '<div class="baris" style="margin:-4px 0 10px"><button class="btn kecil" id="ka_ringkas" type="button">Pakai versi ringkas</button><button class="btn kecil" id="ka_persis" type="button">Pakai teks persis</button></div>' +
-          '<label class="f"><span>Judul peringatan</span><input id="ka_perj" value="' + esc(v('KARTU_PERINGATAN_JUDUL')) + '"' + dis + '></label>' +
-          ta('ka_per', 'KARTU_PERINGATAN', 4, 'Peringatan berikon (ikon|label, maks. 4 baris)') +
-          '<p class="kecil mute">Ikon: ' + Object.keys(IKON).map(function (i) { return '<code>' + i + '</code> ' + NAMA_IKON[i]; }).join(', ') + '</p>' +
-          ta('ka_hil', 'KARTU_HILANG', 2, 'Kartu hilang ({nama_sppg} {telepon} {alamat})') +
-          '<label class="f"><span>Alamat singkat (kosong = dari Profil)</span><input id="ka_alamat" value="' + esc(v('KARTU_ALAMAT')) + '" placeholder="' + esc(r.sppg.alamat_kartu) + '"' + dis + '></label></div>' +
-        '<div class="kartu"><h2>Poster A5 di dekat alat</h2>' + ta('ka_ppet', 'KARTU_POSTER_PETUNJUK', 3, 'Petunjuk lengkap') + ta('ka_pper', 'KARTU_POSTER_PERINGATAN', 4, 'Peringatan lengkap (ikon|kalimat)') +
-          '<button class="btn" id="ka_poster" type="button">Unduh poster (pratinjau)</button></div>' +
-        '<div class="kartu"><h2>File cetak</h2>' +
-          A.pilihSelect('ka_tata', 'Tata letak', [['PER_KARTU', 'Per kartu — untuk percetakan kartu ID (disarankan)'], ['A4_8', 'Lembar A4 isi 8 kartu + tanda potong'], ['KUSTOM', 'Kustom (baki printer inkjet PVC)']], v('KARTU_CETAK_TATA')) +
-          '<div class="baris"><label class="f" style="flex:1"><span>Bleed (mm)</span><input id="ka_bleed" inputmode="decimal" value="' + esc(v('KARTU_CETAK_BLEED')) + '"' + dis + '></label>' + A.pilihSelect('ka_tanda', 'Tanda potong', [['YA', 'Ya'], ['TIDAK', 'Tidak']], v('KARTU_CETAK_TANDA')) + '</div>' +
-          '<label class="f"><span>Kustom: kolom, baris, margin kiri, margin atas, jarak kolom, jarak baris (mm)</span><input id="ka_kustom" value="' + esc(v('KARTU_CETAK_KUSTOM')) + '"' + dis + '></label></div>' +
-        (ubah ? '<div class="baris" style="justify-content:flex-end"><button class="btn utama" id="ka_s">Simpan pengaturan kartu</button></div>' : '') +
-      '</div><div class="kp-atur-kanan"><div class="kartu kp-lengket"><h2>Pratinjau</h2>' + A.pilihSelect('ka_contoh', 'Contoh data', r.kartu.map(function (k) { return [k.orang_id, k.nama]; }), contoh.orang_id, r.kartu.length ? '' : 'Contoh') +
-        '<div id="ka_pv"></div><p class="kecil mute">Pratinjau memakai data sungguhan. Yang tercetak sama persis dengan gambar ini.</p></div></div></div>';
-      if (!ubah) $$('select', w).forEach(function (s) { s.disabled = true; });
-      var sel = $('#ka_contoh'); sel.disabled = false;
-      var logoBgn = v('KARTU_LOGO_BGN');
-      function nilaiForm() {
-        var tp = $$('[data-tp]', w).filter(function (c) { return c.checked; }).map(function (c) { return c.dataset.tp; }).join(',');
-        var wp = $('#ka_warna').value;
-        return { KARTU_GAYA: $('#ka_gaya').value, KARTU_WARNA: wp === 'KODE' ? $('#ka_kode').value.toUpperCase() : wp, KARTU_TAMPIL: tp, KARTU_METODE: $('#ka_metode').value, KARTU_STAF: $('#ka_staf').value,
-          KARTU_LABEL: $('#ka_label').value, KARTU_AWALAN: $('#ka_awalan').value, KARTU_JUDUL: $('#ka_judul').value, KARTU_LOGO_BGN: logoBgn,
-          KARTU_PETUNJUK: $('#ka_pet').value, KARTU_PERINGATAN_JUDUL: $('#ka_perj').value, KARTU_PERINGATAN: $('#ka_per').value, KARTU_HILANG: $('#ka_hil').value, KARTU_ALAMAT: $('#ka_alamat').value,
-          KARTU_POSTER_PETUNJUK: $('#ka_ppet').value, KARTU_POSTER_PERINGATAN: $('#ka_pper').value, KARTU_CETAK_TATA: $('#ka_tata').value, KARTU_CETAK_BLEED: $('#ka_bleed').value, KARTU_CETAK_TANDA: $('#ka_tanda').value, KARTU_CETAK_KUSTOM: $('#ka_kustom').value };
+      var cek = function (jalur, label) { return '<label class="chip"><input type="checkbox" data-t="' + jalur + '"' + dis + '> ' + esc(label) + '</label>'; };
+      var warnaIn = function (k, label) { return '<label class="ke-warna"><input type="color" data-t="palet.' + k + '"' + dis + '><span>' + esc(label) + '</span></label>'; };
+      w.innerHTML = '<div class="ke">' +
+        '<div class="ke-kiri"><div class="kartu ke-pv kp-lengket">' +
+          '<div class="ke-alat">' + seg('_sisi', [['depan', 'Depan'], ['belakang', 'Belakang']], 'depan', '') +
+            A.pilihSelect('ka_contoh', 'Contoh data', [['_REL', 'Contoh relawan'], ['_STF', 'Contoh staf']].concat(r.kartu.map(function (k) { return [k.orang_id, k.nama + ' (' + (k.kategori === 'STAF' ? 'staf' : 'relawan') + ')']; })), contohId) + '</div>' +
+          '<div id="ka_pv" class="ke-kanvas"></div>' +
+          '<div class="ke-bawah"><label class="kecil mute ke-zona" title="Panduan posisi chip & antena RFID; tidak ikut dicetak"><input type="checkbox" id="ka_zona"> Zona chip & antena</label>' +
+          '<span class="kecil mute ke-info" id="ka_info"></span></div></div></div>' +
+        '<div class="ke-kanan">' +
+          '<div class="kartu ke-templat"><div class="baris" style="align-items:flex-end;gap:8px;flex-wrap:wrap"><div style="flex:1 1 180px">' + A.pilihSelect('ka_tpl', 'Template', [], '') + '</div>' +
+            (ubah ? '<button class="btn kecil" id="ka_tb" type="button">' + P.ikon('tambah') + ' Salin jadi baru</button><button class="btn kecil" id="ka_tn" type="button">Ganti nama</button><button class="btn kecil" id="ka_th" type="button">Hapus</button>' : '') + '</div>' +
+            '<div class="baris" style="margin-top:8px;align-items:center;gap:8px;flex-wrap:wrap"><span id="ka_tst" class="kecil"></span>' + (ubah ? '<button class="btn kecil" id="ka_ta" type="button">Jadikan bawaan cetak</button>' : '') + '</div></div>' +
+          bagian('Orientasi, kepala & gaya', '<span class="ke-lbl">Orientasi kartu</span>' + seg('orientasi', [['LANDSCAPE', 'Landscape (mendatar)'], ['POTRET', 'Potret (tegak)']], '', dis) +
+            '<span class="ke-lbl">Kepala kartu</span>' + seg('kepala', [['KOP', 'Kop surat'], ['PUTIH', 'Kepala putih'], ['PENUH', 'Penuh berwarna'], ['PITA', 'Pita sudut']], '', dis) +
+            '<span class="ke-lbl">Gaya cepat</span>' + seg('gaya', [['MINIMALIS', 'Minimalis'], ['FORMAL', 'Formal'], ['INSTITUSIONAL', 'Institusional']], '', dis) +
+            '<p class="kecil mute">Kop surat: logo kiri-kanan, Badan Gizi Nasional, National Nutrition Agency, SPPG, yayasan, alamat, telepon & email, garis ganda. Gaya cepat mengatur kepala, ornamen, bingkai, dan sudut sekaligus.</p>', true) +
+          bagian('Warna', '<span class="ke-lbl">Warna utama</span>' + seg('sumberWarna', [['BGN', 'Identitas BGN'], ['SPPG', 'Identitas SPPG'], ['DIVISI', 'Per divisi'], ['KUSTOM', 'Kustom']], '', dis) +
+            '<div class="ke-palet">' + warnaIn('utama', 'Utama') + warnaIn('sekunder', 'Sekunder') + warnaIn('latar', 'Latar') + warnaIn('teks', 'Teks') + warnaIn('ornamen', 'Ornamen') + '</div>' +
+            '<label class="chip"><input type="checkbox" data-t="ornamenIkut"' + dis + '> Ornamen & bingkai ikut warna utama</label>' +
+            '<p class="kecil mute" id="ka_wket"></p>') +
+          bagian('Bentuk & ornamen', '<span class="ke-lbl">Sudut</span>' + seg('sudut', [['BULAT', 'Membulat'], ['TEGAS', 'Tegas']], '', dis) +
+            '<span class="ke-lbl">Bingkai</span>' + seg('bingkai', [['TANPA', 'Tanpa'], ['TIPIS', 'Tipis'], ['TEBAL', 'Tebal']], '', dis) +
+            '<span class="ke-lbl">Ornamen</span>' + seg('ornamen', [['TANPA', 'Tanpa'], ['GARIS', 'Garis pembatas'], ['LENGKUNG', 'Lengkungan'], ['GEOMETRIS', 'Geometris']], '', dis) +
+            '<p class="kecil mute">Hindari tinta/foil metalik dan stiker berlapis logam: dapat mengganggu pembacaan RFID 13,56 MHz.</p>') +
+          bagian('Elemen kartu', '<span class="ke-lbl">Kepala</span><div class="chip-daftar">' + cek('tampil.LOGO_BGN', 'Logo BGN') + cek('tampil.LOGO_SPPG', 'Logo SPPG') + cek('tampil.INGGRIS', 'National Nutrition Agency') + cek('tampil.YAYASAN', 'Nama yayasan') + cek('tampil.ID_SPPG', 'ID SPPG') + cek('tampil.ALAMAT', 'Alamat SPPG') + cek('tampil.KONTAK', 'Telepon & email') + '</div>' +
+            '<span class="ke-lbl">Identitas petugas</span><div class="chip-daftar">' + cek('tampil.FOTO', 'Foto') + cek('tampil.JABATAN', 'Jabatan') + cek('tampil.DIVISI', 'Divisi') + cek('tampil.ID', 'ID petugas') + cek('tampil.BERLAKU', 'Masa berlaku') + cek('tampil.STATUS', 'Tulisan AKTIF') + '</div>' +
+            '<p class="kecil mute">Nama lengkap selalu tampil. Foto, nama, jabatan, divisi, dan ID diambil dari data petugas di Portal.</p>' +
+            '<span class="ke-lbl">Ukuran foto</span>' + seg('ukuran.foto', [['S', 'Kecil'], ['M', 'Sedang'], ['L', 'Besar']], '', dis) +
+            '<span class="ke-lbl">Ukuran logo</span>' + seg('ukuran.logo', [['S', 'Kecil'], ['M', 'Sedang'], ['L', 'Besar']], '', dis) +
+            '<span class="ke-lbl">Ukuran nama</span>' + seg('ukuran.nama', [['S', 'Kecil'], ['M', 'Sedang'], ['L', 'Besar']], '', dis)) +
+          bagian('Metode absensi', '<span class="ke-lbl">Yang tertulis di kartu</span>' + seg('metode', Object.keys(NAMA_METODE).map(function (m) { return [m, NAMA_METODE[m]]; }), '', dis) +
+            '<p class="kecil mute">Hanya mengubah tulisan & petunjuk di kartu. Cara absen yang berlaku tetap diatur di Pengaturan › Alat absen dan Aturan kerja; QR selalu terhubung ke SIPRES.</p>') +
+          bagian('Belakang kartu', '<label class="chip"><input type="checkbox" data-t="petunjukOtomatis"' + dis + '> Petunjuk absensi otomatis sesuai metode</label>' +
+            '<label class="f"><span>Petunjuk absensi (satu baris = satu nomor; *kata* = tebal)</span><textarea id="ka_pet" rows="3"' + dis + '></textarea></label>' +
+            '<label class="f"><span>Judul peringatan</span><input data-t="peringatanJudul"' + dis + '></label>' +
+            '<span class="ke-lbl">Peringatan berikon (maks. 5)</span><div id="ka_per" class="ke-per"></div>' + (ubah ? '<button class="btn kecil" id="ka_per_t" type="button">' + P.ikon('tambah') + ' Tambah peringatan</button>' : '') +
+            '<span class="ke-lbl">Kartu hilang/ditemukan</span>' + seg('hilang.mode', [['UMUM', 'Informasi umum SPPG'], ['PERSONAL', 'Informasi pemilik']], '', dis) +
+            '<p class="kotak-info bahaya kecil" id="ka_hp_info" hidden>Mode pemilik mencetak nama & nomor HP pribadi petugas di kartu. Pastikan petugas setuju. Bila HP kosong, dipakai telepon SPPG.</p>' +
+            '<label class="f"><span>Teks kartu hilang (kosong = teks bawaan). Isian: {nama_sppg} {telepon} {alamat} {nama} {hp_pemilik}</span><textarea data-t="hilang.teks" rows="2"' + dis + '></textarea></label>') +
+          bagian('Identitas & kategori (semua template)',
+            '<div class="baris"><label class="f" style="flex:1"><span>Label relawan | staf</span><input id="ka_label" value="' + esc(v('KARTU_LABEL')) + '"' + dis + '></label><label class="f" style="flex:1"><span>Awalan ID relawan | staf</span><input id="ka_awalan" value="' + esc(v('KARTU_AWALAN')) + '"' + dis + '></label></div>' +
+            '<p class="kecil mute">Nomor ID dibuat otomatis, unik, dan terpisah: REL-0001, REL-0002… untuk relawan; STF-0001… untuk staf.</p>' +
+            A.pilihSelect('ka_staf', 'Staf ikut mendapat kartu', [['YA', 'Ya'], ['TIDAK', 'Tidak']], v('KARTU_STAF')) +
+            '<label class="f"><span>Judul instansi</span><input id="ka_judul" value="' + esc(v('KARTU_JUDUL')) + '"' + dis + '></label>' +
+            '<div class="baris" style="align-items:center"><span class="logo-bulat ada-logo" style="margin:0;width:48px;height:48px"><img id="ka_bgn_pv" src="' + esc(logoBgn || r.logo_bgn) + '" alt=""></span><div class="kecil mute" style="flex:1" id="ka_bgn_t">Logo BGN: ' + (logoBgn ? 'file unggahan' : 'logo resmi bawaan Portal') + '</div>' +
+              (ubah ? '<label class="btn kecil">Ganti<input type="file" accept="image/png,image/jpeg,image/webp" id="ka_bgn_f" hidden></label>' + (logoBgn ? '<button class="btn kecil" id="ka_bgn_x" type="button">Pakai bawaan</button>' : '') : '') + '</div>' +
+            '<label class="f"><span>Alamat singkat (kosong = dari Profil)</span><input id="ka_alamat" value="' + esc(v('KARTU_ALAMAT')) + '" placeholder="' + esc(r.sppg.alamat_kartu) + '"' + dis + '></label>' +
+            '<p class="kecil mute">Nama SPPG, logo SPPG, ID SPPG, yayasan, telepon dan alamat diambil dari <a href="#/pengaturan/profil">Profil SPPG</a>' + (r.sppg.telepon ? '' : ' — <b class="teks-merah">telepon/WA belum diisi</b>') + '. Unggah ulang logo di Profil agar versi tajam (resolusi tinggi) tersimpan.</p>') +
+          bagian('Poster A5 di dekat alat', ta('ka_ppet', 'KARTU_POSTER_PETUNJUK', 3, 'Petunjuk lengkap') + ta('ka_pper', 'KARTU_POSTER_PERINGATAN', 4, 'Peringatan lengkap (ikon|kalimat)') +
+            '<button class="btn" id="ka_poster" type="button">Unduh poster (pratinjau)</button>') +
+          bagian('File cetak', A.pilihSelect('ka_tata', 'Tata letak', [['PER_KARTU', 'Per kartu — untuk percetakan kartu ID (disarankan)'], ['A4_8', 'Lembar A4 + tanda potong (8 landscape / 9 potret)'], ['KUSTOM', 'Kustom (baki printer inkjet PVC)']], v('KARTU_CETAK_TATA')) +
+            '<div class="baris"><label class="f" style="flex:1"><span>Bleed (mm)</span><input id="ka_bleed" inputmode="decimal" value="' + esc(v('KARTU_CETAK_BLEED')) + '"' + dis + '></label>' + A.pilihSelect('ka_tanda', 'Tanda potong', [['YA', 'Ya'], ['TIDAK', 'Tidak']], v('KARTU_CETAK_TANDA')) + '</div>' +
+            '<label class="f"><span>Kustom: kolom, baris, margin kiri, margin atas, jarak kolom, jarak baris (mm)</span><input id="ka_kustom" value="' + esc(v('KARTU_CETAK_KUSTOM')) + '"' + dis + '></label>' +
+            '<p class="kecil mute">Ukuran CR80 85,6 × 54 mm per sisi. File per kartu dibuat 600 dpi.</p>') +
+          (ubah ? '<div class="ke-simpan"><button class="btn" id="ka_reset" type="button">Kembalikan ke awal</button><button class="btn utama" id="ka_s" type="button">Simpan</button></div>' : '') +
+        '</div></div>';
+      if (!ubah) $$('select', w).forEach(function (s) { if (['ka_contoh', 'ka_tpl'].indexOf(s.id) < 0) s.disabled = true; });
+
+      // ----- isi form dari template yang sedang diedit -----
+      function isiDaftarTemplat() {
+        $('#ka_tpl').innerHTML = daftar.map(function (t) { return '<option value="' + esc(t.id) + '"' + (t.id === cur.id ? ' selected' : '') + '>' + esc(t.nama) + (t.id === aktifId ? ' · dipakai cetak' : '') + '</option>'; }).join('');
+        $('#ka_tst').innerHTML = cur.id === aktifId ? A.lencana('Dipakai saat cetak', 'hijau') : A.lencana('Template lain', '');
+        var ta2 = $('#ka_ta'); if (ta2) ta2.hidden = cur.id === aktifId;
+        var th = $('#ka_th'); if (th) th.disabled = daftar.length < 2;
+      }
+      function isiForm() {
+        isiDaftarTemplat();
+        $$('[data-seg]', w).forEach(function (sg) { var j = sg.dataset.seg; if (j === '_sisi') return; var nil = ambilJalur(cur, j); $$('button', sg).forEach(function (b) { var a = b.dataset.v === nil; b.classList.toggle('utama', a); b.setAttribute('aria-pressed', a); }); });
+        $$('[data-t]', w).forEach(function (e) { var nil = ambilJalur(cur, e.dataset.t); if (e.type === 'checkbox') e.checked = !!nil; else e.value = nil == null ? '' : nil; });
+        var pal = paletKartu(cur, r.sppg, kartuContoh());
+        $$('[data-t="palet.utama"]', w).forEach(function (e) { e.value = pal.utama; e.disabled = !ubah || cur.sumberWarna !== 'KUSTOM'; });
+        $$('[data-t="palet.ornamen"]', w).forEach(function (e) { if (cur.ornamenIkut) e.value = pal.utama; e.disabled = !ubah || cur.ornamenIkut; });
+        $('#ka_wket').textContent = { BGN: 'Ungu identitas BGN dengan aksen emas.', SPPG: 'Mengikuti warna utama di Profil SPPG' + (r.sppg.warna ? '.' : ' (belum diisi, sementara ungu BGN).'), DIVISI: 'Warna mengikuti divisi petugas; staf berwarna abu tua.', KUSTOM: 'Pilih warna utama sendiri.' }[cur.sumberWarna];
+        var pet = $('#ka_pet'); pet.value = petunjukTemplat(cur).join('\n'); pet.disabled = !ubah || cur.petunjukOtomatis;
+        $('#ka_hp_info').hidden = cur.hilang.mode !== 'PERSONAL';
+        $$('[data-t="hilang.teks"]', w).forEach(function (e) { e.placeholder = cur.hilang.mode === 'PERSONAL' ? HILANG_PERSONAL : HILANG_UMUM; });
+        isiPeringatan();
+      }
+      function isiPeringatan() {
+        var opsiIkon = Object.keys(IKON).map(function (i) { return [i, NAMA_IKON[i]]; });
+        $('#ka_per').innerHTML = cur.peringatan.map(function (q, i) {
+          return '<div class="ke-per-baris" data-i="' + i + '"><select data-pi="ikon" aria-label="Ikon peringatan ' + (i + 1) + '"' + dis + '>' + opsiIkon.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === q.ikon ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>' +
+            '<input data-pi="teks" maxlength="40" value="' + esc(q.teks) + '" aria-label="Teks peringatan ' + (i + 1) + '"' + dis + '>' +
+            (ubah ? '<button type="button" class="btn kecil" data-pa="naik" aria-label="Naikkan"' + (i ? '' : ' disabled') + '>↑</button><button type="button" class="btn kecil" data-pa="turun" aria-label="Turunkan"' + (i < cur.peringatan.length - 1 ? '' : ' disabled') + '>↓</button><button type="button" class="btn kecil" data-pa="hapus" aria-label="Hapus">✕</button>' : '') + '</div>';
+        }).join('') || '<p class="kecil mute">Tidak ada peringatan; bagian peringatan tidak tampil di kartu.</p>';
+        var tb = $('#ka_per_t'); if (tb) tb.disabled = cur.peringatan.length >= 5;
+      }
+      function kartuContoh() {
+        var aw = $('#ka_awalan') ? $('#ka_awalan').value.split('|') : ['REL-', 'STF-'];
+        var k = Object.assign({}, CONTOH[contohId] || r.kartu.filter(function (x) { return x.orang_id === contohId; })[0] || CONTOH._REL);
+        k.nomor = (k.kategori === 'STAF' ? aw[1] || 'STF-' : aw[0] || 'REL-') + String(k.nomor || '0001').replace(/^[^0-9]*/, '');
+        return k;
+      }
+      function rUntukPratinjau() {
+        var lb = $('#ka_label').value.split('|'), sp = Object.assign({}, r.sppg, { alamat_kartu: $('#ka_alamat').value || r.sppg.alamat_kartu });
+        var at = Object.assign({}, r.atur, { label: { RELAWAN: lb[0] || 'RELAWAN', STAF: lb[1] || 'STAF' }, judul: $('#ka_judul').value, templat: daftar, templatAktif: aktifId,
+          poster: { petunjuk: baris($('#ka_ppet').value), peringatan: ikonB($('#ka_pper').value) } });
+        return Object.assign({}, r, { atur: at, sppg: sp, logo_bgn: logoBgn || r.logo_bgn });
       }
       function baris(t) { return String(t || '').split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean); }
       function ikonB(t) { return baris(t).map(function (s) { var i = s.indexOf('|'); return i > 0 ? { ikon: s.slice(0, i).trim().toLowerCase(), teks: s.slice(i + 1).trim() } : { ikon: 'perisai', teks: s }; }); }
-      function rDariForm() {
-        var f = nilaiForm(), tp = {}; f.KARTU_TAMPIL.split(',').forEach(function (t) { if (t) tp[t] = 1; });
-        var lb = f.KARTU_LABEL.split('|'), sp = Object.assign({}, r.sppg, { alamat_kartu: f.KARTU_ALAMAT || r.sppg.alamat_kartu });
-        var at = Object.assign({}, r.atur, { gaya: f.KARTU_GAYA, warna: f.KARTU_WARNA, tampil: tp, label: { RELAWAN: lb[0] || 'RELAWAN', STAF: lb[1] || 'STAF' }, judul: f.KARTU_JUDUL, metode: f.KARTU_METODE,
-          petunjuk: baris(f.KARTU_PETUNJUK), peringatanJudul: f.KARTU_PERINGATAN_JUDUL, peringatan: ikonB(f.KARTU_PERINGATAN).slice(0, 4), hilang: f.KARTU_HILANG,
-          poster: { petunjuk: baris(f.KARTU_POSTER_PETUNJUK), peringatan: ikonB(f.KARTU_POSTER_PERINGATAN) } });
-        var aw = f.KARTU_AWALAN.split('|');
-        var k = Object.assign({}, r.kartu.filter(function (x) { return x.orang_id === sel.value; })[0] || contoh);
-        k.nomor = (k.kategori === 'STAF' ? aw[1] || 'STF-' : aw[0] || 'REL-') + String(k.nomor || '').replace(/^[^0-9]*/, '');
-        return Object.assign({}, r, { atur: at, sppg: sp, logo_bgn: logoBgn || r.logo_bgn, k: k });
+      var tunda, nomorGambar = 0;
+      function gambarUlang() {
+        clearTimeout(tunda);
+        tunda = setTimeout(function () {
+          var no = ++nomorGambar, rr = rUntukPratinjau(), k = kartuContoh(), uk = ukuranKartu(cur);
+          siapkan(rr, k, logoBgnHd ? { bgn: logoBgnHd } : null, normTemplat(cur)).then(function (d) {
+            if (no !== nomorGambar) return;
+            var cv = gambarSisi(d, sisi, { pxmm: 10, bulat: true, zonaChip: zona }), u = cv.toDataURL('image/png'); cv.width = 0;
+            $('#ka_pv').innerHTML = '<img class="' + (uk[1] > uk[0] ? 'potret' : '') + '" src="' + u + '" alt="Pratinjau kartu sisi ' + sisi + '">';
+            $('#ka_info').textContent = (uk[1] > uk[0] ? 'Potret 54 × 85,6 mm' : 'Landscape 85,6 × 54 mm') + ' · ' + NAMA_METODE[cur.metode] + ' · sama dengan hasil cetak';
+          });
+        }, 180);
       }
-      var tunda;
-      function gambarUlang() { clearTimeout(tunda); tunda = setTimeout(function () { var rr = rDariForm(); pratinjau($('#ka_pv'), rr, rr.k, 9); }, 250); }
-      w.addEventListener('input', function (e) { if (e.target.closest('.kp-atur-kiri') || e.target === sel) gambarUlang(); });
-      w.addEventListener('change', function (e) { if (e.target.id === 'ka_warna') $('#ka_kode_w').hidden = e.target.value !== 'KODE'; gambarUlang(); });
-      $('#ka_ringkas').onclick = function () { $('#ka_pet').value = RINGKAS; gambarUlang(); };
-      $('#ka_persis').onclick = function () { $('#ka_pet').value = PERSIS; gambarUlang(); P.toast('Teks persis dipakai. Huruf di kartu akan mengecil agar muat — periksa pratinjau.'); };
+      function tandai() { berubah = true; gambarUlang(); }
+
+      // ----- interaksi -----
+      w.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-seg] button'); if (!b || b.disabled) return;
+        var j = b.closest('[data-seg]').dataset.seg, nil = b.dataset.v;
+        if (j === '_sisi') { sisi = nil; $$('button', b.parentNode).forEach(function (x) { var a = x === b; x.classList.toggle('utama', a); x.setAttribute('aria-pressed', a); }); return gambarUlang(); }
+        aturJalur(cur, j, nil);
+        if (j === 'gaya' && GAYA_PRESET[nil]) Object.assign(cur, GAYA_PRESET[nil]);
+        if (/^(kepala|ornamen|bingkai|sudut)$/.test(j)) cur.gaya = 'KUSTOM';
+        if (j === 'sumberWarna' && nil === 'BGN') { cur.palet.sekunder = PALET_BGN.sekunder; }
+        if (j === 'metode' && !cur.petunjukOtomatis) P.toast('Petunjuk ditulis manual. Centang "otomatis" agar mengikuti metode.');
+        isiForm(); tandai();
+      });
+      w.addEventListener('input', function (e) {
+        var el = e.target;
+        if (el.dataset.t) { aturJalur(cur, el.dataset.t, el.type === 'checkbox' ? (el.checked ? 1 : 0) : el.value); if (el.dataset.t === 'ornamenIkut' || el.dataset.t === 'petunjukOtomatis') { cur[el.dataset.t] = el.checked; isiForm(); } if (el.dataset.t === 'palet.utama') cur.sumberWarna = 'KUSTOM'; return tandai(); }
+        if (el.id === 'ka_pet') { cur.petunjuk = baris(el.value).slice(0, 6); return tandai(); }
+        if (el.dataset.pi) { var i = +el.closest('[data-i]').dataset.i; cur.peringatan[i][el.dataset.pi] = el.value; return tandai(); }
+        if (el.closest('.ke-kanan')) tandai();
+      });
+      w.addEventListener('change', function (e) {
+        var el = e.target;
+        if (el.dataset.pi) { var i = +el.closest('[data-i]').dataset.i; cur.peringatan[i][el.dataset.pi] = el.value; return tandai(); }
+        if (el.dataset.t && el.type === 'checkbox') return; // sudah ditangani 'input'
+        if (el.id === 'ka_contoh') { contohId = el.value; return gambarUlang(); }
+        if (el.id === 'ka_zona') { zona = el.checked; return gambarUlang(); }
+        if (el.id === 'ka_tpl') { cur = daftar.filter(function (t) { return t.id === el.value; })[0] || cur; isiForm(); return gambarUlang(); }
+        if (el.closest('.ke-kanan')) tandai();
+      });
+      $('#ka_per').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-pa]'); if (!b) return;
+        var i = +b.closest('[data-i]').dataset.i, a = b.dataset.pa, pr = cur.peringatan;
+        if (a === 'hapus') pr.splice(i, 1);
+        if (a === 'naik' && i > 0) pr.splice(i - 1, 0, pr.splice(i, 1)[0]);
+        if (a === 'turun' && i < pr.length - 1) pr.splice(i + 1, 0, pr.splice(i, 1)[0]);
+        isiPeringatan(); tandai();
+      });
+      var bt = $('#ka_per_t'); if (bt) bt.onclick = function () { if (cur.peringatan.length < 5) { cur.peringatan.push({ ikon: 'perisai', teks: 'Peringatan baru' }); isiPeringatan(); tandai(); } };
+      var tb2 = $('#ka_tb'); if (tb2) tb2.onclick = function () {
+        if (daftar.length >= 12) return P.toast('Maksimal 12 template.', true);
+        var t = salin(cur); t.id = idBaru(daftar); t.nama = (cur.nama + ' (salinan)').slice(0, 60); daftar.push(t); cur = t; isiForm(); tandai();
+        P.toast('Template baru dibuat dari "' + cur.nama.replace(' (salinan)', '') + '". Ubah lalu Simpan.');
+      };
+      var tn = $('#ka_tn'); if (tn) tn.onclick = function () {
+        var l = P.lembar({ judul: 'Ganti nama template', isi: P.fInput('kt_n', 'Nama template', cur.nama, { wajib: 1 }), tombol: [{ label: 'Batal', klik: function (x2) { x2.tutup(); } },
+          { label: 'Pakai', kelas: 'utama', klik: function (x2) { var nm = $('#f_kt_n', x2.root).value.trim().slice(0, 60); if (!nm) return P.toast('Nama wajib diisi.', true); cur.nama = nm; x2.tutup(); isiDaftarTemplat(); berubah = true; } }] });
+        return l;
+      };
+      var th2 = $('#ka_th'); if (th2) th2.onclick = function () {
+        if (daftar.length < 2) return;
+        P.konfirmasi('Hapus template "' + cur.nama + '"?', 'Kartu yang sudah dicetak tidak berubah. Perubahan baru berlaku setelah Simpan.', 'Hapus', true).then(function (y) {
+          if (!y) return; daftar = daftar.filter(function (t) { return t !== cur; }); if (aktifId === cur.id) aktifId = daftar[0].id; cur = daftar[0]; isiForm(); tandai();
+        });
+      };
+      var tA = $('#ka_ta'); if (tA) tA.onclick = function () { aktifId = cur.id; isiDaftarTemplat(); berubah = true; P.toast('"' + cur.nama + '" jadi template bawaan cetak setelah Simpan.'); };
+      var rs = $('#ka_reset'); if (rs) rs.onclick = function () {
+        P.konfirmasi('Kembalikan "' + cur.nama + '" ke desain awal?', 'Warna, elemen, ornamen, metode, dan teks belakang template ini kembali ke bawaan. Berlaku setelah Simpan.', 'Kembalikan').then(function (y) {
+          if (!y) return; var t = templatAwal(cur.id, cur.nama), i = daftar.indexOf(cur); daftar[i] = t; cur = t; isiForm(); tandai();
+        });
+      };
       var fb = $('#ka_bgn_f'); if (fb) fb.onchange = function () {
         var fl = this.files[0]; if (!fl) return;
-        A.gambarKeDataUrl(fl, { maksSisi: 400, maksPanjang: 140000, jenis: 'logo' }).then(function (u) { logoBgn = u; $('#ka_bgn_pv').src = u; gambarUlang(); P.toast('Logo siap. Ketuk Simpan pengaturan kartu.'); }, function (e) { P.toast(e.message || 'Gambar tidak bisa dibaca.', true); });
+        Promise.all([A.gambarKeDataUrl(fl, { maksSisi: 400, maksPanjang: 140000, jenis: 'logo' }), A.gambarHd(fl, 768)]).then(function (h) {
+          logoBgn = h[0]; logoBgnHd = h[1]; $('#ka_bgn_pv').src = h[0]; $('#ka_bgn_t').textContent = 'Logo BGN: file unggahan (versi tajam disimpan)'; tandai(); P.toast('Logo siap. Ketuk Simpan.');
+        }, function (e) { P.toast(e.message || 'Gambar tidak bisa dibaca.', true); });
       };
-      var bx = $('#ka_bgn_x'); if (bx) bx.onclick = function () { logoBgn = ''; $('#ka_bgn_pv').src = r.logo_bgn; gambarUlang(); };
-      $('#ka_poster').onclick = function () { var b = this, rr = rDariForm(); P.sibuk(b, true); buatPoster(rr).then(function (pdf) { P.sibuk(b, false); unduhPdf('Poster petunjuk absensi A5.pdf', pdf); }, function (e) { P.sibuk(b, false); P.galat(e); }); };
+      var bx = $('#ka_bgn_x'); if (bx) bx.onclick = function () { logoBgn = ''; logoBgnHd = ''; $('#ka_bgn_pv').src = r.logo_bgn; $('#ka_bgn_t').textContent = 'Logo BGN: logo resmi bawaan Portal'; tandai(); };
+      $('#ka_poster').onclick = function () { var b = this, rr = rUntukPratinjau(); P.sibuk(b, true); buatPoster(rr).then(function (pdf) { P.sibuk(b, false); unduhPdf('Poster petunjuk absensi A5.pdf', pdf); }, function (e) { P.sibuk(b, false); P.galat(e); }); };
       var bs = $('#ka_s'); if (bs) bs.onclick = function () {
+        var akt = daftar.filter(function (t) { return t.id === aktifId; })[0] || daftar[0];
+        var nilai = { KARTU_TEMPLAT: JSON.stringify(daftar.map(normTemplat)), KARTU_TEMPLAT_AKTIF: aktifId,
+          // kunci lama tetap diisi dari template bawaan supaya fitur & laporan lama tetap konsisten
+          KARTU_GAYA: { KOP: 'BERSIH', PUTIH: 'BERSIH', PENUH: 'PENUH', PITA: 'PITA' }[akt.kepala], KARTU_WARNA: { BGN: 'UNGU', SPPG: 'SPPG', DIVISI: 'DIVISI' }[akt.sumberWarna] || akt.palet.utama.toUpperCase(),
+          KARTU_TAMPIL: ['FOTO', 'DIVISI', 'ID', 'BERLAKU', 'STATUS'].filter(function (k) { return akt.tampil[k]; }).join(','), KARTU_METODE: akt.metode, KARTU_PERINGATAN_JUDUL: akt.peringatanJudul,
+          KARTU_PERINGATAN: akt.peringatan.map(function (q) { return q.ikon + '|' + q.teks; }).join('\n') || 'perisai|Patuhi aturan dapur',
+          KARTU_STAF: $('#ka_staf').value, KARTU_LABEL: $('#ka_label').value, KARTU_AWALAN: $('#ka_awalan').value, KARTU_JUDUL: $('#ka_judul').value, KARTU_LOGO_BGN: logoBgn, KARTU_ALAMAT: $('#ka_alamat').value,
+          KARTU_POSTER_PETUNJUK: $('#ka_ppet').value, KARTU_POSTER_PERINGATAN: $('#ka_pper').value, KARTU_CETAK_TATA: $('#ka_tata').value, KARTU_CETAK_BLEED: $('#ka_bleed').value, KARTU_CETAK_TANDA: $('#ka_tanda').value, KARTU_CETAK_KUSTOM: $('#ka_kustom').value };
+        if (!akt.petunjukOtomatis && akt.petunjuk.length) nilai.KARTU_PETUNJUK = akt.petunjuk.join('\n');
+        var kirim = { nilai: nilai }; if (logoBgnHd !== undefined) kirim.gambarHd = { logo_bgn: logoBgnHd || '' };
         P.sibuk(bs, true);
-        P.api('pengaturanSimpan', { nilai: nilaiForm() }).then(function () { P.sibuk(bs, false); P.toast('Pengaturan kartu tersimpan. Kartu yang dicetak berikutnya memakai tampilan ini.'); }, function (e) { P.sibuk(bs, false); P.galat(e); });
+        P.api('pengaturanSimpan', kirim).then(function () { P.sibuk(bs, false); berubah = false; logoBgnHd = undefined; P.toast('Desain kartu tersimpan. Kartu yang dicetak berikutnya memakai template ini.'); }, function (e) { P.sibuk(bs, false); P.galat(e); });
       };
-      gambarUlang();
+      isiForm(); gambarUlang();
     }, function (e) { P.gagalMuat(w, e, function () { P.PENGATURAN.kartu[1](w, ubah); }); });
   }, function () { var s = P.S.sesi || {}; return s.admin || (P.hak('ORANG').cakupan === 'SEMUA' && P.bolehUbah('ORANG')); }];
 

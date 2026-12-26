@@ -1,9 +1,24 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '1.32.0';
+  var VERSI = '1.34.0';
   /** Catatan pembaruan (tampil di Pengaturan › Sistem › Tentang sistem). Tambahkan baris baru di atas setiap rilis. */
   var RILIS = [
+    ['1.34', '27 Des 2026', ['Kartu petugas bergaya kop surat: logo BGN & SPPG utuh di kiri-kanan (tanpa lapisan putih), Badan Gizi Nasional, National Nutrition Agency, nama SPPG, yayasan, alamat, telepon & email, garis ganda, lalu identitas petugas lengkap',
+      'Belakang kartu lebih ringkas: petunjuk absensi & peringatan berukuran kecil; tulisan "QR Absensi" (bukan cadangan/alternatif); kartu hilang: "Kartu milik …, bila ditemukan hubungi … atau kembalikan ke SPPG, alamat"',
+      'NIK wajib cocok dengan tanggal lahir (digit 7–12 = DDMMYY, perempuan +40) dan jenis kelamin, untuk data orang dan penerima manfaat (termasuk NIK anak)',
+      'PIC: halaman Pendataan dan Porsi dibuat ringkas — ringkasan angka, satu tombol Tambah penerima, daftar penerima berbentuk kartu, porsi per hari dengan angka besar, porsi per minggu berupa daftar hari',
+      'Tombol tambah kini bertulisan "Tambah" di samping ikonnya; inisial di daftar tidak lagi memakai angka/kurung',
+      'Lab uji per peran: relawan biasa, koordinator, Juru Utama Masak, Asisten Lapangan, Kepala SPPG, Akuntan, Ahli Gizi, petugas absen, PIC sekolah & Posyandu, lengkap dengan jadwal 7 hari, periode uji, dan penerima contoh; satu tombol menghapus semuanya termasuk data yang dibuat selama uji']],
+    ['1.33', '27 Des 2026', ['Editor desain kartu petugas: pratinjau langsung sisi depan/belakang, contoh relawan, staf, atau petugas sungguhan, dan zona chip & antena (tidak ikut dicetak)',
+      'Kartu bisa landscape (mendatar) atau potret (tegak); file cetak A4 otomatis 8 kartu landscape atau 9 kartu potret',
+      'Banyak template kartu: salin, ganti nama, hapus, jadikan bawaan cetak, kembalikan ke awal; template dipilih saat membuat PDF',
+      'Warna: identitas BGN, identitas SPPG, per divisi, atau kustom, dengan warna sekunder, latar, teks, dan ornamen',
+      'Bentuk & ornamen: sudut membulat/tegas, bingkai tipis/tebal, garis pembatas, lengkungan, geometris; gaya cepat Minimalis, Formal, Institusional',
+      'Elemen kartu bisa ditampilkan/disembunyikan (logo, yayasan, ID SPPG, alamat gaya kop, foto, jabatan, divisi, ID, masa berlaku) dan ukuran foto/logo/nama diatur',
+      'Metode absensi di kartu: RFID, QR, Portal SPPG, RFID + QR, atau ketiganya; petunjuk di belakang kartu menyesuaikan otomatis',
+      'Peringatan berikon diatur dari daftar (ikon, teks, urutan, maks. 5); kartu hilang: informasi umum SPPG atau informasi pemilik',
+      'Logo dan foto lebih tajam: versi resolusi tinggi disimpan privat di Drive Portal dan dipakai saat foto dilihat besar, cetak kartu (PDF 600 dpi), dan kop surat PDF; unggah ulang logo/foto agar versi tajam tersimpan']],
     ['1.32', '26 Des 2026', ['Profil Saya khusus data diri: unggah foto profil (tampil di kanan atas menggantikan inisial), ketuk foto untuk melihatnya besar',
       'Ketuk foto/inisial di kanan atas langsung membuka Profil Saya',
       'Pengaturan untuk semua orang: Akun & keamanan (kata sandi, sidik jari/Face ID, perangkat terhubung), Notifikasi (nada & getar), Tampilan & bahasa, Aplikasi di HP ini, Bantuan & informasi; tombol Keluar di paling bawah',
@@ -77,7 +92,11 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function $(sel, root) { return (root || document).querySelector(sel); }
   function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
-  function inisial(n) { return esc(String(n || '?').split(/\s+/).slice(0, 2).map(function (x) { return x.charAt(0); }).join('').toUpperCase()); }
+  /** Inisial dari kata yang diawali huruf saja: "[UJI] Shift 00:00" → "US", "Keamanan 07:00–19:00" → "K" (1.34). */
+  function inisial(n) {
+    var kata = String(n || '').replace(/[\[\]()]/g, ' ').split(/\s+/).filter(function (x) { return /^[A-Za-z\u00C0-\u024F]/.test(x); });
+    return esc((kata.length ? kata : ['?']).slice(0, 2).map(function (x) { return x.charAt(0); }).join('').toUpperCase());
+  }
   function tglIndo(s) {
     if (!/^\d{4}-\d{2}-\d{2}/.test(s || '')) return s || '';
     var b = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -1091,13 +1110,15 @@
         '<div class="kartu" style="margin-top:14px"><h2>Aturan kerja</h2>' + ['JENDELA_BUKA_MENIT', 'TOLERANSI_TERLAMBAT_MENIT', 'SESI_HARI'].map(function (k) {
           return '<label class="f"><span>' + esc(p.nilai[k].keterangan) + '</span><input id="n_' + k + '" inputmode="numeric" value="' + esc(p.nilai[k].nilai) + '"' + (ubah ? '' : ' disabled') + '></label>';
         }).join('') + '</div>' + (ubah ? '<div class="baris" style="margin-top:14px;justify-content:flex-end"><button class="btn utama" id="ps">Simpan pengaturan</button></div>' : '');
-      [['p_logo_yayasan_url', 'Unggah logo yayasan']].forEach(function (x) {
+      var logoHd = {}; // versi tajam logo (1.33), dikirim bersama Simpan
+      [['p_logo_yayasan_url', 'Unggah logo yayasan', 'logo_yayasan']].forEach(function (x) {
         var inp = $('#' + x[0], w); if (!inp || !ubah) return;
         var id = x[0] + '_f';
         inp.insertAdjacentHTML('afterend', '<div class="baris" style="margin-top:8px"><span class="logo-bulat ada-logo" id="' + x[0] + '_pv" style="margin:0;width:56px;height:56px">' + (inp.value ? '<img src="' + esc(inp.value) + '" alt="">' : '') + '</span><label class="btn kecil">' + x[1] + '<input type="file" accept="image/*" id="' + id + '" hidden></label></div>');
         $('#' + id, w).onchange = function () {
           var f = this.files[0]; if (!f) return;
           window.Portal.alat.gambarKeDataUrl(f, { maksSisi: 320, maksPanjang: 58000, jenis: 'logo' }).then(function (u) { inp.value = u; $('#' + x[0] + '_pv', w).innerHTML = '<img src="' + u + '" alt="">'; toast('Logo siap. Ketuk Simpan pengaturan.'); }, function (e) { toast(e.message || 'Gambar tidak bisa dibaca.', true); });
+          window.Portal.alat.gambarHd(f, 768).then(function (u) { logoHd[x[2]] = u; }, function () {});
         };
       });
       var inLogo = $('#p_logo_url', w);
@@ -1105,6 +1126,7 @@
         inLogo.insertAdjacentHTML('afterend', '<div class="baris" style="margin-top:8px"><span class="logo-bulat ada-logo" id="lg_pv" style="margin:0;width:56px;height:56px">' + (p.profil.logo_url ? '<img src="' + esc(p.profil.logo_url) + '" alt="">' : '') + '</span><label class="btn kecil">Unggah logo<input type="file" accept="image/*" id="lg_f" hidden></label></div>');
         $('#lg_f', w).onchange = function () {
           var f = this.files[0]; if (!f) return;
+          window.Portal.alat.gambarHd(f, 768).then(function (u) { logoHd.logo_sppg = u; }, function () {});
           window.Portal.alat.gambarKeDataUrl(f, { maksSisi: 320, maksPanjang: 58000, jenis: 'logo' }).then(function (u) {
             inLogo.value = u; $('#lg_pv', w).innerHTML = '<img src="' + u + '" alt="">'; toast('Logo siap. Ketuk Simpan pengaturan.');
           }, function (e) { toast(e.message || 'Gambar tidak bisa dibaca.', true); });
@@ -1124,8 +1146,9 @@
         var profil = bacaKolom(w, def, 'p_');
         var nilai = {}; ['JENDELA_BUKA_MENIT', 'TOLERANSI_TERLAMBAT_MENIT', 'SESI_HARI'].forEach(function (k) { nilai[k] = $('#n_' + k).value; });
         sibuk(ps, true);
-        api('pengaturanSimpan', { profil: profil, nilai: nilai }).then(function (r) {
-          sibuk(ps, false); toast('Pengaturan tersimpan.');
+        var kirim = { profil: profil, nilai: nilai }; if (Object.keys(logoHd).length) kirim.gambarHd = logoHd;
+        api('pengaturanSimpan', kirim).then(function (r) {
+          sibuk(ps, false); toast('Pengaturan tersimpan.'); logoHd = {};
           S.sesi.sppg.nama = r.profil.nama; S.sesi.sppg.logo = r.profil.logo_url; S.sesi.sppg.warna = r.profil.warna; S.sesi.sppg.kabupaten = r.profil.kabupaten; S.sesi.sppg.nomor = r.profil.nomor;
           terapkanMerk(S.sesi.sppg); jalur();
         }, function (e) { sibuk(ps, false); galat(e); });
@@ -1245,17 +1268,20 @@
 
   // ---------- profil saya ----------
   /** Memotong gambar menjadi persegi (tengah) berukuran sisi px, JPEG; kualitas diturunkan sampai muat di satu sel spreadsheet. */
-  function fotoPersegi(file, sisi) {
+  function fotoPersegi(file, sisi, o) {
+    o = o || {}; var maks = o.maks || 45000;
     return new Promise(function (ok, gagal) {
       var url = URL.createObjectURL(file), img = new Image();
       img.onload = function () {
         try {
-          var c = document.createElement('canvas'); c.width = c.height = sisi;
-          var m = Math.min(img.naturalWidth, img.naturalHeight), x = (img.naturalWidth - m) / 2, y = (img.naturalHeight - m) / 2, g = c.getContext('2d');
+          var m = Math.min(img.naturalWidth, img.naturalHeight), x = (img.naturalWidth - m) / 2, y = (img.naturalHeight - m) / 2;
+          if (o.maks) sisi = Math.min(sisi, m); // versi tajam: tidak diperbesar melebihi foto aslinya
+          var c = document.createElement('canvas'); c.width = c.height = sisi; var g = c.getContext('2d');
+          g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
           g.fillStyle = '#fff'; g.fillRect(0, 0, sisi, sisi); g.drawImage(img, x, y, m, m, 0, 0, sisi, sisi);
-          var q = 0.85, data = c.toDataURL('image/jpeg', q);
-          while (data.length > 45000 && q > 0.35) { q -= 0.1; data = c.toDataURL('image/jpeg', q); }
-          URL.revokeObjectURL(url); data.length > 45000 ? gagal() : ok(data);
+          var q = o.q || 0.85, data = c.toDataURL('image/jpeg', q);
+          while (data.length > maks && q > 0.35) { q -= 0.1; data = c.toDataURL('image/jpeg', q); }
+          URL.revokeObjectURL(url); data.length > maks ? gagal() : ok(data);
         } catch (e) { gagal(e); }
       };
       img.onerror = function () { URL.revokeObjectURL(url); gagal(); };
@@ -1298,10 +1324,11 @@
           toast(r.ajuan ? 'Tersimpan. ' + r.ajuan + ' perubahan menunggu persetujuan.' : 'Data diri tersimpan.'); vSaya(main);
         }, function (e) { sibuk(b, false); galat(e); });
       };
-      // Foto profil: diperkecil di HP (persegi 320 px, JPEG) lalu disimpan; ketuk foto untuk melihatnya besar.
-      var simpanFoto = function (data, b) {
+      // Foto profil (1.33): persegi kecil 320 px untuk tampilan cepat + versi tajam 1080 px disimpan privat di Drive Portal
+      // (dipakai saat foto dilihat besar dan saat kartu dicetak). Ketuk foto untuk melihatnya besar.
+      var simpanFoto = function (data, b, asli) {
         if (b) sibuk(b, true);
-        return api('fotoProfil', { foto: data }).then(function (r) {
+        return api('fotoProfil', { foto: data, asli: asli || '' }).then(function (r) {
           S.sesi.orang.foto = r.foto || ''; toast(t(r.foto ? 'Foto profil tersimpan.' : 'Foto profil dihapus.'));
           var av = $('#akunku'); if (av) av.innerHTML = r.foto ? '<img src="' + esc(r.foto) + '" alt="">' : inisial(S.sesi.orang.panggilan || S.sesi.orang.nama);
           vSaya(main);
@@ -1310,12 +1337,14 @@
       $('#s_foto_k').onchange = $('#s_foto_f').onchange = function () {
         var f = this.files && this.files[0]; if (!f) return;
         if (!/^image\//.test(f.type)) return galat({ pesan: t('Pilih berkas gambar (JPG/PNG).') });
-        fotoPersegi(f, 320).then(function (data) { simpanFoto(data); }, function () { galat({ pesan: t('Foto tidak bisa dibaca. Coba foto lain.') }); });
+        toast(t('Menyiapkan foto…'));
+        Promise.all([fotoPersegi(f, 320), fotoPersegi(f, 1080, { maks: 3000000, q: 0.9 }).catch(function () { return ''; })]).then(function (x) { simpanFoto(x[0], null, x[1]); }, function () { galat({ pesan: t('Foto tidak bisa dibaca. Coba foto lain.') }); });
       };
       var fh = $('#s_foto_h'); if (fh) fh.onclick = function () { konfirmasi(t('Hapus foto profil?'), t('Kepala aplikasi kembali menampilkan inisial nama.'), t('Hapus'), true).then(function (ya) { if (ya) simpanFoto('', fh); }); };
       $('#s_foto').onclick = function () {
         if (!foto) return $('#s_foto_f').click();
-        lembar({ judul: S.sesi.orang.nama, isi: '<div class="foto-tinjau"><img src="' + esc(foto) + '" alt="' + esc(t('Foto profil')) + '"></div><p class="kecil mute" style="text-align:center;margin:10px 0 0">' + esc(t('Foto disimpan persegi; di kepala aplikasi dan beranda tampil bulat.')) + '</p>' });
+        var lb = lembar({ judul: S.sesi.orang.nama, isi: '<div class="foto-tinjau"><img id="s_foto_besar" src="' + esc(foto) + '" alt="' + esc(t('Foto profil')) + '"></div><p class="kecil mute" style="text-align:center;margin:10px 0 0">' + esc(t('Foto disimpan persegi; di kepala aplikasi dan beranda tampil bulat.')) + '</p>' });
+        api('fotoAsli', {}).then(function (h) { var im = lb && lb.root && $('#s_foto_besar', lb.root); if (h && h.foto && im) im.src = h.foto; }, function () {});
       };
       (window.Portal.SAYA || []).forEach(function (f) { f(main); });
     }, function (e) { gagalMuat(main, e, function () { vSaya(main); }); });
@@ -1356,6 +1385,7 @@
       if (tb) {
         var label = tb.textContent.replace(/\s+/g, ' ').trim() || t('Tambah');
         [].slice.call(tb.childNodes).forEach(function (n) { if (n.nodeType === 3) tb.removeChild(n); });
+        var sp = document.createElement('span'); sp.textContent = t('Tambah'); tb.appendChild(sp); // 1.34: ikon + tulisan "Tambah" agar mudah dipahami
         tb.classList.add('cari-tambah'); tb.title = label; tb.setAttribute('aria-label', label);
         if (!cari && daftar) {
           cari = document.createElement('div'); cari.className = 'cari';
