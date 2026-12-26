@@ -24,7 +24,7 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '1.31.0';
+var VERSI = '1.31.1';
 var VERSI_RILIS = '2026-12-25';
 var VERSI_SKEMA = 24;
 var ZONA_BAWAAN = 'Asia/Jakarta';
@@ -4583,10 +4583,10 @@ var TEMPLATE_BAWAAN = [
     ttd: 'Dibuat oleh:AKUNTAN|Diperiksa:PENGAWAS_KEUANGAN|Disetujui:KEPALA_SPPG' },
   { jenis: 'PENGAJUAN_BIAYA', nama: 'Pengajuan Biaya', kode: 'PB', judul: 'PENGAJUAN BIAYA\n{{perihal}}',
     isi: '|Komponen anggaran|{{komponen}}\n|Kategori|{{kategori}}\n|Diajukan oleh|{{pemohon}}{{jabatan_pemohon}}\n\nDengan ini kami mengajukan biaya untuk keperluan **{{perihal}}** dengan rincian sebagai berikut:\n\n{{rincian}}\n\nTerbilang: **{{terbilang}}**\n\nDana mohon ditransfer ke:\n|Bank|{{rek_bank}}\n|Nomor rekening|{{rek_nomor}}\n|Atas nama|{{rek_nama}}\n\n{{catatan}}',
-    ttd: 'Diajukan oleh:DIRI|Diperiksa:PENGAWAS_KEUANGAN|Mengetahui:KEPALA_SPPG|Disetujui:YAYASAN' }
+    ttd: 'Diajukan oleh:DIRI|Diperiksa:PENGAWAS_KEUANGAN|Disetujui:KEPALA_SPPG' }
 ];
 /** Susunan tanda tangan lama → baru (untuk portal yang sudah terpasang). */
-var TTD_LAMA = { 'Yang menyerahkan:KEPALA|Yang menerima:PIC': 'BAST', 'Kepala SPPG:KEPALA': 'SURAT_KELUAR', 'Yang menyatakan:DIRI': 'PERNYATAAN_RELAWAN', 'Pihak Pertama:KEPALA|Pihak Kedua:DIRI': '*PKS' };
+var TTD_LAMA = { 'Yang menyerahkan:KEPALA|Yang menerima:PIC': 'BAST', 'Kepala SPPG:KEPALA': 'SURAT_KELUAR', 'Yang menyatakan:DIRI': 'PERNYATAAN_RELAWAN', 'Pihak Pertama:KEPALA|Pihak Kedua:DIRI': '*PKS', 'Diajukan oleh:DIRI|Diperiksa:PENGAWAS_KEUANGAN|Mengetahui:KEPALA_SPPG|Disetujui:YAYASAN': 'PENGAJUAN_BIAYA' };
 
 function seedTemplate_(ctx) {
   TEMPLATE_BAWAAN.forEach(function (t) {
