@@ -86,7 +86,7 @@ var SKEMA = {
     { k: 'urutan', l: 'Urutan', t: 'n' }, { k: 'tetap_masuk', l: 'Selalu masuk (tidak ikut libur giliran)', t: 'b' },
     { k: 'shift_id', l: 'Shift bawaan divisi', t: 'r', ref: 'SHIFT' },
     { k: 'kuota_libur', l: 'Libur giliran per hari (orang)', t: 'n' },
-    { k: 'kelompok', l: 'Kelompok (mis. Produksi, Staf BGN)', t: 't' }, { k: 'induk_id', l: 'Di bawah divisi (mis. Persiapan di bawah Juru Utama Masak)', t: 'r', ref: 'DIVISI' },
+    { k: 'kelompok', l: 'Kelompok (mis. Operasional Produksi, Staf BGN)', t: 't' }, { k: 'induk_id', l: 'Di bawah divisi (opsional, untuk susunan bertingkat)', t: 'r', ref: 'DIVISI' },
     { k: 'keterangan', l: 'Keterangan', t: 'tp' },
     { k: 'status', l: 'Status', t: 'p', p: ['AKTIF', 'NONAKTIF'], bawaan: 'AKTIF' }
   ], unik: [['nama']], tampil: ['nama', 'kode', 'urutan', 'status'] },
@@ -6787,19 +6787,19 @@ PENGATURAN_BAWAAN.STRUKTUR_STANDAR = ['Staf Badan Gizi Nasional|Pimpinan SPPG|Ke
   'Staf Badan Gizi Nasional|Akuntan|Pengawasan Keuangan|STAF_BGN|\n' +
   'Pengelola Operasional|Admin|Administrasi|RELAWAN|\n' +
   'Pengelola Operasional|Pengawas Lapangan|Asisten Lapangan|RELAWAN|\n' +
-  'Produksi|Head Chef|Juru Utama Masak|RELAWAN|\n' +
-  'Produksi|Koordinator Persiapan|Persiapan|RELAWAN|Juru Utama Masak\n' +
-  'Produksi|Petugas Persiapan|Persiapan|RELAWAN|Juru Utama Masak\n' +
-  'Produksi|Koordinator Pengolahan|Pengolahan|RELAWAN|Juru Utama Masak\n' +
-  'Produksi|Petugas Pengolahan|Pengolahan|RELAWAN|Juru Utama Masak\n' +
-  'Produksi|Koordinator Pemorsian|Pemorsian|RELAWAN|Juru Utama Masak\n' +
-  'Produksi|Petugas Pemorsian|Pemorsian|RELAWAN|Juru Utama Masak\n' +
-  'Operasional Produksi|Koordinator Pencucian|Pencucian|RELAWAN|\n' +
-  'Operasional Produksi|Petugas Pencucian|Pencucian|RELAWAN|\n' +
-  'Operasional Produksi|Koordinator Keamanan|Keamanan|RELAWAN|\n' +
-  'Operasional Produksi|Petugas Keamanan|Keamanan|RELAWAN|\n' +
-  'Operasional Produksi|Koordinator Kebersihan|Kebersihan|RELAWAN|\n' +
-  'Operasional Produksi|Petugas Kebersihan|Kebersihan|RELAWAN|\n' +
+  'Pengelola Operasional|Head Chef|Juru Utama Masak|RELAWAN|\n' +
+  'Operasional Produksi|Koordinator Persiapan|Persiapan|RELAWAN|\n' +
+  'Operasional Produksi|Petugas Persiapan|Persiapan|RELAWAN|\n' +
+  'Operasional Produksi|Koordinator Pengolahan|Pengolahan|RELAWAN|\n' +
+  'Operasional Produksi|Petugas Pengolahan|Pengolahan|RELAWAN|\n' +
+  'Operasional Produksi|Koordinator Pemorsian|Pemorsian|RELAWAN|\n' +
+  'Operasional Produksi|Petugas Pemorsian|Pemorsian|RELAWAN|\n' +
+  'Operasional|Koordinator Pencucian|Pencucian|RELAWAN|\n' +
+  'Operasional|Petugas Pencucian|Pencucian|RELAWAN|\n' +
+  'Operasional|Koordinator Keamanan|Keamanan|RELAWAN|\n' +
+  'Operasional|Petugas Keamanan|Keamanan|RELAWAN|\n' +
+  'Operasional|Koordinator Kebersihan|Kebersihan|RELAWAN|\n' +
+  'Operasional|Petugas Kebersihan|Kebersihan|RELAWAN|\n' +
   'Distribusi|Pengemudi|Distribusi|RELAWAN|\n' +
   'Distribusi|Asisten Pengemudi|Distribusi|RELAWAN|',
   'Organisasi · struktur standar, satu jabatan per baris: Kelompok|Jabatan|Divisi|RELAWAN atau STAF_BGN|Divisi induk (opsional)'];
