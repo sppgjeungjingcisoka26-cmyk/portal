@@ -24,7 +24,7 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '1.31.1';
+var VERSI = '1.32.0';
 var VERSI_RILIS = '2026-12-25';
 var VERSI_SKEMA = 24;
 var ZONA_BAWAAN = 'Asia/Jakarta';
@@ -136,7 +136,7 @@ var SKEMA = {
     { k: 'bank', l: 'Bank', t: 'p', p: ['', 'BRI', 'BNI', 'Mandiri', 'BSI', 'BCA', 'BTN', 'bank bjb', 'Bank Banten', 'CIMB Niaga', 'Danamon', 'Permata', 'BTPN/Jenius', 'SeaBank', 'Bank Jago', 'Lainnya'] }, { k: 'no_rekening', l: 'Nomor rekening', t: 't' },
     { k: 'nama_rekening', l: 'Nama pemilik rekening', t: 't' },
     { k: 'ukuran_seragam', l: 'Ukuran seragam', t: 'p', p: ['', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'] },
-    { k: 'foto_url', l: 'Tautan foto', t: 'u' }
+    { k: 'foto_url', l: 'Foto profil', t: 'u', gambar: true }
   ], unik: [['nik'], ['hp']] },
   RELAWAN: { awalan: 'REL', kolom: [
     { k: 'id' }, { k: 'orang_id', t: 'r', ref: 'ORANG', w: 1 },
@@ -286,6 +286,7 @@ var AKSI = {
   aturanKolomSimpan: { modul: 'PENGATURAN', tingkat: 'UBAH', fn: aAturanKolomSimpan },
   profilSaya:      { fn: aProfilSaya },
   profilSimpan:    { fn: aProfilSimpan },
+  fotoProfil:      { fn: aFotoProfil },
   ajuanDaftar:     { modul: 'ORANG', tingkat: 'UBAH', fn: aAjuanDaftar },
   ajuanPutus:      { modul: 'ORANG', tingkat: 'UBAH', fn: aAjuanPutus },
   pengaturanBaca:  { modul: 'PENGATURAN', tingkat: 'LIHAT', fn: aPengaturanBaca },
@@ -1759,6 +1760,15 @@ function aProfilSaya(d, ctx) {
   }
   ringkas.push({ l: 'Peran', v: ctx.peran.map(function (p) { return p.nama; }).join(', ') });
   return { kolom: kolom, kelengkapan: hitungKelengkapan_(o), ringkas: ringkas };
+}
+
+/** Foto profil milik sendiri (1.32): gambar persegi kecil (data URL JPEG/PNG/WebP) disimpan di kolom foto_url; kosong = hapus. */
+function aFotoProfil(d, ctx) {
+  var f = String((d && d.foto) || '');
+  if (f && !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(f)) throw galat_('DATA', 'Format foto tidak dikenali. Pilih gambar JPG atau PNG.');
+  if (f.length > 48000) throw galat_('DATA', 'Foto terlalu besar. Pilih foto lain atau potong lebih kecil.');
+  if (!ctx.orang || !ctx.orang.id) throw galat_('AKSES', 'Akun ini belum terhubung ke data orang.');
+  return denganKunci_(function () { ubah_('ORANG', ctx.orang.id, { foto_url: f }, ctx, true); audit_(ctx, 'UBAH', 'ORANG', ctx.orang.id, { foto_url: f ? 'foto profil diganti' : 'foto profil dihapus' }); return { foto: f }; });
 }
 
 /** d = { data: { kolom: nilai }, alasan } — kolom YA langsung disimpan, AJUAN menjadi ajuan. */
@@ -3708,6 +3718,10 @@ function rekapHadir_(dari, sampai, izin) {
     o.jadwal++;
     if (o[s.status] !== undefined) o[s.status]++; else o.lain++;
     if (s.status === 'HADIR' || s.status === 'TERLAMBAT') o.hariBayar.push(j.tanggal);
+    // Sel harian untuk tabel rekap (1.32): satu sel per tanggal; bila ada dua shift, yang dibayar didahulukan.
+    var sel = { s: s.status, j: j.id, m: s.masuk, p: s.pulang, mu: j.mulai, se: j.selesai, k: s.koreksi ? 1 : 0, t: s.terlambat || 0 };
+    var hari = o.hari = o.hari || {}, ada = hari[j.tanggal];
+    if (!ada || ((sel.s === 'HADIR' || sel.s === 'TERLAMBAT') && ada.s !== 'HADIR' && ada.s !== 'TERLAMBAT')) hari[j.tanggal] = sel;
   });
   return per;
 }
@@ -3729,7 +3743,9 @@ function aRekapKehadiran(d, ctx) {
       });
       o.hariBayar = hb.length; o.tarif = tarifPada_(r, d.sampai); o.insentif = total;
     }
-    o.nama = namaOrang_(id); o.divisi = (divisi[(rel[id] || {}).divisi_id] || {}).nama || '';
+    o.nama = namaOrang_(id); o.divisi = (divisi[(rel[id] || {}).divisi_id] || {}).nama || ''; o.divisi_id = (rel[id] || {}).divisi_id || '';
+    if (!d.rinci) delete o.hari;
+    if (uang && d.rinci) { var org = cari_('ORANG', id) || {}; o.bank = org.bank || ''; o.rekening = org.no_rekening || ''; }
     o.persen = o.jadwal - o.LIBUR_GILIRAN ? Math.round((o.HADIR + o.TERLAMBAT) * 100 / (o.jadwal - o.LIBUR_GILIRAN)) : 0;
     return o;
   }).sort(function (a, b) { return a.divisi.localeCompare(b.divisi) || a.nama.localeCompare(b.nama); });
