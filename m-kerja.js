@@ -161,6 +161,7 @@
     if (kelola) tabs.push(['pengajuan', 'Pengajuan']);
     if (h.cakupan !== 'DIRI') tabs.push(['rekap', 'Rekap']);
     if (kelola && h.cakupan === 'SEMUA') tabs.push(['kartu', 'Kartu petugas']);
+    if (kelola && h.cakupan === 'SEMUA' && P.PENGATURAN.alat) tabs.push(['alat', 'Alat absen SIPRES']);
     if (s.relawan && !tabs.some(function (t) { return t[0] === 'pengajuan'; })) tabs.push(['pengajuan', 'Ajukan']);
     if (!tabs.length) tabs.push(['papan', 'Papan']);
     sub = tabs.some(function (t) { return t[0] === sub; }) ? sub : tabs[0][0];
@@ -168,6 +169,7 @@
     main.innerHTML = P.tabHtml(tabs, sub, 'kehadiran') + '<div id="wadah"></div>';
     P.pasangTab(main);
     var w = $('#wadah');
+    if (sub === 'alat') return P.PENGATURAN.alat[1](w, P.bolehUbah('KEHADIRAN') || !!(s.admin));
     ({ kartusaya: kKartuSaya, qr: kQr, saya: vShiftSayaW, pindai: kPindai, papan: kPapan, pengajuan: kelola ? kPengajuan : kAjukan, rekap: kRekap, kartu: kKartu })[sub](w);
   }
   function vShiftSayaW(w) { vShiftSaya(w); }

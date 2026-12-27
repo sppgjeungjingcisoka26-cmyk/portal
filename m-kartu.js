@@ -1082,7 +1082,7 @@
   }, function () { var s = P.S.sesi || {}; return s.admin || (P.hak('ORANG').cakupan === 'SEMUA' && P.bolehUbah('ORANG')); }];
 
   // ---------- Identitas produk SIPRES & label alat ----------
-  var SIPRES = { nama: 'SIPRES', sistem: 'Sistem Presensi SPPG', jenis: 'SMART ATTENDANCE DEVICE', teknologi: 'RFID + QR CODE', versi: '1.3', pembuat: 'Fatur Rizky Fahriansyah' };
+  var SIPRES = { nama: 'SIPRES', sistem: 'Sistem Presensi SPPG', jenis: 'SMART ATTENDANCE DEVICE', teknologi: 'RFID + QR CODE', versi: '1.4', pembuat: 'Fatur Rizky Fahriansyah' };
   P.SIPRES = SIPRES;
   /** Label nama alat 80 × 50 mm untuk ditempel di kotak alat. */
   function buatLabelAlat(a) {
@@ -1313,8 +1313,8 @@
   /** Status alat dalam bahasa sehari-hari: [judul, kelas warna, penjelasan]. */
   function statusAlat(a) {
     if (a.status !== 'AKTIF') return ['Nonaktif', 'abu', 'Alat tidak dipakai. Ubah statusnya bila ingin dipakai lagi.'];
-    if (!a.adaKunci) return ['Belum disiapkan', 'kuning', 'Buat kunci, unduh programnya, lalu upload ke alat lewat kabel USB.'];
-    if (!a.terakhir) return ['Belum pernah tersambung', 'merah', 'Pastikan alat menyala dan Wi-Fi (2,4 GHz) benar. Bila Wi-Fi salah, alat membuka hotspot SIPRES-01-SETUP sendiri setelah 3 menit.'];
+    if (!a.adaKunci) return ['Belum dipasangkan', 'kuning', 'Nyalakan alat, atur Wi-Fi dari HP (hotspot SIPRES-xxxx tanpa sandi), lalu ketuk Pasangkan dan ketik KODE PASANG di layar alat.'];
+    if (!a.terakhir) return ['Belum pernah tersambung', 'merah', 'Pastikan alat menyala dan Wi-Fi 2,4 GHz benar. Bila Wi-Fi salah, alat membuka hotspot SIPRES-xxxx (tanpa sandi) sendiri setelah 3 menit.'];
     if (!a.online) return ['Tidak tersambung', 'merah', 'Terakhir melapor ' + String(a.terakhir).slice(5) + '. Periksa daya listrik dan Wi-Fi alat. Relawan tetap bisa absen: tempelan disimpan di alat lalu dikirim saat tersambung.'];
     if (a.siaga || a.siagaJam) return ['Siaga', 'abu', a.siaga ? 'Alat dimatikan dari Portal: tidak menerima kartu. Ketuk Aktifkan alat untuk menyalakan.' : 'Di luar jam aktif alat; alat menyala lagi otomatis pada jam aktif.'];
     if (a.galat) return ['Tersambung, tapi kiriman gagal', 'merah', artiGalat(a.galat) || 'Alat tidak berhasil membaca jawaban Portal.'];
@@ -1335,8 +1335,10 @@
       w.innerHTML = '<div class="sipres-id"><div><b>SIPRES</b><span>Sistem Presensi SPPG · Smart Attendance Device</span></div>' +
         '<dl><dt>Teknologi</dt><dd>RFID + QR Code</dd><dt>Versi program</dt><dd>' + esc(SIPRES.versi) + '</dd><dt>Alat terdaftar</dt><dd>' + d.alat.filter(function (a) { return a.status === 'AKTIF'; }).length + '</dd></dl>' +
         '<small>Designed, Developed &amp; Assembled by <b>' + esc(SIPRES.pembuat) + '</b></small></div>' +
+        '<div class="kartu al-program"><div><b>Program alat SIPRES ' + esc(SIPRES.versi) + '</b><span class="kecil mute">Satu file untuk semua alat dan semua pembaruan. Tidak berisi Wi-Fi atau kunci, jadi aman disimpan. Simpan di folder Arduino <code>SIPRES</code> dengan nama <code>SIPRES.ino</code>.</span></div>' +
+          '<div class="ly-aksi" style="margin-top:8px"><button class="btn utama" id="al_umum2">Unduh program SIPRES.ino</button><a class="btn" href="firmware/Panduan-Lengkap-SIPRES.pdf" target="_blank" rel="noopener">Panduan lengkap (PDF)</a></div></div>' +
         '<div class="kartu"><div class="baris antara"><h2 style="margin:0">Alat SIPRES</h2>' + (ubah ? '<button class="btn utama" id="al_t">' + P.ikon('tambah') + ' Tambah alat</button>' : '') + '</div>' +
-        '<p class="kecil mute">Alat ESP32 + RC522 sesuai Panduan Alat Absen. Setiap alat punya ID dan kunci sendiri; kunci hanya ditampilkan sekali saat dibuat.</p>' +
+        '<p class="kecil mute">Tambah alat dengan <b>KODE PASANG</b> 6 angka yang tampil di layar alat setelah Wi-Fi-nya tersambung. Tidak perlu mengetik kunci.</p>' +
         (d.alat.length ? d.alat.map(function (a) {
           // 1.35: status dengan bahasa sehari-hari + tombol tindakan yang jelas
           var st = statusAlat(a), lama = !a.versi || Number(a.versi) < 1.3;
@@ -1346,44 +1348,63 @@
             (a.perintah ? '<p class="kecil al-tunggu">⏳ Menunggu alat menjalankan: <b>' + esc(NAMA_PERINTAH[a.perintah] || a.perintah) + '</b> (±30 detik bila tersambung)</p>' : '') +
             (a.galat ? '<details class="al-galat"><summary class="kecil">Detail kegagalan kirim' + (a.galatPada ? ' · ' + esc(a.galatPada.slice(5)) : '') + '</summary><p class="kecil"><code>' + esc(a.galat) + '</code></p></details>' : '') +
             (a.rssi !== null && a.rssi !== undefined ? '<div class="kp-sehat">' + sehatAlat(a) + (a.terakhir ? '<span>🕑 Lapor ' + esc(a.terakhir.slice(11, 16)) + '</span>' : '') + '</div>' : '') +
-            (ubah && a.status === 'AKTIF' && lama && a.adaKunci ? '<div class="kotak-info kecil">Alat masih memakai program ' + esc(a.versi || 'lama') + '. Pasang program <b>1.3</b> sekali lewat kabel USB agar Wi-Fi, siaga, dan antrean bisa diatur dari sini: ketuk <b>Unduh program 1.3</b>, upload di Arduino IDE, selesai.</div>' : '') +
+            (ubah && a.status === 'AKTIF' && lama && a.adaKunci ? '<div class="kotak-info kecil">Alat masih memakai program ' + esc(a.versi || 'lama') + '. Upload <b>SIPRES.ino</b> (1.4) sekali lewat kabel USB; Wi-Fi dan pasangan alat tetap tersimpan. Setelah itu pembaruan lewat Wi-Fi.</div>' : '') +
             (ubah && a.status === 'AKTIF' ? '<div class="al-aksi">' +
               (a.adaKunci ? '<button class="btn" data-cepat="SIAGA" data-a="' + esc(a.id) + '">' + (a.siaga ? '▶ Aktifkan alat' : '⏸ Matikan alat') + '</button>' +
                 '<button class="btn" data-cepat="WIFI" data-a="' + esc(a.id) + '">📶 Ganti Wi-Fi</button>' +
                 (a.antrean ? '<button class="btn" data-cepat="SINKRON" data-a="' + esc(a.id) + '">⤴ Kirim ' + a.antrean + ' antrean</button>' : '') +
                 '<a class="btn" href="#/kehadiran/kartu">🪪 Pasangkan kartu</a>' +
                 '<button class="btn" data-perintah="' + esc(a.id) + '">⋯ Perintah lain</button>' : '') +
-              (lama || !a.adaKunci ? '<button class="btn utama" data-kunci="' + esc(a.id) + '">' + (a.adaKunci ? 'Unduh program 1.3' : 'Buat kunci & unduh program') + '</button>' : '') + '</div>' : '') +
-            (ubah ? '<details class="al-lain"><summary class="kecil">Cetak stiker/label · kunci baru</summary><div class="baris"><button class="btn kecil" data-stiker="' + esc(a.id) + '">Stiker bungkus</button><button class="btn kecil" data-label="' + esc(a.id) + '">Label alat</button>' + (lama ? '' : '<button class="btn kecil" data-kunci="' + esc(a.id) + '">Kunci baru</button>') + '</div></details>' : '') + '</div>';
-        }).join('') : P.kosong('Belum ada alat', 'Tambahkan alat, lalu buat kunci dan unduh programnya.')) + '</div>' +
-        '<details class="kartu al-langkah" style="margin-top:14px"' + (d.alat.some(function (a) { return a.versi; }) ? '' : ' open') + '><summary><b>Cara memakai alat absen (4 langkah)</b></summary><ol class="kecil" style="padding-left:18px;margin:8px 0">' +
-          '<li><b>Tambah alat</b> lalu <b>Buat kunci & unduh program</b>; upload ke alat lewat kabel USB (sekali saja).</li>' +
-          '<li>Alat tersambung Wi-Fi dan statusnya di sini menjadi <b>Siap dipakai</b>. Ganti Wi-Fi kapan saja lewat tombol <b>Ganti Wi-Fi</b>.</li>' +
+              (!a.adaKunci ? '<button class="btn utama" data-pasang="' + esc(a.id) + '">🔗 Pasangkan dengan kode</button>' : '') + '</div>' : '') +
+            (ubah ? '<details class="al-lain"><summary class="kecil">Cetak stiker/label · pasang ulang</summary><div class="baris"><button class="btn kecil" data-stiker="' + esc(a.id) + '">Stiker bungkus</button><button class="btn kecil" data-label="' + esc(a.id) + '">Label alat</button>' + '<button class="btn kecil" data-pasang="' + esc(a.id) + '">Pasang ulang (kode)</button>' + '</div></details>' : '') + '</div>';
+        }).join('') : P.kosong('Belum ada alat', 'Upload SIPRES.ino ke alat, atur Wi-Fi dari HP, lalu Tambah alat dengan KODE PASANG di layarnya.')) + '</div>' +
+        '<details class="kartu al-langkah" style="margin-top:14px"' + (d.alat.some(function (a) { return a.versi; }) ? '' : ' open') + '><summary><b>Cara memasang alat (5 langkah)</b></summary><ol class="kecil" style="padding-left:18px;margin:8px 0">' +
+          '<li><b>Unduh program SIPRES.ino</b> (sekali), upload ke ESP32 lewat kabel USB di Arduino IDE. Langkah lengkap ada di Panduan.</li>' +
+          '<li>Layar alat menampilkan <b>HOTSPOT xxxx · TANPA SANDI</b>. Dari HP, sambungkan ke Wi-Fi <b>SIPRES-xxxx</b>; halaman pengaturan terbuka sendiri (atau buka 192.168.4.1). Pilih Wi-Fi dapur (2,4 GHz), isi sandi, Simpan.</li>' +
+          '<li>Layar alat menampilkan <b>KODE PASANG</b> 6 angka. Di sini ketuk <b>Tambah alat</b>, isi nama & lokasi, ketik kodenya. Dalam ±10 detik layar menampilkan ALAT TERPASANG.</li>' +
           '<li><b>Pasangkan kartu</b> tiap relawan: Kehadiran › Kartu petugas › pilih nama › Pasangkan kartu RFID, lalu tempel kartu saat layar alat menampilkan MODE DAFTAR.</li>' +
-          '<li>Ubah <b>Absen dengan kartu RFID</b> menjadi Aktif di bawah. Relawan cukup menempelkan kartu saat masuk dan pulang.</li></ol></details>' +
+          '<li>Ubah <b>Absen dengan kartu RFID</b> menjadi Aktif di bawah. Wi-Fi diganti kapan saja lewat tombol Ganti Wi-Fi; tombol BOOT ditahan 3 detik juga membuka hotspot.</li></ol></details>' +
         (ubah ? '<details class="kartu" style="margin-top:14px"><summary><b>Lanjutan: pembaruan program lewat Wi-Fi</b></summary>' +
-          '<p class="kecil mute">Setelah alat memakai program 1.3 (pasang sekali lewat kabel USB), versi berikutnya cukup diunggah di sini lalu dikirim ke alat tanpa membuka kotak. Bila pembaruan gagal, alat tetap memakai program lama.</p>' +
+          '<p class="kecil mute">Setelah alat memakai program 1.3 ke atas, versi berikutnya cukup diunggah di sini lalu dikirim ke alat tanpa membuka kotak. Bila pembaruan gagal, alat tetap memakai program lama.</p>' +
           (d.program ? '<dl class="ts-dl"><dt>Program siap kirim</dt><dd>versi ' + esc(d.program.versi) + ' · ' + Math.round(d.program.ukuran / 1024) + ' KB</dd><dt>Diunggah</dt><dd>' + esc(String(d.program.waktu || '').slice(0, 16)) + '</dd></dl>' : '<p class="kecil">Belum ada program yang diunggah.</p>') +
           '<ol class="kecil" style="padding-left:18px;margin:8px 0">' +
-            '<li>Unduh <b>Program umum</b> (tanpa ID & kunci alat, tanpa Wi-Fi).</li>' +
+            '<li>Unduh <b>SIPRES.ino</b> terbaru (tombol di atas), buka di Arduino IDE (folder SIPRES).</li>' +
             '<li>Di Arduino IDE: buka file itu › <b>Sketch › Export Compiled Binary</b>. Ambil file <code>.bin</code> (bukan yang berakhiran bootloader/partitions/merged).</li>' +
             '<li>Unggah di sini, lalu buka <b>Perintah › Perbarui program</b> di tiap alat.</li></ol>' +
-          '<div class="baris"><button class="btn" id="al_umum">Unduh program umum (.ino)</button><button class="btn utama" id="al_bin">Unggah program (.bin)</button></div></details>' : '') +
+          '<div class="baris"><button class="btn utama" id="al_bin">Unggah program (.bin)</button></div></details>' : '') +
         '<div class="kartu" style="margin-top:14px"><h2>Aturan absen kartu</h2>' +
           A.pilihSelect('al_aktif', 'Absen dengan kartu RFID', [['TIDAK', 'Belum aktif (alat hanya untuk memasangkan kartu)'], ['YA', 'Aktif']], v('RFID_AKTIF')) +
           '<label class="f"><span>' + esc(n.ABSEN_JEDA_GANDA_MENIT.keterangan) + '</span><input id="al_jeda" inputmode="numeric" value="' + esc(v('ABSEN_JEDA_GANDA_MENIT')) + '"></label>' +
           '<label class="f"><span>' + esc(n.RFID_OFFLINE_MAKS_JAM.keterangan) + '</span><input id="al_off" inputmode="numeric" value="' + esc(v('RFID_OFFLINE_MAKS_JAM')) + '"></label>' +
           '<label class="f"><span>' + esc(n.RFID_ALAT_MATI_MENIT.keterangan) + '</span><input id="al_mati" inputmode="numeric" value="' + esc(v('RFID_ALAT_MATI_MENIT')) + '"></label>' +
           '<label class="f"><span>' + esc((n.RFID_JAM_AKTIF || {}).keterangan || 'Jam alat aktif') + '</span><input id="al_jam" placeholder="mis. 04:00-20:00" value="' + esc(v('RFID_JAM_AKTIF')) + '"></label>' +
+          A.pilihSelect('al_bz', 'Jenis modul buzzer', [['TINGGI', 'Biasa: bunyi saat sinyal HIGH'], ['RENDAH', 'Low level trigger: bunyi saat sinyal LOW (pilih ini bila buzzer berbunyi terus)']], v('RFID_BUZZER') || 'TINGGI') +
           A.pilihSelect('al_angka', 'Layar angka 4 digit menampilkan', [['JAM', 'Jam besar (LCD menampilkan jumlah hadir & status)'], ['HADIR', 'Jumlah hadir hari ini (LCD menampilkan jam & status)']], v('RFID_LAYAR_ANGKA') || 'JAM') +
           '<p class="kecil mute">Ketiga cara absen (aplikasi, pindai QR, kartu RFID) memakai jadwal dan aturan yang sama di Pengaturan › Profil SPPG › Aturan kerja.</p>' +
           (ubah ? '<div class="baris" style="justify-content:flex-end"><button class="btn utama" id="al_s">Simpan</button></div>' : '') + '</div>';
       if (!ubah) $$('input,select', w).forEach(function (s) { s.disabled = true; });
       function simpanAlat(a) {
-        P.lembar({ judul: a ? 'Ubah alat' : 'Tambah alat', isi: P.fInput('al_n', 'Nama alat (model)', a ? a.nama : 'SIPRES-' + ('0' + (d.alat.length + 1)).slice(-2), { wajib: 1, ket: 'Generasi berikutnya: SIPRES-02, SIPRES-03, dan seterusnya.' }) + P.fInput('al_l', 'Lokasi', a ? a.lokasi : 'Pos keamanan') +
-          (a ? A.pilihSelect('al_st', 'Status', [['AKTIF', 'Aktif'], ['NONAKTIF', 'Nonaktif']], a.status) : ''), tombol: [
+        if (!a) return pasangAlat(null);
+        P.lembar({ judul: 'Ubah alat', isi: P.fInput('al_n', 'Nama alat (model)', a.nama, { wajib: 1 }) + P.fInput('al_l', 'Lokasi', a.lokasi) +
+          A.pilihSelect('al_st', 'Status', [['AKTIF', 'Aktif'], ['NONAKTIF', 'Nonaktif']], a.status), tombol: [
           { label: 'Batal', klik: function (l) { l.tutup(); } },
-          { label: 'Simpan', kelas: 'utama', klik: function (l, b) { P.sibuk(b, true); P.api('alatAbsen', { aksi: 'simpan', id: a ? a.id : '', nama: $('#f_al_n', l.root).value, lokasi: $('#f_al_l', l.root).value, status: a ? $('#al_st', l.root).value : 'AKTIF' }).then(function (h) { l.tutup(); if (!a) buatKunci(h.id, $('#f_al_n', l.root).value); else P.PENGATURAN.alat[1](w, ubah); }, function (e) { P.sibuk(b, false); P.galat(e); }); } }] });
+          { label: 'Simpan', kelas: 'utama', klik: function (l, b) { P.sibuk(b, true); P.api('alatAbsen', { aksi: 'simpan', id: a.id, nama: $('#f_al_n', l.root).value, lokasi: $('#f_al_l', l.root).value, status: $('#al_st', l.root).value }).then(function () { l.tutup(); P.PENGATURAN.alat[1](w, ubah); }, function (e) { P.sibuk(b, false); P.galat(e); }); } }] });
+      }
+      /** 1.37: pasangkan alat dengan KODE PASANG di layarnya (alat baru: a = null; pasang ulang: a = alat). */
+      function pasangAlat(a) {
+        var l = P.lembar({ judul: a ? 'Pasang ulang ' + a.nama : 'Tambah alat', isi:
+          (a ? '' : P.fInput('al_n', 'Nama alat', 'SIPRES-' + ('0' + (d.alat.length + 1)).slice(-2), { wajib: 1, ket: 'Ditampilkan di layar alat. Alat berikutnya: SIPRES-02, SIPRES-03, dst.' }) + P.fInput('al_l', 'Lokasi', 'Pos keamanan')) +
+          '<label class="f"><span class="wajib">KODE PASANG di layar alat</span><input id="al_kode" inputmode="numeric" maxlength="7" placeholder="contoh: 482 913" autocomplete="off" style="font-size:24px;letter-spacing:.2em;text-align:center"></label>' +
+          '<div class="kotak-info kecil">Belum ada kode di layar? Pastikan alat memakai program <b>SIPRES.ino 1.4</b> dan Wi-Fi-nya sudah diatur (layar menampilkan <b>KODE PASANG</b>). ' + (a ? 'Pasang ulang dipakai bila layar alat ini menampilkan KODE PASANG (mis. setelah di-reset atau kuncinya hilang). Kunci lama otomatis tidak berlaku.' : '') + '</div>',
+          tombol: [{ label: 'Batal', klik: function (x) { x.tutup(); } }, { label: 'Pasangkan', kelas: 'utama', klik: function (x, b) {
+            var kode = $('#al_kode', x.root).value.replace(/\D/g, '');
+            if (kode.length !== 6) return P.toast('Ketik 6 angka kode dari layar alat.', true);
+            P.sibuk(b, true);
+            P.api('alatAbsen', { aksi: 'pasang', kode: kode, id: a ? a.id : '', nama: a ? '' : $('#f_al_n', x.root).value, lokasi: a ? '' : $('#f_al_l', x.root).value }).then(function () {
+              x.tutup(); P.toast('Terpasang. Dalam ±10 detik layar alat menampilkan ALAT TERPASANG.'); setTimeout(function () { P.PENGATURAN.alat[1](w, ubah); }, 1500);
+            }, function (e) { P.sibuk(b, false); P.galat(e); });
+          } }] });
+        setTimeout(function () { var k = $('#al_kode', l.root); if (k && a) k.focus(); }, 300);
       }
       function buatKunci(id, nama) {
         P.api('alatAbsen', { aksi: 'kunci', id: id }).then(function (h) {
@@ -1406,6 +1427,15 @@
         }, P.galat);
       }
       function ambilProgram() { return fetch('firmware/alat-absen-rfid.ino?v=' + (window.PORTAL_VERSI || Date.now())).then(function (q) { if (!q.ok) throw new Error('Program alat tidak ditemukan.'); return q.text(); }); }
+      var bu2 = $('#al_umum2'); if (bu2) bu2.onclick = function () {
+        P.sibuk(bu2, true);
+        ambilProgram().then(function (t) {
+          t = t.replace('ISI_ALAMAT_API', (window.PORTAL_CONFIG || {}).API_URL || 'ISI_ALAMAT_API');
+          A.unduhBlob('SIPRES.ino', new Blob([t], { type: 'text/plain' })); P.sibuk(bu2, false);
+          P.toast('SIPRES.ino terunduh. Simpan di Dokumen › Arduino › SIPRES (ganti file lama bila ada).');
+        }).catch(function (e) { P.sibuk(bu2, false); P.galat(e); });
+      };
+      $$('[data-pasang]', w).forEach(function (b) { b.onclick = function () { pasangAlat(d.alat.filter(function (x) { return x.id === b.dataset.pasang; })[0]); }; });
       var bu = $('#al_umum'); if (bu) bu.onclick = function () {
         P.sibuk(bu, true);
         ambilProgram().then(function (t) {
@@ -1437,7 +1467,7 @@
         var lama = !a.versi || Number(a.versi) < 1.3;
         var pil = [['SIAGA', a.siaga ? 'Aktifkan alat lagi' : 'Matikan alat (siaga)', a.siaga ? 'Alat kembali menerima kartu.' : 'Alat tetap tersambung tetapi tidak menerima kartu dan layarnya redup; bisa diaktifkan lagi dari sini kapan saja.'],
           ['WIFI', 'Ganti Wi-Fi', 'Isi nama & sandi Wi-Fi baru. Alat mencobanya; bila gagal, alat kembali ke Wi-Fi lama dan melapor ke sini.' + (lama ? ' (perlu program 1.3)' : '')],
-          ['SETUP_WIFI', 'Buka hotspot pengaturan Wi-Fi', 'Alat menyalakan Wi-Fi "SIPRES-01-SETUP" selama 10 menit; sambungkan HP lalu buka 192.168.4.1. Tanpa menekan tombol BOOT.' + (lama ? ' (perlu program 1.3)' : '')],
+          ['SETUP_WIFI', 'Buka hotspot pengaturan Wi-Fi', 'Alat menyalakan hotspot SIPRES-xxxx (tanpa sandi; nama lengkapnya tampil di layar) selama 10 menit. Sambungkan HP, halaman pengaturan terbuka sendiri (atau buka 192.168.4.1).' + (lama ? ' (perlu program 1.3)' : '')],
           ['BUNYI', 'Uji bunyi & layar', 'Alat berbunyi 1×, 2×, 3× dan menampilkan In/Out/Err — untuk memastikan alat yang benar.'],
           ['SINKRON', 'Kirim antrean offline sekarang', 'Absen yang tersimpan di alat langsung dikirim.'],
           ['HAPUS_ANTREAN', 'Hapus antrean offline', 'Membuang absen yang tersimpan di alat dan belum terkirim (mis. tempelan uji coba). Tidak bisa dibatalkan.' + (lama ? ' (perlu program 1.3)' : '')],
@@ -1466,7 +1496,7 @@
       $$('[data-ubah]', w).forEach(function (b) { b.onclick = function () { simpanAlat(d.alat.filter(function (x) { return x.id === b.dataset.ubah; })[0]); }; });
       var bs = $('#al_s'); if (bs) bs.onclick = function () {
         P.sibuk(bs, true);
-        P.api('pengaturanSimpan', { nilai: { RFID_AKTIF: $('#al_aktif').value, ABSEN_JEDA_GANDA_MENIT: $('#al_jeda').value, RFID_OFFLINE_MAKS_JAM: $('#al_off').value, RFID_ALAT_MATI_MENIT: $('#al_mati').value, RFID_JAM_AKTIF: $('#al_jam').value.trim(), RFID_LAYAR_ANGKA: $('#al_angka').value } })
+        P.api('pengaturanSimpan', { nilai: { RFID_AKTIF: $('#al_aktif').value, ABSEN_JEDA_GANDA_MENIT: $('#al_jeda').value, RFID_OFFLINE_MAKS_JAM: $('#al_off').value, RFID_ALAT_MATI_MENIT: $('#al_mati').value, RFID_JAM_AKTIF: $('#al_jam').value.trim(), RFID_LAYAR_ANGKA: $('#al_angka').value, RFID_BUZZER: $('#al_bz').value } })
           .then(function () { P.sibuk(bs, false); P.toast('Aturan absen kartu tersimpan.'); }, function (e) { P.sibuk(bs, false); P.galat(e); });
       };
     }, function (e) { P.gagalMuat(w, e, function () { P.PENGATURAN.alat[1](w, ubah); }); });

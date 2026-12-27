@@ -1,9 +1,16 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '1.36.1';
+  var VERSI = '1.37.0';
   /** Catatan pembaruan (tampil di Pengaturan › Sistem › Tentang sistem). Tambahkan baris baru di atas setiap rilis. */
   var RILIS = [
+    ['1.37', '27 Des 2026', ['Alat SIPRES 1.4: cukup SATU program SIPRES.ino untuk semua alat dan semua pembaruan; file tidak berisi Wi-Fi atau kunci, jadi aman diunduh berkali-kali.',
+      'Pasang alat dengan KODE PASANG 6 angka yang tampil di layar alat: Alat absen SIPRES › Tambah alat › ketik kode › Pasangkan. Tidak ada lagi Buat kunci atau program per alat.',
+      'Hotspot pengaturan Wi-Fi SIPRES-xxxx tanpa sandi dengan halaman yang terbuka sendiri di HP: pilih Wi-Fi dari daftar, isi sandi, alat mencoba dan memberi tahu berhasil/gagal. Menggantikan SIPRES-01-SETUP bersandi.',
+      'Wi-Fi, pasangan, dan setelan buzzer tersimpan di memori alat: upload ulang program tidak menghapusnya. Tombol BOOT: tahan 3 detik = hotspot, 10 detik = mulai dari awal.',
+      'Setelan Jenis modul buzzer (biasa / low level trigger) untuk buzzer yang berbunyi terus.',
+      'Halaman Alat absen SIPRES kini juga ada di Kehadiran (Admin), dengan tombol Unduh program SIPRES.ino dan Panduan lengkap (PDF: bahan, warna kabel, kotak akrilik, stiker, Arduino, layar, perintah, masalah umum).',
+      'Pratinjau SPS lama kini langsung dikenali sebagai riwayat (tanggal & nomor surat ikut dikirim), dan tanggal berlaku mulai dibaca dari surat.']],
     ['1.36', '27 Des 2026', ['SPS jadi acuan: unggah PDF Surat Penetapan KPM Sementara (SPS) dari BGN; Portal membaca nomor, tanggal, pokok isi surat, dan lampiran KPM (sekolah & Posyandu) lalu memasangkannya ke instansi',
       'Data instansi yang kosong (NPSN, alamat, kecamatan, desa) dilengkapi dari SPS; KPM baru bisa langsung dibuat jadi instansi; instansi aktif di luar SPS bisa dinonaktifkan sekaligus; riwayat SPS 1, 2, 3 tersimpan beserta PDF-nya',
       'Peringatan bila acuan porsi, BNBA, atau porsi harian melebihi jumlah di SPS (SPS melarang melayani melebihi yang ditetapkan)',

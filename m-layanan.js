@@ -181,7 +181,7 @@
     }
     function periksa() {
       if (!kpm.length) { pra = null; return gambar(); }
-      P.api('sps', { aksi: 'pratinjau', surat: { nomor: surat.nomor, kpm: kpm } }).then(function (h) { pra = h; gambar(); }, function () { pra = null; gambar(); });
+      P.api('sps', { aksi: 'pratinjau', surat: { nomor: ($('#ps_nomor', l.root) || {}).value || surat.nomor, tanggal: ($('#ps_tgl', l.root) || {}).value || surat.tanggal, kpm: kpm } }).then(function (h) { pra = h; gambar(); }, function () { pra = null; gambar(); });
     }
     periksa();
   }
@@ -214,6 +214,9 @@
     }
     var mn = hasil.hal.match(/Sementara\s*(?:\(SPS\)\s*)?(\d+)(\s+Revisi)?/i);
     if (mn) { hasil.urutan = Number(mn[1]); hasil.revisi = !!mn[2]; hasil.nama = 'SPS ' + mn[1] + (mn[2] ? ' Revisi' : ''); }
+  var semuaTeks = semua.slice(0, 3).map(function (h) { return h.map(function (r) { return r.s; }).join(' '); }).join(' ');
+  var mb = semuaTeks.match(/berlaku mulai tanggal\s+(\d{1,2})\s+(Januari|Februari|Maret|April|Mei|Juni|Juli|Agustus|September|Oktober|November|Desember)\s+(\d{4})/i);
+  if (mb) hasil.berlaku_mulai = mb[3] + '-' + ('0' + (BLN.indexOf(mb[2].toLowerCase()) + 1)).slice(-2) + '-' + ('0' + mb[1]).slice(-2);
     // Pokok isi surat yang perlu diingat (aturan, tanggal berlaku).
     var badan = semua.slice(0, 3).map(function (h) { return h.map(function (r) { return r.s; }).join(' '); }).join(' ');
     if (/tidak melayani KPM di luar/i.test(badan)) hasil.catatan.push('Tidak melayani KPM di luar lampiran, termasuk jumlah PM melebihi yang ditetapkan.');
