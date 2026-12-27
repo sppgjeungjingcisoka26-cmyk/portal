@@ -47,7 +47,7 @@
 // Alamat Portal diisi otomatis saat diunduh dari Portal. Jangan diubah.
 const char* ALAMAT_API = "ISI_ALAMAT_API";
 
-const char* VERSI_PROGRAM = "1.4.1";
+const char* VERSI_PROGRAM = "1.4.2";
 const char* PENANDA = "SIPRES_PROGRAM_UMUM";
 #define PIN_SS     5
 #define PIN_RST    4
@@ -66,6 +66,9 @@ Preferences simpanan;
 WebServer* web = nullptr;            // hotspot pengaturan (aktif bila tidak null)
 DNSServer* dns = nullptr;            // membuat halaman pengaturan terbuka sendiri di HP
 unsigned long setupSampai = 0;
+volatile int alasanWifi = 0;           // kode alasan putus terakhir dari ESP32 (diagnosis gagal sambung)
+bool dayaRendah = false;               // pancaran Wi-Fi diturunkan (lebih stabil pada daya/antena lemah)
+String pesanSetup = ""; unsigned long tPesanSetup = 0;
 
 unsigned long tPing = 0, tSinkron = 0, tLayar = 0, tReset = 0, tKartu = 0, tPesan = 0, tPasang = 0, tBoot = 0;
 String uidTerakhir = "";
@@ -82,7 +85,7 @@ void muatKonfigurasi() {
   if (String(ALAMAT_API).indexOf("https://") == 0) simpanan.putString("api", ALAMAT_API);
   idAlat = simpanan.getString("id", ""); kunciAlat = simpanan.getString("kunci", ""); namaAlat = simpanan.getString("nama", "");
   alamatApi = simpanan.getString("api", ""); wifiNama = simpanan.getString("ssid", ""); wifiSandi = simpanan.getString("pass", "");
-  buzzerRendah = simpanan.getBool("bzr", false);
+  buzzerRendah = simpanan.getBool("bzr", false); dayaRendah = simpanan.getBool("txr", false);
   simpanan.end();
 }
 void simpanKunci(const String& k, const String& v) { simpanan.begin("sipres", false); simpanan.putString(k.c_str(), v); simpanan.end(); }
@@ -233,10 +236,22 @@ void sinkron() {
 }
 
 // ---------- Wi-Fi ----------
+/** Arti kode alasan putus Wi-Fi ESP32, untuk ditampilkan di halaman hotspot. */
+String teksAlasan(int r) {
+  if (r == 15 || r == 204) return "Sandi salah (jabat tangan WPA gagal). Periksa huruf besar/kecil.";
+  if (r == 2 || r == 202) return "Ditolak saat masuk: sandi salah atau jenis keamanan router tidak cocok.";
+  if (r == 201) return "Wi-Fi tidak ditemukan dari posisi alat (mungkin hanya 5 GHz atau terlalu jauh).";
+  if (r == 210 || r == 211) return "Jenis keamanan Wi-Fi tidak didukung (WPA3 saja).";
+  if (r == 23) return "Wi-Fi ini memakai login akun (Enterprise/instansi), tidak bisa dipakai alat.";
+  if (r == 203 || r == 205 || r == 4 || r == 5) return "Router menolak alat: perangkat penuh atau alamat MAC alat diblokir.";
+  if (r == 200 || r == 0) return "Router tidak menjawab: sinyal putus-putus atau daya alat kurang.";
+  return "Kode alasan " + String(r) + ".";
+}
+void aturDaya() { WiFi.setSleep(false); if (dayaRendah) WiFi.setTxPower(WIFI_POWER_8_5dBm); }
 void sambungWifi(bool tunggu) {
   if (WiFi.status() == WL_CONNECTED || wifiNama == "") return;
   if (!web) WiFi.mode(WIFI_STA);
-  WiFi.begin(wifiNama.c_str(), wifiSandi.c_str());
+  WiFi.begin(wifiNama.c_str(), wifiSandi.c_str()); aturDaya();
   if (!tunggu) return;
   tampil("MENYAMBUNG WIFI", wifiNama);
   unsigned long t0 = millis();
@@ -250,7 +265,7 @@ void hentikanSetupWifi() {
   web->stop(); delete web; web = nullptr;
   if (dns) { dns->stop(); delete dns; dns = nullptr; }
   WiFi.softAPdisconnect(true); WiFi.mode(WIFI_STA);
-  if (wifiNama.length()) WiFi.begin(wifiNama.c_str(), wifiSandi.c_str());
+  if (wifiNama.length()) { WiFi.begin(wifiNama.c_str(), wifiSandi.c_str()); aturDaya(); }
   layarA = "";
 }
 String halamanSetup(const String& pesan) {
@@ -272,7 +287,7 @@ String halamanSetup(const String& pesan) {
     + "<h1>SIPRES</h1><small>" + htmlAman(namaAlat.length() ? namaAlat : namaHotspot()) + " &middot; program " + VERSI_PROGRAM + "</small>"
     + (pesan.length() ? String(pesan.startsWith("Gagal") || pesan.startsWith("Nama") ? "<p class='m g'>" : "<p class=m>") + pesan + "</p>" : "")
     + "<div class=k>Wi-Fi alat: " + st + "</div>"
-    + "<form method=post action=/simpan><div class=k><b>1. Pilih Wi-Fi dapur (2,4 GHz)</b>" + (daftar.length() ? daftar : "<p><small>Mencari Wi-Fi&hellip; muat ulang halaman ini.</small></p>")
+    + "<form method=post action=/simpan><div class=k><b>1. Pilih Wi-Fi dapur (2,4 GHz)</b>" + (daftar.length() ? daftar : "<p><small>Mencari Wi-Fi&hellip; halaman dimuat ulang sendiri.</small></p><script>setTimeout(function(){if(!document.getElementById('s').value)location.reload()},5000)</script>")
     + "<input id=s name=s placeholder='atau ketik nama Wi-Fi' required maxlength=32 autocapitalize=off autocorrect=off spellcheck=false></div>"
     + "<div class=k><b>2. Kata sandi Wi-Fi</b><input id=p name=p type=password maxlength=63 placeholder='kosongkan bila Wi-Fi tanpa sandi' autocapitalize=off autocorrect=off spellcheck=false autocomplete=off>"
     + "<label><input type=checkbox style='width:auto' onclick=\"p.type=this.checked?'text':'password'\"> tampilkan sandi</label></div>"
@@ -290,7 +305,7 @@ void mulaiSetupWifi(unsigned long lamaMs) {
   WiFi.scanNetworks(true);
   dns = new DNSServer(); dns->start(53, "*", WiFi.softAPIP());
   web = new WebServer(80);
-  web->on("/", []() { web->send(200, "text/html", halamanSetup("")); });
+  web->on("/", []() { web->send(200, "text/html", halamanSetup(millis() - tPesanSetup < 180000 ? pesanSetup : String(""))); });
   web->on("/simpan", HTTP_POST, []() {
     String s = web->arg("s"), p = web->arg("p"); s.trim();
     if (s.length() < 1 || s.length() > 32 || p.length() > 63) { web->send(200, "text/html", halamanSetup("Nama/sandi Wi-Fi tidak valid.")); return; }
@@ -298,16 +313,25 @@ void mulaiSetupWifi(unsigned long lamaMs) {
     // Pencarian Wi-Fi yang masih berjalan membuat ESP32 menolak menyambung: tunggu selesai lalu hapus hasilnya dulu.
     unsigned long t0 = millis();
     while (WiFi.scanComplete() == WIFI_SCAN_RUNNING && millis() - t0 < 8000) delay(100);
+    int n = WiFi.scanComplete(), sinyal = 0; bool terlihat = false;
+    for (int i = 0; i < n; i++) if (WiFi.SSID(i) == s) { terlihat = true; sinyal = WiFi.RSSI(i); }
     WiFi.scanDelete();
     WiFi.disconnect(); delay(300);
-    int coba = 0, st = WL_IDLE_STATUS;
+    // Percobaan 1: daya normal. Percobaan 2: pancaran diturunkan (sering menolong papan dengan daya/antena lemah).
+    int coba = 0, st = WL_IDLE_STATUS, alasan = 0;
+    bool lamaRendah = dayaRendah;
     while (coba < 2 && WiFi.status() != WL_CONNECTED) {
-      WiFi.begin(s.c_str(), p.c_str());
+      dayaRendah = lamaRendah || coba == 1;
+      alasanWifi = 0;
+      WiFi.begin(s.c_str(), p.c_str()); aturDaya();
+      tampil(coba ? "COBA LAGI (2)" : "MENCOBA WIFI", s);
       t0 = millis();
       while (WiFi.status() != WL_CONNECTED && millis() - t0 < 15000) { delay(250); if (dns) dns->processNextRequest(); }
-      st = WiFi.status(); coba++;
+      st = WiFi.status(); if (alasanWifi) alasan = alasanWifi; coba++;
       if (st != WL_CONNECTED && coba < 2) { WiFi.disconnect(); delay(500); }
     }
+    if (st == WL_CONNECTED) { simpanan.begin("sipres", false); simpanan.putBool("txr", dayaRendah); simpanan.end(); }
+    else dayaRendah = lamaRendah;
     if (WiFi.status() == WL_CONNECTED) {
       simpanKunci("ssid", s); simpanKunci("pass", p); wifiNama = s; wifiSandi = p;
       web->send(200, "text/html", "<meta charset=utf-8><meta name=viewport content='width=device-width'><body style='font-family:sans-serif;padding:24px;background:#1d1033;color:#fff'><h2>Berhasil &#10004;</h2><p>Alat tersambung ke <b>" + htmlAman(s) + "</b>. Hotspot ditutup. Lihat layar alat: bila muncul KODE PASANG, ketik kodenya di Portal &rsaquo; Pengaturan &rsaquo; Alat absen SIPRES &rsaquo; Tambah alat.</p></body>");
@@ -315,11 +339,12 @@ void mulaiSetupWifi(unsigned long lamaMs) {
       setupSampai = millis();   // tutup hotspot di loop
     } else {
       WiFi.disconnect();
-      String sebab = st == WL_NO_SSID_AVAIL ? "Wi-Fi tidak terlihat oleh alat (mungkin hanya 5 GHz atau terlalu jauh)."
-                   : st == WL_CONNECT_FAILED ? "Router menolak: kemungkinan besar sandi salah (huruf besar/kecil berpengaruh)."
-                   : "Router tidak menjawab: periksa sandi, atau router memakai WPA3 saja (ubah ke WPA2/WPA3).";
-      web->send(200, "text/html", halamanSetup("Gagal tersambung ke <b>" + htmlAman(s) + "</b>. " + sebab + " Ketuk <i>tampilkan sandi</i> untuk memeriksa, lalu coba lagi."));
-      tampil("WIFI GAGAL", "CEK SANDI"); bunyi(3);
+      String sebab = (n > 0 && !terlihat) ? teksAlasan(201) : teksAlasan(alasan);
+      String info = n > 0 ? (terlihat ? " Sinyal " + String(sinyal) + " dBm." : "") : "";
+      pesanSetup = "Gagal tersambung ke <b>" + htmlAman(s) + "</b>. " + htmlAman(sebab) + info + " <small>(kode " + String(alasan) + ", status " + String(st) + ")</small>";
+      tPesanSetup = millis();
+      web->send(200, "text/html", halamanSetup(pesanSetup));
+      tampil("WIFI GAGAL", "KODE " + String(alasan)); bunyi(3);
     }
     tPesan = millis();
   });
@@ -505,6 +530,7 @@ void setup() {
   angka.setBrightness(5); angkaKata(K_SIP);
   if (!LittleFS.begin(true)) Serial.println("LittleFS gagal");
   muatKonfigurasi();
+  WiFi.onEvent([](WiFiEvent_t e, WiFiEventInfo_t info) { alasanWifi = info.wifi_sta_disconnected.reason; }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
   buzzer(false);
   Serial.printf("%s %s\n", PENANDA, VERSI_PROGRAM);
   tampil("SIPRES", "SMART ATTENDANCE"); delay(1200);
