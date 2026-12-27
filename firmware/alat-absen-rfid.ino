@@ -47,7 +47,7 @@
 // Alamat Portal diisi otomatis saat diunduh dari Portal. Jangan diubah.
 const char* ALAMAT_API = "ISI_ALAMAT_API";
 
-const char* VERSI_PROGRAM = "1.4.2";
+const char* VERSI_PROGRAM = "1.4.3";
 const char* PENANDA = "SIPRES_PROGRAM_UMUM";
 #define PIN_SS     5
 #define PIN_RST    4
@@ -334,13 +334,13 @@ void mulaiSetupWifi(unsigned long lamaMs) {
     else dayaRendah = lamaRendah;
     if (WiFi.status() == WL_CONNECTED) {
       simpanKunci("ssid", s); simpanKunci("pass", p); wifiNama = s; wifiSandi = p;
-      web->send(200, "text/html", "<meta charset=utf-8><meta name=viewport content='width=device-width'><body style='font-family:sans-serif;padding:24px;background:#1d1033;color:#fff'><h2>Berhasil &#10004;</h2><p>Alat tersambung ke <b>" + htmlAman(s) + "</b>. Hotspot ditutup. Lihat layar alat: bila muncul KODE PASANG, ketik kodenya di Portal &rsaquo; Pengaturan &rsaquo; Alat absen SIPRES &rsaquo; Tambah alat.</p></body>");
-      tampil("WIFI TERSAMBUNG", s); bunyi(1); delay(1500);
+      web->send(200, "text/html", "<meta charset=utf-8><meta name=viewport content='width=device-width'><body style='font-family:sans-serif;padding:24px;background:#1d1033;color:#fff'><h2>Berhasil &#10004;</h2><p>Alat tersambung ke <b>" + htmlAman(s) + "</b> (sinyal " + String(WiFi.RSSI()) + " dBm" + (WiFi.RSSI() < -78 ? ", <b>lemah</b>: dekatkan alat ke router dan jangan tutup antena ESP32 dengan logam/foil" : "") + "). Hotspot ditutup. Lihat layar alat: bila muncul KODE PASANG, ketik kodenya di Portal &rsaquo; Pengaturan &rsaquo; Alat absen SIPRES &rsaquo; Tambah alat.</p></body>");
+      tampil("WIFI TERSAMBUNG", "SINYAL " + String(WiFi.RSSI()) + " DBM"); bunyi(1); delay(1500);
       setupSampai = millis();   // tutup hotspot di loop
     } else {
       WiFi.disconnect();
       String sebab = (n > 0 && !terlihat) ? teksAlasan(201) : teksAlasan(alasan);
-      String info = n > 0 ? (terlihat ? " Sinyal " + String(sinyal) + " dBm." : "") : "";
+      String info = n > 0 && terlihat ? " Sinyal " + String(sinyal) + " dBm" + (sinyal < -78 ? " (sangat lemah: dekatkan alat ke router, jangan tutup antena ESP32 dengan foil/logam)." : ".") : "";
       pesanSetup = "Gagal tersambung ke <b>" + htmlAman(s) + "</b>. " + htmlAman(sebab) + info + " <small>(kode " + String(alasan) + ", status " + String(st) + ")</small>";
       tPesanSetup = millis();
       web->send(200, "text/html", halamanSetup(pesanSetup));
@@ -460,7 +460,7 @@ void layarDiam() {
   String w = jamSekarang(), jam = w.length() ? w.substring(11, 16) : "--:--";
   unsigned long dtk = millis() / 1000; bool giliran = (dtk / 5) % 2 == 0;
   bool online = WiFi.status() == WL_CONNECTED, server = online && galatKirim.length() == 0;
-  if (web && (dtk % 12) < 6) { String ap = namaHotspot(); tampil(giliran ? "HOTSPOT " + ap.substring(7) : "SAMBUNG DARI HP", giliran ? "TANPA SANDI" : "LALU PILIH WIFI"); angkaKata(K_SET); return; }
+  if (web && (wifiNama == "" || (dtk % 12) < 6)) { String ap = namaHotspot(); tampil(giliran ? "HOTSPOT " + ap.substring(7) : "SAMBUNG DARI HP", giliran ? "TANPA SANDI" : "LALU PILIH WIFI"); angkaKata(K_SET); return; }
   if (wifiNama == "") { tampil("WIFI BLM DIATUR", "TAHAN BOOT 3 DTK"); angkaKata(K_SET); return; }
   if (kodePasang.length() == 6) {
     if (!online) { tampil("MENUNGGU WIFI", wifiNama); angkaKata(K_OFF); return; }
