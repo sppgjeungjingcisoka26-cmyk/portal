@@ -24,7 +24,7 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '1.36.0';
+var VERSI = '1.36.1';
 var VERSI_RILIS = '2026-12-27';
 var VERSI_SKEMA = 26;
 var ZONA_BAWAAN = 'Asia/Jakarta';
@@ -2642,8 +2642,9 @@ function aSps(d, ctx) {
         acuan: c ? angka_(c.acuan_kecil) + angka_(c.acuan_besar) : 0, isi: isi };
     });
     var luar2 = insAll.filter(function (x) { return x.status === 'AKTIF' && !dipasang[x.id]; }).map(function (x) { return { id: x.id, nama: x.nama }; });
-    var adaNomor = baca_('SPS', function (x) { return x.nomor && x.nomor === String(sr.nomor || '').trim(); })[0];
-    return { kpm: hasil, luar: luar2, instansi: insAll.map(function (x) { return { id: x.id, nama: x.nama, status: x.status }; }),
+    var adaNomor = baca_('SPS', function (x) { return x.nomor && x.nomor === String(sr.nomor || '').trim(); })[0], akt = spsAktif_();
+    var lama = !!(akt && sr.tanggal && String(sr.tanggal) < String(akt.tanggal));
+    return { kpm: hasil, luar: lama ? [] : luar2, riwayat: lama ? { nama: akt.nama, tanggal: akt.tanggal } : null, instansi: insAll.map(function (x) { return { id: x.id, nama: x.nama, status: x.status }; }),
       ada: adaNomor ? { id: adaNomor.id, nama: adaNomor.nama } : null, total: kpmBaru.reduce(function (a, k) { return a + k.total_pm; }, 0) };
   }
   if (aksi !== 'simpan') throw galat_('ISIAN', 'Aksi SPS tidak dikenal.');
@@ -2656,7 +2657,7 @@ function aSps(d, ctx) {
     var berkasId = '';
     if (d.berkas && d.berkas.data) berkasId = simpanBerkas_({ data: d.berkas.data, mime: 'application/pdf', nama: d.berkas.nama || (sr.nama || 'SPS') + '.pdf', tujuan: 'SPS' }, ctx).id;
     var total = kpmBaru.reduce(function (a, k) { return a + k.total_pm; }, 0);
-    var aktifkan = d.aktifkan !== false;
+    var akt0 = spsAktif_(), aktifkan = d.aktifkan !== false && !(akt0 && String(sr.tanggal) < String(akt0.tanggal)); // SPS lebih lama dari yang berlaku → disimpan sebagai riwayat saja
     if (aktifkan) baca_('SPS', function (x) { return x.status === 'AKTIF'; }).forEach(function (x) { ubah_('SPS', x.id, { status: 'DIGANTI' }, ctx, true); });
     var s = tambah_('SPS', { nama: String(sr.nama || 'SPS').slice(0, 60), nomor: nomor, tanggal: sr.tanggal, berlaku_mulai: /^\d{4}-\d{2}-\d{2}$/.test(sr.berlaku_mulai || '') ? sr.berlaku_mulai : sr.tanggal,
       hal: String(sr.hal || '').slice(0, 500), catatan: (sr.catatan || []).join('\n').slice(0, 4000), berkas_id: berkasId, total_pm: String(total), status: aktifkan ? 'AKTIF' : 'DIGANTI' }, ctx);
@@ -2688,7 +2689,7 @@ function aSps(d, ctx) {
     var non = 0;
     if (aktifkan) (d.nonaktif || []).forEach(function (id) { var x = cari_('INSTANSI', id); if (x && x.status === 'AKTIF') { ubah_('INSTANSI', id, { status: 'NONAKTIF' }, ctx, true); non++; } });
     audit_(ctx, 'TAMBAH', 'SPS', s.id, { nama: s.nama, nomor: nomor, kpm: kpmBaru.length, total: total, instansiBaru: baru, dilengkapi: diisi, dinonaktifkan: non });
-    return { id: s.id, kpm: kpmBaru.length, total: total, baru: baru, diisi: diisi, nonaktif: non, diaktifkan: diaktifkan };
+    return { id: s.id, kpm: kpmBaru.length, total: total, baru: baru, diisi: diisi, nonaktif: non, diaktifkan: diaktifkan, aktif: aktifkan };
   });
 }
 
