@@ -47,7 +47,7 @@
 // Alamat Portal diisi otomatis saat diunduh dari Portal. Jangan diubah.
 const char* ALAMAT_API = "ISI_ALAMAT_API";
 
-const char* VERSI_PROGRAM = "1.4";
+const char* VERSI_PROGRAM = "1.4.1";
 const char* PENANDA = "SIPRES_PROGRAM_UMUM";
 #define PIN_SS     5
 #define PIN_RST    4
@@ -268,13 +268,13 @@ String halamanSetup(const String& pesan) {
     + "h1{letter-spacing:.2em;margin:0}small{opacity:.7}.k{background:#2c1a4a;border-radius:14px;padding:14px;margin:14px 0}"
     + ".w{display:flex;justify-content:space-between;width:100%;padding:12px;margin:6px 0;border:0;border-radius:10px;background:#3b2563;color:#fff;font-size:16px;text-align:left}"
     + "input{width:100%;box-sizing:border-box;padding:12px;font-size:17px;border-radius:10px;border:0;margin:6px 0}"
-    + ".b{width:100%;padding:14px;font-size:17px;font-weight:bold;border:0;border-radius:12px;background:#c9b3e3;color:#1d1033}.m{background:#2e7d32;padding:10px;border-radius:10px}</style></head><body><main>"
+    + ".b{width:100%;padding:14px;font-size:17px;font-weight:bold;border:0;border-radius:12px;background:#c9b3e3;color:#1d1033}.m{background:#2e7d32;padding:10px;border-radius:10px}.m.g{background:#b3261e}</style></head><body><main>"
     + "<h1>SIPRES</h1><small>" + htmlAman(namaAlat.length() ? namaAlat : namaHotspot()) + " &middot; program " + VERSI_PROGRAM + "</small>"
-    + (pesan.length() ? "<p class=m>" + pesan + "</p>" : "")
+    + (pesan.length() ? String(pesan.startsWith("Gagal") || pesan.startsWith("Nama") ? "<p class='m g'>" : "<p class=m>") + pesan + "</p>" : "")
     + "<div class=k>Wi-Fi alat: " + st + "</div>"
     + "<form method=post action=/simpan><div class=k><b>1. Pilih Wi-Fi dapur (2,4 GHz)</b>" + (daftar.length() ? daftar : "<p><small>Mencari Wi-Fi&hellip; muat ulang halaman ini.</small></p>")
-    + "<input id=s name=s placeholder='atau ketik nama Wi-Fi' required maxlength=32></div>"
-    + "<div class=k><b>2. Kata sandi Wi-Fi</b><input id=p name=p type=password maxlength=63 placeholder='kosongkan bila Wi-Fi tanpa sandi'>"
+    + "<input id=s name=s placeholder='atau ketik nama Wi-Fi' required maxlength=32 autocapitalize=off autocorrect=off spellcheck=false></div>"
+    + "<div class=k><b>2. Kata sandi Wi-Fi</b><input id=p name=p type=password maxlength=63 placeholder='kosongkan bila Wi-Fi tanpa sandi' autocapitalize=off autocorrect=off spellcheck=false autocomplete=off>"
     + "<label><input type=checkbox style='width:auto' onclick=\"p.type=this.checked?'text':'password'\"> tampilkan sandi</label></div>"
     + "<button class=b>3. Simpan &amp; sambungkan</button></form>"
     + "<p><small>ID alat: " + htmlAman(idAlat.length() ? idAlat : "belum dipasangkan") + " &middot; MAC " + WiFi.macAddress() + "</small></p></main></body></html>";
@@ -295,9 +295,19 @@ void mulaiSetupWifi(unsigned long lamaMs) {
     String s = web->arg("s"), p = web->arg("p"); s.trim();
     if (s.length() < 1 || s.length() > 32 || p.length() > 63) { web->send(200, "text/html", halamanSetup("Nama/sandi Wi-Fi tidak valid.")); return; }
     tampil("MENCOBA WIFI", s);
-    WiFi.begin(s.c_str(), p.c_str());
+    // Pencarian Wi-Fi yang masih berjalan membuat ESP32 menolak menyambung: tunggu selesai lalu hapus hasilnya dulu.
     unsigned long t0 = millis();
-    while (WiFi.status() != WL_CONNECTED && millis() - t0 < 20000) { delay(250); if (dns) dns->processNextRequest(); }
+    while (WiFi.scanComplete() == WIFI_SCAN_RUNNING && millis() - t0 < 8000) delay(100);
+    WiFi.scanDelete();
+    WiFi.disconnect(); delay(300);
+    int coba = 0, st = WL_IDLE_STATUS;
+    while (coba < 2 && WiFi.status() != WL_CONNECTED) {
+      WiFi.begin(s.c_str(), p.c_str());
+      t0 = millis();
+      while (WiFi.status() != WL_CONNECTED && millis() - t0 < 15000) { delay(250); if (dns) dns->processNextRequest(); }
+      st = WiFi.status(); coba++;
+      if (st != WL_CONNECTED && coba < 2) { WiFi.disconnect(); delay(500); }
+    }
     if (WiFi.status() == WL_CONNECTED) {
       simpanKunci("ssid", s); simpanKunci("pass", p); wifiNama = s; wifiSandi = p;
       web->send(200, "text/html", "<meta charset=utf-8><meta name=viewport content='width=device-width'><body style='font-family:sans-serif;padding:24px;background:#1d1033;color:#fff'><h2>Berhasil &#10004;</h2><p>Alat tersambung ke <b>" + htmlAman(s) + "</b>. Hotspot ditutup. Lihat layar alat: bila muncul KODE PASANG, ketik kodenya di Portal &rsaquo; Pengaturan &rsaquo; Alat absen SIPRES &rsaquo; Tambah alat.</p></body>");
@@ -305,7 +315,10 @@ void mulaiSetupWifi(unsigned long lamaMs) {
       setupSampai = millis();   // tutup hotspot di loop
     } else {
       WiFi.disconnect();
-      web->send(200, "text/html", halamanSetup("Gagal tersambung ke <b>" + htmlAman(s) + "</b>. Periksa sandi, pastikan Wi-Fi 2,4 GHz, lalu coba lagi."));
+      String sebab = st == WL_NO_SSID_AVAIL ? "Wi-Fi tidak terlihat oleh alat (mungkin hanya 5 GHz atau terlalu jauh)."
+                   : st == WL_CONNECT_FAILED ? "Router menolak: kemungkinan besar sandi salah (huruf besar/kecil berpengaruh)."
+                   : "Router tidak menjawab: periksa sandi, atau router memakai WPA3 saja (ubah ke WPA2/WPA3).";
+      web->send(200, "text/html", halamanSetup("Gagal tersambung ke <b>" + htmlAman(s) + "</b>. " + sebab + " Ketuk <i>tampilkan sandi</i> untuk memeriksa, lalu coba lagi."));
       tampil("WIFI GAGAL", "CEK SANDI"); bunyi(3);
     }
     tPesan = millis();
