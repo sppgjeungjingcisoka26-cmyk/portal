@@ -4,7 +4,7 @@
   var VERSI = '1.38.0';
   /** Catatan pembaruan (tampil di Pengaturan › Sistem › Tentang sistem). Tambahkan baris baru di atas setiap rilis. */
   var RILIS = [
-    ['1.38', '27 Des 2026', ['Program alat SIPRES 1.4.1: menyambung Wi-Fi lebih andal (menunggu pencarian Wi-Fi selesai, mencoba dua kali), sandi tidak lagi diubah huruf besar oleh HP, dan alasan gagal ditampilkan (sandi salah, Wi-Fi tidak terlihat, atau router WPA3).',
+    ['1.38', '27 Des 2026', ['Program alat SIPRES 1.4.2: menyambung Wi-Fi lebih andal (menunggu pencarian selesai, percobaan kedua dengan pancaran diturunkan dan diingat bila berhasil), sandi tidak diubah huruf besar oleh HP, dan alasan gagal dibaca langsung dari ESP32 (sandi salah, Wi-Fi tidak terlihat, WPA3, Wi-Fi login instansi, MAC diblokir) beserta kodenya.',
       'Tugas aplikasi BGN: tautan resmi per peran (Presensi Portal BGN, SIPHR, SCM, Menu Planner, AKSIS, MPM, PM/Organoleptik, LPDH, PoP, Radar MBG, Core Connect, Tauwascare, SDMO) tampil di Beranda yang bertugas, dengan tombol Buka dan Sudah diisi.',
       'Pengingat notifikasi Portal bagi yang belum menandai: 2 jam sebelum batas jam (mis. Core Connect menu 16.00, konten kreatif 20.00), tugas lain pukul 13.00, tugas bulanan mulai tanggal 25.',
       'Pengaturan › Tugas aplikasi BGN: status hari ini, riwayat 14 hari, dan daftar tugas yang bisa diubah (peran, jadwal, jam, diisi tiap orang atau cukup satu).',
