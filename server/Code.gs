@@ -24,9 +24,9 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '1.37.0';
+var VERSI = '1.38.0';
 var VERSI_RILIS = '2026-12-27';
-var VERSI_SKEMA = 26;
+var VERSI_SKEMA = 27;
 var ZONA_BAWAAN = 'Asia/Jakarta';
 
 var META = ['sppg_id', 'dibuat_pada', 'dibuat_oleh', 'diubah_pada', 'diubah_oleh', 'dihapus'];
@@ -1450,6 +1450,7 @@ function aBeranda(d, ctx) {
   hasil.operasional = hariOperasional_(hasil.tanggal).buka;
   var porsiHari = porsiTanggal_(hasil.tanggal);
   hasil.porsi = { kecil: porsiHari.kecil, besar: porsiHari.besar };
+  try { hasil.tugasBgn = tugasBgnHari_(ctx, false); } catch (e) { hasil.tugasBgn = []; }
   if (ctx.relawan) {
     var sh = peta_('SHIFT');
     hasil.shiftHariIni = baca_('JADWAL', function (j) { return j.orang_id === ctx.akun.orang_id && j.tanggal >= hasil.tanggal && j.tanggal <= geserTgl_(hasil.tanggal, 1); })
@@ -7289,6 +7290,15 @@ function paguKomponen_(t) {
   });
   return r;
 }
+/** Batas Juknis pembiayaan: bahan baku dan operasional maksimal per PM per hari. */
+function batasPagu_(pg) {
+  var b = angka_(nilaiPengaturan_('PAGU_MAKS_BAHAN') || 10000), o = angka_(nilaiPengaturan_('PAGU_MAKS_OPERASIONAL') || 3000), lebih = [];
+  ['KECIL', 'BESAR'].forEach(function (p) {
+    if (b && pg[p].bahan > b) lebih.push('Bahan baku porsi ' + p.toLowerCase() + ' Rp' + pg[p].bahan.toLocaleString('id-ID') + ' melebihi batas Rp' + b.toLocaleString('id-ID'));
+    if (o && pg[p].operasional > o) lebih.push('Operasional porsi ' + p.toLowerCase() + ' Rp' + pg[p].operasional.toLocaleString('id-ID') + ' melebihi batas Rp' + o.toLocaleString('id-ID'));
+  });
+  return { bahan: b, operasional: o, lebih: lebih };
+}
 function anggaranHari_(t) {
   var p = porsiTanggal_(t), pg = paguKomponen_(t), ikut = String(nilaiPengaturan_('SAMPEL_DIANGGARKAN') || 'YA') !== 'TIDAK';
   var sk = p.sampel_kecil + p.bank_kecil, sb = p.sampel_besar + p.bank_besar;
@@ -7330,10 +7340,157 @@ function aAnggaran(d, ctx) {
   return {
     dari: dari, sampai: sampai, hari: rinci.filter(function (a) { return a.porsi_dibiayai > 0; }), total: tot, pagu: paguKomponen_(sampai), operasional: ops,
     realisasi: real, rincianRealisasi: { nota: nota.length, notaNominal: bahanReal, insentifRelawan: insRel, insentifPic: insPic, komponenInsentif: kompIns, pengajuan: pengajuan.length },
-    sampelDianggarkan: String(nilaiPengaturan_('SAMPEL_DIANGGARKAN') || 'YA') !== 'TIDAK'
+    sampelDianggarkan: String(nilaiPengaturan_('SAMPEL_DIANGGARKAN') || 'YA') !== 'TIDAK',
+    batasJuknis: batasPagu_(paguKomponen_(sampai))
   };
 }
 var pengajuanTerpakai_ = function () { return []; };
+
+// ---------- 13.21b TUGAS APLIKASI BGN (1.38): tautan aplikasi resmi per peran, ceklis selesai, pengingat ----------
+skema_('TUGAS_BGN', { awalan: 'TBG', modul: 'PENGATURAN', judul: 'Tugas aplikasi BGN', kolom: [
+  { k: 'id' }, { k: 'nama', l: 'Nama tugas', t: 't', w: 1 }, { k: 'tautan', l: 'Tautan aplikasi (http/https)', t: 't' },
+  { k: 'peran', l: 'Kode peran yang bertugas, pisahkan koma (KEPALA, AKUNTAN, AHLI_GIZI, ASLAP, KOORDINATOR, PIC, …)', t: 't', w: 1 },
+  { k: 'jadwal', l: 'Jadwal', t: 'p', p: ['HARI_OPERASIONAL', 'SETIAP_HARI', 'MINGGUAN', 'BULANAN'], bawaan: 'HARI_OPERASIONAL' },
+  { k: 'jam_mulai', l: 'Dibuka jam (HH:MM, kosong = sepanjang hari)', t: 't' }, { k: 'jam_selesai', l: 'Batas jam (HH:MM)', t: 't' },
+  { k: 'per_orang', l: 'Diisi tiap orang (YA) atau cukup satu untuk SPPG (TIDAK)', t: 'p', p: ['TIDAK', 'YA'], bawaan: 'TIDAK' },
+  { k: 'keterangan', l: 'Keterangan', t: 'tp' }, { k: 'urut', l: 'Urutan', t: 'n' }, STATUS_AKTIF
+], tampil: ['nama', 'peran', 'jadwal', 'status'] });
+skema_('TUGAS_BGN_LOG', { awalan: 'TBL', kolom: [
+  { k: 'id' }, { k: 'tugas_id', t: 't', w: 1 }, { k: 'periode', t: 't', w: 1 }, { k: 'jenis', t: 'p', p: ['SELESAI', 'INGAT'], bawaan: 'SELESAI' },
+  { k: 'akun_id', t: 't' }, { k: 'orang_id', t: 't' }, { k: 'waktu', t: 't' }, { k: 'catatan', t: 't' }
+]});
+ENTITAS_GENERIK.push('TUGAS_BGN');
+(function () {
+  var B = PENGATURAN_BAWAAN;
+  B.TUGAS_BGN_INGAT = ['YA', 'Tugas aplikasi BGN · kirim notifikasi Portal ke peran yang bertugas bila belum ditandai selesai (YA/TIDAK)'];
+  B.TUGAS_BGN_INGAT_MENIT = ['120', 'Tugas aplikasi BGN · pengingat dikirim sekian menit sebelum batas jam tugas'];
+  B.TUGAS_BGN_JAM_INGAT = ['13:00', 'Tugas aplikasi BGN · jam pengingat untuk tugas tanpa batas jam'];
+  B.TUGAS_BGN_TANGGAL_BULANAN = ['25', 'Tugas aplikasi BGN · tugas bulanan mulai diingatkan pada tanggal ini'];
+  B.PAGU_MAKS_BAHAN = ['10000', 'Anggaran · batas maksimal biaya bahan baku per PM per hari (Juknis pembiayaan BGN, Rp)'];
+  B.PAGU_MAKS_OPERASIONAL = ['3000', 'Anggaran · batas maksimal biaya operasional per PM per hari, at cost, di luar gaji PLO Keuangan/Gizi (Rp)'];
+})();
+/** Isi awal dari daftar tugas aplikasi BGN (semua bisa diubah/nonaktifkan Admin). */
+var TUGAS_BGN_BAWAAN = [
+  ['Presensi harian Portal BGN', 'https://portal.bgn.go.id', 'KEPALA,AKUNTAN,AHLI_GIZI', 'HARI_OPERASIONAL', '', '', 'YA', 'Presensi staf BGN lewat Portal BGN.'],
+  ['SIPHR', 'https://sipgn.bgn.go.id/', 'KEPALA', 'HARI_OPERASIONAL', '', '', 'TIDAK', 'Pengisian SIPHR oleh Kepala SPPG (Senin–Jumat).'],
+  ['SCM', 'https://sipgn.bgn.go.id/', 'AKUNTAN', 'HARI_OPERASIONAL', '', '', 'TIDAK', 'Pengisian SCM oleh PLO Keuangan (Senin–Jumat).'],
+  ['Menu Planner', 'https://sipgn.bgn.go.id/', 'AHLI_GIZI', 'HARI_OPERASIONAL', '', '', 'TIDAK', 'Pengisian Menu Planner oleh PLO Gizi (Senin–Jumat).'],
+  ['SPPG-MBG AKSIS', 'http://digitms.kemenkeu.go.id', 'KEPALA,AKUNTAN,AHLI_GIZI', 'HARI_OPERASIONAL', '', '', 'TIDAK', 'Aplikasi AKSIS Kemenkeu (Kepala SPPG, PLO Keuangan, PLO Gizi).'],
+  ['MPM', 'https://mpm-sipgn.bgn.go.id/auth/login', 'KEPALA', 'HARI_OPERASIONAL', '', '', 'TIDAK', 'Pengisian MPM oleh Kepala SPPG.'],
+  ['PM / Organoleptik', 'https://pm-sipgn.bgn.go.id/auth/login', 'PIC', 'HARI_OPERASIONAL', '', '', 'YA', 'Diisi PIC penerima manfaat untuk instansinya.'],
+  ['LPDH', '', 'KEPALA,AKUNTAN', 'HARI_OPERASIONAL', '', '', 'TIDAK', 'Laporan LPDH oleh Kepala SPPG dan PLO Keuangan.'],
+  ['PoP / Produksi', 'https://pop-sipgn.bgn.go.id/auth/login', 'ASLAP,KOORDINATOR', 'HARI_OPERASIONAL', '', '', 'TIDAK', 'Pengisian PoP/produksi oleh Aslap dan Koordinator.'],
+  ['Pemantauan Radar MBG', 'https://www.bgn.go.id/radar-mbg', 'KEPALA', 'HARI_OPERASIONAL', '', '', 'TIDAK', 'Kepala SPPG wajib memantau Radar MBG.'],
+  ['Core Connect · unggah menu SPPG', 'https://coreconnect-sipgn.bgn.go.id/', 'KEPALA,AHLI_GIZI', 'HARI_OPERASIONAL', '06:00', '16:00', 'TIDAK', 'Form pelaporan harian Core Connect: unggah menu pukul 06.00–16.00.'],
+  ['Core Connect · unggah konten kreatif', 'https://coreconnect-sipgn.bgn.go.id/', 'KEPALA,ASLAP', 'HARI_OPERASIONAL', '06:00', '20:00', 'TIDAK', 'Form pelaporan harian Core Connect: unggah konten kreatif pukul 06.00–20.00.'],
+  ['Laporan Tauwascare', 'https://tauwascare.bgn.go.id/', 'KEPALA', 'BULANAN', '', '', 'TIDAK', 'Kepala SPPG wajib mengisi laporan Tauwascare setiap bulan.'],
+  ['Pemantauan & pembaruan data SDMO', 'https://birosdmo.bgn.go.id/login', 'KEPALA', 'BULANAN', '', '', 'TIDAK', 'Kepala SPPG memantau dan memperbarui data SDMO.']
+];
+function seedTugasBgn_(ctx) {
+  if (baca_('TUGAS_BGN').length) return 0;
+  TUGAS_BGN_BAWAAN.forEach(function (x, i) {
+    tambah_('TUGAS_BGN', { nama: x[0], tautan: x[1], peran: x[2], jadwal: x[3], jam_mulai: x[4], jam_selesai: x[5], per_orang: x[6], keterangan: x[7], urut: String(i + 1), status: 'AKTIF' }, ctx);
+  });
+  return TUGAS_BGN_BAWAAN.length;
+}
+function kodeTugasBgn_(t) { return String(t.peran || '').split(',').map(function (x) { return x.trim().toUpperCase(); }).filter(Boolean); }
+/** Kunci periode tugas pada tanggal t, atau '' bila tugas tidak berlaku hari itu. */
+function periodeTugasBgn_(t, tgl) {
+  var j = t.jadwal || 'HARI_OPERASIONAL';
+  if (j === 'BULANAN') return tgl.slice(0, 7);
+  if (j === 'MINGGUAN') return geserTgl_(tgl, 1 - hariKe_(tgl));
+  if (j === 'SETIAP_HARI') return tgl;
+  return hariOperasional_(tgl).buka ? tgl : '';
+}
+function bolehKelolaTugasBgn_(ctx) { return ctx.admin || ctx.peran.some(function (p) { return p.kode === 'KEPALA'; }); }
+/** Tugas hari ini untuk ctx (semua bila pengelola dan d.semua). */
+function tugasBgnHari_(ctx, semua) {
+  var tgl = hariIni_(), jam = jamKini_().slice(11, 16), kode = {};
+  ctx.peran.forEach(function (p) { kode[p.kode] = 1; });
+  var kelola = bolehKelolaTugasBgn_(ctx);
+  var log = {};
+  baca_('TUGAS_BGN_LOG', function (x) { return x.jenis === 'SELESAI' && x.periode >= geserTgl_(tgl, -40).slice(0, 7); }).forEach(function (x) { (log[x.tugas_id + '|' + x.periode] = log[x.tugas_id + '|' + x.periode] || []).push(x); });
+  var nama = {};
+  return baca_('TUGAS_BGN', function (t) { return t.status === 'AKTIF'; })
+    .sort(function (a, b) { return angka_(a.urut) - angka_(b.urut); })
+    .map(function (t) {
+      var per = periodeTugasBgn_(t, tgl); if (!per) return null;
+      var kp = kodeTugasBgn_(t), milik = kp.some(function (k) { return kode[k]; });
+      if (!milik && !(semua && kelola)) return null;
+      var catat = log[t.id + '|' + per] || [];
+      var saya = catat.filter(function (x) { return x.akun_id === ctx.akun.id; })[0];
+      var sel = t.per_orang === 'YA' ? saya : catat[0];
+      var oleh = sel ? (nama[sel.orang_id] = nama[sel.orang_id] || (cari_('ORANG', sel.orang_id) || {}).nama || '') : '';
+      var status = sel ? 'SELESAI' : t.jam_mulai && jam < t.jam_mulai ? 'BELUM_BUKA' : t.jam_selesai && jam > t.jam_selesai ? 'TERLEWAT' : 'MENUNGGU';
+      return { id: t.id, nama: t.nama, tautan: t.tautan || '', keterangan: t.keterangan || '', jadwal: t.jadwal, jam_mulai: t.jam_mulai || '', jam_selesai: t.jam_selesai || '',
+        per_orang: t.per_orang === 'YA', peran: kp, milik: milik, periode: per, status: status, oleh: oleh, waktu: sel ? String(sel.waktu || '').slice(11, 16) : '',
+        jumlahSelesai: catat.length, bolehTandai: milik || kelola };
+    }).filter(Boolean);
+}
+function aTugasBgn(d, ctx) {
+  d = d || {};
+  var kelola = bolehKelolaTugasBgn_(ctx);
+  if (d.aksi === 'tandai' || d.aksi === 'batal') {
+    return denganKunci_(function () {
+      var t = cari_('TUGAS_BGN', d.id); if (!t || t.status !== 'AKTIF') throw galat_('ISIAN', 'Tugas tidak ditemukan.');
+      var milik = kodeTugasBgn_(t).some(function (k) { return ctx.peran.some(function (p) { return p.kode === k; }); });
+      if (!milik && !kelola) throw galat_('AKSES', 'Tugas ini bukan untuk peran Anda.');
+      var per = periodeTugasBgn_(t, hariIni_()); if (!per) throw galat_('ISIAN', 'Tugas ini tidak berlaku hari ini.');
+      var ada = baca_('TUGAS_BGN_LOG', function (x) { return x.tugas_id === t.id && x.periode === per && x.jenis === 'SELESAI' && (t.per_orang !== 'YA' || x.akun_id === ctx.akun.id); });
+      if (d.aksi === 'tandai') {
+        if (!ada.length) tambah_('TUGAS_BGN_LOG', { tugas_id: t.id, periode: per, jenis: 'SELESAI', akun_id: ctx.akun.id, orang_id: ctx.akun.orang_id, waktu: sekarang_(), catatan: String(d.catatan || '').slice(0, 200) }, ctx);
+      } else {
+        ada.forEach(function (x) { if (x.akun_id === ctx.akun.id || kelola) hapusLunak_('TUGAS_BGN_LOG', x.id, ctx); });
+      }
+      return { tugas: tugasBgnHari_(ctx, !!d.semua) };
+    });
+  }
+  if (d.aksi === 'riwayat') {
+    if (!kelola) throw galat_('AKSES', 'Riwayat untuk Admin dan Kepala SPPG.');
+    var akhir = hariIni_(), awal = geserTgl_(akhir, -13), hari = rentang_(awal, akhir);
+    var tg = baca_('TUGAS_BGN', function (t) { return t.status === 'AKTIF'; }).sort(function (a, b) { return angka_(a.urut) - angka_(b.urut); });
+    var log = baca_('TUGAS_BGN_LOG', function (x) { return x.jenis === 'SELESAI' && x.periode >= awal.slice(0, 7); });
+    return { hari: hari, tugas: tg.map(function (t) {
+      var mulai = String(t.dibuat_pada || '').slice(0, 10);
+      return { id: t.id, nama: t.nama, sel: hari.map(function (h) {
+        if (mulai && h < mulai) return '';
+        var per = periodeTugasBgn_(t, h); if (!per) return '';
+        var n = log.filter(function (x) { return x.tugas_id === t.id && x.periode === per; }).length;
+        return n ? 'Y' : (h === akhir ? '?' : 'N');
+      }) };
+    }) };
+  }
+  if (kelola && !baca_('TUGAS_BGN').length) denganKunci_(function () { seedTugasBgn_(ctx); });
+  if (kelola) pastikanPemicuAlat_();
+  return { tugas: tugasBgnHari_(ctx, !!d.semua && kelola), kelola: kelola, tanggal: hariIni_() };
+}
+/** Dipanggil pemicu 15 menit: satu notifikasi per tugas per periode bagi yang belum menandai selesai. */
+function ingatTugasBgn_() {
+  if (String(nilaiPengaturan_('TUGAS_BGN_INGAT') || 'YA') !== 'YA') return;
+  var tgl = hariIni_(), jam = jamKini_().slice(11, 16), mnt = angka_(nilaiPengaturan_('TUGAS_BGN_INGAT_MENIT') || 120);
+  var jamDef = String(nilaiPengaturan_('TUGAS_BGN_JAM_INGAT') || '13:00'), tglBulan = angka_(nilaiPengaturan_('TUGAS_BGN_TANGGAL_BULANAN') || 25);
+  var tg = baca_('TUGAS_BGN', function (t) { return t.status === 'AKTIF'; }); if (!tg.length) return;
+  var log = baca_('TUGAS_BGN_LOG', function (x) { return x.periode >= tgl.slice(0, 7); });
+  var peran = {}; baca_('PERAN', function (p) { return p.status === 'AKTIF'; }).forEach(function (p) { peran[p.id] = p.kode; });
+  var akunPer = {}; baca_('AKUN_PERAN').forEach(function (x) { var k = peran[x.peran_id]; if (k) (akunPer[k] = akunPer[k] || []).push(x.akun_id); });
+  var aktif = {}; baca_('AKUN', function (a) { return a.status === 'AKTIF'; }).forEach(function (a) { aktif[a.id] = 1; });
+  tg.forEach(function (t) {
+    var per = periodeTugasBgn_(t, tgl); if (!per) return;
+    if (t.jadwal === 'BULANAN' && Number(tgl.slice(8, 10)) < tglBulan) return;
+    var waktu = t.jam_selesai ? (function () { var m = Math.max(0, menit_('2000-01-01 ' + t.jam_selesai) - menit_('2000-01-01 00:00') - mnt); return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2); })() : jamDef;
+    if (t.jam_mulai && waktu < t.jam_mulai) waktu = t.jam_mulai;
+    if (jam < waktu || (t.jam_selesai && jam > t.jam_selesai)) return;
+    if (log.some(function (x) { return x.tugas_id === t.id && x.periode === per && x.jenis === 'INGAT'; })) return;
+    var selesai = log.filter(function (x) { return x.tugas_id === t.id && x.periode === per && x.jenis === 'SELESAI'; });
+    var tujuan = {}; kodeTugasBgn_(t).forEach(function (k) { (akunPer[k] || []).forEach(function (a) { if (aktif[a]) tujuan[a] = 1; }); });
+    var ids = Object.keys(tujuan);
+    if (t.per_orang === 'YA') { var sdh = {}; selesai.forEach(function (x) { sdh[x.akun_id] = 1; }); ids = ids.filter(function (a) { return !sdh[a]; }); }
+    else if (selesai.length) ids = [];
+    if (ids.length) beritahu_(ids, 'Belum diisi: ' + t.nama, (t.jam_selesai ? 'Batas pukul ' + t.jam_selesai + '. ' : '') + (t.keterangan || 'Buka aplikasinya lalu tandai selesai di Portal.'), '#/beranda');
+    tambah_('TUGAS_BGN_LOG', { tugas_id: t.id, periode: per, jenis: 'INGAT', waktu: sekarang_(), catatan: String(ids.length) }, { akun: null });
+  });
+}
+
 
 // ---------- 13.22 PENGAJUAN BIAYA: kebutuhan harian/pengadaan dengan tanda tangan berjenjang (memakai sistem dokumen) ----------
 skema_('PENGAJUAN_BIAYA', { awalan: 'PBY', kolom: [
@@ -8012,6 +8169,7 @@ function pastikanPemicuAlat_() {
 /** Pemicu 15 menit: beri tahu Admin bila alat absen aktif tidak tersambung. */
 function periksaAlatAbsen() {
   _memo = {};
+  try { ingatTugasBgn_(); } catch (e) { catatGalat_(e); }
   try {
     if (nilaiPengaturan_('RFID_AKTIF') !== 'YA') return;
     var batas = angka_(nilaiPengaturan_('RFID_ALAT_MATI_MENIT') || 30), kini = menit_(jamKini_());
@@ -8213,7 +8371,7 @@ function aRfid(d) {
   A('ttdOrang', null, null, aTtdOrang); A('raporRelawan', null, null, aRaporRelawan); A('raporDokumen', 'DOKUMEN', 'UBAH', aRaporDokumen); A('relawanTeladan', null, null, aRelawanTeladan);
   A('suratMinta', null, null, aSuratMinta); A('suratSaya', null, null, aSuratSaya); A('suratDaftarRelawan', 'DOKUMEN', 'UBAH', aSuratDaftarRelawan); A('suratBuatRelawan', 'DOKUMEN', 'UBAH', aSuratBuatRelawan);
   A('menuTinjau', 'MENU', 'LIHAT', aMenuTinjau); A('siklusDaftar', 'MENU', 'LIHAT', aSiklusDaftar); A('siklusSimpan', 'MENU', 'UBAH', aSiklusSimpan); A('siklusTerapkan', 'MENU', 'UBAH', aSiklusTerapkan);
-  A('legal', null, null, aLegal); A('mutu', null, null, aMutu); A('acuanGizi', null, null, aAcuanGizi); A('anggaran', 'UPAH', 'LIHAT', aAnggaran); A('pengajuanBiaya', null, null, aPengajuanBiaya); A('struktur', 'PENGATURAN', 'LIHAT', aStruktur); A('dokPublik', null, null, aDokPublik, true); A('kartuAksi', null, null, aKartuAksi); A('kartuGambar', null, null, aKartuGambar); A('alatAbsen', null, null, aAlatAbsen); A('rfid', null, null, aRfid, true); A('fotoAsli', null, null, aFotoAsli);
+  A('legal', null, null, aLegal); A('mutu', null, null, aMutu); A('acuanGizi', null, null, aAcuanGizi); A('anggaran', 'UPAH', 'LIHAT', aAnggaran); A('pengajuanBiaya', null, null, aPengajuanBiaya); A('struktur', 'PENGATURAN', 'LIHAT', aStruktur); A('dokPublik', null, null, aDokPublik, true); A('kartuAksi', null, null, aKartuAksi); A('kartuGambar', null, null, aKartuGambar); A('alatAbsen', null, null, aAlatAbsen); A('tugasBgn', null, null, aTugasBgn); A('rfid', null, null, aRfid, true); A('fotoAsli', null, null, aFotoAsli);
   A('kartuKerja', null, null, aKartuKerja); A('tugasHarian', null, null, aTugasHarian); A('tugasTandai', null, null, aTugasTandai); A('liburInstansi', 'PENERIMA', 'LIHAT', aLiburInstansi);
   // Tulis massal: baris baru ditulis sekaligus di akhir.
   ['akunMassal', 'imporLama', 'imporOrang', 'imporInstansi', 'imporMenuAwal', 'labIsi', 'penerimaImpor'].forEach(function (n) { if (AKSI[n]) AKSI[n].massal = 1; });
