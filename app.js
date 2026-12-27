@@ -1,7 +1,7 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '1.36.0';
+  var VERSI = '1.36.1';
   /** Catatan pembaruan (tampil di Pengaturan › Sistem › Tentang sistem). Tambahkan baris baru di atas setiap rilis. */
   var RILIS = [
     ['1.36', '27 Des 2026', ['SPS jadi acuan: unggah PDF Surat Penetapan KPM Sementara (SPS) dari BGN; Portal membaca nomor, tanggal, pokok isi surat, dan lampiran KPM (sekolah & Posyandu) lalu memasangkannya ke instansi',
@@ -13,7 +13,8 @@
       'Gudang: catatan barang mencatat jam, nama pengambil, dan divisi (untuk form pengambilan barang)',
       'Kebersihan: satu ketukan memakai daftar area & item dari Formulir Monitoring Kebersihan SPPG',
       'Logo Halal Indonesia & SLHS di Legalitas: latar hitam/putih otomatis dihapus; tampil di website dan label kemasan hanya selama sertifikatnya tercatat dan berlaku',
-      'Perbaikan: logo yang diunggah di Pengaturan tidak lagi gagal disimpan karena "terlalu panjang"']],
+      'Perbaikan: logo yang diunggah di Pengaturan tidak lagi gagal disimpan karena "terlalu panjang"',
+      'SPS lama (mis. SPS 1 dan 2) bisa diunggah kapan saja sebagai riwayat tanpa mengubah instansi; hanya SPS terbaru yang menjadi acuan']],
     ['1.35', '27 Des 2026', ['Pendataan mengikuti aturan template BNBA: balita di bawah 5 tahun; ibu hamil wajib HPHT dan tidak lebih dari 42 minggu; ibu menyusui wajib data anak di bawah 2 tahun; ibu harus perempuan 10–55 tahun',
       'NIK ibu harus logis terhadap balita (NIK perempuan, ibu minimal 12 tahun lebih tua, tidak sama dengan NIK balita); NIK anak tidak sama dengan NIK ibu',
       'Data ganda ditolak: NIK/NISN yang sudah terdata di Posyandu/sekolah lain, lengkap dengan nama & instansinya',

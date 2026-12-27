@@ -136,7 +136,7 @@
         P.sibuk(b, true);
         P.api('sps', { aksi: 'simpan', surat: kirim, pasang: pasang, nonaktif: non, berkas: berkas ? { nama: berkas.nama, data: berkas.data } : null }).then(function (h) {
           x.tutup();
-          P.toast(kirim.nama + ' tersimpan: ' + h.kpm + ' KPM, ' + ribuan(h.total) + ' PM' + (h.baru ? ', ' + h.baru + ' instansi baru' : '') + (h.nonaktif ? ', ' + h.nonaktif + ' instansi dinonaktifkan' : '') + '.');
+          P.toast(kirim.nama + (h.aktif ? '' : ' (riwayat)') + ' tersimpan: ' + h.kpm + ' KPM, ' + ribuan(h.total) + ' PM' + (h.baru ? ', ' + h.baru + ' instansi baru' : '') + (h.nonaktif ? ', ' + h.nonaktif + ' instansi dinonaktifkan' : '') + '.');
           segar();
         }, function (e) { P.sibuk(b, false); P.galat(e); });
       } }] });
@@ -155,6 +155,7 @@
           (pra ? pra.instansi : []).map(function (x) { return '<option value="' + esc(x.id) + '"' + (p.instansi_id === x.id ? ' selected' : '') + '>' + esc(x.nama) + (x.status !== 'AKTIF' ? ' (nonaktif)' : '') + '</option>'; }).join('') + '</select>';
       };
       $('#ps_isi', l.root).innerHTML =
+        (pra && pra.riwayat ? '<p class="sps-peringatan kecil">Surat ini lebih lama dari <b>' + esc(pra.riwayat.nama) + '</b> yang sedang berlaku, jadi disimpan sebagai <b>riwayat</b> saja: instansi dan acuan tidak diubah.</p>' : '') +
         (pra && pra.ada ? '<p class="sps-peringatan kecil">Nomor surat ini sudah tersimpan sebagai <b>' + esc(pra.ada.nama) + '</b>. Simpan akan ditolak; periksa nomornya.</p>' : '') +
         '<div class="grid2"><label class="f"><span>Nama SPS</span><input id="ps_nama" value="' + esc(surat.nama || '') + '" placeholder="mis. SPS 3 Revisi"></label>' +
         '<label class="f"><span>Nomor surat</span><input id="ps_nomor" value="' + esc(surat.nomor || '') + '"></label>' +
