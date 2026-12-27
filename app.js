@@ -1,9 +1,19 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '1.35.0';
+  var VERSI = '1.36.0';
   /** Catatan pembaruan (tampil di Pengaturan › Sistem › Tentang sistem). Tambahkan baris baru di atas setiap rilis. */
   var RILIS = [
+    ['1.36', '27 Des 2026', ['SPS jadi acuan: unggah PDF Surat Penetapan KPM Sementara (SPS) dari BGN; Portal membaca nomor, tanggal, pokok isi surat, dan lampiran KPM (sekolah & Posyandu) lalu memasangkannya ke instansi',
+      'Data instansi yang kosong (NPSN, alamat, kecamatan, desa) dilengkapi dari SPS; KPM baru bisa langsung dibuat jadi instansi; instansi aktif di luar SPS bisa dinonaktifkan sekaligus; riwayat SPS 1, 2, 3 tersimpan beserta PDF-nya',
+      'Peringatan bila acuan porsi, BNBA, atau porsi harian melebihi jumlah di SPS (SPS melarang melayani melebihi yang ditetapkan)',
+      'Menu Penerima manfaat dirapikan: SPS & instansi (kartu per KPM), Porsi (daftar ringkas per sekolah/Posyandu + total vs SPS), Pendataan (kartu dengan kemajuan terhadap SPS), Penerimaan (konfirmasi PIC per hari)',
+      'Tab Distribusi: jadwal ritase (armada, nomor polisi, kurir, jam berangkat & ambil ompreng, instansi tujuan); nomor polisi & kurir ikut ke BAST dan surat jalan',
+      'Formulir cetak (Dokumen › Formulir cetak), terisi otomatis & ber-kop: paket distribusi (ritase + BAST & surat jalan + checklist organoleptik), monitoring sesi pemorsian, monitoring kebersihan mingguan, form penerimaan/pengeluaran/pengambilan barang, daftar masuk & tanda terima insentif PIC, label kemasan makanan',
+      'Gudang: catatan barang mencatat jam, nama pengambil, dan divisi (untuk form pengambilan barang)',
+      'Kebersihan: satu ketukan memakai daftar area & item dari Formulir Monitoring Kebersihan SPPG',
+      'Logo Halal Indonesia & SLHS di Legalitas: latar hitam/putih otomatis dihapus; tampil di website dan label kemasan hanya selama sertifikatnya tercatat dan berlaku',
+      'Perbaikan: logo yang diunggah di Pengaturan tidak lagi gagal disimpan karena "terlalu panjang"']],
     ['1.35', '27 Des 2026', ['Pendataan mengikuti aturan template BNBA: balita di bawah 5 tahun; ibu hamil wajib HPHT dan tidak lebih dari 42 minggu; ibu menyusui wajib data anak di bawah 2 tahun; ibu harus perempuan 10–55 tahun',
       'NIK ibu harus logis terhadap balita (NIK perempuan, ibu minimal 12 tahun lebih tua, tidak sama dengan NIK balita); NIK anak tidak sama dengan NIK ibu',
       'Data ganda ditolak: NIK/NISN yang sudah terdata di Posyandu/sekolah lain, lengkap dengan nama & instansinya',
@@ -818,6 +828,7 @@
       var gt = $('#gt', wadah); if (gt) gt.onclick = function () { form(null); };
       var gq = $('#gq', wadah); if (gq) gq.oninput = function () { q = gq.value.toLowerCase(); gambar(); };
       gambar();
+      if (opsiG.buka) { var bk = r.baris.filter(function (x) { return x.id === opsiG.buka; })[0]; if (bk) form(bk); }
       if (opsiG.setelahDaftar) opsiG.setelahDaftar(wadah, r, function () { vGenerik(wadah, entitas, ket, opsiG); });
     }, function (e) { gagalMuat(wadah, e, function () { vGenerik(wadah, entitas, ket, opsiG); }); });
   }

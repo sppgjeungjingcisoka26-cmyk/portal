@@ -172,12 +172,26 @@
 
   // ---------- Kebersihan & sampah ----------
   function tabBersih(w, d, segar) {
-    w.innerHTML = '<div class="baris" style="gap:8px;margin-bottom:10px"><button class="btn utama" id="mt_isi_hari">Isi ceklis & sampah hari ini</button></div>' +
+    var adm = (P.S.sesi || {}).admin;
+    w.innerHTML = '<div class="baris" style="gap:8px;margin-bottom:10px"><button class="btn utama" id="mt_isi_hari">Isi ceklis & sampah hari ini</button><a class="btn" href="#/dokumen/formulir">Cetak monitoring mingguan</a>' +
+      (adm ? '<button class="btn" id="mt_pola">Pakai daftar formulir SPPG</button>' : '') + '</div>' +
       (d.kebersihan.length ? '<div class="kartu"><table class="tabel"><thead><tr><th>Tanggal</th><th>Waktu</th><th>Selesai</th><th>Petugas</th></tr></thead><tbody>' + d.kebersihan.map(function (x) {
         return '<tr><td>' + tgl(x.tanggal) + '</td><td>' + esc(x.shift) + '</td><td>' + lenc(x.skor + '%', x.skor >= 100 ? 'hijau' : x.skor >= 75 ? 'kuning' : 'merah') + '</td><td>' + esc(x.petugas || '') + '</td></tr>'; }).join('') + '</tbody></table></div>'
         : P.kosong('Belum ada ceklis', 'Petugas kebersihan mengisi dari Profil Saya setiap selesai bertugas. Divisi pengisi diatur di Pengaturan › Semua pengaturan.'));
     $('#mt_isi_hari', w).onclick = function () { formHarian(function () { segar('bersih'); }); };
+    var pola = $('#mt_pola', w); if (pola) pola.onclick = function () {
+      P.konfirmasi('Ganti daftar tugas kebersihan?', 'Daftar tugas harian diganti dengan area & item dari Formulir Monitoring Kebersihan SPPG (Kantor, Gudang kering/basah, Area persiapan/pengolahan/pemorsian/cuci, Loading, Toilet, Halaman). Catatan yang sudah tersimpan tidak berubah. Daftar bisa diubah lagi di Pengaturan › Semua pengaturan.', 'Ganti').then(function (y) {
+        if (y) P.api('pengaturanSimpan', { nilai: { CEKLIS_KEBERSIHAN: POLA_FORMULIR_KEBERSIHAN } }).then(function () { P.toast('Daftar tugas kebersihan diperbarui.'); segar('bersih'); }, P.galat);
+      });
+    };
   }
+  /** Area & item dari Formulir Monitoring Kebersihan SPPG (1.36). */
+  var POLA_FORMULIR_KEBERSIHAN = ['Kantor|Sapu dan pel lantai', 'Kantor|Meja & kursi rapi, bersih', 'Kantor|Kaca bersih', 'Kantor|Kamar mandi: sikat dan cuci ember', 'Kantor|Tempat sampah dikosongkan',
+    'Gudang kering|Sapu dan pel lantai', 'Gudang kering|Kaca bersih', 'Gudang basah|Sapu dan pel lantai', 'Area persiapan|Sapu dan pel lantai', 'Area persiapan|Lap dan bersihkan meja',
+    'Area pengolahan|Sapu dan pel lantai', 'Area pengolahan|Lap dan bersihkan meja', 'Area pengolahan|Tempat sampah dikosongkan', 'Area pemorsian|Sapu dan pel lantai', 'Area pemorsian|Lap dan bersihkan meja',
+    'Area cuci|Sapu dan pel lantai', 'Area cuci|Area cuci ompreng bersih', 'Area cuci|Saluran air bersih', 'Loading barang|Sapu dan pel lantai (bersihkan berkala)', 'Loading barang|Buang sampah',
+    'Toilet|Kloset disikat dan dibersihkan', 'Toilet|Lantai bersih & kering', 'Toilet|Kaca pintu dilap', 'Halaman depan|Sampah disapu & dibersihkan', 'Halaman samping|Sampah disapu & dibersihkan',
+    'Halaman samping|Area bersih dari daun/sampah', 'Halaman samping|Sandal dirapikan ke tempatnya', 'Halaman belakang|Sampah disapu & dibersihkan', 'Halaman belakang|Area bersih dari daun/sampah', 'Halaman belakang|Bersihkan pintu belakang'].join('\n');
 
   /** Ceklis kebersihan harian + logbook sampah (petugas kebersihan atau pengelola). */
   function formHarian(selesai) {

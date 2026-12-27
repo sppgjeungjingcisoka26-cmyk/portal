@@ -648,11 +648,13 @@
     var rows = [{ bahan_id: '', jumlah: '', harga: '', kedaluwarsa: '' }];
     var opsi = s.bahan.map(function (b) { return '<option value="' + esc(b.id) + '">' + esc(b.nama) + ' (' + esc(b.satuan) + ')</option>'; }).join('');
     w.innerHTML = '<div class="kartu"><div class="baris">' + A.pilihSelect('gc_j', 'Jenis', jenis, jenis[0][0]) + A.pilihTanggal('gc_t', A.tglLokal()) +
-      (diri ? '' : A.pilihSelect('gc_p', 'Pemasok', s.pemasok, '', '— tanpa pemasok —')) + '</div><div id="gc_r"></div><button class="btn kecil" id="gc_tb">' + P.ikon('tambah') + ' Baris</button>' +
+      (diri ? '' : A.pilihSelect('gc_p', 'Pemasok', s.pemasok, '', '— tanpa pemasok —')) + '<label class="f mini"><span>Jam</span><input type="time" id="gc_jam" value="' + new Date().toTimeString().slice(0, 5) + '"></label></div>' +
+      '<div class="baris" id="gc_ambil"><label class="f mini" style="flex:1"><span>Diambil oleh</span><input id="gc_nm" value="' + esc(s.saya || '') + '"></label>' + A.pilihSelect('gc_dv', 'Divisi', s.divisi || [], '', '— pilih divisi —') + '</div><div id="gc_r"></div><button class="btn kecil" id="gc_tb">' + P.ikon('tambah') + ' Baris</button>' +
       '<label class="f" style="margin-top:10px"><span>Catatan</span><input id="gc_c" placeholder="mis. nomor nota"></label><div class="baris" style="justify-content:flex-end"><button class="btn utama" id="gc_s">Simpan</button></div></div>';
     function baca() { $$('#gc_r .baris-bahan').forEach(function (r) { var i = Number(r.dataset.i); $$('[data-k]', r).forEach(function (e) { rows[i][e.dataset.k] = e.value; }); }); }
     function gambar() {
       var j = $('#gc_j').value;
+      $('#gc_ambil').hidden = j !== 'KELUAR';
       $('#gc_r').innerHTML = rows.map(function (r, i) {
         return '<div class="baris-bahan" data-i="' + i + '"><select data-k="bahan_id" aria-label="Bahan"><option value="">Pilih bahan</option>' + opsi.replace('value="' + esc(r.bahan_id) + '"', 'value="' + esc(r.bahan_id) + '" selected') + '</select>' +
           '<input data-k="jumlah" inputmode="decimal" placeholder="' + (j === 'OPNAME' ? 'stok nyata' : 'jumlah') + '" value="' + esc(r.jumlah) + '" aria-label="Jumlah">' +
@@ -666,7 +668,7 @@
     $('#gc_s').onclick = function () {
       baca();
       var b = this, j = $('#gc_j').value, p = $('#gc_p') ? $('#gc_p').value : '';
-      var data = rows.filter(function (r) { return r.bahan_id && r.jumlah !== ''; }).map(function (r) { return { bahan_id: r.bahan_id, jenis: j, jumlah: r.jumlah, harga: r.harga, kedaluwarsa: r.kedaluwarsa, pemasok_id: p, catatan: $('#gc_c').value }; });
+      var ambil = j === 'KELUAR', data = rows.filter(function (r) { return r.bahan_id && r.jumlah !== ''; }).map(function (r) { return { bahan_id: r.bahan_id, jenis: j, jumlah: r.jumlah, harga: r.harga, kedaluwarsa: r.kedaluwarsa, pemasok_id: p, catatan: $('#gc_c').value, jam: $('#gc_jam').value, pengambil: ambil ? $('#gc_nm').value : '', divisi_id: ambil ? $('#gc_dv').value : '' }; });
       if (!data.length) return P.toast('Isi bahan dan jumlah.', true);
       P.sibuk(b, true);
       P.api('mutasiSimpan', { tanggal: $('#gc_t').value, baris: data }).then(function (r) { P.toast(r.disimpan + ' baris tersimpan.'); location.hash = '#/gudang/stok'; }, function (e) { P.sibuk(b, false); P.galat(e); });

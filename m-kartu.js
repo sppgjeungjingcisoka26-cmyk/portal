@@ -1057,7 +1057,7 @@
       };
       var fb = $('#ka_bgn_f'); if (fb) fb.onchange = function () {
         var fl = this.files[0]; if (!fl) return;
-        Promise.all([A.gambarKeDataUrl(fl, { maksSisi: 400, maksPanjang: 140000, jenis: 'logo' }), A.gambarHd(fl, 768)]).then(function (h) {
+        Promise.all([A.gambarKeDataUrl(fl, { maksSisi: 400, maksPanjang: 45000, jenis: 'logo' }), A.gambarHd(fl, 768)]).then(function (h) {
           logoBgn = h[0]; logoBgnHd = h[1]; $('#ka_bgn_pv').src = h[0]; $('#ka_bgn_t').textContent = 'Logo BGN: file unggahan (versi tajam disimpan)'; tandai(); P.toast('Logo siap. Ketuk Simpan.');
         }, function (e) { P.toast(e.message || 'Gambar tidak bisa dibaca.', true); });
       };

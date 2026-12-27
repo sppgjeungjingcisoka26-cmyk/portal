@@ -71,14 +71,68 @@
     }, function (e) { P.gagalMuat(w, e, function () { P.PENGATURAN.legalitas[1](w, ubah, tabAwal); }); });
   }, function () { var s = P.S.sesi; return s && (s.admin || (s.hak.ORANG && s.hak.ORANG.cakupan === 'SEMUA')); }];
 
+  /** Latar polos (hitam/putih) yang menyambung ke tepi gambar dibuat transparan — untuk logo yang dikirim sebagai JPEG berlatar hitam. */
+  function hapusLatar(file) {
+    return new Promise(function (ok, gagal) {
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () {
+        var sk = Math.min(1, 1024 / Math.max(img.naturalWidth, img.naturalHeight)), w = Math.round(img.naturalWidth * sk), h = Math.round(img.naturalHeight * sk);
+        var c = document.createElement('canvas'); c.width = w; c.height = h; var x = c.getContext('2d'); x.drawImage(img, 0, 0, w, h); URL.revokeObjectURL(url);
+        var d = x.getImageData(0, 0, w, h), a = d.data;
+        var sudut = [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]].map(function (p) { var i = (p[1] * w + p[0]) * 4; return [a[i], a[i + 1], a[i + 2], a[i + 3]]; });
+        var acu = sudut[0], polos = sudut.every(function (s) { return s[3] > 200 && Math.abs(s[0] - acu[0]) + Math.abs(s[1] - acu[1]) + Math.abs(s[2] - acu[2]) < 60; });
+        var gelap = acu[0] + acu[1] + acu[2] < 120, terang = acu[0] + acu[1] + acu[2] > 690;
+        if (!polos || !(gelap || terang) || acu[3] < 200) return c.toBlob(function (b) { ok(new File([b], 'logo.png', { type: 'image/png' })); }, 'image/png');
+        var mirip = function (i) { var s = a[i] + a[i + 1] + a[i + 2]; return gelap ? s < 150 : s > 660; };
+        var tanda = new Uint8Array(w * h), tumpuk = [];
+        for (var i = 0; i < w; i++) { tumpuk.push(i, (h - 1) * w + i); } for (var j = 0; j < h; j++) { tumpuk.push(j * w, j * w + w - 1); }
+        while (tumpuk.length) {
+          var k = tumpuk.pop(); if (tanda[k] || !mirip(k * 4)) continue; tanda[k] = 1; a[k * 4 + 3] = 0;
+          var px = k % w, py = (k - px) / w;
+          if (px > 0) tumpuk.push(k - 1); if (px < w - 1) tumpuk.push(k + 1); if (py > 0) tumpuk.push(k - w); if (py < h - 1) tumpuk.push(k + w);
+        }
+        x.putImageData(d, 0, 0);
+        c.toBlob(function (b) { ok(new File([b], 'logo.png', { type: 'image/png' })); }, 'image/png');
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); gagal(new Error('Gambar tidak bisa dibaca.')); };
+      img.src = url;
+    });
+  }
+  function kartuLogo(d, segar) {
+    var slot = [['HALAL', 'Logo Halal Indonesia'], ['SLHS', 'Logo SLHS']];
+    var berlaku = function (j) { return d.lisensi.some(function (x) { return x.jenis === j && x.status !== 'HABIS'; }); };
+    return '<div class="kartu lg-logo"><b>Logo sertifikat</b><p class="kecil mute" style="margin:4px 0 10px">Dipakai di website publik dan label kemasan makanan. Logo hanya tampil selama sertifikatnya tercatat dan masih berlaku; otomatis hilang saat kedaluwarsa.</p><div class="lg-logo-grid">' +
+      slot.map(function (s) {
+        var u = (d.logo || {})[s[0]];
+        return '<div class="lg-logo-slot"><span class="lg-logo-pv">' + (u ? '<img src="' + esc(u) + '" alt="">' : '<span class="kecil mute">belum ada</span>') + '</span><div><b>' + esc(s[1]) + '</b><span class="kecil">' + (berlaku(s[0]) ? lenc('sertifikat berlaku', 'hijau') : lenc('sertifikat belum dicatat / habis', 'kuning')) + '</span>' +
+          (d.logoBoleh ? '<div class="baris" style="margin-top:6px"><label class="btn kecil"><input type="file" accept="image/*" data-logo="' + s[0] + '" hidden>' + (u ? 'Ganti' : 'Unggah') + '</label>' + (u ? '<button class="btn kecil" data-logo-hapus="' + s[0] + '">Hapus</button>' : '') + '</div>' : '') + '</div></div>';
+      }).join('') + '</div></div>';
+  }
+  function pasangLogo(w, segar) {
+    $$('[data-logo]', w).forEach(function (inp) { inp.onchange = function () {
+      var f = inp.files[0], j = inp.dataset.logo; if (!f) return;
+      P.toast('Menyiapkan logo…');
+      hapusLatar(f).then(function (png) {
+        return Promise.all([P.alat.gambarKeDataUrl(png, { maksSisi: 240, maksPanjang: 45000, jenis: 'logo' }), P.alat.gambarHd(png, 768)]);
+      }).then(function (h) {
+        var nilai = {}, hd = {}; nilai['LOGO_' + j] = h[0]; hd['logo_' + j.toLowerCase()] = h[1];
+        return P.api('pengaturanSimpan', { nilai: nilai, gambarHd: hd });
+      }).then(function () { P.toast('Logo tersimpan.'); segar('lisensi'); }, P.galat);
+    }; });
+    $$('[data-logo-hapus]', w).forEach(function (b) { b.onclick = function () {
+      var j = b.dataset.logoHapus, nilai = {}, hd = {}; nilai['LOGO_' + j] = ''; hd['logo_' + j.toLowerCase()] = '';
+      P.api('pengaturanSimpan', { nilai: nilai, gambarHd: hd }).then(function () { P.toast('Logo dihapus.'); segar('lisensi'); }, P.galat);
+    }; });
+  }
   function tabLisensi(w, d, ubah, segar) {
-    w.innerHTML = (d.lisensi.length ? d.lisensi.map(function (x) {
+    w.innerHTML = kartuLogo(d, segar) + (d.lisensi.length ? d.lisensi.map(function (x) {
       var s = ST[x.status] || ST.TETAP;
       return '<div class="kartu lg-item"><div class="baris antara" style="gap:8px;flex-wrap:wrap"><div><b>' + esc(x.nama) + '</b> ' + lenc(s[0], s[1]) + (x.publik === 'TIDAK' ? ' ' + lenc('tidak di website') : '') +
         '<div class="kecil mute">' + esc([x.nomor && 'No. ' + x.nomor, x.penerbit, x.terbit && 'terbit ' + tgl(x.terbit), x.berlaku_sampai && 'berlaku s.d. ' + tgl(x.berlaku_sampai) + ' (' + sisaTeks(x) + ')'].filter(Boolean).join(' · ')) + '</div></div>' +
         '<div class="baris">' + bukaTautan(x.tautan) + (ubah ? '<button class="btn kecil" data-ubah="' + esc(x.id) + '">Ubah</button>' : '') + '</div></div></div>';
     }).join('') : P.kosong('Belum ada lisensi', 'Tambahkan SLHS, sertifikat halal, NIB, atau izin lain beserta masa berlakunya.')) +
       (ubah ? '<div class="baris" style="margin-top:12px"><button class="btn utama" id="lg_tambah">+ Tambah lisensi</button></div>' : '');
+    pasangLogo(w, segar);
     var form = function (x) {
       x = x || {};
       var l = P.lembar({ judul: x.id ? 'Ubah lisensi' : 'Tambah lisensi', isi:
@@ -295,7 +349,7 @@
     var ik = { SLHS: '🧼', HALAL: '☪️', NIB: '🏢', PIRT: '🏷️', LAINNYA: '📄' };
     var lis = lg.lisensi.filter(function (x) { return x.status !== 'HABIS'; });
     var kartu = lis.map(function (x) {
-      return '<div class="kartu pub-legal"><span class="pub-legal-ik" aria-hidden="true">' + (ik[x.jenis] || '📄') + '</span><div><b>' + esc(x.nama) + '</b>' +
+      return '<div class="kartu pub-legal"><span class="pub-legal-ik" aria-hidden="true">' + (x.logo ? '<img src="' + esc(x.logo) + '" alt="" class="pub-legal-logo">' : (ik[x.jenis] || '📄')) + '</span><div><b>' + esc(x.nama) + '</b>' +
         '<span class="kecil mute">' + esc([x.nomor && 'No. ' + x.nomor, x.penerbit].filter(Boolean).join(' · ')) + '</span>' +
         (x.berlaku_sampai ? '<span class="kecil">Berlaku s.d. ' + esc(tgl(x.berlaku_sampai)) + '</span>' : '') + (x.tautan ? '<a class="kecil" href="' + esc(x.tautan) + '" target="_blank" rel="noopener">Lihat sertifikat</a>' : '') + '</div></div>';
     });
