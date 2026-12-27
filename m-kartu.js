@@ -1082,7 +1082,7 @@
   }, function () { var s = P.S.sesi || {}; return s.admin || (P.hak('ORANG').cakupan === 'SEMUA' && P.bolehUbah('ORANG')); }];
 
   // ---------- Identitas produk SIPRES & label alat ----------
-  var SIPRES = { nama: 'SIPRES', sistem: 'Sistem Presensi SPPG', jenis: 'SMART ATTENDANCE DEVICE', teknologi: 'RFID + QR CODE', versi: '1.4.3', pembuat: 'Fatur Rizky Fahriansyah' };
+  var SIPRES = { nama: 'SIPRES', sistem: 'Sistem Presensi SPPG', jenis: 'SMART ATTENDANCE DEVICE', teknologi: 'RFID + QR CODE', versi: '1.4.4', pembuat: 'Fatur Rizky Fahriansyah' };
   P.SIPRES = SIPRES;
   /** Label nama alat 80 × 50 mm untuk ditempel di kotak alat. */
   function buatLabelAlat(a) {
@@ -1356,7 +1356,7 @@
                 '<a class="btn" href="#/kehadiran/kartu">🪪 Pasangkan kartu</a>' +
                 '<button class="btn" data-perintah="' + esc(a.id) + '">⋯ Perintah lain</button>' : '') +
               (!a.adaKunci ? '<button class="btn utama" data-pasang="' + esc(a.id) + '">🔗 Pasangkan dengan kode</button>' : '') + '</div>' : '') +
-            (ubah ? '<details class="al-lain"><summary class="kecil">Cetak stiker/label · pasang ulang</summary><div class="baris"><button class="btn kecil" data-stiker="' + esc(a.id) + '">Stiker bungkus</button><button class="btn kecil" data-label="' + esc(a.id) + '">Label alat</button>' + '<button class="btn kecil" data-pasang="' + esc(a.id) + '">Pasang ulang (kode)</button>' + '</div></details>' : '') + '</div>';
+            (ubah ? '<details class="al-lain"><summary class="kecil">Cetak stiker/label · pasang ulang</summary><div class="baris"><button class="btn kecil" data-stiker="' + esc(a.id) + '">Stiker bungkus</button><button class="btn kecil" data-label="' + esc(a.id) + '">Label alat</button>' + '<button class="btn kecil" data-pasang="' + esc(a.id) + '">Pasang ulang (kode)</button>' + '<button class="btn kecil merah" data-hapusalat="' + esc(a.id) + '">Hapus alat</button>' + '</div></details>' : '') + '</div>';
         }).join('') : P.kosong('Belum ada alat', 'Upload SIPRES.ino ke alat, atur Wi-Fi dari HP, lalu Tambah alat dengan KODE PASANG di layarnya.')) + '</div>' +
         '<details class="kartu al-langkah" style="margin-top:14px"' + (d.alat.some(function (a) { return a.versi; }) ? '' : ' open') + '><summary><b>Cara memasang alat (5 langkah)</b></summary><ol class="kecil" style="padding-left:18px;margin:8px 0">' +
           '<li><b>Unduh program SIPRES.ino</b> (sekali), upload ke ESP32 lewat kabel USB di Arduino IDE. Langkah lengkap ada di Panduan.</li>' +
@@ -1436,6 +1436,13 @@
         }).catch(function (e) { P.sibuk(bu2, false); P.galat(e); });
       };
       $$('[data-pasang]', w).forEach(function (b) { b.onclick = function () { pasangAlat(d.alat.filter(function (x) { return x.id === b.dataset.pasang; })[0]); }; });
+      $$('[data-hapusalat]', w).forEach(function (b) { b.onclick = function () {
+        var a = d.alat.filter(function (x) { return x.id === b.dataset.hapusalat; })[0]; if (!a) return;
+        P.konfirmasi('Hapus alat ' + a.nama + '?', 'Kunci alat dicabut sehingga alat langsung ditolak Portal, perintah yang tertunda dibuang, dan alat hilang dari daftar. Riwayat absen tetap tersimpan, dan alat bisa dipulihkan dari arsip. Untuk memakai alatnya lagi: Tambah alat dengan KODE PASANG.', 'Hapus').then(function (y) {
+          if (!y) return; P.sibuk(b, true);
+          P.api('alatAbsen', { aksi: 'hapus', id: a.id }).then(function () { P.toast('Alat ' + a.nama + ' dihapus.'); P.PENGATURAN.alat[1](w, ubah); }, function (e) { P.sibuk(b, false); P.galat(e); });
+        });
+      }; });
       var bu = $('#al_umum'); if (bu) bu.onclick = function () {
         P.sibuk(bu, true);
         ambilProgram().then(function (t) {
