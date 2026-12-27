@@ -1,32 +1,30 @@
 /*
   SIPRES — Sistem Presensi SPPG
-  SMART ATTENDANCE DEVICE
-  Model      : SIPRES-01
-  Technology : RFID + QR CODE
-  Version    : 1.3
+  SMART ATTENDANCE DEVICE · RFID + QR CODE
+  Version    : 1.4
   Designed, Developed & Assembled by Fatur Rizky Fahriansyah
 
-  Perangkat : ESP32 DevKit V1 + RC522 + LCD 16x2 I2C + buzzer aktif
-  Sambungan : (sama dengan Panduan Alat Absen Kartu RFID)
+  SATU PROGRAM UNTUK SEMUA ALAT (SIPRES_PROGRAM_UMUM)
+  - File ini tidak berisi Wi-Fi, ID, atau kunci alat. Aman disimpan & dipakai ulang.
+  - Wi-Fi diatur dari HP: alat membuka hotspot SIPRES-xxxx TANPA SANDI; halaman pengaturan terbuka sendiri.
+  - Alat dipasangkan ke Portal dengan KODE PASANG 6 angka yang tampil di layar
+    (Portal › Pengaturan › Alat absen SIPRES › Tambah alat).
+  - Semua tersimpan di memori alat: upload ulang program TIDAK menghapus Wi-Fi & pasangan.
+  - Pembaruan berikutnya cukup dari Portal (Perintah › Perbarui program), tanpa kabel.
+
+  Tombol BOOT (di papan ESP32, saat alat sudah menyala):
+    tahan 3 detik lalu lepas   → buka hotspot pengaturan Wi-Fi (10 menit)
+    tahan terus sampai 10 detik → LUPAKAN SEMUA (Wi-Fi & pasangan), mulai dari awal
+    (jangan menahan BOOT saat mencolok listrik: ESP32 masuk mode upload)
+
+  Sambungan (lihat Panduan Lengkap SIPRES untuk warna kabel):
     RC522  SDA→D5  SCK→D18  MOSI→D23  MISO→D19  RST→D4  3.3V→3V3  GND→GND
-    LCD    SDA→D21 SCL→D22  VCC→VIN(5V)  GND→GND
-    Buzzer I/O→D25  VCC→3V3  GND→GND
-    Layar angka TM1637 (opsional)  CLK→D26  DIO→D27  VCC→3V3  GND→GND
+    LCD I2C SDA→D21 SCL→D22 VCC→5V(VIN)  GND→GND
+    Buzzer aktif I/O→D25  VCC→3V3  GND→GND
+    Layar angka TM1637  CLK→D26  DIO→D27  VCC→3V3  GND→GND
 
-  Pustaka Arduino yang perlu dipasang (Library Manager):
-    - MFRC522 (GithubCommunity)
-    - LiquidCrystal I2C (Frank de Brabander)
-    - TM1637 (Avishay Orpaz) — untuk layar angka 4 digit
-  Board: "ESP32 Dev Module" (paket esp32 dari Espressif)
-
-  SIAP PAKAI: bila diunduh dari Portal › Pengaturan › Alat absen › Buat kunci, ID alat,
-  kunci, alamat Portal, dan (bila diisi di layar itu) Wi-Fi sudah terisi. Tinggal Upload.
-  1.3 — semua diatur dari Portal tanpa membongkar kotak (Pengaturan › Alat absen › Perintah):
-    ganti Wi-Fi, buka hotspot pengaturan, nyalakan ulang, kirim/hapus antrean, siaga/aktif,
-    perbarui program. Bila Wi-Fi gagal >3 menit, hotspot "SIPRES-01-SETUP" menyala sendiri
-    (sandinya tampil di layar) — buka http://192.168.4.1 dari HP. Tombol BOOT saat menyala
-    tetap bisa dipakai. Kegagalan kirim dilaporkan ke Portal (kode HTTP) agar mudah dicek.
-  Jangan bagikan file ini ke orang lain.
+  Pustaka (Library Manager): MFRC522 (GithubCommunity), LiquidCrystal I2C (Frank de Brabander),
+  TM1637 (Avishay Orpaz). Board: "ESP32 Dev Module" (paket esp32 oleh Espressif).
 */
 
 #include <WiFi.h>
@@ -40,22 +38,17 @@
 #include <time.h>
 #include <sys/time.h>
 #include <WebServer.h>
+#include <DNSServer.h>
 #include <Preferences.h>
 #include <Update.h>
 #include <TM1637Display.h>
 #include "mbedtls/base64.h"
 
-// ======== ISI DI SINI ========
-const char* WIFI_NAMA  = "NAMA_WIFI_DAPUR";
-const char* WIFI_SANDI = "KATA_SANDI_WIFI";
-// ======== terisi otomatis dari Portal ========
-const char* ID_ALAT     = "ISI_ID_ALAT";
-const char* KUNCI_ALAT  = "ISI_KUNCI_ALAT";
-const char* ALAMAT_API  = "ISI_ALAMAT_API";
-// =============================================
+// Alamat Portal diisi otomatis saat diunduh dari Portal. Jangan diubah.
+const char* ALAMAT_API = "ISI_ALAMAT_API";
 
-const char* VERSI_PROGRAM = "1.3";
-const char* MODEL_ALAT = "SIPRES-01";
+const char* VERSI_PROGRAM = "1.4";
+const char* PENANDA = "SIPRES_PROGRAM_UMUM";
 #define PIN_SS     5
 #define PIN_RST    4
 #define PIN_BUZZER 25
@@ -70,30 +63,30 @@ MFRC522 rfid(PIN_SS, PIN_RST);
 LiquidCrystal_I2C* lcd = nullptr;
 TM1637Display angka(PIN_TM_CLK, PIN_TM_DIO);
 Preferences simpanan;
-
-unsigned long tPing = 0, tSinkron = 0, tLayar = 0, tReset = 0, tKartu = 0, tPesan = 0;
-String uidTerakhir = "";
-int jumlahAntrean = 0, hadirHariIni = -1, totalHariIni = 0;
-bool jamSiap = false;
-String galatKirim = "";            // kegagalan kirim terakhir; dilaporkan ke Portal pada kiriman berikutnya
-bool siaga = false;                  // dari Portal: alat tidak menerima kartu (di luar jam / dimatikan)
-String modeAngka = "JAM";            // isi layar angka: JAM atau HADIR (Pengaturan › Alat absen)
-unsigned long tWifiPutus = 0;
-WebServer* web = nullptr;           // hotspot pengaturan Wi-Fi (aktif bila tidak null)
+WebServer* web = nullptr;            // hotspot pengaturan (aktif bila tidak null)
+DNSServer* dns = nullptr;            // membuat halaman pengaturan terbuka sendiri di HP
 unsigned long setupSampai = 0;
 
-// ---------- identitas alat: disimpan di memori alat agar program umum (pembaruan lewat Wi-Fi) tetap mengenali alatnya ----------
-String idAlat = "", kunciAlat = "", alamatApi = "";
-void muatKredensial() {
-  bool dariProgram = String(ID_ALAT).indexOf("ISI_") != 0 && String(KUNCI_ALAT).indexOf("ISI_") != 0;
+unsigned long tPing = 0, tSinkron = 0, tLayar = 0, tReset = 0, tKartu = 0, tPesan = 0, tPasang = 0, tBoot = 0;
+String uidTerakhir = "";
+int jumlahAntrean = 0, hadirHariIni = -1, totalHariIni = 0;
+bool jamSiap = false, siaga = false, buzzerRendah = false;
+String galatKirim = "", modeAngka = "JAM";
+unsigned long tWifiPutus = 0;
+
+// ---------- konfigurasi di memori alat ----------
+String idAlat = "", kunciAlat = "", namaAlat = "", alamatApi = "", wifiNama = "", wifiSandi = "", kodePasang = "";
+String namaHotspot() { String m = WiFi.macAddress(); m.replace(":", ""); return "SIPRES-" + m.substring(8); }
+void muatKonfigurasi() {
   simpanan.begin("sipres", false);
-  if (dariProgram) {
-    simpanan.putString("id", ID_ALAT); simpanan.putString("kunci", KUNCI_ALAT);
-    if (String(ALAMAT_API).indexOf("https://") == 0) simpanan.putString("api", ALAMAT_API);
-  }
-  idAlat = simpanan.getString("id", ""); kunciAlat = simpanan.getString("kunci", ""); alamatApi = simpanan.getString("api", "");
+  if (String(ALAMAT_API).indexOf("https://") == 0) simpanan.putString("api", ALAMAT_API);
+  idAlat = simpanan.getString("id", ""); kunciAlat = simpanan.getString("kunci", ""); namaAlat = simpanan.getString("nama", "");
+  alamatApi = simpanan.getString("api", ""); wifiNama = simpanan.getString("ssid", ""); wifiSandi = simpanan.getString("pass", "");
+  buzzerRendah = simpanan.getBool("bzr", false);
   simpanan.end();
 }
+void simpanKunci(const String& k, const String& v) { simpanan.begin("sipres", false); simpanan.putString(k.c_str(), v); simpanan.end(); }
+void lupakanSemua() { simpanan.begin("sipres", false); simpanan.clear(); simpanan.end(); LittleFS.remove(BERKAS_ANTREAN); }
 
 // ---------- layar angka 4 digit (TM1637) ----------
 const uint8_t K_IN[4]  = { 0x00, 0x30, 0x54, 0x00 };   // " In "
@@ -102,6 +95,8 @@ const uint8_t K_ERR[4] = { 0x00, 0x79, 0x50, 0x50 };   // " Err"
 const uint8_t K_OFF[4] = { 0x00, 0x3F, 0x71, 0x71 };   // " OFF"
 const uint8_t K_STRIP[4] = { 0x40, 0x40, 0x40, 0x40 }; // "----"
 const uint8_t K_SIP[4] = { 0x6D, 0x30, 0x73, 0x50 };   // "SIPr"
+const uint8_t K_SET[4] = { 0x6D, 0x79, 0x78, 0x73 };   // "SEtP"
+const uint8_t K_PAS[4] = { 0x73, 0x77, 0x6D, 0x00 };   // "PAS "
 void angkaKata(const uint8_t* k) { angka.setSegments(k, 4, 0); }
 void angkaJam(bool titik) {
   struct tm t;
@@ -123,10 +118,12 @@ void tampil(const String& a, const String& b) {
   lcd->setCursor(0, 0); lcd->print(a.substring(0, 16));
   lcd->setCursor(0, 1); lcd->print(b.substring(0, 16));
 }
+void buzzer(bool nyala) { digitalWrite(PIN_BUZZER, (nyala != buzzerRendah) ? HIGH : LOW); }
+/** 1 bip panjang = berhasil · 2 bip pendek = perhatian · 3 bip pendek = ditolak/galat */
 void bunyi(int pola) {
   int n = pola <= 0 ? 0 : pola == 1 ? 1 : pola == 2 ? 2 : 3;
   int lama = pola == 1 ? 180 : 90;
-  for (int i = 0; i < n; i++) { digitalWrite(PIN_BUZZER, HIGH); delay(lama); digitalWrite(PIN_BUZZER, LOW); delay(90); }
+  for (int i = 0; i < n; i++) { buzzer(true); delay(lama); buzzer(false); delay(90); }
 }
 void pasangLcd() {
   byte alamat[2] = {0x27, 0x3F};
@@ -139,11 +136,10 @@ void pasangLcd() {
 }
 
 // ---------- waktu ----------
-String jamSekarang(bool detik = false) {
+String jamSekarang() {
   struct tm t;
   if (!getLocalTime(&t, 50)) return "";
-  char b[24];
-  strftime(b, sizeof(b), detik ? "%Y-%m-%d %H:%M:%S" : "%Y-%m-%d %H:%M", &t);
+  char b[24]; strftime(b, sizeof(b), "%Y-%m-%d %H:%M", &t);
   return String(b);
 }
 void setelJamDari(const String& s) { // "yyyy-MM-dd HH:mm:ss" dari Portal (WIB)
@@ -179,8 +175,7 @@ bool kirim(const String& jenis, const String& isiTambahan, String& jawaban) {
                  "\",\"versi\":\"" + VERSI_PROGRAM + "\",\"antrean\":" + jumlahAntrean + ",\"galat\":\"" + bersih(galatKirim) + "\"" + isiTambahan + "}}";
   int kode = -1; String lokasi = ""; jawaban = "";
   {
-    // Apps Script menjawab POST dengan pengalihan 302 ke script.googleusercontent.com.
-    // 1.3: pengalihan diikuti sendiri dengan GET (lebih andal daripada pengalihan otomatis HTTPClient).
+    // Apps Script menjawab POST dengan pengalihan 302; pengalihan diikuti sendiri dengan GET.
     WiFiClientSecure klien; klien.setInsecure();
     HTTPClient http; http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS); http.setTimeout(25000);
     const char* kepala[] = { "Location" };
@@ -218,7 +213,7 @@ bool simpanOffline(const String& uid) {
   return true;
 }
 void sinkron() {
-  if (jumlahAntrean <= 0 || WiFi.status() != WL_CONNECTED) return;
+  if (jumlahAntrean <= 0 || WiFi.status() != WL_CONNECTED || idAlat == "") return;
   File f = LittleFS.open(BERKAS_ANTREAN, "r"); if (!f) { jumlahAntrean = 0; return; }
   String isi = "", sisa = ""; int n = 0;
   while (f.available()) {
@@ -237,19 +232,9 @@ void sinkron() {
   }
 }
 
-// ---------- Wi-Fi: tersimpan di alat (diatur dari HP) atau dari program ----------
-String wifiNama = "", wifiSandi = "";
-void muatWifi() {
-  bool dariProgram = String(WIFI_NAMA) != "NAMA_WIFI_DAPUR" && String(WIFI_NAMA).length() > 0;
-  simpanan.begin("sipres", false);
-  if (dariProgram && simpanan.getString("wprog", "") != String(WIFI_NAMA)) {
-    simpanan.putString("ssid", WIFI_NAMA); simpanan.putString("pass", WIFI_SANDI); simpanan.putString("wprog", WIFI_NAMA);
-  }
-  wifiNama = simpanan.getString("ssid", ""); wifiSandi = simpanan.getString("pass", "");
-  simpanan.end();
-}
+// ---------- Wi-Fi ----------
 void sambungWifi(bool tunggu) {
-  if (WiFi.status() == WL_CONNECTED) return;
+  if (WiFi.status() == WL_CONNECTED || wifiNama == "") return;
   if (!web) WiFi.mode(WIFI_STA);
   WiFi.begin(wifiNama.c_str(), wifiSandi.c_str());
   if (!tunggu) return;
@@ -257,46 +242,80 @@ void sambungWifi(bool tunggu) {
   unsigned long t0 = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - t0 < 15000) delay(250);
 }
-String sandiSetup() { String k = kunciAlat; return k.length() >= 8 ? k.substring(k.length() - 8) : String("sipres01"); }
 String htmlAman(const String& s) { String o; for (unsigned int i = 0; i < s.length(); i++) { char c = s[i]; if (c == '<') o += "&lt;"; else if (c == '>') o += "&gt;"; else if (c == '"') o += "&quot;"; else if (c == '&') o += "&amp;"; else o += c; } return o; }
-/** Hotspot pengaturan Wi-Fi (1.3: tanpa menghentikan alat). HP tersambung ke SIPRES-01-SETUP lalu membuka 192.168.4.1.
- *  Menyala: tombol BOOT saat alat menyala, perintah Portal "Buka hotspot", atau otomatis bila Wi-Fi gagal >3 menit. */
+
+/** Hotspot pengaturan: TANPA SANDI, halaman terbuka sendiri di HP (captive portal). Alat tetap bisa dipakai absen selama hotspot menyala. */
 void hentikanSetupWifi() {
   if (!web) return;
   web->stop(); delete web; web = nullptr;
+  if (dns) { dns->stop(); delete dns; dns = nullptr; }
   WiFi.softAPdisconnect(true); WiFi.mode(WIFI_STA);
   if (wifiNama.length()) WiFi.begin(wifiNama.c_str(), wifiSandi.c_str());
+  layarA = "";
+}
+String halamanSetup(const String& pesan) {
+  int n = WiFi.scanComplete(); if (n == WIFI_SCAN_FAILED) { WiFi.scanNetworks(true); n = 0; }
+  String daftar = "";
+  for (int i = 0; i < n && i < 20; i++) {
+    String s = WiFi.SSID(i); if (!s.length() || daftar.indexOf(">" + htmlAman(s) + "<") >= 0) continue;
+    int r = WiFi.RSSI(i); String bar = r >= -60 ? "&#9679;&#9679;&#9679;" : r >= -72 ? "&#9679;&#9679;&#9675;" : "&#9679;&#9675;&#9675;";
+    daftar += "<button type=button class=w onclick=\"document.getElementById('s').value=this.dataset.s;document.getElementById('p').focus()\" data-s=\"" + htmlAman(s) + "\"><b>" + htmlAman(s) + "</b><span>" + bar + "</span></button>";
+  }
+  WiFi.scanNetworks(true); // segarkan daftar untuk muat ulang berikutnya
+  String st = WiFi.status() == WL_CONNECTED ? "tersambung ke <b>" + htmlAman(wifiNama) + "</b>" : (wifiNama.length() ? "belum tersambung ke <b>" + htmlAman(wifiNama) + "</b>" : "belum diatur");
+  return String("<!doctype html><html><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>SIPRES</title><style>")
+    + "body{font-family:system-ui,sans-serif;margin:0;background:#1d1033;color:#fff}main{max-width:440px;margin:auto;padding:22px 18px}"
+    + "h1{letter-spacing:.2em;margin:0}small{opacity:.7}.k{background:#2c1a4a;border-radius:14px;padding:14px;margin:14px 0}"
+    + ".w{display:flex;justify-content:space-between;width:100%;padding:12px;margin:6px 0;border:0;border-radius:10px;background:#3b2563;color:#fff;font-size:16px;text-align:left}"
+    + "input{width:100%;box-sizing:border-box;padding:12px;font-size:17px;border-radius:10px;border:0;margin:6px 0}"
+    + ".b{width:100%;padding:14px;font-size:17px;font-weight:bold;border:0;border-radius:12px;background:#c9b3e3;color:#1d1033}.m{background:#2e7d32;padding:10px;border-radius:10px}</style></head><body><main>"
+    + "<h1>SIPRES</h1><small>" + htmlAman(namaAlat.length() ? namaAlat : namaHotspot()) + " &middot; program " + VERSI_PROGRAM + "</small>"
+    + (pesan.length() ? "<p class=m>" + pesan + "</p>" : "")
+    + "<div class=k>Wi-Fi alat: " + st + "</div>"
+    + "<form method=post action=/simpan><div class=k><b>1. Pilih Wi-Fi dapur (2,4 GHz)</b>" + (daftar.length() ? daftar : "<p><small>Mencari Wi-Fi&hellip; muat ulang halaman ini.</small></p>")
+    + "<input id=s name=s placeholder='atau ketik nama Wi-Fi' required maxlength=32></div>"
+    + "<div class=k><b>2. Kata sandi Wi-Fi</b><input id=p name=p type=password maxlength=63 placeholder='kosongkan bila Wi-Fi tanpa sandi'>"
+    + "<label><input type=checkbox style='width:auto' onclick=\"p.type=this.checked?'text':'password'\"> tampilkan sandi</label></div>"
+    + "<button class=b>3. Simpan &amp; sambungkan</button></form>"
+    + "<p><small>ID alat: " + htmlAman(idAlat.length() ? idAlat : "belum dipasangkan") + " &middot; MAC " + WiFi.macAddress() + "</small></p></main></body></html>";
 }
 void mulaiSetupWifi(unsigned long lamaMs) {
   setupSampai = millis() + lamaMs;
   if (web) return;
-  String namaAp = String(MODEL_ALAT) + "-SETUP";
-  WiFi.mode(WIFI_AP_STA); WiFi.softAP(namaAp.c_str(), sandiSetup().c_str());
-  if (wifiNama.length()) WiFi.begin(wifiNama.c_str(), wifiSandi.c_str());
+  String ap = namaHotspot();
+  bool tersambung = WiFi.status() == WL_CONNECTED;
+  if (!tersambung) WiFi.disconnect();                 // Wi-Fi lama tidak dicoba terus selama hotspot menyala, agar hotspot stabil di HP
+  WiFi.mode(WIFI_AP_STA); WiFi.softAP(ap.c_str());   // tanpa sandi
+  delay(200);
+  WiFi.scanNetworks(true);
+  dns = new DNSServer(); dns->start(53, "*", WiFi.softAPIP());
   web = new WebServer(80);
-  web->on("/", []() {
-    int n = WiFi.scanNetworks();
-    String daftar = "";
-    for (int i = 0; i < n && i < 15; i++) daftar += "<option value=\"" + htmlAman(WiFi.SSID(i)) + "\">";
-    web->send(200, "text/html", String("<!doctype html><meta name=viewport content='width=device-width'><title>") + MODEL_ALAT + "</title>"
-      "<body style='font-family:sans-serif;max-width:420px;margin:24px auto;padding:0 16px;background:#1d1033;color:#fff'>"
-      "<h2 style='letter-spacing:.15em'>SIPRES</h2><p>" + MODEL_ALAT + " &middot; Atur Wi-Fi dapur (2,4 GHz)</p><p style='opacity:.75'>Wi-Fi sekarang: " + htmlAman(wifiNama) + (WiFi.status() == WL_CONNECTED ? " (tersambung)" : " (belum tersambung)") + "</p>"
-      "<form method=post action=/simpan><p>Nama Wi-Fi<br><input name=s list=w required style='width:100%;padding:10px'><datalist id=w>" + daftar + "</datalist></p>"
-      "<p>Kata sandi Wi-Fi<br><input name=p type=password style='width:100%;padding:10px'></p>"
-      "<button style='width:100%;padding:12px;background:#c9b3e3;border:0;font-weight:bold'>Simpan &amp; nyalakan ulang</button></form></body>");
-  });
+  web->on("/", []() { web->send(200, "text/html", halamanSetup("")); });
   web->on("/simpan", HTTP_POST, []() {
-    String s = web->arg("s"), p = web->arg("p");
-    if (s.length() < 1 || s.length() > 32 || p.length() > 63) { web->send(400, "text/plain", "Nama/sandi Wi-Fi tidak valid"); return; }
-    simpanan.begin("sipres", false); simpanan.putString("ssid", s); simpanan.putString("pass", p); simpanan.end();
-    web->send(200, "text/html", "<meta name=viewport content='width=device-width'><body style='font-family:sans-serif;padding:24px'>Tersimpan. Alat menyala ulang dan menyambung ke " + htmlAman(s) + ".</body>");
-    tampil("WIFI TERSIMPAN", "MENYALA ULANG");
-    bunyi(1); delay(1500); ESP.restart();
+    String s = web->arg("s"), p = web->arg("p"); s.trim();
+    if (s.length() < 1 || s.length() > 32 || p.length() > 63) { web->send(200, "text/html", halamanSetup("Nama/sandi Wi-Fi tidak valid.")); return; }
+    tampil("MENCOBA WIFI", s);
+    WiFi.begin(s.c_str(), p.c_str());
+    unsigned long t0 = millis();
+    while (WiFi.status() != WL_CONNECTED && millis() - t0 < 20000) { delay(250); if (dns) dns->processNextRequest(); }
+    if (WiFi.status() == WL_CONNECTED) {
+      simpanKunci("ssid", s); simpanKunci("pass", p); wifiNama = s; wifiSandi = p;
+      web->send(200, "text/html", "<meta charset=utf-8><meta name=viewport content='width=device-width'><body style='font-family:sans-serif;padding:24px;background:#1d1033;color:#fff'><h2>Berhasil &#10004;</h2><p>Alat tersambung ke <b>" + htmlAman(s) + "</b>. Hotspot ditutup. Lihat layar alat: bila muncul KODE PASANG, ketik kodenya di Portal &rsaquo; Pengaturan &rsaquo; Alat absen SIPRES &rsaquo; Tambah alat.</p></body>");
+      tampil("WIFI TERSAMBUNG", s); bunyi(1); delay(1500);
+      setupSampai = millis();   // tutup hotspot di loop
+    } else {
+      WiFi.disconnect();
+      web->send(200, "text/html", halamanSetup("Gagal tersambung ke <b>" + htmlAman(s) + "</b>. Periksa sandi, pastikan Wi-Fi 2,4 GHz, lalu coba lagi."));
+      tampil("WIFI GAGAL", "CEK SANDI"); bunyi(3);
+    }
+    tPesan = millis();
   });
+  // HP memeriksa internet lewat alamat ini; semua diarahkan ke halaman pengaturan agar terbuka sendiri.
+  web->onNotFound([]() { web->sendHeader("Location", String("http://") + WiFi.softAPIP().toString() + "/", true); web->send(302, "text/plain", ""); });
   web->begin();
-  tampil(namaAp, "SANDI " + sandiSetup()); bunyi(2); tPesan = millis();
+  tampil("HOTSPOT: " + ap.substring(7), "TANPA SANDI"); angkaKata(K_SET); bunyi(2); tPesan = millis();
 }
-/** Ganti Wi-Fi dari Portal: coba Wi-Fi baru 25 detik; bila gagal kembali ke Wi-Fi lama dan laporkan ke Portal. */
+/** Ganti Wi-Fi dari Portal: coba 25 detik; bila gagal kembali ke Wi-Fi lama dan laporkan ke Portal. */
 void gantiWifi(const String& nama, const String& sandi) {
   if (!nama.length()) return;
   String lamaN = wifiNama, lamaS = wifiSandi;
@@ -305,8 +324,8 @@ void gantiWifi(const String& nama, const String& sandi) {
   unsigned long t0 = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - t0 < 25000) delay(250);
   if (WiFi.status() == WL_CONNECTED) {
-    simpanan.begin("sipres", false); simpanan.putString("ssid", nama); simpanan.putString("pass", sandi); simpanan.end();
-    wifiNama = nama; wifiSandi = sandi; tampil("WIFI BARU OK", nama); bunyi(1);
+    simpanKunci("ssid", nama); simpanKunci("pass", sandi); wifiNama = nama; wifiSandi = sandi;
+    tampil("WIFI BARU OK", nama); bunyi(1);
   } else {
     WiFi.disconnect(); delay(300); WiFi.begin(lamaN.c_str(), lamaS.c_str());
     t0 = millis(); while (WiFi.status() != WL_CONNECTED && millis() - t0 < 20000) delay(250);
@@ -314,6 +333,28 @@ void gantiWifi(const String& nama, const String& sandi) {
   }
   tPesan = millis();
 }
+
+// ---------- pemasangan ke Portal dengan kode 6 angka ----------
+void mulaiPasang() {
+  if (kodePasang.length() != 6) { char b[8]; snprintf(b, sizeof(b), "%06ld", (long)random(0, 1000000)); kodePasang = String(b); }
+  tPasang = 0;
+}
+void cekPasang() {
+  if (kodePasang.length() != 6 || WiFi.status() != WL_CONNECTED) return;
+  String jwb;
+  if (!kirim("PASANG", ",\"kode\":\"" + kodePasang + "\",\"mac\":\"" + WiFi.macAddress() + "\"", jwb)) return;
+  if (ambil(jwb, "ulang") == "true") { kodePasang = ""; mulaiPasang(); return; }
+  String id = ambil(jwb, "id"), k = ambil(jwb, "kunci");
+  if (id.length() && k.length() >= 16) {
+    idAlat = id; kunciAlat = k; namaAlat = bersih(ambil(jwb, "nama"));
+    simpanKunci("id", id); simpanKunci("kunci", k); simpanKunci("nama", namaAlat);
+    kodePasang = ""; galatKirim = "";
+    if (!jamSiap) setelJamDari(ambil(jwb, "jam"));
+    tampil("ALAT TERPASANG", namaAlat); angkaKata(K_SIP); bunyi(1); tPesan = millis();
+    tPing = 0;
+  }
+}
+
 // ---------- pembaruan program lewat Wi-Fi (dari Portal) ----------
 static unsigned char bufOta[OTA_MAKS];
 bool otaPerbarui(const String& versi, long ukuran, const String& md5) {
@@ -340,8 +381,7 @@ bool otaPerbarui(const String& versi, long ukuran, const String& md5) {
   return false;
 }
 
-void sinkron();
-/** Perintah dari Portal: RESTART, BUNYI (uji), SINKRON, PERBARUI, HAPUS_ANTREAN, SETUP_WIFI, WIFI. */
+/** Perintah dari Portal: RESTART, BUNYI, SINKRON, PERBARUI, HAPUS_ANTREAN, SETUP_WIFI, WIFI. */
 void jalankanPerintah(const String& p, const String& jwb) {
   if (p == "RESTART") { tampil("PERINTAH PORTAL", "MENYALA ULANG"); bunyi(1); delay(1200); ESP.restart(); }
   else if (p == "BUNYI") { tampil("UJI BUNYI", "1x 2x 3x"); bunyi(1); delay(600); bunyi(2); delay(600); bunyi(3); angkaKata(K_IN); delay(700); angkaKata(K_OUT); delay(700); angkaKata(K_ERR); delay(700); tPesan = millis(); }
@@ -353,14 +393,20 @@ void jalankanPerintah(const String& p, const String& jwb) {
 }
 
 void ping() {
+  if (idAlat == "") return;
   String jwb;
   String sehat = ",\"rssi\":" + String(WiFi.RSSI()) + ",\"uptime\":" + String(millis() / 1000) + ",\"heap\":" + String(ESP.getFreeHeap()) + ",\"suhu\":" + String(temperatureRead(), 1);
   if (!kirim("PING", sehat, jwb)) return;
   if (ambil(jwb, "ok") != "true") {
-    if (ambil(jwb, "kode") == "ALAT") { tampil("ALAT TDK DIKENAL", "CEK ID & KUNCI"); angkaKata(K_ERR); bunyi(3); tPesan = millis(); }
+    // Alat tidak dikenal (dihapus/kunci diganti di Portal): tampilkan KODE PASANG agar bisa dipasangkan ulang.
+    if (ambil(jwb, "kode") == "ALAT") { mulaiPasang(); tampil("PASANG ULANG", "LIHAT KODE"); angkaKata(K_PAS); bunyi(3); tPesan = millis(); }
     return;
   }
+  kodePasang = "";
   if (!jamSiap) setelJamDari(ambil(jwb, "jam"));
+  String nm = bersih(ambil(jwb, "nama")); if (nm.length() && nm != namaAlat) { namaAlat = nm; simpanKunci("nama", nm); }
+  bool bz = ambil(jwb, "buzzer") == "RENDAH";
+  if (bz != buzzerRendah) { buzzerRendah = bz; buzzer(false); simpanan.begin("sipres", false); simpanan.putBool("bzr", bz); simpanan.end(); }
   String h = ambil(jwb, "hadir"), t = ambil(jwb, "total");
   if (h.length()) { hadirHariIni = h.toInt(); totalHariIni = t.toInt(); }
   bool siagaBaru = ambil(jwb, "siaga") == "true";
@@ -371,32 +417,35 @@ void ping() {
   if (p.length()) jalankanPerintah(p, jwb);
 }
 
-/** Layar menunggu (1.3, tanpa jam ganda):
- *  - Layar angka "JAM": jam besar di layar angka; LCD menampilkan jumlah hadir & status sambungan.
- *  - Layar angka "HADIR": jumlah hadir di layar angka; LCD menampilkan jam & status.
- *  Status: ONLINE, OFFLINE (Wi-Fi putus), SERVER? (Wi-Fi ada tapi Portal tidak menjawab), ANTRE n (absen menunggu terkirim). */
+/** Layar menunggu. Baris 2 bergantian setiap 5 detik bila ada beberapa hal yang perlu ditunjukkan. */
 void layarDiam() {
-  String w = jamSekarang();
-  String jam = w.length() ? w.substring(11, 16) : "--:--";
-  unsigned long dtk = millis() / 1000;
+  String w = jamSekarang(), jam = w.length() ? w.substring(11, 16) : "--:--";
+  unsigned long dtk = millis() / 1000; bool giliran = (dtk / 5) % 2 == 0;
   bool online = WiFi.status() == WL_CONNECTED, server = online && galatKirim.length() == 0;
+  if (web && (dtk % 12) < 6) { String ap = namaHotspot(); tampil(giliran ? "HOTSPOT " + ap.substring(7) : "SAMBUNG DARI HP", giliran ? "TANPA SANDI" : "LALU PILIH WIFI"); angkaKata(K_SET); return; }
+  if (wifiNama == "") { tampil("WIFI BLM DIATUR", "TAHAN BOOT 3 DTK"); angkaKata(K_SET); return; }
+  if (kodePasang.length() == 6) {
+    if (!online) { tampil("MENUNGGU WIFI", wifiNama); angkaKata(K_OFF); return; }
+    tampil("KODE PASANG", kodePasang.substring(0, 3) + " " + kodePasang.substring(3) + (giliran ? "  KETIK" : "  DI PORTAL")); angkaKata(K_PAS); return;
+  }
   if (siaga) { tampil("ALAT SIAGA", jam + " TUNGGU JAM"); angkaJam(dtk % 2 == 0); return; }
-  if (web && (dtk % 10) < 4) { tampil(String(MODEL_ALAT) + "-SETUP", "SANDI " + sandiSetup()); return; }
-  String status = !online ? "OFFLINE" : !server ? "SERVER?" : "ONLINE";
-  if (jumlahAntrean > 0) status = "ANTRE " + String(jumlahAntrean) + (online ? (server ? "" : " ?") : " OFF");
+  String status = !online ? "WIFI PUTUS" : !server ? "PORTAL GAGAL" : "ONLINE";
   String hadir = hadirHariIni >= 0 && totalHariIni > 0 ? "HADIR " + String(hadirHariIni) + "/" + String(totalHariIni) : "";
+  String baris2 = status;
+  if (jumlahAntrean > 0 && giliran) baris2 = "ANTRE " + String(jumlahAntrean) + " ABSEN";
+  else if (online && server && hadir.length() && giliran && modeAngka == "JAM") baris2 = hadir;
   if (modeAngka == "HADIR") {
-    tampil("TEMPEL KARTU", jam + " " + status);
+    tampil("TEMPEL KARTU", jam + " " + baris2);
     if (!online && (dtk % 10) >= 8) angkaKata(K_OFF); else angkaHadir();
   } else {
-    bool giliranHadir = hadir.length() && (dtk % 10) < 5 && jumlahAntrean == 0 && server;
-    tampil("TEMPEL KARTU", giliranHadir ? hadir : status);
+    tampil("TEMPEL KARTU", baris2);
     if (!online && (dtk % 10) >= 8) angkaKata(K_OFF); else angkaJam(dtk % 2 == 0);
   }
 }
 
 // ---------- kartu ditempel ----------
 void prosesKartu(const String& uid) {
+  if (idAlat == "") { tampil("ALAT BELUM", "DIPASANGKAN"); angkaKata(K_PAS); bunyi(3); tPesan = millis(); return; }
   tampil("MEMPROSES...", "JANGAN DIANGKAT");
   String jwb;
   if (kirim("ABSEN", ",\"uid\":\"" + uid + "\"", jwb)) {
@@ -420,48 +469,62 @@ void prosesKartu(const String& uid) {
   tPesan = millis();
 }
 
+/** Tombol BOOT (saat alat sudah menyala): tahan 3 detik lalu lepas → hotspot pengaturan;
+ *  tahan terus sampai 10 detik → lupakan Wi-Fi & pasangan (mulai dari awal). */
+void cekTombol(unsigned long kini) {
+  if (digitalRead(PIN_BOOT) == LOW) {
+    if (!tBoot) tBoot = kini;
+    unsigned long lama = kini - tBoot;
+    if (lama >= 10000) { lupakanSemua(); tampil("SEMUA DIHAPUS", "MULAI DARI AWAL"); bunyi(3); delay(2000); ESP.restart(); }
+    if (lama >= 3000) { tampil("LEPAS: HOTSPOT", "TAHAN: RESET " + String((10000 - lama) / 1000 + 1)); tPesan = kini; }
+  } else if (tBoot) {
+    unsigned long lama = kini - tBoot; tBoot = 0;
+    if (lama >= 3000 && lama < 10000) mulaiSetupWifi(600000);
+  }
+}
+
 void setup() {
   Serial.begin(115200);
-  pinMode(PIN_BUZZER, OUTPUT); digitalWrite(PIN_BUZZER, LOW);
+  pinMode(PIN_BUZZER, OUTPUT);
+  pinMode(PIN_BOOT, INPUT_PULLUP);
   Wire.begin(21, 22);
   pasangLcd();
   angka.setBrightness(5); angkaKata(K_SIP);
-  tampil("SIPRES", "SMART ATTENDANCE");
-  delay(1500);
-  tampil(String("MODEL ") + MODEL_ALAT, String("RFID+QR  V") + VERSI_PROGRAM);
-  delay(1500);
-  tampil("DESIGNED BY", "FATUR RIZKY F.");
-  delay(1200);
+  if (!LittleFS.begin(true)) Serial.println("LittleFS gagal");
+  muatKonfigurasi();
+  buzzer(false);
+  Serial.printf("%s %s\n", PENANDA, VERSI_PROGRAM);
+  tampil("SIPRES", "SMART ATTENDANCE"); delay(1200);
+  tampil(namaAlat.length() ? namaAlat : namaHotspot(), String("RFID+QR  V") + VERSI_PROGRAM); delay(1200);
+  tampil("DESIGNED BY", "FATUR RIZKY F."); delay(1000);
   SPI.begin();
   rfid.PCD_Init();
-  if (!LittleFS.begin(true)) Serial.println("LittleFS gagal");
   jumlahAntrean = hitungAntrean();
   configTzTime("WIB-7", "pool.ntp.org", "time.google.com");
-  pinMode(PIN_BOOT, INPUT_PULLUP);
-  muatKredensial();
-  if (idAlat == "" || kunciAlat == "") { tampil("BELUM ADA KUNCI", "UNDUH DR PORTAL"); angkaKata(K_ERR); }
-  muatWifi();
-  if (digitalRead(PIN_BOOT) == LOW || wifiNama == "") mulaiSetupWifi(600000);
-  if (wifiNama.length() && !web) {
+  if (wifiNama == "") mulaiSetupWifi(1800000);   // alat baru: hotspot menyala 30 menit
+  else {
     sambungWifi(true);
     if (WiFi.status() != WL_CONNECTED) { tampil("WIFI GAGAL", "COBA LAGI..."); WiFi.disconnect(); delay(500); sambungWifi(true); }
   }
-  struct tm t; jamSiap = getLocalTime(&t, 5000);
-  ping();
+  struct tm t; jamSiap = getLocalTime(&t, 3000);
+  if (idAlat == "" || kunciAlat == "") mulaiPasang();
+  else ping();
   bunyi(1);
   layarDiam();
 }
 
 void loop() {
   unsigned long kini = millis();
-  if (web) { web->handleClient(); if ((long)(kini - setupSampai) > 0) hentikanSetupWifi(); }
+  if (web) { if (dns) dns->processNextRequest(); web->handleClient(); if ((long)(kini - setupSampai) > 0) hentikanSetupWifi(); }
+  cekTombol(kini);
   if (WiFi.status() != WL_CONNECTED) {
     if (!tWifiPutus) tWifiPutus = kini;
-    if (!web && kini - tWifiPutus > 180000) mulaiSetupWifi(600000);   // Wi-Fi gagal >3 menit: buka hotspot pengaturan
+    if (!web && wifiNama.length() && kini - tWifiPutus > 180000) mulaiSetupWifi(600000);   // Wi-Fi gagal >3 menit: buka hotspot
     if (!web && kini - tPing > 20000) { sambungWifi(false); tPing = kini; }
   } else tWifiPutus = 0;
   if (!jamSiap) { struct tm t; if (getLocalTime(&t, 10)) jamSiap = true; }
-  if (WiFi.status() == WL_CONNECTED && kini - tPing > 30000) { tPing = kini; ping(); }
+  if (kodePasang.length() == 6) { if (WiFi.status() == WL_CONNECTED && kini - tPasang > 5000) { tPasang = kini; cekPasang(); } }
+  else if (WiFi.status() == WL_CONNECTED && kini - tPing > 30000) { tPing = kini; ping(); }
   if (WiFi.status() == WL_CONNECTED && jumlahAntrean > 0 && kini - tSinkron > 30000) { tSinkron = kini; sinkron(); }
   if (kini - tReset > 600000) { tReset = kini; rfid.PCD_Init(); }
 
@@ -474,5 +537,5 @@ void loop() {
   }
   if (tPesan && kini - tPesan > 3500) tPesan = 0;
   if (!tPesan && kini - tLayar > 500) { tLayar = kini; layarDiam(); }
-  delay(30);
+  delay(20);
 }
