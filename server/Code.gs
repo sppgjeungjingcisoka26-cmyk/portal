@@ -24,7 +24,7 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '1.36.1';
+var VERSI = '1.37.0';
 var VERSI_RILIS = '2026-12-27';
 var VERSI_SKEMA = 26;
 var ZONA_BAWAAN = 'Asia/Jakarta';
@@ -7588,6 +7588,7 @@ function ingatkanLegal_() {
   B.PEMORSIAN_KAPASITAS = ['400', 'Formulir pemorsian · kapasitas porsi per sesi pemorsian'];
   B.PEMORSIAN_SESI_MAKS = ['3', 'Formulir pemorsian · jumlah sesi bernomor; sisanya digabung jadi sesi Tambahan'];
   B.DISTRIBUSI_BATAS_KONSUMSI_JAM = ['1', 'BAST · makanan baik dikonsumsi maksimal sekian jam setelah diterima'];
+  B.RFID_BUZZER = ['TINGGI', 'Jenis modul buzzer alat: TINGGI (bunyi saat sinyal HIGH, umumnya) atau RENDAH (modul low level trigger)'];
   B.RFID_LAYAR_ANGKA = ['JAM', 'Isi layar angka 4 digit di alat: JAM (jam besar) atau HADIR (jumlah hadir hari ini)'];
   KET_TABEL.RITASE = 'Jadwal ritase distribusi: armada, nomor polisi, kurir, jam berangkat/ambil, instansi tujuan.';
   KET_TABEL.SPS = 'Surat Penetapan KPM Sementara (SPS) dari BGN: nomor, tanggal, status aktif/diganti.';
@@ -7599,7 +7600,7 @@ function ingatkanLegal_() {
 var KARTU_SELESAI = { DIGANTI: 1, DITARIK: 1, KEDALUWARSA: 1 };
 var PILIH_KARTU = {
   KARTU_GAYA: ['BERSIH', 'PENUH', 'PITA'], KARTU_STAF: ['YA', 'TIDAK'], KARTU_METODE: ['RFID_QR', 'QR', 'RFID', 'PORTAL', 'SEMUA'],
-  KARTU_CETAK_TATA: ['PER_KARTU', 'A4_8', 'KUSTOM'], KARTU_CETAK_TANDA: ['YA', 'TIDAK'], RFID_AKTIF: ['YA', 'TIDAK'], RFID_LAYAR_ANGKA: ['JAM', 'HADIR']
+  KARTU_CETAK_TATA: ['PER_KARTU', 'A4_8', 'KUSTOM'], KARTU_CETAK_TANDA: ['YA', 'TIDAK'], RFID_AKTIF: ['YA', 'TIDAK'], RFID_LAYAR_ANGKA: ['JAM', 'HADIR'], RFID_BUZZER: ['TINGGI', 'RENDAH']
 };
 
 /** Memeriksa isian Pengaturan kartu/RFID sebelum disimpan. */
@@ -7905,7 +7906,7 @@ function aAlatAbsen(d, ctx) {
     if (byte.length < 100000 || byte.length > 1900000 || ((byte[0] + 256) % 256) !== 0xE9) throw galat_('ISIAN', 'Berkas bukan program ESP32 (.bin hasil Sketch › Export Compiled Binary).');
     var teksBin = Utilities.newBlob(byte.map(function (x) { var v = (x + 256) % 256; return v >= 32 && v < 127 ? v : 32; })).getDataAsString();
     if (teksBin.indexOf('SIPRES') < 0) throw galat_('ISIAN', 'Berkas ini bukan program SIPRES.');
-    if (teksBin.indexOf('ISI_ID_ALAT') < 0 || teksBin.indexOf('ISI_KUNCI_ALAT') < 0) throw galat_('ISIAN', 'Program ini berisi ID & kunci satu alat. Untuk pembaruan lewat Wi-Fi pakai "Program umum" (tanpa kunci) supaya setiap alat tetap memakai kuncinya sendiri.');
+    if (teksBin.indexOf('SIPRES_PROGRAM_UMUM') < 0 && (teksBin.indexOf('ISI_ID_ALAT') < 0 || teksBin.indexOf('ISI_KUNCI_ALAT') < 0)) throw galat_('ISIAN', 'Program ini berisi ID & kunci satu alat. Untuk pembaruan lewat Wi-Fi pakai "Program umum" (tanpa kunci) supaya setiap alat tetap memakai kuncinya sendiri.');
     var folder = ambilFolder_('PROGRAM_ALAT_ID', 'Program alat SIPRES', ambilFolder_('FOLDER_ID', 'Portal SPPG', null));
     var f = folder.createFile(Utilities.newBlob(byte, 'application/octet-stream', 'SIPRES-program-' + versi + '.bin'));
     var md5 = hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, byte));
@@ -7916,6 +7917,24 @@ function aAlatAbsen(d, ctx) {
   }
   return denganKunci_(function () {
     var a = d.id ? cari_('PERANGKAT_ABSEN', d.id) : null;
+    if (d.aksi === 'pasang') { // 1.37: pasangkan alat dengan kode di layarnya (alat baru atau pasang ulang)
+      var kode = String(d.kode || '').replace(/\D/g, ''), c = cachePasang_(), ck = 'PASANG_' + kode, isi = null;
+      if (!/^\d{6}$/.test(kode)) throw galat_('ISIAN', 'Ketik 6 angka KODE PASANG yang tampil di layar alat.');
+      try { isi = JSON.parse(c.get(ck) || 'null'); } catch (e) { isi = null; }
+      if (!isi || !isi.mac) throw galat_('TIDAK_ADA', 'Kode ' + kode + ' tidak ditemukan atau sudah kedaluwarsa. Pastikan layar alat menampilkan KODE PASANG dan alat tersambung Wi-Fi (tunggu ±10 detik), lalu coba lagi.');
+      if (!a) {
+        var nm = String(d.nama || '').trim();
+        if (nm.length < 2) throw galat_('ISIAN', 'Beri nama alat, mis. SIPRES-01.');
+        a = tambah_('PERANGKAT_ABSEN', { nama: nm.slice(0, 60), lokasi: String(d.lokasi || '').slice(0, 80), status: 'AKTIF' }, ctx);
+        pastikanPemicuAlat_();
+      } else if (a.status !== 'AKTIF') ubah_('PERANGKAT_ABSEN', a.id, { status: 'AKTIF' }, ctx, true);
+      var kunciB = Utilities.getUuid().replace(/-/g, '').slice(0, 24), garamB = Utilities.getUuid().slice(0, 12);
+      ubah_('PERANGKAT_ABSEN', a.id, { kunci_hash: hashKunciAlat_(kunciB, garamB), garam: garamB, galat_terakhir: '', galat_pada: '' }, ctx, true);
+      isi.id = a.id; isi.kunci = kunciB; isi.nama = a.nama || cari_('PERANGKAT_ABSEN', a.id).nama;
+      c.put(ck, JSON.stringify(isi), PASANG_DETIK);
+      audit_(ctx, 'RAHASIA', 'PERANGKAT_ABSEN', a.id, 'alat dipasangkan dengan kode (MAC ' + isi.mac + ')');
+      return { id: a.id, alat: daftarAlat_() };
+    }
     if (d.aksi === 'simpan') {
       var nama = String(d.nama || '').trim();
       if (nama.length < 2) throw galat_('ISIAN', 'Beri nama alat, mis. "Alat pos keamanan".');
@@ -8086,7 +8105,26 @@ function rfidSatu_(a, uidMentah, bukti) {
   return jawabAlat_(nm, (h.jenis === 'MASUK' ? 'MASUK ' : 'PULANG ') + h.waktu + (h.ganda ? ' OK' : ''), 1, { jenis: h.jenis, ganda: !!h.ganda, pesan: h.pesan });
 }
 
+/** 1.37 Pemasangan alat dengan kode 6 angka yang tampil di layar alat (alat baru/program 1.4 belum punya ID & kunci).
+ *  Alat mengirim { jenis:'PASANG', kode, mac } tiap beberapa detik; Admin mengetik kode itu di Portal; jawaban berikutnya membawa ID & kunci sekali. */
+var PASANG_DETIK = 900;
+function cachePasang_() { return CacheService.getScriptCache(); }
+function rfidPasang_(d) {
+  var kode = String(d.kode || ''), mac = String(d.mac || '').toUpperCase().replace(/[^0-9A-F:]/g, '').slice(0, 17);
+  if (!/^\d{6}$/.test(kode) || mac.length < 12) throw galat_('ISIAN', 'Kode pasang tidak valid.');
+  var c = cachePasang_(), k = 'PASANG_' + kode, isi = {};
+  try { isi = JSON.parse(c.get(k) || '{}'); } catch (e) { isi = {}; }
+  if (isi.mac && isi.mac !== mac) return jawabAlat_('KODE BENTROK', 'NYALAKAN ULANG', 3, { ok: true, ulang: true });
+  if (isi.id && isi.kunci) {
+    c.remove(k);
+    return jawabAlat_('ALAT TERPASANG', teksLcd_(isi.nama || isi.id), 1, { ok: true, id: isi.id, kunci: isi.kunci, nama: teksLcd_(isi.nama || ''), jam: sekarang_() });
+  }
+  c.put(k, JSON.stringify({ mac: mac, versi: String(d.versi || '').slice(0, 10), t: sekarang_() }), PASANG_DETIK);
+  return jawabAlat_('KODE PASANG', kode.slice(0, 3) + ' ' + kode.slice(3), 0, { ok: true, tunggu: true, jam: sekarang_() });
+}
+
 function aRfid(d) {
+  if ((d.jenis || '') === 'PASANG') return rfidPasang_(d);
   var a = alatDariPermintaan_(d), kini = sekarang_(), jenis = d.jenis || 'ABSEN';
   var patch = {};
   if (!a.terakhir_online || menit_(kini) - menit_(a.terakhir_online) >= 2 || a.mati_diberitahu) { patch.terakhir_online = kini.slice(0, 16); patch.mati_diberitahu = ''; }
@@ -8097,7 +8135,7 @@ function aRfid(d) {
     patch.rssi = String(angka_(d.rssi)); patch.menyala_detik = String(angka_(d.uptime)); patch.memori = String(angka_(d.heap)); patch.suhu_chip = String(Math.round(angka_(d.suhu)));
   }
   if (jenis === 'OTA') return otaPotongan_(d);
-  var dasar = { jam: kini, rfidAktif: nilaiPengaturan_('RFID_AKTIF') === 'YA', nama: teksLcd_(a.nama), siaga: a.siaga === 'YA' || siagaJam_(), angka: nilaiPengaturan_('RFID_LAYAR_ANGKA') || 'JAM' };
+  var dasar = { jam: kini, rfidAktif: nilaiPengaturan_('RFID_AKTIF') === 'YA', nama: teksLcd_(a.nama), siaga: a.siaga === 'YA' || siagaJam_(), angka: nilaiPengaturan_('RFID_LAYAR_ANGKA') || 'JAM', buzzer: nilaiPengaturan_('RFID_BUZZER') === 'RENDAH' ? 'RENDAH' : 'TINGGI' };
   return denganKunci_(function () {
     if (jenis === 'PING' && a.perintah) { patch.perintah = ''; patch.perintah_pada = ''; patch.perintah_isi = ''; }
     if (Object.keys(patch).length) ubah_('PERANGKAT_ABSEN', a.id, patch, { akun: null }, true);
