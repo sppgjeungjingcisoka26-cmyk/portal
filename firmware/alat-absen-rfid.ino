@@ -47,7 +47,7 @@
 // Alamat Portal diisi otomatis saat diunduh dari Portal. Jangan diubah.
 const char* ALAMAT_API = "ISI_ALAMAT_API";
 
-const char* VERSI_PROGRAM = "1.4.3";
+const char* VERSI_PROGRAM = "1.4.4";
 const char* PENANDA = "SIPRES_PROGRAM_UMUM";
 #define PIN_SS     5
 #define PIN_RST    4
@@ -79,7 +79,14 @@ unsigned long tWifiPutus = 0;
 
 // ---------- konfigurasi di memori alat ----------
 String idAlat = "", kunciAlat = "", namaAlat = "", alamatApi = "", wifiNama = "", wifiSandi = "", kodePasang = "";
-String namaHotspot() { String m = WiFi.macAddress(); m.replace(":", ""); return "SIPRES-" + m.substring(8); }
+/** MAC dibaca dari chip (eFuse): selalu benar walau Wi-Fi belum menyala (WiFi.macAddress() bisa 00:00:.. saat awal). */
+String macTeks() {
+  uint64_t m = ESP.getEfuseMac(); char b[18];
+  snprintf(b, sizeof(b), "%02X:%02X:%02X:%02X:%02X:%02X", (unsigned)(m & 0xFF), (unsigned)((m >> 8) & 0xFF), (unsigned)((m >> 16) & 0xFF),
+           (unsigned)((m >> 24) & 0xFF), (unsigned)((m >> 32) & 0xFF), (unsigned)((m >> 40) & 0xFF));
+  return String(b);
+}
+String namaHotspot() { String m = macTeks(); m.replace(":", ""); return "SIPRES-" + m.substring(8); }
 void muatKonfigurasi() {
   simpanan.begin("sipres", false);
   if (String(ALAMAT_API).indexOf("https://") == 0) simpanan.putString("api", ALAMAT_API);
@@ -292,7 +299,7 @@ String halamanSetup(const String& pesan) {
     + "<div class=k><b>2. Kata sandi Wi-Fi</b><input id=p name=p type=password maxlength=63 placeholder='kosongkan bila Wi-Fi tanpa sandi' autocapitalize=off autocorrect=off spellcheck=false autocomplete=off>"
     + "<label><input type=checkbox style='width:auto' onclick=\"p.type=this.checked?'text':'password'\"> tampilkan sandi</label></div>"
     + "<button class=b>3. Simpan &amp; sambungkan</button></form>"
-    + "<p><small>ID alat: " + htmlAman(idAlat.length() ? idAlat : "belum dipasangkan") + " &middot; MAC " + WiFi.macAddress() + "</small></p></main></body></html>";
+    + "<p><small>ID alat: " + htmlAman(idAlat.length() ? idAlat : "belum dipasangkan") + " &middot; MAC " + macTeks() + "</small></p></main></body></html>";
 }
 void mulaiSetupWifi(unsigned long lamaMs) {
   setupSampai = millis() + lamaMs;
@@ -380,7 +387,7 @@ void mulaiPasang() {
 void cekPasang() {
   if (kodePasang.length() != 6 || WiFi.status() != WL_CONNECTED) return;
   String jwb;
-  if (!kirim("PASANG", ",\"kode\":\"" + kodePasang + "\",\"mac\":\"" + WiFi.macAddress() + "\"", jwb)) return;
+  if (!kirim("PASANG", ",\"kode\":\"" + kodePasang + "\",\"mac\":\"" + macTeks() + "\"", jwb)) return;
   if (ambil(jwb, "ulang") == "true") { kodePasang = ""; mulaiPasang(); return; }
   String id = ambil(jwb, "id"), k = ambil(jwb, "kunci");
   if (id.length() && k.length() >= 16) {
@@ -514,7 +521,7 @@ void cekTombol(unsigned long kini) {
     if (!tBoot) tBoot = kini;
     unsigned long lama = kini - tBoot;
     if (lama >= 10000) { lupakanSemua(); tampil("SEMUA DIHAPUS", "MULAI DARI AWAL"); bunyi(3); delay(2000); ESP.restart(); }
-    if (lama >= 3000) { tampil("LEPAS: HOTSPOT", "TAHAN: RESET " + String((10000 - lama) / 1000 + 1)); tPesan = kini; }
+    if (lama >= 3000) { if (lama < 6000) tampil("LEPAS SEKARANG", "= BUKA HOTSPOT"); else tampil("AWAS HAPUS SEMUA", "DLM " + String((10000 - lama) / 1000 + 1) + " DTK! LEPAS"); tPesan = kini; }
   } else if (tBoot) {
     unsigned long lama = kini - tBoot; tBoot = 0;
     if (lama >= 3000 && lama < 10000) mulaiSetupWifi(600000);
