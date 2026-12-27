@@ -47,11 +47,12 @@
 // Alamat Portal diisi otomatis saat diunduh dari Portal. Jangan diubah.
 const char* ALAMAT_API = "ISI_ALAMAT_API";
 
-const char* VERSI_PROGRAM = "1.4.4";
+const char* VERSI_PROGRAM = "1.4.5";
 const char* PENANDA = "SIPRES_PROGRAM_UMUM";
 #define PIN_SS     5
 #define PIN_RST    4
 #define PIN_BUZZER 25
+#define PIN_DAYA_BUZZER 33   // sumber 3,3 V cadangan untuk VCC buzzer (bila pin 3V papan sudah terpakai semua)
 #define PIN_BOOT   0
 #define PIN_TM_CLK 26
 #define PIN_TM_DIO 27
@@ -299,6 +300,7 @@ String halamanSetup(const String& pesan) {
     + "<div class=k><b>2. Kata sandi Wi-Fi</b><input id=p name=p type=password maxlength=63 placeholder='kosongkan bila Wi-Fi tanpa sandi' autocapitalize=off autocorrect=off spellcheck=false autocomplete=off>"
     + "<label><input type=checkbox style='width:auto' onclick=\"p.type=this.checked?'text':'password'\"> tampilkan sandi</label></div>"
     + "<button class=b>3. Simpan &amp; sambungkan</button></form>"
+    + "<p><a href=/buzzer style='color:#c9b3e3'>Buzzer bunyi terus? Ketuk di sini</a> <small>(sekarang: " + String(buzzerRendah ? "low level trigger" : "biasa") + ")</small></p>"
     + "<p><small>ID alat: " + htmlAman(idAlat.length() ? idAlat : "belum dipasangkan") + " &middot; MAC " + macTeks() + "</small></p></main></body></html>";
 }
 void mulaiSetupWifi(unsigned long lamaMs) {
@@ -312,6 +314,12 @@ void mulaiSetupWifi(unsigned long lamaMs) {
   WiFi.scanNetworks(true);
   dns = new DNSServer(); dns->start(53, "*", WiFi.softAPIP());
   web = new WebServer(80);
+  web->on("/buzzer", []() {
+    buzzerRendah = !buzzerRendah; buzzer(false);
+    simpanan.begin("sipres", false); simpanan.putBool("bzr", buzzerRendah); simpanan.end();
+    pesanSetup = String("Jenis buzzer diubah ke <b>") + (buzzerRendah ? "low level trigger" : "biasa (high)") + "</b>. Bila masih bunyi terus, ketuk sekali lagi."; tPesanSetup = millis();
+    web->sendHeader("Location", "/", true); web->send(302, "text/plain", "");
+  });
   web->on("/", []() { web->send(200, "text/html", halamanSetup(millis() - tPesanSetup < 180000 ? pesanSetup : String(""))); });
   web->on("/simpan", HTTP_POST, []() {
     String s = web->arg("s"), p = web->arg("p"); s.trim();
@@ -539,6 +547,7 @@ void setup() {
   muatKonfigurasi();
   WiFi.onEvent([](WiFiEvent_t e, WiFiEventInfo_t info) { alasanWifi = info.wifi_sta_disconnected.reason; }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
   buzzer(false);
+  pinMode(PIN_DAYA_BUZZER, OUTPUT); digitalWrite(PIN_DAYA_BUZZER, HIGH);   // VCC buzzer boleh dari D33
   Serial.printf("%s %s\n", PENANDA, VERSI_PROGRAM);
   tampil("SIPRES", "SMART ATTENDANCE"); delay(1200);
   tampil(namaAlat.length() ? namaAlat : namaHotspot(), String("RFID+QR  V") + VERSI_PROGRAM); delay(1200);
