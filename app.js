@@ -1,9 +1,14 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '1.37.0';
+  var VERSI = '1.38.0';
   /** Catatan pembaruan (tampil di Pengaturan › Sistem › Tentang sistem). Tambahkan baris baru di atas setiap rilis. */
   var RILIS = [
+    ['1.38', '27 Des 2026', ['Tugas aplikasi BGN: tautan resmi per peran (Presensi Portal BGN, SIPHR, SCM, Menu Planner, AKSIS, MPM, PM/Organoleptik, LPDH, PoP, Radar MBG, Core Connect, Tauwascare, SDMO) tampil di Beranda yang bertugas, dengan tombol Buka dan Sudah diisi.',
+      'Pengingat notifikasi Portal bagi yang belum menandai: 2 jam sebelum batas jam (mis. Core Connect menu 16.00, konten kreatif 20.00), tugas lain pukul 13.00, tugas bulanan mulai tanggal 25.',
+      'Pengaturan › Tugas aplikasi BGN: status hari ini, riwayat 14 hari, dan daftar tugas yang bisa diubah (peran, jadwal, jam, diisi tiap orang atau cukup satu).',
+      'Pustaka SOP & juknis diisi dari folder resmi: 8 bab SOP (perencanaan sampai limbah, 42 SOP), SOP BGN, Juknis & pedoman, FNCA, dan 18 poster MBG.',
+      'Batas Juknis pembiayaan di Anggaran: bahan baku maks Rp10.000 dan operasional maks Rp3.000 per PM per hari, dengan peringatan bila biaya per porsi melebihi.']],
     ['1.37', '27 Des 2026', ['Alat SIPRES 1.4: cukup SATU program SIPRES.ino untuk semua alat dan semua pembaruan; file tidak berisi Wi-Fi atau kunci, jadi aman diunduh berkali-kali.',
       'Pasang alat dengan KODE PASANG 6 angka yang tampil di layar alat: Alat absen SIPRES › Tambah alat › ketik kode › Pasangkan. Tidak ada lagi Buat kunci atau program per alat.',
       'Hotspot pengaturan Wi-Fi SIPRES-xxxx tanpa sandi dengan halaman yang terbuka sendiri di HP: pilih Wi-Fi dari daftar, isi sandi, alat mencoba dan memberi tahu berhasil/gagal. Menggantikan SIPRES-01-SETUP bersandi.',
@@ -1018,7 +1023,7 @@
       ['#/upah/anggaran', 'Anggaran & biaya per porsi', 'Biaya per porsi BGN, PM + sampel, rincian operasional', 'upah', 'UPAH'], ['#/upah/pengajuan', 'Pengajuan biaya', 'Pengadaan kebutuhan harian dengan tanda tangan berjenjang', 'dokumen', 'UPAH'],
       ['#/upah/tarif', 'Insentif relawan & PIC', 'Insentif relawan per jabatan, jenjang PM, insentif PIC', 'penilaian', 'UPAH']]],
     ['Operasional', 'Absensi, kartu, hari kerja, dan pesan otomatis.', [
-      ['alat', 'Alat absen kartu, Wi-Fi, pembaruan program', 'kehadiran'], ['kartu', 'Desain & cetak kartu petugas', 'orang'], ['aturan', 'Hari kerja, insentif, penomoran surat', 'jadwal'], ['wa', 'Gerbang WhatsApp', 'lonceng']]],
+      ['alat', 'Alat absen kartu, Wi-Fi, pembaruan program', 'kehadiran'], ['tugasbgn', 'Tautan aplikasi BGN per peran, ceklis harian, pengingat', 'dokumen'], ['kartu', 'Desain & cetak kartu petugas', 'orang'], ['aturan', 'Hari kerja, insentif, penomoran surat', 'jadwal'], ['wa', 'Gerbang WhatsApp', 'lonceng']]],
     ['Mutu & legalitas', 'Izin dapur, sertifikat, SOP, keamanan pangan, dan uji lab.', [
       ['legalitas', 'SLHS, halal, sertifikat petugas, pustaka SOP', 'perisai'], ['mutu', 'Inspeksi SLHS, grade HACCP, ceklis kebersihan, sampah', 'penilaian'], ['lab', 'Hasil uji laboratorium', 'gudang']]],
     ['Sistem', 'Semua angka & aturan, kesehatan sistem, dan database.', [

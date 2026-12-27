@@ -1118,3 +1118,7 @@ button.pd-item{cursor:pointer}button.pd-item:hover{border-color:color-mix(in srg
 .fm-baris .fm-atas{display:flex;flex-direction:column;gap:2px;min-width:0}.fm-pakai{color:var(--utama)}
 .fm-baris .btn{min-width:64px}.fm-n{display:flex;align-items:center;gap:4px}.fm-n input{width:56px;height:36px;text-align:center;padding:0 4px}
 .al-program{display:flex;flex-direction:column;gap:2px;margin-bottom:14px}.al-program>div:first-child{display:flex;flex-direction:column;gap:2px}
+.tbg-baris{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:11px 0;border-top:1px solid var(--garis)}.tbg-daftar .tbg-baris:first-child{border-top:0}
+.tbg-teks{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}.tbg-teks .kecil{flex-basis:100%}.tbg-aksi{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+@media (max-width:480px){.tbg-baris{grid-template-columns:1fr}.tbg-aksi{justify-content:flex-start}}
+.tbg-riwayat td,.tbg-riwayat th{padding:6px 4px;font-size:13px}.tbg-riwayat td:first-child{white-space:nowrap;padding-right:10px}
