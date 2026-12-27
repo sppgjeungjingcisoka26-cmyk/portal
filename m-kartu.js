@@ -1082,7 +1082,7 @@
   }, function () { var s = P.S.sesi || {}; return s.admin || (P.hak('ORANG').cakupan === 'SEMUA' && P.bolehUbah('ORANG')); }];
 
   // ---------- Identitas produk SIPRES & label alat ----------
-  var SIPRES = { nama: 'SIPRES', sistem: 'Sistem Presensi SPPG', jenis: 'SMART ATTENDANCE DEVICE', teknologi: 'RFID + QR CODE', versi: '1.4', pembuat: 'Fatur Rizky Fahriansyah' };
+  var SIPRES = { nama: 'SIPRES', sistem: 'Sistem Presensi SPPG', jenis: 'SMART ATTENDANCE DEVICE', teknologi: 'RFID + QR CODE', versi: '1.4.1', pembuat: 'Fatur Rizky Fahriansyah' };
   P.SIPRES = SIPRES;
   /** Label nama alat 80 × 50 mm untuk ditempel di kotak alat. */
   function buatLabelAlat(a) {
@@ -1416,7 +1416,7 @@
             { label: 'Tutup', klik: function (x) { x.tutup(); P.PENGATURAN.alat[1](w, ubah); } },
             { label: 'Unduh program alat (.ino)', kelas: 'utama', klik: function (x, b) {
               P.sibuk(b, true);
-              fetch('firmware/alat-absen-rfid.ino?v=' + (window.PORTAL_VERSI || Date.now())).then(function (q) { if (!q.ok) throw new Error('Program alat tidak ditemukan.'); return q.text(); }).then(function (t) {
+              fetch('firmware/alat-absen-rfid.ino?t=' + Date.now(), { cache: 'no-store' }).then(function (q) { if (!q.ok) throw new Error('Program alat tidak ditemukan.'); return q.text(); }).then(function (t) {
                 var c = function (s) { return String(s || '').replace(/\\/g, '\\\\').replace(/"/g, '\\"'); };
                 var wn = $('#f_wf_n', x.root).value.trim(), wp = $('#f_wf_p', x.root).value;
                 t = t.replace('ISI_ID_ALAT', h.id).replace('ISI_KUNCI_ALAT', h.kunci).replace('ISI_ALAMAT_API', api).replace(/"SIPRES-01"/, '"' + c(String(nama).toUpperCase().slice(0, 20)) + '"');
@@ -1426,7 +1426,7 @@
             } }] });
         }, P.galat);
       }
-      function ambilProgram() { return fetch('firmware/alat-absen-rfid.ino?v=' + (window.PORTAL_VERSI || Date.now())).then(function (q) { if (!q.ok) throw new Error('Program alat tidak ditemukan.'); return q.text(); }); }
+      function ambilProgram() { return fetch('firmware/alat-absen-rfid.ino?t=' + Date.now(), { cache: 'no-store' }).then(function (q) { if (!q.ok) throw new Error('Program alat tidak ditemukan.'); return q.text(); }); }
       var bu2 = $('#al_umum2'); if (bu2) bu2.onclick = function () {
         P.sibuk(bu2, true);
         ambilProgram().then(function (t) {
