@@ -24,7 +24,7 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '1.38.0';
+var VERSI = '1.38.1';
 var VERSI_RILIS = '2026-12-27';
 var VERSI_SKEMA = 27;
 var ZONA_BAWAAN = 'Asia/Jakarta';
@@ -8107,7 +8107,12 @@ function aAlatAbsen(d, ctx) {
       audit_(ctx, 'RAHASIA', 'PERANGKAT_ABSEN', a.id, 'kunci alat dibuat ulang');
       return { id: a.id, kunci: kunci };
     }
-    if (d.aksi === 'hapus') { ubah_('PERANGKAT_ABSEN', a.id, { status: 'NONAKTIF', kunci_hash: '', mode: '' }, ctx); return { alat: daftarAlat_() }; }
+    if (d.aksi === 'hapus') {
+      // Kunci dicabut dan perintah tertunda dibuang, lalu alat dihapus lunak (masih bisa dipulihkan dari arsip; riwayat absen tetap).
+      ubah_('PERANGKAT_ABSEN', a.id, { status: 'NONAKTIF', kunci_hash: '', mode: '', perintah: '', perintah_isi: '' }, ctx);
+      hapusLunak_('PERANGKAT_ABSEN', a.id, ctx);
+      return { alat: daftarAlat_() };
+    }
     if (d.aksi === 'perintah') {
       if (PERINTAH_ALAT.indexOf(d.perintah) < 0) throw galat_('ISIAN', 'Perintah tidak dikenal.');
       if (d.perintah === 'PERBARUI' && !programAlat_()) throw galat_('ISIAN', 'Unggah program (.bin) dulu di bagian Pembaruan program.');
