@@ -1,9 +1,16 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '1.38.1';
+  var VERSI = '1.39.0';
   /** Catatan pembaruan (tampil di Pengaturan › Sistem › Tentang sistem). Tambahkan baris baru di atas setiap rilis. */
   var RILIS = [
+    ['1.39', '28 Des 2026', ['Tempel ulang dalam 5 menit dianggap sama (layar: SDH MASUK 06:58), tidak dibaca pulang.',
+      'Absen pulang baru diterima 3 jam setelah masuk; sebelum itu layar menampilkan jam masuk dan "PULANG MULAI 09:58", tidak dicatat.',
+      'Setelah absen pulang, tempelan dalam 4 jam tidak dibaca sebagai masuk shift/hari berikutnya (layar: SDH PULANG).',
+      'Shift dengan pilihan baru "Kerja malam untuk hari operasional berikutnya": Persiapan Minggu 19.00 tercatat sebagai absen Senin. Jadwal ke depan otomatis menyesuaikan saat aturan shift diubah.',
+      'Layar alat (program 1.4.7): pesan tampil lebih lama dalam dua layar (mis. MASUK 06:58 → TEPAT WAKTU / SHIFT S/D 15:00; PULANG → KERJA 8J 04M); layar diam menampilkan hari dan tanggal, ajakan tempel kartu, jumlah hadir, dan ikon kecil status di pojok.',
+      'Bunyi berbeda: 1 panjang masuk, 2 panjang pulang, 2 pendek sudah tercatat, 3 pendek ditolak, 1 panjang + 3 pendek kartu belum terdaftar.',
+      'Ketiga jeda (tempel ulang, pulang paling cepat, setelah pulang) bisa diatur di Alat absen SIPRES › Aturan absen kartu.']],
     ['1.38.1', '27 Des 2026', ['Tombol Hapus alat di Alat absen SIPRES (Cetak stiker/label · pasang ulang): kunci dicabut, perintah tertunda dibuang, alat hilang dari daftar; riwayat absen tetap dan bisa dipulihkan dari arsip.']],
     ['1.38', '27 Des 2026', ['Program alat SIPRES 1.4.6: Wi-Fi baru disambungkan setelah hotspot ditutup (mode Wi-Fi biasa, lebih andal), bila gagal hotspot muncul lagi beserta alasannya; menyambung Wi-Fi lebih andal (menunggu pencarian selesai, percobaan kedua dengan pancaran diturunkan dan diingat bila berhasil), sandi tidak diubah huruf besar oleh HP, dan alasan gagal dibaca langsung dari ESP32 (sandi salah, Wi-Fi tidak terlihat, WPA3, Wi-Fi login instansi, MAC diblokir) beserta kodenya; kekuatan sinyal ditampilkan saat tersambung dan diberi peringatan bila lemah; layar tidak lagi bergantian dengan pesan BOOT selama hotspot menyala; nama hotspot selalu sama dengan layar (dulu bisa muncul SIPRES-0000 saat alat baru menyala); peringatan jelas sebelum tombol BOOT menghapus semua; VCC buzzer boleh dari pin D33 (3,3 V cadangan) dan jenis buzzer bisa diganti dari halaman hotspot.',
       'Tugas aplikasi BGN: tautan resmi per peran (Presensi Portal BGN, SIPHR, SCM, Menu Planner, AKSIS, MPM, PM/Organoleptik, LPDH, PoP, Radar MBG, Core Connect, Tauwascare, SDMO) tampil di Beranda yang bertugas, dengan tombol Buka dan Sudah diisi.',
