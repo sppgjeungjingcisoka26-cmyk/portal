@@ -47,7 +47,7 @@
 // Alamat Portal diisi otomatis saat diunduh dari Portal. Jangan diubah.
 const char* ALAMAT_API = "ISI_ALAMAT_API";
 
-const char* VERSI_PROGRAM = "1.4.6";
+const char* VERSI_PROGRAM = "1.4.7";
 const char* PENANDA = "SIPRES_PROGRAM_UMUM";
 #define PIN_SS     5
 #define PIN_RST    4
@@ -70,6 +70,7 @@ unsigned long setupSampai = 0;
 volatile int alasanWifi = 0;           // kode alasan putus terakhir dari ESP32 (diagnosis gagal sambung)
 bool dayaRendah = false;               // pancaran Wi-Fi diturunkan (lebih stabil pada daya/antena lemah)
 String pesanSetup = ""; unsigned long tPesanSetup = 0;
+String pesan3 = "", pesan4 = "";   // layar kedua setelah tempel kartu
 String cobaNama = "", cobaSandi = ""; bool cobaSambung = false; unsigned long tCobaSambung = 0;
 
 unsigned long tPing = 0, tSinkron = 0, tLayar = 0, tReset = 0, tKartu = 0, tPesan = 0, tPasang = 0, tBoot = 0;
@@ -130,12 +131,40 @@ void tampil(const String& a, const String& b) {
   lcd->setCursor(0, 0); lcd->print(a.substring(0, 16));
   lcd->setCursor(0, 1); lcd->print(b.substring(0, 16));
 }
+// Ikon kecil di pojok kanan atas layar: sinyal = online, X = Wi-Fi putus, ! = Portal tidak menjawab.
+byte IKON_ON[8]  = {0b00001, 0b00001, 0b00101, 0b00101, 0b10101, 0b10101, 0b10101, 0b00000};
+byte IKON_OFF[8] = {0b00000, 0b10001, 0b01010, 0b00100, 0b01010, 0b10001, 0b00000, 0b00000};
+byte IKON_GAL[8] = {0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00000, 0b00100, 0b00000};
+void siapkanIkon() { if (!lcd) return; lcd->createChar(0, IKON_ON); lcd->createChar(1, IKON_OFF); lcd->createChar(2, IKON_GAL); }
+/** Layar diam: baris 1 = tanggal (15 huruf) + ikon status di pojok; baris 2 = teks. */
+void tampilDiam(const String& a, uint8_t ikon, const String& b) {
+  String kunci = a + "#" + String(ikon);
+  if (!lcd || (kunci == layarA && b == layarB)) return;
+  layarA = kunci; layarB = b;
+  lcd->clear();
+  lcd->setCursor(0, 0); lcd->print(a.substring(0, 15));
+  lcd->setCursor(15, 0); lcd->write(ikon);
+  lcd->setCursor(0, 1); lcd->print(b.substring(0, 16));
+}
+String tanggalLcd() {
+  struct tm t;
+  if (!getLocalTime(&t, 20)) return "TANGGAL BLM ADA";
+  const char* H[7] = {"MIN", "SEN", "SEL", "RAB", "KAM", "JUM", "SAB"};
+  const char* B[12] = {"JAN", "FEB", "MAR", "APR", "MEI", "JUN", "JUL", "AGU", "SEP", "OKT", "NOV", "DES"};
+  char b[20]; snprintf(b, sizeof(b), "%s %02d %s %04d", H[t.tm_wday], t.tm_mday, B[t.tm_mon], t.tm_year + 1900);
+  return String(b);
+}
 void buzzer(bool nyala) { digitalWrite(PIN_BUZZER, (nyala != buzzerRendah) ? HIGH : LOW); }
-/** 1 bip panjang = berhasil · 2 bip pendek = perhatian · 3 bip pendek = ditolak/galat */
+/** Pola bunyi: 1 = MASUK (1 bip panjang) · 4 = PULANG (2 bip panjang) · 2 = perhatian/sudah tercatat (2 bip pendek)
+ *  3 = ditolak (3 bip pendek) · 5 = kartu belum terdaftar (1 panjang + 3 pendek). Buzzer aktif hanya bisa bip, bukan suara. */
+void bip(int ms) { buzzer(true); delay(ms); buzzer(false); delay(110); }
 void bunyi(int pola) {
-  int n = pola <= 0 ? 0 : pola == 1 ? 1 : pola == 2 ? 2 : 3;
-  int lama = pola == 1 ? 180 : 90;
-  for (int i = 0; i < n; i++) { buzzer(true); delay(lama); buzzer(false); delay(90); }
+  if (pola <= 0) return;
+  if (pola == 1) { bip(350); return; }
+  if (pola == 4) { bip(250); bip(250); return; }
+  if (pola == 2) { bip(90); bip(90); return; }
+  if (pola == 5) { bip(400); bip(80); bip(80); bip(80); return; }
+  bip(90); bip(90); bip(90);
 }
 void pasangLcd() {
   byte alamat[2] = {0x27, 0x3F};
@@ -145,6 +174,7 @@ void pasangLcd() {
   }
   if (!lcd) lcd = new LiquidCrystal_I2C(0x27, 16, 2);
   lcd->init(); lcd->backlight();
+  siapkanIkon();
 }
 
 // ---------- waktu ----------
@@ -447,7 +477,7 @@ bool otaPerbarui(const String& versi, long ukuran, const String& md5) {
 /** Perintah dari Portal: RESTART, BUNYI, SINKRON, PERBARUI, HAPUS_ANTREAN, SETUP_WIFI, WIFI. */
 void jalankanPerintah(const String& p, const String& jwb) {
   if (p == "RESTART") { tampil("PERINTAH PORTAL", "MENYALA ULANG"); bunyi(1); delay(1200); ESP.restart(); }
-  else if (p == "BUNYI") { tampil("UJI BUNYI", "1x 2x 3x"); bunyi(1); delay(600); bunyi(2); delay(600); bunyi(3); angkaKata(K_IN); delay(700); angkaKata(K_OUT); delay(700); angkaKata(K_ERR); delay(700); tPesan = millis(); }
+  else if (p == "BUNYI") { tampil("UJI BUNYI", "MASUK PULANG.."); bunyi(1); delay(700); bunyi(4); delay(700); bunyi(2); delay(700); bunyi(3); delay(700); bunyi(5); angkaKata(K_IN); delay(700); angkaKata(K_OUT); delay(700); angkaKata(K_ERR); delay(700); tPesan = millis(); }
   else if (p == "SINKRON") { tSinkron = 0; sinkron(); }
   else if (p == "PERBARUI") { String v = ambil(jwb, "otaVersi"); long u = ambil(jwb, "otaUkuran").toInt(); if (v.length() && u > 0) otaPerbarui(v, u, ambil(jwb, "otaMd5")); }
   else if (p == "HAPUS_ANTREAN") { LittleFS.remove(BERKAS_ANTREAN); jumlahAntrean = 0; tampil("ANTREAN DIHAPUS", "PERINTAH PORTAL"); bunyi(1); tPesan = millis(); }
@@ -492,18 +522,18 @@ void layarDiam() {
     tampil("KODE PASANG", kodePasang.substring(0, 3) + " " + kodePasang.substring(3) + (giliran ? "  KETIK" : "  DI PORTAL")); angkaKata(K_PAS); return;
   }
   if (siaga) { tampil("ALAT SIAGA", jam + " TUNGGU JAM"); angkaJam(dtk % 2 == 0); return; }
-  String status = !online ? "WIFI PUTUS" : !server ? "PORTAL GAGAL" : "ONLINE";
-  String hadir = hadirHariIni >= 0 && totalHariIni > 0 ? "HADIR " + String(hadirHariIni) + "/" + String(totalHariIni) : "";
-  String baris2 = status;
-  if (jumlahAntrean > 0 && giliran) baris2 = "ANTRE " + String(jumlahAntrean) + " ABSEN";
-  else if (online && server && hadir.length() && giliran && modeAngka == "JAM") baris2 = hadir;
-  if (modeAngka == "HADIR") {
-    tampil("TEMPEL KARTU", jam + " " + baris2);
-    if (!online && (dtk % 10) >= 8) angkaKata(K_OFF); else angkaHadir();
-  } else {
-    tampil("TEMPEL KARTU", baris2);
-    if (!online && (dtk % 10) >= 8) angkaKata(K_OFF); else angkaJam(dtk % 2 == 0);
-  }
+  // Baris 1: hari & tanggal + ikon status kecil di pojok. Baris 2 bergiliran: ajakan tempel kartu, jumlah hadir, antrean offline.
+  uint8_t ikon = !online ? 1 : !server ? 2 : 0;
+  String hadir = hadirHariIni >= 0 && totalHariIni > 0 ? "HADIR " + String(hadirHariIni) + " DARI " + String(totalHariIni) : "";
+  int fase = (dtk / 4) % 3;
+  String baris2 = ">> TEMPEL KARTU";
+  if (fase == 1 && hadir.length()) baris2 = hadir;
+  else if (fase == 2 && jumlahAntrean > 0) baris2 = "ANTRE " + String(jumlahAntrean) + " ABSEN";
+  else if (fase == 2 && !online) baris2 = "WIFI PUTUS";
+  else if (fase == 2 && !server) baris2 = "PORTAL GAGAL";
+  tampilDiam(tanggalLcd(), ikon, baris2);
+  if (modeAngka == "HADIR") { if (!online && (dtk % 10) >= 8) angkaKata(K_OFF); else angkaHadir(); }
+  else { if (!online && (dtk % 10) >= 8) angkaKata(K_OFF); else angkaJam(dtk % 2 == 0); }
 }
 
 // ---------- kartu ditempel ----------
@@ -515,15 +545,17 @@ void prosesKartu(const String& uid) {
     if (ambil(jwb, "ok") == "true") {
       if (!jamSiap) setelJamDari(ambil(jwb, "jam"));
       tampil(bersih(ambil(jwb, "l1")), bersih(ambil(jwb, "l2")));
-      int b = ambil(jwb, "bunyi").toInt(); String j = ambil(jwb, "jenis");
+      pesan3 = bersih(ambil(jwb, "l3")); pesan4 = bersih(ambil(jwb, "l4"));
+      int b = ambil(jwb, "bunyi").toInt(); String j = ambil(jwb, "jenis"); int pola = ambil(jwb, "pola").toInt();
       if (b == 3) angkaKata(K_ERR); else if (j == "MASUK") { angkaKata(K_IN); if (ambil(jwb, "ganda") != "true" && hadirHariIni >= 0) hadirHariIni++; } else if (j == "PULANG") angkaKata(K_OUT); else angkaKata(K_STRIP);
-      bunyi(b);
+      bunyi(pola > 0 ? pola : b);
     } else {
       tampil("DITOLAK PORTAL", bersih(ambil(jwb, "pesan")));
       angkaKata(K_ERR); bunyi(3);
     }
   } else if (simpanOffline(uid)) {
     tampil("TERSIMPAN", "OFFLINE " + jamSekarang().substring(11, 16));
+    pesan3 = "DIKIRIM OTOMATIS"; pesan4 = "SAAT WIFI ADA";
     angkaKata(K_OFF); bunyi(2);
   } else {
     tampil("GAGAL KIRIM", jamSiap ? "MEMORI PENUH" : "JAM BELUM SIAP");
@@ -601,7 +633,8 @@ void loop() {
     rfid.PICC_HaltA(); rfid.PCD_StopCrypto1();
     if (uid != uidTerakhir || kini - tKartu > 4000) { uidTerakhir = uid; tKartu = kini; prosesKartu(uid); }
   }
-  if (tPesan && kini - tPesan > 3500) tPesan = 0;
+  if (tPesan && pesan3.length() && kini - tPesan > 2500) { tampil(pesan3, pesan4); pesan3 = ""; pesan4 = ""; tPesan = kini; }
+  if (tPesan && kini - tPesan > 4000) tPesan = 0;
   if (!tPesan && kini - tLayar > 500) { tLayar = kini; layarDiam(); }
   delay(20);
 }
