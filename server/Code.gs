@@ -24,7 +24,7 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '1.38.1';
+var VERSI = '1.39.0';
 var VERSI_RILIS = '2026-12-27';
 var VERSI_SKEMA = 27;
 var ZONA_BAWAAN = 'Asia/Jakarta';
@@ -101,8 +101,8 @@ var SKEMA = {
     { k: 'id' }, { k: 'nama', l: 'Nama shift', t: 't', w: 1 },
     { k: 'divisi_id', l: 'Divisi (kosong = semua divisi)', t: 'r', ref: 'DIVISI' },
     { k: 'jam_mulai', l: 'Jam mulai', t: 'j', w: 1 }, { k: 'jam_selesai', l: 'Jam selesai', t: 'j', w: 1 },
-    { k: 'aturan_hari', l: 'Bila melewati tengah malam, dicatat pada', t: 'p',
-      p: ['SELESAI', 'MULAI'], pl: ['Hari selesai (pagi)', 'Hari mulai'], bawaan: 'SELESAI' },
+    { k: 'aturan_hari', l: 'Absen shift ini dicatat pada', t: 'p',
+      p: ['SELESAI', 'MULAI', 'MALAM_SEBELUM'], pl: ['Lintas tengah malam: hari selesai (pagi)', 'Lintas tengah malam: hari mulai', 'Kerja malam untuk hari operasional berikutnya (mis. Persiapan Minggu 19.00 = absen Senin)'], bawaan: 'SELESAI' },
     { k: 'status', l: 'Status', t: 'p', p: ['AKTIF', 'NONAKTIF'], bawaan: 'AKTIF' }
   ], unik: [['nama', 'divisi_id']], tampil: ['nama', 'divisi_id', 'jam_mulai', 'jam_selesai', 'status'] },
   INSTANSI: { awalan: 'INS', modul: 'PENERIMA', judul: 'Instansi', kolom: [
@@ -1543,6 +1543,7 @@ function aSimpan(d, ctx) {
     var bersih = {};
     s.kolom.forEach(function (k) { if (k.k !== 'id' && data[k.k] !== undefined) bersih[k.k] = data[k.k]; });
     var hasil = data.id ? ubah_(d.entitas, data.id, bersih, ctx) : tambah_(d.entitas, bersih, ctx);
+    if (d.entitas === 'SHIFT' && data.id) segarkanJadwalShift_(hasil, ctx);
     if (d.entitas === 'PENGUMUMAN' && !data.id && hasil.status !== 'NONAKTIF' && hasil.sasaran !== 'PUBLIK') {
       var sas = { RELAWAN: ['RELAWAN'], PIC: ['PIC'] }[hasil.sasaran];
       beritahu_(sas ? akunPeran_(sas) : hasil.sasaran === 'PENGELOLA' ? akunPeran_(null, ['RELAWAN', 'PIC', 'PEMASOK']) : akunPeran_(), (hasil.penting === 'YA' ? 'Penting: ' : '') + hasil.judul, String(hasil.isi || '').slice(0, 140), '#/beranda');
@@ -2442,6 +2443,8 @@ function jamKini_() { return Utilities.formatDate(new Date(), zona_(), 'yyyy-MM-
 function geserTgl_(s, n) { var d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
 function hariKe_(s) { var g = new Date(s + 'T00:00:00Z').getUTCDay(); return g === 0 ? 7 : g; }
 function menit_(a) { return Math.round(new Date(a.slice(0, 10) + 'T' + (a.slice(11, 16) || '00:00') + ':00Z').getTime() / 60000); }
+/** 'yyyy-MM-dd HH:mm' ditambah sekian menit. */
+function jamTambah_(a, mnt) { return new Date((menit_(a) + mnt) * 60000).toISOString().slice(0, 16).replace('T', ' '); }
 function rentang_(a, b) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(a || '') || !/^\d{4}-\d{2}-\d{2}$/.test(b || '')) throw galat_('ISIAN', 'Tanggal tidak valid.');
   if (b < a) throw galat_('ISIAN', 'Tanggal akhir lebih awal dari tanggal awal.');
@@ -3871,9 +3874,23 @@ function aImporMenuAwal(d, ctx) {
 // ---------- 13.6 JADWAL ----------
 function waktuShift_(shift, t) {
   var lewat = shift.jam_selesai <= shift.jam_mulai;
+  // 1.39: kerja malam sebelum hari operasional — jam nyata di hari sebelumnya, tercatat pada hari operasional t.
+  if (shift.aturan_hari === 'MALAM_SEBELUM') return { mulai: geserTgl_(t, -1) + ' ' + shift.jam_mulai, selesai: (lewat ? t : geserTgl_(t, -1)) + ' ' + shift.jam_selesai };
   if (!lewat) return { mulai: t + ' ' + shift.jam_mulai, selesai: t + ' ' + shift.jam_selesai };
   if (shift.aturan_hari === 'MULAI') return { mulai: t + ' ' + shift.jam_mulai, selesai: geserTgl_(t, 1) + ' ' + shift.jam_selesai };
   return { mulai: geserTgl_(t, -1) + ' ' + shift.jam_mulai, selesai: t + ' ' + shift.jam_selesai };
+}
+
+/** Shift diubah (jam/aturan hari): jadwal mulai hari ini ke depan yang belum ada absennya ikut menyesuaikan jam nyatanya. */
+function segarkanJadwalShift_(sh, ctx) {
+  var t = geserTgl_(hariIni_(), -1), sudah = {};
+  baca_('SCAN', function (x) { return x.waktu >= t; }).forEach(function (x) { sudah[x.jadwal_id] = 1; });
+  var n = 0;
+  baca_('JADWAL', function (j) { return j.shift_id === sh.id && j.tanggal >= t && !sudah[j.id]; }).forEach(function (j) {
+    var w = waktuShift_(sh, j.tanggal);
+    if (w.mulai !== j.mulai || w.selesai !== j.selesai) { ubah_('JADWAL', j.id, { mulai: w.mulai, selesai: w.selesai }, ctx, true); n++; }
+  });
+  return n;
 }
 
 function shiftRelawan_(rel, divisiPeta) {
@@ -4150,7 +4167,7 @@ function catatAbsen_(orangId, cara, bukti, ctx) {
   // Tempel/pindai ganda dari cara apa pun (mis. kartu lalu aplikasi, atau antrean offline dikirim ulang): dalam jeda dianggap sama.
   var jeda = angka_(nilaiPengaturan_('ABSEN_JEDA_GANDA_MENIT')); if (!(jeda >= 0)) jeda = 2;
   var dobel = scans.filter(function (s) { return Math.abs(menit_(s.waktu) - m) <= jeda; })[0];
-  if (dobel) return { jenis: dobel.jenis, waktu: dobel.waktu.slice(11), nama: namaOrang_(orangId), ganda: true, pesan: (dobel.jenis === 'MASUK' ? 'Masuk' : 'Pulang') + ' sudah tercatat ' + dobel.waktu.slice(11) + '.' };
+  if (dobel) return { jenis: dobel.jenis, waktu: dobel.waktu.slice(11, 16), nama: namaOrang_(orangId), ganda: true, info: 'ULANG', pesan: (dobel.jenis === 'MASUK' ? 'Masuk' : 'Pulang') + ' sudah tercatat ' + dobel.waktu.slice(11) + '.' };
   var aktif = kandidat.filter(function (j) {
     if (j.status !== 'TERJADWAL' || m < menit_(j.mulai) - buka) return false;
     var sudahMasuk = scans.some(function (s) { return s.jadwal_id === j.id && s.jenis === 'MASUK'; });
@@ -4158,14 +4175,32 @@ function catatAbsen_(orangId, cara, bukti, ctx) {
   });
   var j = aktif.filter(function (x) { return !scans.some(function (s) { return s.jadwal_id === x.id && s.jenis === 'PULANG'; }); })
     .sort(function (a, b) { return Math.abs(m - menit_(a.mulai)) - Math.abs(m - menit_(b.mulai)); })[0];
+  // 1.39: sesudah absen pulang, tempelan beberapa jam berikutnya tidak membuka absen masuk shift lain (tidak "loncat" ke hari berikutnya).
+  var jedaP = angka_(nilaiPengaturan_('ABSEN_JEDA_SETELAH_PULANG_JAM')); if (!(jedaP >= 0)) jedaP = 4;
+  var plg = scans.filter(function (s) { return s.jenis === 'PULANG' && m - menit_(s.waktu) >= 0 && m - menit_(s.waktu) < jedaP * 60; })
+    .sort(function (a, b) { return a.waktu < b.waktu ? 1 : -1; })[0];
+  if (plg && (!j || !scans.some(function (s) { return s.jadwal_id === j.id && s.jenis === 'MASUK'; }))) return { jenis: 'PULANG', waktu: plg.waktu.slice(11, 16), nama: namaOrang_(orangId), ganda: true, info: 'SUDAH_PULANG',
+    pesan: 'Anda sudah absen pulang ' + plg.waktu.slice(11, 16) + '. Tempelan ini tidak dicatat.' };
   if (!j) {
     var lain = kandidat.filter(function (x) { return x.status !== 'TERJADWAL' && x.tanggal === kini.slice(0, 10); })[0];
     if (lain) throw tolakAbsen_(orangId, cara, 'Hari ini tercatat ' + { LIBUR_GILIRAN: 'libur giliran', IZIN: 'izin', SAKIT: 'sakit', CUTI: 'cuti', BATAL: 'jadwal dibatalkan' }[lain.status] + ' untuk Anda.');
     var berikut = baca_('JADWAL', function (x) { return x.orang_id === orangId && x.status === 'TERJADWAL'; }).map(jadwalNormal_).filter(function (x) { return x && menit_(x.mulai) > m; }).sort(function (a, b) { return a.mulai < b.mulai ? -1 : 1; })[0];
     throw tolakAbsen_(orangId, cara, berikut ? 'Belum waktunya. Jadwal berikutnya ' + berikut.mulai + ', absen dibuka ' + buka + ' menit sebelumnya.' : 'Jadwal Anda belum dibuat. Hubungi Koordinator.');
   }
-  var masuk = scans.some(function (s) { return s.jadwal_id === j.id && s.jenis === 'MASUK'; });
+  var scMasuk = scans.filter(function (s) { return s.jadwal_id === j.id && s.jenis === 'MASUK'; })[0], masuk = !!scMasuk;
   var jenis = masuk ? 'PULANG' : 'MASUK';
+  var nm0 = namaOrang_(orangId);
+  // 1.39: sesudah absen pulang, tempelan beberapa jam berikutnya tidak membuka absen masuk shift lain (tidak "loncat" ke hari berikutnya).
+  // 1.39: absen pulang baru diterima sekian jam setelah masuk; sebelumnya hanya diberi tahu jam masuknya.
+  if (jenis === 'PULANG') {
+    var minP = angka_(nilaiPengaturan_('ABSEN_PULANG_MIN_JAM')); if (!(minP >= 0)) minP = 3;
+    var sejak = m - menit_(scMasuk.waktu);
+    if (sejak < minP * 60) {
+      var boleh = jamTambah_(scMasuk.waktu, minP * 60);
+      return { jenis: 'MASUK', waktu: scMasuk.waktu.slice(11, 16), nama: nm0, ganda: true, info: 'BELUM_PULANG', pulangMulai: boleh.slice(11, 16),
+        pesan: 'Anda sudah masuk ' + scMasuk.waktu.slice(11, 16) + '. Absen pulang bisa mulai ' + boleh.slice(11, 16) + '. Tempelan ini tidak dicatat.' };
+    }
+  }
   if (jenis === 'PULANG' && m < menit_(j.selesai) - 60 && !bukti.paksaPulang) {
     return { perluKonfirmasi: true, pesan: 'Shift Anda selesai ' + j.selesai.slice(11) + '. Yakin absen pulang sekarang?' };
   }
@@ -4178,8 +4213,9 @@ function catatAbsen_(orangId, cara, bukti, ctx) {
   var tel = menit_(kini) - menit_(j.mulai);
   var tol = angka_(nilaiPengaturan_('TOLERANSI_TERLAMBAT_MENIT') || 15);
   var nama = namaOrang_(orangId);
-  return { jenis: jenis, waktu: kini.slice(11), nama: nama,
-    pesan: (jenis === 'MASUK' ? 'Masuk' : 'Pulang') + ' tercatat ' + kini.slice(11) + (jenis === 'MASUK' && tel > tol ? ' (terlambat ' + tel + ' menit)' : '') + '. Shift ' + j.mulai.slice(11) + '–' + j.selesai.slice(11) + '.' };
+  return { jenis: jenis, waktu: kini.slice(11), nama: nama, selesai: j.selesai.slice(11, 16), terlambat: jenis === 'MASUK' && tel > tol ? tel : 0,
+    durasi: jenis === 'PULANG' && scMasuk ? m - menit_(scMasuk.waktu) : 0, tanggal: j.tanggal,
+    pesan: (jenis === 'MASUK' ? 'Masuk' : 'Pulang') + ' tercatat ' + kini.slice(11) + (jenis === 'MASUK' && tel > tol ? ' (terlambat ' + tel + ' menit)' : '') + '. Shift ' + j.mulai.slice(11) + '–' + j.selesai.slice(11) + (j.tanggal !== kini.slice(0, 10) ? ', tercatat untuk ' + tglPanjang_(j.tanggal) : '') + '.' };
 }
 
 /** Absen lewat aplikasi relawan (cadangan): wajib lokasi dalam radius dapur dan swafoto. */
@@ -7736,7 +7772,9 @@ function ingatkanLegal_() {
   B.KARTU_TEMPLAT = ['', 'Kartu petugas · daftar template desain (JSON, diatur dari editor kartu; kosong = disusun dari pengaturan lama)'];
   B.KARTU_TEMPLAT_AKTIF = ['', 'Kartu petugas · template bawaan yang dipakai saat cetak'];
   B.RFID_AKTIF = ['TIDAK', 'Absen dengan kartu RFID di alat absen (YA/TIDAK)'];
-  B.ABSEN_JEDA_GANDA_MENIT = ['2', 'Tempel/pindai ulang dalam sekian menit dianggap sama (semua cara absen)'];
+  B.ABSEN_JEDA_GANDA_MENIT = ['5', 'Tempel/pindai ulang dalam sekian menit dianggap sama (semua cara absen)'];
+  B.ABSEN_PULANG_MIN_JAM = ['3', 'Absen pulang baru diterima sekian jam setelah absen masuk (tempelan sebelumnya hanya menampilkan jam masuk, tidak dicatat)'];
+  B.ABSEN_JEDA_SETELAH_PULANG_JAM = ['4', 'Setelah absen pulang, tempelan dalam sekian jam tidak dibaca sebagai masuk shift berikutnya'];
   B.RFID_OFFLINE_MAKS_JAM = ['12', 'Absen yang tersimpan di alat saat internet putus diterima paling lama sekian jam'];
   B.RFID_ALAT_MATI_MENIT = ['30', 'Beri tahu Admin bila alat absen tidak tersambung lebih dari sekian menit'];
   B.RFID_JAM_AKTIF = ['', 'Jam alat absen aktif menerima kartu, mis. 04:00-20:00 (kosong = selalu aktif; di luar jam alat siaga)'];
@@ -8222,7 +8260,20 @@ function alatDariPermintaan_(d) {
   return a;
 }
 
-function jawabAlat_(l1, l2, bunyi, x) { var o = x || {}; o.l1 = teksLcd_(l1); o.l2 = teksLcd_(l2); o.bunyi = bunyi; return o; }
+function jawabAlat_(l1, l2, bunyi, x) {
+  var o = x || {}; o.l1 = teksLcd_(l1); o.l2 = teksLcd_(l2); o.bunyi = bunyi;
+  // 1.39: layar kedua (l3/l4) ditampilkan alat 1.4.7+ setelah layar pertama; pola = jenis bunyi rinci (4 pulang, 5 kartu belum terdaftar).
+  if (o.l3 !== undefined) o.l3 = teksLcd_(o.l3);
+  if (o.l4 !== undefined) o.l4 = teksLcd_(o.l4);
+  return o;
+}
+function petunjukTolak_(m) {
+  m = String(m || '');
+  if (/Belum waktunya/.test(m)) { var b = m.match(/dibuka (\d+) menit/), j = m.match(/berikutnya (\d{4}-\d{2}-\d{2} )?(\d{2}):(\d{2})/); if (j) { var mm = Number(j[2]) * 60 + Number(j[3]) - (b ? Number(b[1]) : 60); mm = (mm + 1440) % 1440; return ['ABSEN DIBUKA', ('0' + Math.floor(mm / 60)).slice(-2) + ':' + ('0' + mm % 60).slice(-2)]; } }
+  if (/belum dibuat/.test(m)) return ['HUBUNGI', 'KOORDINATOR'];
+  if (/libur|izin|sakit|cuti/.test(m)) return ['TIDAK PERLU', 'ABSEN HARI INI'];
+  return ['LIHAT PORTAL', ''];
+}
 
 /** Satu tempelan kartu di alat. bukti.waktu diisi untuk antrean offline. */
 function rfidSatu_(a, uidMentah, bukti) {
@@ -8246,7 +8297,7 @@ function rfidSatu_(a, uidMentah, bukti) {
   if (!bukti.tersinkron && (a.siaga === 'YA' || siagaJam_())) return jawabAlat_('ALAT SIAGA', 'DI LUAR JAM', 3);
   var cocok = baca_('KARTU', function (x) { return x.uid_rfid === uid && !KARTU_SELESAI[x.status]; });
   var kt = cocok.filter(function (x) { return x.status === 'AKTIF'; })[0] || cocok[0];
-  if (!kt) { tolakAbsen_('', 'RFID', 'Kartu belum terdaftar (UID ' + uid + ') di ' + a.nama); return jawabAlat_('KARTU BELUM', 'TERDAFTAR', 3); }
+  if (!kt) { tolakAbsen_('', 'RFID', 'Kartu belum terdaftar (UID ' + uid + ') di ' + a.nama); return jawabAlat_('KARTU BELUM', 'TERDAFTAR', 3, { pola: 5, l3: 'HUBUNGI ADMIN', l4: 'UID ' + uid.slice(-8) }); }
   var orangId = kt.orang_id, nm = namaLcd_(namaOrang_(orangId));
   if (kt.status === 'DIBLOKIR') { tolakAbsen_(orangId, 'RFID', 'Kartu diblokir dipakai di ' + a.nama); return jawabAlat_(nm, 'KARTU DIBLOKIR', 3); }
   if (kt.status !== 'AKTIF') return jawabAlat_(nm, 'KARTU BLM AKTIF', 3);
@@ -8262,10 +8313,18 @@ function rfidSatu_(a, uidMentah, bukti) {
   if (!b.paksaPulang && c.get(ck)) b.paksaPulang = true;
   var h;
   try { h = catatAbsen_(orangId, bukti.waktu ? 'RFID_TUNDA' : 'RFID', b, { akun: null }); }
-  catch (e) { if (e.kode === 'ABSEN') return jawabAlat_(nm, ringkasTolak_(e.message), 3, { pesan: e.message }); throw e; }
-  if (h.perluKonfirmasi) { c.put(ck, '1', 90); return jawabAlat_('PULANG AWAL?', 'TEMPEL LAGI', 2, { pesan: h.pesan }); }
+  catch (e) { if (e.kode === 'ABSEN') { var pt = petunjukTolak_(e.message); return jawabAlat_(nm, ringkasTolak_(e.message), 3, { pesan: e.message, l3: pt[0], l4: pt[1] }); } throw e; }
+  if (h.perluKonfirmasi) { c.put(ck, '1', 90); return jawabAlat_('PULANG AWAL?', 'TEMPEL LAGI', 2, { pesan: h.pesan, l3: 'TEMPEL LAGI DLM', l4: '90 DTK = PULANG' }); }
   c.remove(ck);
-  return jawabAlat_(nm, (h.jenis === 'MASUK' ? 'MASUK ' : 'PULANG ') + h.waktu + (h.ganda ? ' OK' : ''), 1, { jenis: h.jenis, ganda: !!h.ganda, pesan: h.pesan });
+  var w5 = String(h.waktu || '').slice(0, 5);
+  if (h.ganda) {
+    if (h.info === 'BELUM_PULANG') return jawabAlat_(nm, 'SDH MASUK ' + w5, 2, { jenis: 'MASUK', ganda: true, pesan: h.pesan, l3: 'PULANG MULAI', l4: h.pulangMulai });
+    if (h.info === 'SUDAH_PULANG') return jawabAlat_(nm, 'SDH PULANG ' + w5, 2, { jenis: 'PULANG', ganda: true, pesan: h.pesan, l3: 'TIDAK DICATAT', l4: 'SAMPAI JUMPA' });
+    return jawabAlat_(nm, (h.jenis === 'MASUK' ? 'SDH MASUK ' : 'SDH PULANG ') + w5, 2, { jenis: h.jenis, ganda: true, pesan: h.pesan, l3: 'SUDAH TERCATAT', l4: 'TIDAK DOBEL' });
+  }
+  if (h.jenis === 'MASUK') return jawabAlat_(nm, 'MASUK ' + w5, 1, { jenis: 'MASUK', pesan: h.pesan, l3: h.terlambat ? 'TERLAMBAT ' + h.terlambat + ' MNT' : 'TEPAT WAKTU', l4: h.tanggal && h.tanggal !== kini.slice(0, 10) ? 'UNTUK ' + h.tanggal.slice(8, 10) + '/' + h.tanggal.slice(5, 7) : 'SHIFT S/D ' + h.selesai });
+  var du = h.durasi || 0;
+  return jawabAlat_(nm, 'PULANG ' + w5, 1, { jenis: 'PULANG', pola: 4, pesan: h.pesan, l3: du ? 'KERJA ' + Math.floor(du / 60) + 'J ' + ('0' + du % 60).slice(-2) + 'M' : 'TERIMA KASIH', l4: 'TERIMA KASIH' });
 }
 
 /** 1.37 Pemasangan alat dengan kode 6 angka yang tampil di layar alat (alat baru/program 1.4 belum punya ID & kunci).
@@ -8322,7 +8381,7 @@ function aRfid(d) {
           tolak++; return;
         }
         var h = rfidSatu_(a, x.uid, { waktu: w, tersinkron: true, paksaPulang: true });
-        if (h.bunyi === 1) n++; else tolak++;
+        if (h.bunyi === 1 || h.ganda) n++; else tolak++;
       });
       return jawabAlat_('SINKRON ' + n + ' OK', tolak ? tolak + ' DITOLAK' : '', 0, Object.assign(dasar, { diterima: n, ditolak: tolak }));
     }
