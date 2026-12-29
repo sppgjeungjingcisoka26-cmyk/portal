@@ -1376,3 +1376,53 @@ svg.grafik .g-garis-min{stroke:#dc2626;stroke-dasharray:3 3;stroke-width:1}
 .sip-saran-btn{border:1px solid var(--garis);background:var(--kartu);color:var(--ink);border-radius:999px;padding:7px 12px;font:inherit;font-size:13px;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
 .sip-saran-btn:hover{border-color:var(--utama);background:color-mix(in srgb,var(--utama) 6%,var(--kartu))}
 @media (prefers-reduced-motion:reduce){.sip-ikon.rekam,.sip-tunggu span,.sip-kirim.sibuk .sip-svg{animation:none}}
+
+/* 1.44 — Beranda dirapikan */
+.b-tautan-grup{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.b-tautan-grup>.kartu{margin-bottom:0!important;padding:12px;align-items:flex-start!important}
+.b-tautan-grup>.kartu .kecil{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+details.b-penyiapan>summary{cursor:pointer;list-style:none;display:flex}
+details.b-penyiapan>summary::-webkit-details-marker{display:none}
+details.b-penyiapan:not([open]) .cek{display:none}
+
+/* 1.44 — Pengetahuan (KIE) */
+.kie-tab{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
+.kie-tab::-webkit-scrollbar{display:none}
+.kie-tab button{border:1px solid var(--garis);background:var(--kartu);color:var(--ink);border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer}
+.kie-tab button.aktif{background:var(--utama);border-color:var(--utama);color:#fff}
+.kie-item .t>span{white-space:normal}
+.kie-tanda{display:flex;flex-wrap:wrap;gap:4px}
+.kie-tanda i{font-style:normal;font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;background:var(--lembut);color:var(--mute)}
+.kie-tanda i.merah{background:color-mix(in srgb,var(--merah) 14%,transparent);color:var(--merah)}
+.kie-tanda i.kuning{background:color-mix(in srgb,var(--kuning) 18%,transparent);color:#8a5a00}
+.kie-tanda i.hijau{background:color-mix(in srgb,var(--hijau) 16%,transparent);color:var(--hijau)}
+button.kie-ref{border:0;cursor:pointer;font:inherit;font-size:11px}
+.kie-dok{border-top:1px solid var(--garis);padding:6px 0}.kie-dok summary{cursor:pointer}
+
+/* 1.44 — Insentif relawan per jenjang PM */
+table.tabel-insentif th:first-child,table.tabel-insentif td:first-child{position:sticky;left:0;background:var(--kartu);z-index:1;min-width:150px}
+table.tabel-insentif td small,table.tabel-jenjang td small{display:block;font-size:11.5px;color:var(--mute);font-weight:400;margin-top:2px;white-space:normal}
+table.tabel-insentif .tarif-angka{white-space:nowrap}
+table.tabel-insentif tr.tj-klik{cursor:pointer}
+table.tabel-insentif tr.tj-klik:hover td{background:color-mix(in srgb,var(--utama) 5%,var(--kartu))}
+table.tabel-jenjang{max-width:420px}
+.tk-nominal{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:0 10px}
+.tk-jabatan{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
+.kuning-teks{color:#8a5a00!important}
+.tj-judul small.kuning-teks,table.tabel-insentif small.kuning-teks{color:#8a5a00}
+details.tj-lain>summary{cursor:pointer}
+table.tabel-insentif td:first-child b{display:block}
+.tj-kartu{display:none}
+@media (max-width:640px){
+  .gulir:has(> table.tabel-insentif){display:none}
+  .tj-kartu{display:grid;gap:10px}
+  .tj-satu{border:1px solid var(--garis);border-radius:14px;padding:12px}
+  .tj-satu.tj-klik{cursor:pointer}
+  .tj-satu.tj-klik:active{background:var(--lembut)}
+  .tj-judul small{display:block;font-size:12px;color:var(--mute);margin-top:2px}
+  .tj-nilai{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;margin-top:10px}
+  .tj-nilai>div{background:var(--lembut);border-radius:10px;padding:6px 8px;font-variant-numeric:tabular-nums}
+  .tj-nilai span{display:block;font-size:11.5px;color:var(--mute);font-weight:700;letter-spacing:.04em}
+  .tj-nilai b{font-size:14px;white-space:nowrap}
+  .tj-nilai small{display:block;font-size:11px;color:var(--mute)}
+}

@@ -712,7 +712,7 @@
   // ---------- Beranda: menu hari ini ----------
   P.BERANDA.push(function (b) {
     if (!b.menu) return '';
-    return '<div class="kartu" style="margin-bottom:14px"><div class="baris antara"><h2 style="margin:0">Menu hari ini</h2><span class="kecil mute">' + (b.porsi ? b.porsi.kecil + ' kecil · ' + b.porsi.besar + ' besar' : '') + '</span></div>' +
+    return '<div class="kartu b-menu" style="margin-bottom:14px"><div class="baris antara"><h2 style="margin:0">Menu hari ini</h2><span class="kecil mute">' + (b.porsi ? b.porsi.kecil + ' kecil · ' + b.porsi.besar + ' besar' : '') + '</span></div>' +
       '<p style="margin:8px 0 4px">' + esc(Object.keys(b.menu.isi).map(function (k) { return b.menu.isi[k].nama; }).join(' · ')) + '</p>' + (P.hak('MENU').tingkat ? tabelGizi(b.menu) : '') + '</div>';
   });
 

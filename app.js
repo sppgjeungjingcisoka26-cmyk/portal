@@ -1,9 +1,10 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '1.43.1';
+  var VERSI = '1.44.0';
   /** Catatan pembaruan (tampil di Pengaturan › Sistem › Tentang sistem). Tambahkan baris baru di atas setiap rilis. */
   var RILIS = [
+    ['1.44', '30 Des 2026', ['Insentif relawan: tab Insentif relawan kini memuat tabel jenjang PM (I 1.000–1.499 sampai V 3.000 ke atas) dan tarif per hari untuk tiap jabatan dalam Rupiah. Pengelola insentif dapat menambah, mengubah, dan menghapus jenjang maupun baris tarif; perubahan berlaku mulai tanggal yang dipilih dan langsung dipakai rekap kehadiran, sedangkan rekap yang sudah dikunci tidak berubah.', 'Pengetahuan SIPANDAI (KIE): kartu pengetahuan dengan sumber, bidang, status, versi, masa berlaku, dan hak akses. Hanya kartu yang disetujui penyetuju bidangnya (Pengawas Gizi, Pengawas Keuangan, Aslap, Administrasi, Kepala SPPG) yang dipakai SIPANDAI, dan jawaban menyebut nomornya, mis. [KIE-0001].', 'Sumber pengetahuan: tulis kartu, unggah dokumen (PDF, Word, Excel, CSV, foto — diambil otomatis menjadi usulan dengan kutipan), "Usulkan jadi pengetahuan" dari jawaban SIPANDAI, koreksi "Kurang tepat", hasil riset web (sementara), dan memori. Kepala SPPG dan Admin boleh menulis kebijakan langsung.', 'Pemeriksaan otomatis: sumber wajib, duplikat, kemiripan/pertentangan, data pribadi, kalimat perintah tersembunyi, opini; pemeriksaan AI atas permintaan penyetuju. Versi lama tidak dihapus (Digantikan), riwayat tersimpan.', 'Pencarian: kata kunci + sinonim lokal + pencarian makna (embedding Gemini), hak disaring sebelum AI. Dashboard: kesehatan pencarian, pertanyaan tanpa rujukan, kartu terpakai/tidak terpakai, antrean per bidang.', 'Pemeliharaan harian: kartu lewat masa berlaku jadi Kedaluwarsa, pengingat tinjau ulang, riwayat tanya-jawab disimpan 12 bulan, usulan ditolak 6 bulan.', 'Halaman langsung tampil: menu yang pernah dibuka menampilkan data terakhir lalu diperbarui diam-diam; menyimpan data tidak lagi menghapus simpanan halaman lain.', 'Beranda dirapikan: urutan tetap (sapaan, yang perlu ditindaklanjuti, pintasan, kehadiran, tugas, menu, insentif), tautan Grafik & SIPANDAI berdampingan, Penyiapan portal dilipat, "Relawan per divisi" pindah ke Grafik & laporan.', 'Kartu petugas yang berhenti/nonaktif ditarik otomatis dan RFID-nya dilepas (bisa dimatikan: KARTU_LEPAS_OTOMATIS).', 'Stiker bungkus alat SIPRES didesain ulang: biru tua BGN dengan aksen emas, dua logo, langkah bergambar, arti bunyi & layar, perawatan, aturan pakai, dan QR Portal.', 'Kesiapan operasional hanya menghitung penanda tangan yang benar-benar dipakai dokumen (Ketua Yayasan tidak lagi muncul).']],
     ['1.43.1', '30 Des 2026', ['SIPANDAI: akses diperketat. Petugas Absen kini hanya bisa menanyakan data dirinya dan kehadiran (tanpa draf, riset web, dan data operasional). Akun pemasok hanya bisa menanyakan data dirinya, walau akunnya belum ditautkan ke data pemasok. Sakelar "Petugas boleh bertanya" berlaku untuk relawan, PIC, pemasok, dan petugas absen.', 'Pengetahuan SOP: dokumen yang ditandai khusus Pengelola, dokumen divisi lain, dan dokumen yang sudah diarsipkan tidak lagi dipakai SIPANDAI untuk menjawab petugas.', 'Kotak tanya SIPANDAI baru seperti aplikasi AI: tombol + untuk melampirkan foto atau dokumen (PDF, Word, Excel, CSV), pilihan spesialis di sebelah tombol kirim, mikrofon untuk bertanya dengan suara, dan saran pertanyaan. Nama spesialis kini berbahasa Indonesia (AI Gizi, AI Keuangan, …) dan otomatis berbahasa Inggris bila tampilan English; jawaban mengikuti bahasa tampilan.']],
     ['1.43', '30 Des 2026', ['SIPANDAI (Tahap 2–4): tombol "Tanya SIPANDAI" di setiap halaman; tanya-jawab bahasa sehari-hari dengan 8 spesialis (manajemen, gizi, keuangan, gudang, SDM, operasional, distribusi, mutu) yang membaca data sesuai hak penanya; setiap jawaban mencantumkan sumber. Relawan dan PIC bisa menanyakan jadwal, kehadiran, dan insentifnya sendiri.', 'Nama orang tidak pernah dikirim ke penyedia AI: AI hanya melihat kode, nama dikembalikan di server.', 'Buat draf surat/notulen/laporan/pengumuman (surat bisa langsung dijadikan draf surat keluar); usulan menu dari Bank Menu yang bisa diterapkan sebagai draf; memori pengguna; umpan balik "Membantu/Kurang tepat" yang dibaca Admin.', 'Pengetahuan SOP: Admin mengindeks pustaka SOP & Juknis (Google Docs dibaca langsung, PDF lewat OCR) supaya isinya bisa ditanyakan.', 'Aturan otomatis terjadwal (harian/mingguan/bulanan) dari Kepala/Admin dengan sakelar mati; riset web dengan tautan sumber.', 'Kendali biaya: batas per orang per hari, batas biaya bulanan, perkiraan biaya dari token, ikhtisar pemakaian di Pengaturan › Asisten AI.', 'Satu istilah: Ahli Gizi menjadi Pengawas Gizi dan Akuntan menjadi Pengawas Keuangan (orang yang sama). Nama di data lama diganti otomatis; formulir dan dokumen hanya memuat satu kolom tanda tangan untuk orang yang sama, dan notifikasi insentif/nota/menu kini sampai ke akun Pengawas.', 'Asisten AI otomatis mencoba ulang dan pindah ke model cadangan bila penyedia sedang sibuk; grafik tidak lagi terlalu besar di layar komputer.']],
     ['1.42', '30 Des 2026', ['Laporan insiden keamanan pangan: semua petugas dan PIC bisa melapor dari Profil Saya (dengan foto); pengelola langsung diberi notifikasi dan menindaklanjuti di Mutu & keamanan pangan › Insiden (akar masalah, tindakan perbaikan, pencegahan).', 'Pengingat otomatis ke HP: relawan belum absen setelah shift mulai (koordinator menerima ringkasan), PIC belum konfirmasi penerimaan, bahan di bawah stok minimum, dan nota pemasok yang belum diunggah. Kartu Beranda "Perlu ditindaklanjuti hari ini" untuk pengelola.', 'Perkiraan insentif periode berjalan di Beranda relawan dan PIC, termasuk hari yang belum dikonfirmasi PIC; rincian per hari di menu Insentif.', 'Menu baru Grafik & laporan: grafik per peran (kehadiran, porsi, stok, biaya, kebersihan, nilai rasa), laporan bulanan satu klik (Excel/cetak), dan buku kas dengan realisasi anggaran per komponen.', 'Asisten AI (Tahap 1 SIPANDAI): ringkasan laporan bulanan dan saran menu minggu depan memakai Gemini atau Claude. Mati sampai Admin mengisi kunci di Pengaturan › Asisten AI; hanya angka ringkas yang dikirim, tanpa data pribadi.', 'Keamanan: sesi pengelola 7 hari, Content-Security-Policy, pemeriksaan izin berbagi Drive, uji pemulihan cadangan, uji beban absen, dan log galat di Pengaturan › Sistem. Galat yang dulu tertelan kini tercatat.', 'Pemasangan server bisa dilakukan dari GitHub (Actions › Pasang server) setelah Admin mengisi kunci akses sekali.']],
@@ -164,8 +165,14 @@
   function hpTampil(h) { h = String(h || ''); return h.indexOf('62') === 0 ? '0' + h.slice(2) : h; }
 
   var BACA = /^(status|awal|sesi|beranda|daftar|publik|infoSaya|shiftSaya|ttdSaya|kesehatan|profilSaya|aturanKolom|pengaturanBaca|peranDaftar|kalenderMenu|menuHariIni|kebutuhanBahan|papanKehadiran|rekapKehadiran|upahRekap|indeksLayanan|penerimaanSaya|orangPilihan|pejabatDaftar|labStatus|.*(Data|Daftar|Lihat|Saya))$/;
+  // 1.44: permintaan baca lain (nama aksi tanpa pola di atas, atau aksi ber-sub "aksi: daftar/data/status/…") ikut disimpan,
+  // supaya membuka Mutu, Legalitas, Laporan, SIPANDAI, dsb. tidak lagi menghapus simpanan halaman lain.
+  var BACA_LAIN = /^(anggaran|grafik|laporanBulanan|dbInfo|insentifJuknis|liburRekomendasi|raporRelawan|rekomendasiInfo|merek)$/;
+  var BACA_SUB = /^(data|daftar|definisi|saya|status|riwayat|harian|slhs|ikhtisar|otomatis|pengetahuan|usulan|lihat|ringkas|antrean|kartu|cari|dasbor)$/;
+  function bacaan(aksi, data) { return BACA.test(aksi) || BACA_LAIN.test(aksi) || !!(data && typeof data.aksi === 'string' && BACA_SUB.test(data.aksi)); }
   // Data yang selalu harus segar dari server (tidak disimpan di HP).
   var TANPA_SIMPAN = /^(kesehatan|labStatus|kartuData|ttdSaya)$/;
+  function tanpaSimpan(aksi, data) { return TANPA_SIMPAN.test(aksi) || !!(data && /^(statusPasang)$/.test(data.aksi || '')); }
 
   // ---------- simpanan cepat di HP ----------
   // Layar langsung diisi dari data terakhir, lalu diperbarui diam-diam dari server.
@@ -203,11 +210,15 @@
     return v;
   }
   function salin(v) { return v == null ? v : JSON.parse(JSON.stringify(v)); }
-  function isiC(aksi, data, v) { if (!TANPA_SIMPAN.test(aksi)) { C[kunciC(aksi, data)] = { t: Date.now(), v: v }; simpanC(); } }
+  function isiC(aksi, data, v) { if (!tanpaSimpan(aksi, data)) { C[kunciC(aksi, data)] = { t: Date.now(), v: v }; simpanC(); } }
   function kosongkanC(semua) {
     Object.keys(C).forEach(function (k) { if (semua || !/^(status|awal)\|/.test(k)) delete C[k]; });
     simpanC();
   }
+  // 1.44: setelah menyimpan, simpanan TIDAK dihapus (agar pindah halaman tetap langsung tampil), hanya ditandai lama.
+  // Bacaan dalam 10 detik setelah menyimpan diambil dari server dulu, supaya hasil simpanan langsung terlihat.
+  var tulisAkhir = (function () { try { return Number(localStorage.getItem('sppg.tulis') || 0); } catch (e) { return 0; } })();
+  function tandaiLama() { tulisAkhir = Date.now(); try { localStorage.setItem('sppg.tulis', String(tulisAkhir)); } catch (e) {} Object.keys(C).forEach(function (k) { if (!/^(status|awal)\|/.test(k)) C[k].t = 0; }); simpanC(); }
   var tSegar, ruteSaatMinta;
   /** Data baru dari server berbeda dari yang tampil: gambar ulang layar bila aman (tidak sedang mengisi/memindai). */
   function segarkanLayar() {
@@ -226,10 +237,22 @@
   }
 
   function api(aksi, data, ulang, saatBaru) {
-    if (BACA.test(aksi) && !ulang) {
-      var e = TANPA_SIMPAN.test(aksi) ? null : C[kunciC(aksi, data)];
+    var baca = bacaan(aksi, data);
+    if (baca && !ulang) {
+      var e = tanpaSimpan(aksi, data) ? null : C[kunciC(aksi, data)];
       if (e && Date.now() - e.t < SEGAR_MS) return Promise.resolve(salin(e.v));
       var p = apiJaringan(aksi, data).then(function (v) { isiC(aksi, data, v); return v; });
+      if (e && Date.now() - tulisAkhir < 10000) return p.catch(function () { return salin(e.v); });
+      // Data yang ditandai lama karena ada penyimpanan: tunggu server sebentar (1,2 dtk); bila lambat, tampilkan simpanan lalu segarkan.
+      if (e && e.t === 0) {
+        ruteSaatMinta = location.hash;
+        var tampil = false;
+        return Promise.race([p.then(function (v) { tampil = true; return v; }), new Promise(function (ok) { setTimeout(ok, 1200); }).then(function () {
+          if (tampil) return null;
+          p.then(function (v) { if (JSON.stringify(v) !== JSON.stringify(e.v)) (saatBaru || segarkanLayar)(v); }, function () {});
+          return salin(e.v);
+        })]).then(function (v) { return v === null ? p : v; });
+      }
       if (e) {
         ruteSaatMinta = location.hash;
         p.then(function (v) { if (JSON.stringify(v) !== JSON.stringify(e.v)) (saatBaru || segarkanLayar)(v); }, function () {});
@@ -237,8 +260,8 @@
       }
       return p;
     }
-    if (BACA.test(aksi)) return apiJaringan(aksi, data);
-    return api1(aksi, data).then(function (v) { kosongkanC(); return v; });
+    if (baca) return apiJaringan(aksi, data).then(function (v) { isiC(aksi, data, v); return v; });
+    return api1(aksi, data).then(function (v) { if (!/^(laporCsp)$/.test(aksi)) tandaiLama(); return v; });
   }
   function apiJaringan(aksi, data, ulang) {
     return api1(aksi, data).catch(function (e) {
@@ -738,6 +761,16 @@
   }
 
   // ---------- beranda ----------
+  /** 1.44: urutan Beranda tetap, apa pun urutan modul menambahkan kartunya:
+   *  sapaan → shift saya → yang perlu ditindaklanjuti → pintasan → kehadiran → tugas → menu → insentif → tautan → angka → data diri → penyiapan. */
+  var URUT_BERANDA = [['.sapa', 10], ['.b-shift', 12], ['.perhatian', 20], ['.b-tindakan', 21], ['.b-ajuan', 22], ['.kesiapan', 23], ['.aksi-cepat', 30], ['.b-pindai', 31], ['.b-hadir', 32],
+    ['#beranda_tugas', 34], ['#kartu_tbg', 35], ['.b-menu', 40], ['.kartu-rapor', 44], ['.b-insentif', 45], ['.b-tautan', 50], ['#beranda_teladan', 60], ['.b-ringkas', 70], ['.b-divisi', 70], ['.b-lengkapi', 80], ['.b-penyiapan', 85]];
+  function susunBeranda(main) {
+    var anak = Array.prototype.slice.call(main.children), nilai = function (el) { for (var i = 0; i < URUT_BERANDA.length; i++) if (el.matches(URUT_BERANDA[i][0])) return URUT_BERANDA[i][1]; return 55; };
+    anak.map(function (el, i) { return { el: el, n: nilai(el), i: i }; }).sort(function (a, b) { return a.n - b.n || a.i - b.i; }).forEach(function (x) { main.appendChild(x.el); });
+    // Tautan kecil (Grafik & laporan, Tanya SIPANDAI) dijajar dua kolom
+    var t = $$('.b-tautan', main); if (t.length > 1) { var g = document.createElement('div'); g.className = 'b-tautan-grup'; t[0].parentNode.insertBefore(g, t[0]); t.forEach(function (x) { g.appendChild(x); }); }
+  }
   function vBeranda(main) {
     api('beranda').then(function (b) {
       var jam = new Date().getHours();
@@ -749,11 +782,11 @@
         (s.orang.foto ? '<img class="sapa-foto" src="' + esc(s.orang.foto) + '" alt="">' : '<span class="sapa-foto">' + inisial(s.orang.panggilan || s.orang.nama) + '</span>') + '</div>';
       var kl = b.saya && b.saya.kelengkapan;
       if (kl && kl.total && kl.persen < 100 && !s.pemasok) {
-        h += '<a class="kartu" href="#/saya" style="display:block;text-decoration:none;color:inherit;margin-bottom:14px"><div class="baris antara"><b>Lengkapi data diri Anda</b><span class="lencana kuning">' + kl.terisi + ' dari ' + kl.total + '</span></div>' +
+        h += '<a class="kartu b-lengkapi" href="#/saya" style="display:block;text-decoration:none;color:inherit;margin-bottom:14px"><div class="baris antara"><b>Lengkapi data diri Anda</b><span class="lencana kuning">' + kl.terisi + ' dari ' + kl.total + '</span></div>' +
           '<div class="batang" style="margin:10px 0 6px"><i style="width:' + kl.persen + '%"></i></div><span class="kecil mute">Belum diisi: ' + esc(kl.kurang.slice(0, 4).join(', ')) + (kl.kurang.length > 4 ? ', …' : '') + '</span></a>';
       }
       if (b.tindakan && b.tindakan.length) {
-        h += '<div class="kartu sorot" style="margin-bottom:14px"><h2 style="margin-top:0">Perlu tindakan</h2>' + b.tindakan.map(function (x) {
+        h += '<div class="kartu sorot b-tindakan" style="margin-bottom:14px"><h2 style="margin-top:0">Perlu tindakan</h2>' + b.tindakan.map(function (x) {
           return '<a class="cek" href="' + esc(x.ke) + '"><span class="lencana kuning">' + x.jumlah + '</span><span>' + esc(x.label) + '</span></a>';
         }).join('') + '</div>';
       }
@@ -768,30 +801,28 @@
       (window.Portal.BERANDA || []).forEach(function (f) { h += f(b) || ''; });
       if (b.ringkas) {
         var R = b.ringkas;
-        h += '<div class="angka4" style="margin-bottom:14px">' + [['Relawan aktif', R.relawanAktif, '#/orang/relawan'], ['Divisi', R.divisi, '#/pengaturan/divisi'], ['Shift', R.shift, '#/pengaturan/shift'], ['Instansi aktif', R.instansi, '#/penerima/instansi']].map(function (x) {
+        h += '<div class="angka4 b-ringkas" style="margin-bottom:14px">' + [['Relawan aktif', R.relawanAktif, '#/orang/relawan'], ['Divisi', R.divisi, '#/pengaturan/divisi'], ['Shift', R.shift, '#/pengaturan/shift'], ['Instansi aktif', R.instansi, '#/penerima/instansi']].map(function (x) {
           return '<a class="kartu" href="' + x[2] + '" style="text-decoration:none;color:inherit"><div class="angka">' + esc(x[1]) + '</div><span class="mute">' + esc(x[0]) + '</span></a>';
         }).join('') + '</div>';
-        if (b.ajuanMenunggu) h += '<a class="kartu" href="#/orang/ajuan" style="display:block;text-decoration:none;color:inherit;margin-bottom:14px"><div class="baris antara"><b>Perlu tindakan: ajuan perubahan data</b><span class="lencana kuning">' + b.ajuanMenunggu + ' menunggu</span></div></a>';
+        if (b.ajuanMenunggu) h += '<a class="kartu b-ajuan" href="#/orang/ajuan" style="display:block;text-decoration:none;color:inherit;margin-bottom:14px"><div class="baris antara"><b>Perlu tindakan: ajuan perubahan data</b><span class="lencana kuning">' + b.ajuanMenunggu + ' menunggu</span></div></a>';
         var belum = b.penyiapan.filter(function (x) { return !x.selesai; }).length;
         var tujuan = { profil: '#/pengaturan/profil', divisi: '#/pengaturan/divisi', jabatan: '#/pengaturan/jabatan', shift: '#/pengaturan/shift', relawan: '#/orang/relawan', instansi: '#/penerima/instansi', wa: '#/pengaturan/wa', tarif: '#/upah/tarif', menu: '#/menu/bank' };
         if (belum) {
-          h += '<div class="kartu" style="margin-bottom:14px"><div class="baris antara"><h2 style="margin:0">Penyiapan portal</h2><span class="lencana">' + (b.penyiapan.length - belum) + ' dari ' + b.penyiapan.length + '</span></div>' +
-            b.penyiapan.map(function (x) { return '<a class="cek" href="' + tujuan[x.k] + '" style="text-decoration:none;color:inherit"><span class="bul ' + (x.selesai ? 'ya' : '') + '">' + (x.selesai ? '✓' : '') + '</span><span>' + esc(x.label) + '</span></a>'; }).join('') + '</div>';
+          // 1.44: dilipat — cukup satu baris kemajuan; rincian dibuka bila perlu
+          h += '<details class="kartu b-penyiapan" style="margin-bottom:14px"><summary class="baris antara"><b>Penyiapan portal</b><span class="lencana">' + (b.penyiapan.length - belum) + ' dari ' + b.penyiapan.length + '</span></summary>' +
+            '<div class="batang" style="margin:10px 0 4px"><i style="width:' + Math.round((b.penyiapan.length - belum) * 100 / b.penyiapan.length) + '%"></i></div>' +
+            b.penyiapan.map(function (x) { return '<a class="cek" href="' + tujuan[x.k] + '" style="text-decoration:none;color:inherit"><span class="bul ' + (x.selesai ? 'ya' : '') + '">' + (x.selesai ? '✓' : '') + '</span><span>' + esc(x.label) + '</span></a>'; }).join('') + '</details>';
         }
-        if (b.perDivisi && b.perDivisi.length) {
-          var maks = Math.max.apply(null, b.perDivisi.map(function (x) { return x.jumlah; }).concat([1]));
-          h += '<div class="kartu"><h2>Relawan aktif per divisi</h2>' + b.perDivisi.map(function (x) {
-            return '<div style="margin:10px 0"><div class="baris antara kecil"><span>' + esc(x.nama) + '</span><b>' + x.jumlah + '</b></div><div class="batang"><i style="width:' + Math.round(x.jumlah * 100 / maks) + '%"></i></div></div>';
-          }).join('') + '</div>';
-        }
+        // 1.44: "Relawan aktif per divisi" dipindah ke Grafik & laporan (Beranda hanya yang perlu dilihat hari ini)
       } else if (b.divisiSaya) {
-        h += '<div class="kartu"><span class="mute">Divisi Anda</span><div class="angka">' + esc(b.divisiSaya.nama || '-') + '</div><span>' + b.divisiSaya.jumlah + ' relawan aktif</span></div>';
+        h += '<div class="kartu b-divisi"><span class="mute">Divisi Anda</span><div class="angka">' + esc(b.divisiSaya.nama || '-') + '</div><span>' + b.divisiSaya.jumlah + ' relawan aktif</span></div>';
       } else {
         h += '<div class="grid">' + S.sesi.menu.filter(function (m) { return m.k !== 'BERANDA'; }).map(function (m) {
           return '<a class="kartu" href="#/' + m.k.toLowerCase() + '" style="text-decoration:none;color:inherit"><div class="baris">' + ikon(m.k.toLowerCase()) + '<b>' + esc(m.nama) + '</b></div></a>';
         }).join('') + '</div>';
       }
       main.innerHTML = h;
+      susunBeranda(main);
       $$('[data-aksi]', main).forEach(function (x) { var f = window.Portal.AKSI && window.Portal.AKSI[x.dataset.aksi]; if (f) x.onclick = function (ev) { ev.preventDefault(); f(x); }; });
     }, function (e) { gagalMuat(main, e, function () { vBeranda(main); }); });
   }

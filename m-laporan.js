@@ -76,6 +76,14 @@
     $$('[data-hr]', w).forEach(function (b) { b.onclick = function () { w.dataset.hari = b.dataset.hr; vGrafik(w, Number(b.dataset.hr)); }; });
     P.api('grafik', { hari: n }).then(function (g) {
       $('#gr_isi', w).innerHTML = g.bagian.length ? g.bagian.map(function (b) { return kartuGrafik(b, g.hari); }).join('') : P.kosong('Belum ada grafik untuk peran Anda', 'Grafik muncul sesuai menu yang bisa Anda buka.');
+      // 1.44: "Relawan aktif per divisi" (dulu di Beranda) — dari data Beranda yang sudah tersimpan
+      P.api('beranda').then(function (b) {
+        var d = b.perDivisi || []; if (!d.length || !$('#gr_isi', w)) return;
+        var maks = Math.max.apply(null, d.map(function (x) { return x.jumlah; }).concat([1])), el = document.createElement('div');
+        el.className = 'kartu'; el.style.marginBottom = '14px';
+        el.innerHTML = '<h2 style="margin-top:0">Relawan aktif per divisi</h2>' + d.map(function (x) { return '<div style="margin:10px 0"><div class="baris antara kecil"><span>' + esc(x.nama) + '</span><b>' + x.jumlah + '</b></div><div class="batang"><i style="width:' + Math.round(x.jumlah * 100 / maks) + '%"></i></div></div>'; }).join('');
+        $('#gr_isi', w).appendChild(el);
+      }, function () {});
     }, function (e) { P.gagalMuat($('#gr_isi', w), e, function () { vGrafik(w, n); }); });
   }
 
@@ -213,7 +221,7 @@
     var j = b.insentifJalan; if (!j) return '';
     if (!j.periode) return '';
     var bk = j.belumKonfirmasi || [];
-    return '<a class="kartu" href="#/upah" style="display:block;text-decoration:none;color:inherit;margin-bottom:14px"><div class="baris antara"><div><span class="kecil mute">Perkiraan insentif ' + (j.jenis === 'PIC' ? 'PIC' : '') + ' periode berjalan</span><div><b>' + esc(j.periode.nama) + '</b></div><span class="kecil mute">' + esc(P.tglIndo(j.periode.mulai)) + ' – ' + esc(P.tglIndo(j.periode.selesai)) + '</span></div>' +
+    return '<a class="kartu b-insentif" href="#/upah" style="display:block;text-decoration:none;color:inherit;margin-bottom:14px"><div class="baris antara"><div><span class="kecil mute">Perkiraan insentif ' + (j.jenis === 'PIC' ? 'PIC' : '') + ' periode berjalan</span><div><b>' + esc(j.periode.nama) + '</b></div><span class="kecil mute">' + esc(P.tglIndo(j.periode.mulai)) + ' – ' + esc(P.tglIndo(j.periode.selesai)) + '</span></div>' +
       '<div style="text-align:right"><div class="angka" style="font-size:22px">' + rp(j.total) + '</div><span class="kecil mute">' + j.hari + ' hari ' + (j.jenis === 'PIC' ? 'terkonfirmasi' : 'dibayar') + '</span></div></div>' +
       (j.picCadangan ? '<p class="kecil mute" style="margin:8px 0 0">Insentif PIC dihitung untuk PIC utama instansi.</p>' : '') +
       (bk.length ? '<p class="kecil" style="margin:8px 0 0;color:var(--kuning-tua,#92400e)">' + bk.length + ' hari belum dikonfirmasi (' + bk.slice(-4).map(function (t) { return Number(t.slice(8, 10)) + '/' + Number(t.slice(5, 7)); }).join(', ') + '). Konfirmasi di menu Penerima Manfaat supaya terhitung.</p>' : '') +
@@ -221,7 +229,7 @@
   });
   P.BERANDA.push(function (b) {
     if (P.S.sesi && P.S.sesi.pemasok) return '';
-    return '<a class="kartu" href="#/laporan" style="display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit;margin-bottom:14px">' + P.ikon('penilaian') + '<div><b>Grafik & laporan</b><div class="kecil mute">Tren kehadiran, porsi, stok, biaya' + (b.ai ? ', dan asisten AI' : '') + '</div></div></a>';
+    return '<a class="kartu b-tautan" href="#/laporan" style="display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit;margin-bottom:14px">' + P.ikon('penilaian') + '<div><b>Grafik & laporan</b><div class="kecil mute">Tren kehadiran, porsi, stok, biaya' + (b.ai ? ', dan asisten AI' : '') + '</div></div></a>';
   });
 
   // ================= PENGATURAN › SISTEM: uji teknis (dipanggil app.js) =================

@@ -739,18 +739,18 @@
   P.BERANDA.push(function (b) {
     var h = '';
     if (b.shiftHariIni) {
-      h += '<div class="kartu sorot" style="margin-bottom:14px"><div class="baris antara"><h2 style="margin:0">Shift Anda</h2><a class="btn utama" href="#/kehadiran/kartusaya">Tampilkan kartu absen</a></div>' +
+      h += '<div class="kartu sorot b-shift" style="margin-bottom:14px"><div class="baris antara"><h2 style="margin:0">Shift Anda</h2><a class="btn utama" href="#/kehadiran/kartusaya">Tampilkan kartu absen</a></div>' +
         (b.liburHariIni ? '<p class="libur-hari">Hari ini libur: <b>' + esc(b.liburHariIni) + '</b></p>' : '') +
         (b.shiftHariIni.length ? b.shiftHariIni.map(function (j) { return '<div class="baris antara" style="margin-top:8px"><span>' + A.namaHari(j.tanggal) + ' · ' + esc(j.shift || '') + ' ' + jam(j.mulai) + '–' + jam(j.selesai) + '</span>' + A.lencanaHadir(j.status) + '</div>'; }).join('') : (b.liburHariIni ? '' : '<p class="mute">Tidak ada shift hari ini dan besok.</p>')) + '</div>';
     }
     if (b.hadirHariIni && Object.keys(b.hadirHariIni).length) {
       var R = b.hadirHariIni;
-      h += '<a class="kartu" href="#/kehadiran/papan" style="display:block;text-decoration:none;color:inherit;margin-bottom:14px"><h2 style="margin-top:0">Kehadiran hari ini</h2><div class="angka4">' +
+      h += '<a class="kartu b-hadir" href="#/kehadiran/papan" style="display:block;text-decoration:none;color:inherit;margin-bottom:14px"><h2 style="margin-top:0">Kehadiran hari ini</h2><div class="angka4">' +
         [['Hadir', (R.HADIR || 0) + (R.TERLAMBAT || 0) + (R.SEDANG_BEKERJA || 0)], ['Terlambat', R.TERLAMBAT || 0], ['Belum absen', R.BELUM_ABSEN || 0], ['Alfa', R.ALFA || 0]].map(function (x) {
           return '<div><div class="angka" style="font-size:24px">' + x[1] + '</div><span class="kecil mute">' + x[0] + '</span></div>';
         }).join('') + '</div></a>';
     }
-    if (P.S.sesi && P.S.sesi.petugas && !b.shiftHariIni) h += '<a class="kartu sorot" href="#/kehadiran/pindai" style="display:block;text-decoration:none;color:inherit;margin-bottom:14px"><b>Buka layar pindai absen</b><p class="kecil mute" style="margin:4px 0 0">Pindai QR relawan saat masuk dan pulang.</p></a>';
+    if (P.S.sesi && P.S.sesi.petugas && !b.shiftHariIni) h += '<a class="kartu sorot b-pindai" href="#/kehadiran/pindai" style="display:block;text-decoration:none;color:inherit;margin-bottom:14px"><b>Buka layar pindai absen</b><p class="kecil mute" style="margin:4px 0 0">Pindai QR relawan saat masuk dan pulang.</p></a>';
     return h;
   });
 

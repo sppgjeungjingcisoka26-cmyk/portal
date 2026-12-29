@@ -1142,7 +1142,8 @@
   }
 
   // ---------- Stiker bungkus kotak alat (6 sisi) ----------
-  var UNGU_TUA = '#1d1033', UNGU_MID = '#4a2373', LILA = '#c9b3e3', LILA_MUDA = '#d8c7ee';
+  // 1.44: desain baru — biru tua BGN + aksen emas, dua logo, panduan bergambar, arti bunyi berwarna, perawatan, QR Portal.
+  var NAVY_TUA = '#081634', NAVY = '#13357a', BIRU_MUDA = '#a9c8ff', TEKS_LEMBUT = '#dbe7ff', EMAS = '#f4b938', MERAH_POTONG = '#e0245e';
   var IK2 = {
     kartu: 'M3 6h18v12H3z M6 10h5 M6 14h7',
     layar: 'M3 5h18v11H3z M8 20h8 M12 16v4',
@@ -1150,117 +1151,197 @@
     bunyi: 'M4 9v6h4l5 4V5L8 9z M16 9a4 4 0 0 1 0 6 M18.5 6.5a8 8 0 0 1 0 11',
     qr: 'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h2v2h-2z M18 14h2v2 M14 18h2v2 M18 18h2v2h-2',
     awan: 'M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.5 3.5 0 0 0 7 18z',
-    petir: 'M13 2 4 14h7l-1 8 9-12h-7z'
+    petir: 'M13 2 4 14h7l-1 8 9-12h-7z',
+    tetes: 'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z',
+    larang: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M5.6 5.6l12.8 12.8',
+    steker: 'M9 2v5 M15 2v5 M6 7h12v4a6 6 0 0 1-12 0z M12 17v5',
+    lap: 'M4 7h16v11H4z M4 11h16 M8 7V4h8v3',
+    matahari: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M12 2v2 M12 20v2 M4.9 4.9l1.4 1.4 M17.7 17.7l1.4 1.4 M2 12h2 M20 12h2 M4.9 19.1l1.4-1.4 M17.7 6.3l1.4-1.4',
+    centang: 'M5 12l5 5L20 7',
+    jam: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7v5l3 2'
   };
   function ikon2(c, nama, cx, cy, uk, warna, tebal) {
     var p = new Path2D(IK2[nama] || IKON[nama] || IKON.perisai), sk = uk / 24;
     c.save(); c.translate(cx - uk / 2, cy - uk / 2); c.scale(sk, sk); c.strokeStyle = warna; c.lineWidth = tebal || 1.8; c.lineCap = 'round'; c.lineJoin = 'round'; c.stroke(p); c.restore();
   }
-  function latarPanel(c, x, y, w, h) {
-    var g = c.createLinearGradient(x, y, x + w, y + h); g.addColorStop(0, UNGU_TUA); g.addColorStop(1, UNGU_MID); c.fillStyle = g; c.fillRect(x, y, w, h);
+  /** Latar biru tua bergradasi + pola garis miring halus di pojok + garis emas tipis di tepi atas. */
+  function latarPanel(c, x, y, w, h, s) {
+    var g = c.createLinearGradient(x, y, x + w, y + h); g.addColorStop(0, NAVY_TUA); g.addColorStop(1, NAVY); c.fillStyle = g; c.fillRect(x, y, w, h);
+    c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
+    c.strokeStyle = 'rgba(255,255,255,.045)'; c.lineWidth = Math.max(1, 1.6 * s);
+    for (var k = -h; k < w * 0.45; k += 5 * s) { c.beginPath(); c.moveTo(x + w - k, y); c.lineTo(x + w - k - h, y + h); c.stroke(); }
+    var rg = c.createRadialGradient(x + w * 0.85, y + h * 0.1, 0, x + w * 0.85, y + h * 0.1, Math.max(w, h) * 0.6); rg.addColorStop(0, 'rgba(120,170,255,.18)'); rg.addColorStop(1, 'rgba(120,170,255,0)');
+    c.fillStyle = rg; c.fillRect(x, y, w, h);
+    c.restore();
   }
-  function garisTipis(c, x1, y1, x2, y2, s) { c.fillStyle = 'rgba(255,255,255,.22)'; c.fillRect(x1, y1, x2 - x1, Math.max(1, 0.25 * s)); }
-  /** Menggambar satu sisi kotak. o: { s, P, L, T, model, sppg, logo, kabel } — ukuran dalam mm, (x,y) dalam px termasuk bleed. */
+  function garisTipis(c, x1, y1, x2, y2, s, warna) { c.fillStyle = warna || 'rgba(255,255,255,.2)'; c.fillRect(x1, y1, x2 - x1, Math.max(1, 0.25 * s)); }
+  function logoBulat(c, img, cx, cy, r, s) {
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = EMAS; c.lineWidth = Math.max(1, 0.35 * s); c.stroke();
+    if (img) gambarContain(c, img, cx - r * 0.78, cy - r * 0.78, r * 1.56, r * 1.56);
+  }
+  function chipBunyi(c, x, y, w, h, s, warna, judul, isi) {
+    kotakBulat(c, x, y, w, h, h / 2); c.fillStyle = 'rgba(255,255,255,.08)'; c.fill(); c.strokeStyle = warna; c.lineWidth = Math.max(1, 0.3 * s); c.stroke();
+    c.fillStyle = warna; c.beginPath(); c.arc(x + h / 2, y + h / 2, h * 0.3, 0, Math.PI * 2); c.fill();
+    huruf(c, s, 800, 4.6); c.fillStyle = '#fff'; c.textAlign = 'left'; c.fillText(judul, x + h * 0.95, y + h * 0.62);
+    var lj = c.measureText(judul).width; huruf(c, s, 500, 4.2); c.fillStyle = TEKS_LEMBUT; c.fillText(isi, x + h * 0.95 + lj + 1.2 * s, y + h * 0.62);
+  }
+  function jendela(c, x, y, w, h, s, label, ukuran) {
+    kotakBulat(c, x - 3 * s, y - 3 * s, w + 6 * s, h + 6 * s, 2.5 * s); c.fillStyle = '#040b1c'; c.fill();
+    c.strokeStyle = 'rgba(244,185,56,.55)'; c.lineWidth = Math.max(1, 0.3 * s); c.stroke();
+    c.fillStyle = '#ffffff'; c.fillRect(x, y, w, h);
+    c.save(); c.setLineDash([1.2 * s, 0.8 * s]); c.strokeStyle = MERAH_POTONG; c.lineWidth = Math.max(1, 0.25 * s); c.strokeRect(x, y, w, h); c.restore();
+    huruf(c, s, 700, h > 20 * s ? 5 : 3.6); c.fillStyle = MERAH_POTONG; c.textAlign = 'center'; c.fillText(label, x + w / 2, y + h / 2 + 0.6 * s);
+    huruf(c, s, 500, 3.4); c.fillStyle = '#8b97b3'; c.fillText(ukuran, x + w / 2, y + h / 2 + 4 * s); c.textAlign = 'left';
+  }
+  /** Menggambar satu sisi kotak. o: { s, P, L, T, model, sppg, logo, bgn, qr, url, kabel, angka } — ukuran dalam mm, (x,y) dalam px termasuk bleed. */
   function sisiKotak(c, jenis, X, Y, o) {
     var s = o.s, M = function (mm) { return mm * s; };
     var w = jenis === 'depan' || jenis === 'belakang' ? o.P : jenis === 'atas' || jenis === 'bawah' ? o.P : o.L;
     var h = jenis === 'depan' || jenis === 'belakang' ? o.L : o.T;
     var b = o.b || 0;
-    latarPanel(c, X, Y, M(w + 2 * b), M(h + 2 * b));
+    latarPanel(c, X, Y, M(w + 2 * b), M(h + 2 * b), s);
     var x0 = X + M(b), y0 = Y + M(b), tx = function (mm) { return x0 + M(mm); }, ty = function (mm) { return y0 + M(mm); };
     c.textBaseline = 'alphabetic'; c.textAlign = 'left';
+    var namaSppg = String(o.sppg.nama || 'SPPG').toUpperCase();
     if (jenis === 'depan') {
-      // kepala: logo + SIPRES + model
-      var lg = 11;
-      c.fillStyle = '#fff'; c.beginPath(); c.arc(tx(6 + lg / 2), ty(6 + lg / 2), M(lg / 2 + 0.4), 0, Math.PI * 2); c.fill();
-      if (o.logo) gambarContain(c, o.logo, tx(6.6), ty(6.6), M(lg - 1.2), M(lg - 1.2));
-      huruf(c, s, 800, 17); c.fillStyle = '#fff'; teksSpasi(c, 'SIPRES', tx(6 + lg + 3.5), ty(13.6), M(0.9), 'kiri');
-      huruf(c, s, 700, 5.2); c.fillStyle = LILA_MUDA; teksSpasi(c, 'SMART ATTENDANCE DEVICE', tx(6 + lg + 3.6), ty(17.4), M(0.35), 'kiri');
-      huruf(c, s, 800, 6.4); c.fillStyle = LILA; teksSpasi(c, o.model, tx(w - 6), ty(10.6), M(0.3), 'kanan');
-      huruf(c, s, 500, 4.6); c.fillStyle = LILA_MUDA; c.textAlign = 'right'; c.fillText('RFID + QR CODE', tx(w - 6), ty(15.6)); c.textAlign = 'left';
-      garisTipis(c, tx(6), ty(21), tx(w - 6), 0, s);
-      // jendela layar (dibiarkan bening): bingkai + garis lubang
+      // kepala: logo BGN + logo SPPG, SIPRES, slogan; kanan: model
+      logoBulat(c, o.bgn, tx(11), ty(11.5), M(5.6), s);
+      logoBulat(c, o.logo, tx(23.5), ty(11.5), M(5.6), s);
+      huruf(c, s, 800, 17); c.fillStyle = '#fff'; teksSpasi(c, 'SIPRES', tx(32.5), ty(13.4), M(0.9), 'kiri');
+      huruf(c, s, 700, 5); c.fillStyle = EMAS; teksSpasi(c, 'SISTEM PRESENSI SPPG', tx(32.6), ty(17.6), M(0.4), 'kiri');
+      huruf(c, s, 800, 6.4); c.fillStyle = '#fff'; teksSpasi(c, o.model, tx(w - 6), ty(10.4), M(0.3), 'kanan');
+      huruf(c, s, 600, 4.4); c.fillStyle = BIRU_MUDA; c.textAlign = 'right'; c.fillText('RFID · QR · OFFLINE', tx(w - 6), ty(15.2)); c.textAlign = 'left';
+      huruf(c, s, 500, 3.6); c.fillStyle = 'rgba(255,255,255,.62)'; c.textAlign = 'right'; c.fillText(namaSppg, tx(w - 6), ty(19.4)); c.textAlign = 'left';
+      garisTipis(c, tx(6), ty(22), tx(w - 6), 0, s, 'rgba(244,185,56,.55)');
+      // jendela layar LCD (+ angka 4 digit bila ada)
       var lx = 8, ly = 30, lw = 72, lh = 26;
-      kotakBulat(c, tx(lx - 3), ty(ly - 3), M(lw + 6), M(lh + 6), M(2.5)); c.fillStyle = '#0b0614'; c.fill();
-      c.fillStyle = '#ffffff'; c.fillRect(tx(lx), ty(ly), M(lw), M(lh));
-      c.save(); c.setLineDash([M(1.2), M(0.8)]); c.strokeStyle = '#e0245e'; c.lineWidth = Math.max(1, M(0.25)); c.strokeRect(tx(lx), ty(ly), M(lw), M(lh)); c.restore();
-      huruf(c, s, 700, 5); c.fillStyle = '#e0245e'; c.textAlign = 'center'; c.fillText('POTONG — JENDELA LAYAR BENING', tx(lx + lw / 2), ty(ly + lh / 2 + 0.8));
-      huruf(c, s, 500, 3.8); c.fillStyle = '#9a8db0'; c.fillText(lw + ' × ' + lh + ' mm', tx(lx + lw / 2), ty(ly + lh / 2 + 4.4));
+      jendela(c, tx(lx), ty(ly), M(lw), M(lh), s, 'POTONG — JENDELA LAYAR BENING', lw + ' × ' + lh + ' mm');
       if (o.angka) {
-        // jendela layar angka 4 digit (TM1637) di bawah LCD
         var ax = lx, ay = ly + lh + 6, aw = 31, ah = 14;
-        kotakBulat(c, tx(ax - 2), ty(ay - 2), M(aw + 4), M(ah + 4), M(2)); c.fillStyle = '#0b0614'; c.fill();
-        c.fillStyle = '#ffffff'; c.fillRect(tx(ax), ty(ay), M(aw), M(ah));
-        c.save(); c.setLineDash([M(1.2), M(0.8)]); c.strokeStyle = '#e0245e'; c.lineWidth = Math.max(1, M(0.25)); c.strokeRect(tx(ax), ty(ay), M(aw), M(ah)); c.restore();
-        huruf(c, s, 700, 3.6); c.fillStyle = '#e0245e'; c.textAlign = 'center'; c.fillText('POTONG', tx(ax + aw / 2), ty(ay + ah / 2 - 0.2));
-        huruf(c, s, 500, 3.2); c.fillStyle = '#9a8db0'; c.fillText(aw + ' × ' + ah + ' mm', tx(ax + aw / 2), ty(ay + ah / 2 + 3.4));
-        c.textAlign = 'left'; huruf(c, s, 800, 5.4); c.fillStyle = '#fff'; teksSpasi(c, 'JAM · HADIR', tx(ax + aw + 5), ty(ay + 5.4), M(0.3), 'kiri');
-        huruf(c, s, 500, 4.2); c.fillStyle = LILA_MUDA; c.fillText('In = masuk · Out = pulang · Err = ditolak', tx(ax + aw + 5), ty(ay + 10.4));
-      } else { huruf(c, s, 700, 5); c.fillStyle = LILA_MUDA; teksSpasi(c, 'LAYAR STATUS', tx(lx + lw / 2), ty(ly + lh + 7), M(0.35), 'tengah'); }
-      // zona tempel kartu (di atas modul RC522)
+        jendela(c, tx(ax), ty(ay), M(aw), M(ah), s, 'POTONG', aw + ' × ' + ah + ' mm');
+        huruf(c, s, 800, 5.4); c.fillStyle = '#fff'; teksSpasi(c, 'JAM · HADIR', tx(ax + aw + 5), ty(ay + 5.2), M(0.3), 'kiri');
+        huruf(c, s, 500, 4.2); c.fillStyle = TEKS_LEMBUT; c.fillText('In masuk · Out pulang · Err ditolak', tx(ax + aw + 5), ty(ay + 10.2));
+      } else { huruf(c, s, 700, 5); c.fillStyle = BIRU_MUDA; teksSpasi(c, 'LAYAR STATUS', tx(lx + lw / 2), ty(ly + lh + 7), M(0.35), 'tengah'); }
+      // zona tempel kartu: cincin emas berlapis
       var cx = w - 6 - Math.min(26, (w - lx - lw - 14) / 2), cy = ly + lh / 2 + 1, r = Math.min(23, (w - lx - lw - 16) / 2, (h - 32) / 2);
-      [[r + 3.2, 'rgba(201,179,227,.18)'], [r, 'rgba(201,179,227,.32)']].forEach(function (z) { c.fillStyle = z[1]; c.beginPath(); c.arc(tx(cx), ty(cy), M(z[0]), 0, Math.PI * 2); c.fill(); });
-      c.strokeStyle = '#fff'; c.lineWidth = M(0.6); c.beginPath(); c.arc(tx(cx), ty(cy), M(r - 2.5), 0, Math.PI * 2); c.stroke();
-      ikonRfid(c, tx(cx - r * 0.28), ty(cy - r * 0.2), M(r * 0.95), '#fff');
-      huruf(c, s, 800, 6.2); c.fillStyle = '#fff'; c.textAlign = 'center'; c.fillText('TEMPEL KARTU', tx(cx), ty(cy + r * 0.48));
-      huruf(c, s, 600, 4.4); c.fillStyle = LILA_MUDA; c.fillText('DI SINI', tx(cx), ty(cy + r * 0.48 + 3.4));
-      // kaki: ikon langkah
-      garisTipis(c, tx(6), ty(h - 13), tx(w - 6), 0, s);
+      [[r + 3.6, 'rgba(169,200,255,.10)'], [r + 1.4, 'rgba(169,200,255,.18)'], [r - 1, 'rgba(8,22,52,.55)']].forEach(function (z) { c.fillStyle = z[1]; c.beginPath(); c.arc(tx(cx), ty(cy), M(z[0]), 0, Math.PI * 2); c.fill(); });
+      c.strokeStyle = EMAS; c.lineWidth = M(0.7); c.beginPath(); c.arc(tx(cx), ty(cy), M(r - 1.6), 0, Math.PI * 2); c.stroke();
+      c.save(); c.setLineDash([M(0.6), M(1.2)]); c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = M(0.35); c.beginPath(); c.arc(tx(cx), ty(cy), M(r + 1.4), 0, Math.PI * 2); c.stroke(); c.restore();
+      ikonRfid(c, tx(cx - r * 0.28), ty(cy - r * 0.22), M(r * 0.95), '#fff');
+      huruf(c, s, 800, 6.2); c.fillStyle = '#fff'; c.textAlign = 'center'; c.fillText('TEMPEL KARTU', tx(cx), ty(cy + r * 0.46));
+      huruf(c, s, 700, 4.4); c.fillStyle = EMAS; c.fillText('DI SINI', tx(cx), ty(cy + r * 0.46 + 3.6));
+      // kaki: 4 langkah bernomor
+      garisTipis(c, tx(6), ty(h - 13.5), tx(w - 6), 0, s);
       var langkah = [['kartu', 'Tempel kartu'], ['bunyi', 'Tunggu bip'], ['layar', 'Cek nama di layar'], ['qr', 'Gangguan? Pindai QR']], kol = (w - 12) / langkah.length;
-      langkah.forEach(function (l, i) { var x = 6 + kol * i; ikon2(c, l[0], tx(x + 3.5), ty(h - 6.8), M(5), LILA, 1.8); huruf(c, s, 600, 4.6); c.fillStyle = '#fff'; c.textAlign = 'left'; c.fillText(l[1], tx(x + 7.4), ty(h - 5.4)); });
-      huruf(c, s, 500, 3.6); c.fillStyle = 'rgba(255,255,255,.6)'; c.textAlign = 'left'; c.fillText(String(o.sppg.nama || '').toUpperCase(), tx(6), ty(25.4));
+      langkah.forEach(function (l, i) {
+        var x = 6 + kol * i;
+        c.fillStyle = 'rgba(244,185,56,.16)'; c.beginPath(); c.arc(tx(x + 3.6), ty(h - 6.8), M(3.6), 0, Math.PI * 2); c.fill();
+        ikon2(c, l[0], tx(x + 3.6), ty(h - 6.8), M(4.6), EMAS, 1.8);
+        huruf(c, s, 700, 3.4); c.fillStyle = BIRU_MUDA; c.textAlign = 'left'; c.fillText('LANGKAH ' + (i + 1), tx(x + 8.6), ty(h - 8.4));
+        huruf(c, s, 700, 4.6); c.fillStyle = '#fff'; c.fillText(l[1], tx(x + 8.6), ty(h - 4.4));
+      });
     } else if (jenis === 'belakang') {
-      var kiri = 6, kanan = w * 0.53;
+      var kiri = 6, kanan = w * 0.54;
       huruf(c, s, 800, 8); c.fillStyle = '#fff'; teksSpasi(c, 'PETUNJUK PENGGUNAAN', tx(kiri), ty(11), M(0.45), 'kiri');
-      var pet = ['Tempelkan kartu petugas pada lingkaran di bagian depan.', 'Tunggu bunyi bip; nama dan MASUK/PULANG tampil di layar.', 'Bunyi 3× berarti ditolak — baca alasannya di layar.', 'Internet putus? Tetap tempel: absen tersimpan dan dikirim otomatis.', 'Alat mati? Pindai QR di belakang kartu melalui petugas absen.'];
+      garisTipis(c, tx(kiri), ty(13), tx(kiri + 26), 0, s, EMAS);
+      var pet = ['Tempelkan kartu petugas pada lingkaran di bagian depan.', 'Tunggu bunyi bip; nama dan MASUK/PULANG tampil di layar.', 'Internet putus? Tetap tempel: absen tersimpan lalu dikirim otomatis.', 'Alat mati? Pindai QR di belakang kartu melalui petugas absen.'];
       var y = 16.5;
       pet.forEach(function (t, i) {
-        c.fillStyle = 'rgba(201,179,227,.35)'; c.beginPath(); c.arc(tx(kiri + 2.4), ty(y + 1.6), M(2.4), 0, Math.PI * 2); c.fill();
-        huruf(c, s, 800, 5); c.fillStyle = '#fff'; c.textAlign = 'center'; c.fillText(String(i + 1), tx(kiri + 2.4), ty(y + 3.2)); c.textAlign = 'left';
-        var bar = pecahKaya(c, t, M(kanan - kiri - 10), s, 5.2, 500); tulisKaya(c, bar, tx(kiri + 6.4), ty(y + 3.2), M(5.2 * PT * 1.3), s, 5.2, '#f1eaf9', 500);
-        bar.forEach(function () {}); y += Math.max(6.4, bar.length * 5.2 * PT * 1.3 + 2.6);
+        c.fillStyle = EMAS; c.beginPath(); c.arc(tx(kiri + 2.4), ty(y + 1.6), M(2.4), 0, Math.PI * 2); c.fill();
+        huruf(c, s, 800, 5); c.fillStyle = NAVY_TUA; c.textAlign = 'center'; c.fillText(String(i + 1), tx(kiri + 2.4), ty(y + 3.2)); c.textAlign = 'left';
+        var bar = pecahKaya(c, t, M(kanan - kiri - 10), s, 5.1, 500); tulisKaya(c, bar, tx(kiri + 6.4), ty(y + 3.2), M(5.1 * PT * 1.3), s, 5.1, TEKS_LEMBUT, 500);
+        y += Math.max(6.2, bar.length * 5.1 * PT * 1.3 + 2.4);
       });
-      y += 1; huruf(c, s, 800, 5.2); c.fillStyle = LILA; teksSpasi(c, 'ARTI BUNYI', tx(kiri), ty(y + 2), M(0.35), 'kiri');
-      huruf(c, s, 500, 4.8); c.fillStyle = '#f1eaf9'; c.fillText('1× berhasil   ·   2× tempel lagi / tersimpan offline   ·   3× ditolak', tx(kiri), ty(y + 7));
-      // kolom kanan: komposisi + papan nama
-      c.fillStyle = 'rgba(255,255,255,.07)'; kotakBulat(c, tx(kanan), ty(5), M(w - kanan - 6), M(h - 22), M(2.5)); c.fill();
-      huruf(c, s, 800, 6.4); c.fillStyle = '#fff'; teksSpasi(c, 'KOMPOSISI & SISTEM', tx(kanan + 4), ty(11), M(0.4), 'kiri');
-      var kom = [['Pengendali', 'ESP32 DevKit V1 · Wi-Fi 2,4 GHz'], ['Pembaca kartu', 'RFID RC522 · 13,56 MHz · MIFARE S50'], ['Layar', o.angka ? 'LCD 16×2 I2C + angka 4 digit TM1637' : 'LCD 16×2 I2C'], ['Indikator', 'Buzzer aktif'], ['Daya', 'Adaptor 9V 1A'], ['Cadangan', 'QR Code di kartu petugas'], ['Sistem', 'SIPRES · Portal SPPG · simpan offline & sinkron otomatis']];
+      y += 1; huruf(c, s, 800, 5.2); c.fillStyle = EMAS; teksSpasi(c, 'ARTI BUNYI', tx(kiri), ty(y + 2), M(0.35), 'kiri');
+      var cw = (kanan - kiri - 6) / 3, chy = y + 4;
+      chipBunyi(c, tx(kiri), ty(chy), M(cw - 1.5), M(6.4), s, '#3ecf8e', '1×', 'berhasil');
+      chipBunyi(c, tx(kiri + cw), ty(chy), M(cw - 1.5), M(6.4), s, EMAS, '2×', 'ulangi');
+      chipBunyi(c, tx(kiri + cw * 2), ty(chy), M(cw - 1.5), M(6.4), s, '#ff5a6e', '3×', 'ditolak');
+      // arti layar (mengisi ruang di bawah arti bunyi)
+      var yl = chy + 11; if (yl + 14 < h - 18) {
+        huruf(c, s, 800, 5.2); c.fillStyle = EMAS; teksSpasi(c, 'ARTI LAYAR', tx(kiri), ty(yl + 2), M(0.35), 'kiri');
+        [['#3ecf8e', 'MASUK / PULANG', 'absen tercatat, nama & jam tampil'], ['#a9c8ff', 'TERSIMPAN', 'internet putus, dikirim otomatis'], ['#ff5a6e', 'DITOLAK', 'baca alasannya, hubungi petugas']].forEach(function (z, i) {
+          var yy = yl + 6.4 + i * 4.6; c.fillStyle = z[0]; c.fillRect(tx(kiri), ty(yy - 2.6), M(1.2), M(3.2));
+          huruf(c, s, 800, 4.2); c.fillStyle = '#fff'; c.textAlign = 'left'; c.fillText(z[1], tx(kiri + 2.6), ty(yy));
+          var lz = c.measureText(z[1]).width; huruf(c, s, 500, 4.2); c.fillStyle = TEKS_LEMBUT; c.fillText(' — ' + z[2], tx(kiri + 2.6) + lz, ty(yy));
+        });
+      }
+      // kolom kanan: komposisi + QR Portal
+      c.fillStyle = 'rgba(255,255,255,.07)'; kotakBulat(c, tx(kanan), ty(5), M(w - kanan - 6), M(h - 23), M(2.5)); c.fill();
+      huruf(c, s, 800, 6.2); c.fillStyle = '#fff'; teksSpasi(c, 'KOMPOSISI & SISTEM', tx(kanan + 4), ty(11), M(0.4), 'kiri');
+      var lebarKom = w - kanan - 6 - (o.qr ? 26 : 0);
+      var kom = [['Pengendali', 'ESP32 · Wi-Fi 2,4 GHz'], ['Pembaca', 'RFID RC522 13,56 MHz'], ['Layar', o.angka ? 'LCD 16×2 + angka 4 digit' : 'LCD 16×2 I2C'], ['Daya', 'Adaptor 9V 1A'], ['Cadangan', 'QR di kartu petugas'], ['Sistem', 'Portal SPPG · offline & sinkron']];
       var yk = 16;
       kom.forEach(function (k) {
-        huruf(c, s, 700, 4.2); c.fillStyle = LILA; c.textAlign = 'left'; c.fillText(k[0].toUpperCase(), tx(kanan + 4), ty(yk + 2.4));
-        var bar = pecahKaya(c, k[1], M(w - kanan - 6 - 30), s, 4.8, 600); tulisKaya(c, bar, tx(kanan + 27), ty(yk + 2.4), M(4.8 * PT * 1.3), s, 4.8, '#ffffff', 600);
-        yk += Math.max(4.6, bar.length * 4.8 * PT * 1.3 + 2);
+        huruf(c, s, 700, 3.8); c.fillStyle = BIRU_MUDA; c.textAlign = 'left'; c.fillText(k[0].toUpperCase(), tx(kanan + 4), ty(yk + 2.4));
+        var bar = pecahKaya(c, k[1], M(lebarKom - 24), s, 4.4, 600); tulisKaya(c, bar, tx(kanan + 22), ty(yk + 2.4), M(4.4 * PT * 1.3), s, 4.4, '#ffffff', 600);
+        yk += Math.max(4.4, bar.length * 4.4 * PT * 1.3 + 1.8);
       });
+      if (o.qr) {
+        var qw = 20, qx = w - 6 - 3 - qw, qy = 14;
+        kotakBulat(c, tx(qx - 1), ty(qy - 1), M(qw + 2), M(qw + 2), M(1.6)); c.fillStyle = '#fff'; c.fill();
+        var n = o.qr.getModuleCount(), sel = qw / n; c.fillStyle = '#081634';
+        for (var qi = 0; qi < n; qi++) for (var qj = 0; qj < n; qj++) if (o.qr.isDark(qi, qj)) c.fillRect(tx(qx + qj * sel), ty(qy + qi * sel), Math.ceil(M(sel)) + 0.5, Math.ceil(M(sel)) + 0.5);
+        huruf(c, s, 700, 3.8); c.fillStyle = EMAS; c.textAlign = 'center'; c.fillText('PORTAL SPPG', tx(qx + qw / 2), ty(qy + qw + 4.2));
+        huruf(c, s, 500, 3.2); c.fillStyle = TEKS_LEMBUT; c.fillText('cek kehadiran Anda', tx(qx + qw / 2), ty(qy + qw + 7.6)); c.textAlign = 'left';
+      }
+      // aturan pakai di kaki panel kanan (tinggi kotak mengikuti isi)
+      var ya = Math.max(yk + 2, o.qr ? 14 + 20 + 10 : 0), lbA = w - kanan - 18, tb = 4 * PT * 1.3;
+      var aturan = ['Satu kartu untuk satu petugas — dilarang menitip absen.', 'Kartu hilang/rusak? Lapor Admin; kartu lama otomatis ditolak.', 'Tidak bisa absen? Petugas absen memindai QR di kartu Anda.'];
+      var baris = []; huruf(c, s, 500, 4); aturan.forEach(function (t) { baris.push(pecahKaya(c, '• ' + t, M(lbA), s, 4, 500)); });
+      var nB = baris.reduce(function (n, x) { return n + x.length; }, 0), tinggiA = 7.6 + nB * tb + 2.4;
+      if (ya + tinggiA < h - 19) {
+        c.fillStyle = 'rgba(244,185,56,.12)'; kotakBulat(c, tx(kanan + 3), ty(ya), M(w - kanan - 12), M(tinggiA), M(2)); c.fill();
+        huruf(c, s, 800, 4.4); c.fillStyle = EMAS; c.textAlign = 'left'; c.fillText('ATURAN PAKAI', tx(kanan + 6), ty(ya + 4.6));
+        var yb = ya + 9; baris.forEach(function (x) { tulisKaya(c, x, tx(kanan + 6), ty(yb), M(tb), s, 4, TEKS_LEMBUT, 500); yb += x.length * tb; });
+      }
       // papan nama bawah
       var py = h - 15;
-      garisTipis(c, tx(kiri), ty(py - 2.5), tx(w - 6), 0, s);
-      [['MODEL', o.model], ['TECHNOLOGY', 'RFID + QR CODE'], ['VERSION', o.versi]].forEach(function (z, i) {
-        var x = kiri + i * 30; huruf(c, s, 700, 4); c.fillStyle = LILA; teksSpasi(c, z[0], tx(x), ty(py + 1.6), M(0.25), 'kiri');
+      garisTipis(c, tx(kiri), ty(py - 2.5), tx(w - 6), 0, s, 'rgba(244,185,56,.5)');
+      [['MODEL', o.model], ['TEKNOLOGI', 'RFID + QR'], ['VERSI', o.versi]].forEach(function (z, i) {
+        var x = kiri + i * 30; huruf(c, s, 700, 4); c.fillStyle = BIRU_MUDA; teksSpasi(c, z[0], tx(x), ty(py + 1.6), M(0.25), 'kiri');
         huruf(c, s, 800, 5.8); c.fillStyle = '#fff'; c.textAlign = 'left'; c.fillText(z[1], tx(x), ty(py + 6.2));
       });
-      huruf(c, s, 500, 4); c.fillStyle = LILA_MUDA; c.textAlign = 'right'; c.fillText('Designed, Developed & Assembled by', tx(w - 6), ty(py + 1.6));
+      huruf(c, s, 500, 4); c.fillStyle = BIRU_MUDA; c.textAlign = 'right'; c.fillText('Designed, Developed & Assembled by', tx(w - 6), ty(py + 1.6));
       huruf(c, s, 800, 5.8); c.fillStyle = '#fff'; c.fillText(o.pembuat, tx(w - 6), ty(py + 6.2));
-      huruf(c, s, 500, 3.8); c.fillStyle = 'rgba(255,255,255,.65)'; c.textAlign = 'left';
+      huruf(c, s, 500, 3.8); c.fillStyle = 'rgba(255,255,255,.68)'; c.textAlign = 'left';
       c.fillText('Milik ' + (o.sppg.nama || 'SPPG') + ' · Jangan dibuka tanpa izin Admin' + (o.sppg.telepon ? ' · Gangguan: ' + P.hpTampil(o.sppg.telepon) : ''), tx(kiri), ty(h - 3.2));
     } else if (jenis === 'atas' || jenis === 'bawah') {
       var tengah = h / 2;
       huruf(c, s, 800, Math.min(18, h * 0.42 / PT * 0.62)); c.fillStyle = '#fff';
       var lebarJ = teksSpasi(c, 'SIPRES', tx(8), ty(tengah + 2.6), M(1), 'kiri');
-      huruf(c, s, 700, 5.2); c.fillStyle = LILA_MUDA; c.fillText(jenis === 'atas' ? 'SMART ATTENDANCE DEVICE' : 'SISTEM PRESENSI SPPG', x0 + M(12) + lebarJ, ty(tengah - 0.6));
-      huruf(c, s, 500, 4.6); c.fillStyle = LILA; c.fillText(jenis === 'atas' ? 'RFID + QR CODE · ' + o.model : 'Daya 9V 1A · jangan cabut saat jam absen', x0 + M(12) + lebarJ, ty(tengah + 4.4));
+      var xt = x0 + M(13) + lebarJ;
+      c.fillStyle = EMAS; c.fillRect(xt - M(3), ty(tengah - 6), Math.max(1, M(0.5)), M(12));
+      huruf(c, s, 700, 5.2); c.fillStyle = '#fff'; c.fillText(jenis === 'atas' ? 'SISTEM PRESENSI SPPG' : 'DAYA & KABEL', xt, ty(tengah - 0.8));
+      huruf(c, s, 500, 4.4); c.fillStyle = TEKS_LEMBUT; c.fillText(jenis === 'atas' ? namaSppg + ' · ' + o.model : 'Adaptor 9V 1A · jangan dicabut saat jam absen', xt, ty(tengah + 4.4));
       if (jenis === 'bawah') {
         var kx = o.kabel === 'KIRI' ? 14 : o.kabel === 'KANAN' ? w - 14 : w / 2 + 40;
-        c.save(); c.setLineDash([M(1), M(0.7)]); c.strokeStyle = '#e0245e'; c.lineWidth = Math.max(1, M(0.25)); c.beginPath(); c.arc(tx(kx), ty(tengah), M(5), 0, Math.PI * 2); c.stroke(); c.restore();
-        huruf(c, s, 700, 3.6); c.fillStyle = '#e0245e'; c.textAlign = 'center'; c.fillText('LUBANG KABEL', tx(kx), ty(tengah + 8.4)); ikon2(c, 'petir', tx(kx), ty(tengah), M(5), LILA, 1.8);
-      } else ikonRfid(c, tx(w - 16), ty(tengah), M(16), LILA);
+        c.save(); c.setLineDash([M(1), M(0.7)]); c.strokeStyle = MERAH_POTONG; c.lineWidth = Math.max(1, M(0.25)); c.beginPath(); c.arc(tx(kx), ty(tengah), M(5), 0, Math.PI * 2); c.stroke(); c.restore();
+        huruf(c, s, 700, 3.6); c.fillStyle = MERAH_POTONG; c.textAlign = 'center'; c.fillText('LUBANG KABEL', tx(kx), ty(tengah + 8.4)); ikon2(c, 'steker', tx(kx), ty(tengah), M(5), EMAS, 1.8);
+      } else {
+        // ikon perawatan ringkas di sisi atas
+        [['tetes', 'Jauhkan air'], ['matahari', 'Hindari panas'], ['larang', 'Jangan dibuka']].forEach(function (z, i) {
+          var ix = w - 8 - (2 - i) * 22 - 6; c.fillStyle = 'rgba(244,185,56,.14)'; c.beginPath(); c.arc(tx(ix), ty(tengah - 2), M(4.4), 0, Math.PI * 2); c.fill();
+          ikon2(c, z[0], tx(ix), ty(tengah - 2), M(5.2), EMAS, 1.8); huruf(c, s, 600, 3.4); c.fillStyle = TEKS_LEMBUT; c.textAlign = 'center'; c.fillText(z[1], tx(ix), ty(tengah + 6.2)); c.textAlign = 'left';
+        });
+      }
     } else {
-      // kiri / kanan
-      var t2 = h / 2;
-      c.fillStyle = 'rgba(201,179,227,.25)'; c.beginPath(); c.arc(tx(16), ty(t2), M(9), 0, Math.PI * 2); c.fill();
-      ikon2(c, jenis === 'kiri' ? 'kartu' : 'wifi', tx(16), ty(t2), M(10), '#fff', 1.8);
-      huruf(c, s, 800, 9); c.fillStyle = '#fff'; c.textAlign = 'left'; teksSpasi(c, 'SIPRES', tx(30), ty(t2 + 0.6), M(0.5), 'kiri');
-      huruf(c, s, 600, 4.4); c.fillStyle = LILA_MUDA; c.fillText(jenis === 'kiri' ? 'TEMPEL · MASUK · PULANG' : 'ONLINE & OFFLINE', tx(30), ty(t2 + 5.6));
+      // kiri: cara absen · kanan: perawatan
+      var kiriSisi = jenis === 'kiri';
+      huruf(c, s, 800, 6.4); c.fillStyle = '#fff'; teksSpasi(c, kiriSisi ? 'CARA ABSEN' : 'PERAWATAN ALAT', tx(6), ty(9.6), M(0.4), 'kiri');
+      garisTipis(c, tx(6), ty(11.6), tx(24), 0, s, EMAS);
+      var isi = kiriSisi ? [['kartu', 'Masuk', 'Tempel kartu saat datang'], ['jam', 'Pulang', 'Tempel lagi saat selesai shift'], ['wifi', 'Offline', 'Tetap tercatat, dikirim nanti']]
+        : [['tetes', 'Kering', 'Jauhkan dari air & uap masak'], ['steker', 'Daya', 'Jangan cabut adaptor saat absen'], ['lap', 'Bersih', 'Lap dengan kain kering']];
+      var kw = (w - 12) / 3;
+      isi.forEach(function (z, i) {
+        var x = 6 + kw * i, yy = 16;
+        c.fillStyle = 'rgba(255,255,255,.07)'; kotakBulat(c, tx(x), ty(yy), M(kw - 2), M(h - yy - 4), M(2)); c.fill();
+        c.fillStyle = 'rgba(244,185,56,.16)'; c.beginPath(); c.arc(tx(x + 6.4), ty(yy + 7.4), M(4.2), 0, Math.PI * 2); c.fill();
+        ikon2(c, z[0], tx(x + 6.4), ty(yy + 7.4), M(5), EMAS, 1.8);
+        huruf(c, s, 800, 5); c.fillStyle = '#fff'; c.textAlign = 'left'; c.fillText(z[1], tx(x + 12.4), ty(yy + 9));
+        var bar = pecahKaya(c, z[2], M(kw - 6), s, 4, 500); tulisKaya(c, bar, tx(x + 3), ty(yy + 17.4), M(4 * PT * 1.3), s, 4, TEKS_LEMBUT, 500);
+      });
     }
     c.textAlign = 'left';
   }
@@ -1269,8 +1350,10 @@
   /** PDF stiker bungkus: halaman 1 = lembar A3 semua sisi + tanda potong; halaman berikutnya = tiap sisi ukuran asli (+bleed). */
   function buatStikerBungkus(a, sppg, opsi) {
     var o = { P: opsi.P || 200, L: opsi.L || 100, T: opsi.T || 50, b: 2, model: String(a.nama || 'SIPRES-01').toUpperCase(), versi: a.versi || SIPRES.versi, pembuat: SIPRES.pembuat, sppg: sppg || {}, kabel: opsi.kabel || 'TENGAH', angka: !!opsi.angka };
-    return Promise.all([siapHuruf(), muatGambar(sppg && sppg.logo_url)]).then(function (g) {
-      o.logo = g[1];
+    var bgnSrc = ''; try { bgnSrc = (JSON.parse(P.simpan.get('logoBgn') || '{}') || {}).logo || ''; } catch (e) { bgnSrc = ''; }
+    o.url = location.origin + location.pathname.replace(/index\.html$/, '');
+    return Promise.all([siapHuruf(), muatGambar(sppg && sppg.logo_url), bgnSrc ? muatGambar(bgnSrc) : Promise.resolve(null), qrMatriks(o.url).catch(function () { return null; })]).then(function (g) {
+      o.logo = g[1]; o.bgn = g[2]; o.qr = g[3];
       var halaman = [];
       // lembar A3 lanskap
       var sA = 9.84, AW = 420, AH = 297, cv = document.createElement('canvas'); cv.width = Math.round(AW * sA); cv.height = Math.round(AH * sA);
@@ -1298,7 +1381,7 @@
           huruf(c, sA, 500, 6); c.fillText(u[0] + '×' + u[1], (p[0] + o.b) * sA, (p[1] + u[0] + 4 + 4.5) * sA);
         }
       });
-      huruf(c, sA, 500, 7); c.fillStyle = '#777'; c.fillText('Stiker bungkus ' + o.model + ' · vinyl putih doff + laminasi doff · garis merah putus-putus = dilubangi · sisi kanan lembar diputar 90° · bleed 2 mm', 8 * sA, (AH - 6) * sA);
+      huruf(c, sA, 500, 7); c.fillStyle = '#777'; c.fillText('Stiker bungkus ' + o.model + ' · desain 1.44 · vinyl putih doff + laminasi doff · garis merah putus-putus = dilubangi · sisi kanan lembar diputar 90° · bleed 2 mm', 8 * sA, (AH - 6) * sA);
       return jpegDari(cv, 0.9).then(function (j) { cv.width = 0; j.wmm = AW; j.hmm = AH; halaman.push(j); })
         .then(function () {
           return SISI.reduce(function (pr, z) {
@@ -1311,7 +1394,6 @@
         }).then(function () { return pdfDari(halaman); });
     });
   }
-  P.kartuAlat && (P.kartuAlat.buatStikerBungkus = buatStikerBungkus);
   function dialogStiker(a, sppg) {
     var u = {}; try { u = JSON.parse(localStorage.getItem('sppg.kotakAlat') || '{}'); } catch (e) {}
     var l = P.lembar({ judul: 'Stiker bungkus ' + a.nama, isi: '<p class="kecil mute">Enam sisi kotak (depan, belakang, atas, bawah, kiri, kanan) dalam satu PDF: lembar A3 siap potong + tiap sisi ukuran asli. Ukur bagian luar kotak dalam milimeter.</p>' +
@@ -1571,5 +1653,5 @@
     }, function (e) { P.gagalMuat(w, e, function () { P.PENGATURAN.alat[1](w, ubah); }); });
   }, function () { var s = P.S.sesi || {}; return s.admin || (P.hak('KEHADIRAN').cakupan === 'SEMUA' && P.bolehUbah('KEHADIRAN')); }];
 
-  P.kartuAlat = { gambarSisi: gambarSisi, siapkan: siapkan, pdfDari: pdfDari, buatFileCetak: buatFileCetak, buatPoster: buatPoster, buatLabelAlat: buatLabelAlat };
+  P.kartuAlat = { gambarSisi: gambarSisi, siapkan: siapkan, pdfDari: pdfDari, buatFileCetak: buatFileCetak, buatPoster: buatPoster, buatLabelAlat: buatLabelAlat, buatStikerBungkus: buatStikerBungkus, sisiStiker: sisiKotak };
 })(window.Portal);

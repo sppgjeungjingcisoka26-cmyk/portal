@@ -322,8 +322,83 @@
   }
 
   // ================= TARIF (kisi divisi × jabatan) =================
+  // ===== 1.44: Insentif relawan per jenjang PM × jabatan =====
+  function rentangPm(j) { var f = function (n) { return Number(n).toLocaleString('id-ID'); }; return j.pm_max == null ? '≥ ' + f(j.pm_min) : f(j.pm_min) + '–' + f(j.pm_max); }
   function uTarif(w) {
     var t = uTarif.t || A.tglLokal();
+    w.innerHTML = '<div class="kerangka"></div><div class="kerangka"></div>';
+    P.api('tarifJenjangData', { tanggal: t }).then(function (r) {
+      var J = r.jenjang, ubah = r.bolehUbah;
+      var html = A.kepalaHal('Insentif relawan', 'Insentif per hari hadir menurut jenjang jumlah Penerima Manfaat (PM) dan jabatan. Perubahan berlaku mulai tanggalnya; rekap yang sudah dikunci tidak berubah.',
+          ubah ? '<button class="btn utama" id="tj_tambah">' + P.ikon('tambah') + ' Jabatan</button>' : '') +
+        '<div class="baris">' + A.pilihTanggal('tj_t', t, 'Tarif pada tanggal') + '</div>' +
+        // Jenjang PM
+        '<div class="kartu" style="margin-bottom:14px"><div class="baris antara" style="gap:8px;flex-wrap:wrap"><h2 style="margin:0">Jenjang PM</h2>' + (ubah ? '<button class="btn kecil" id="tj_jt">' + P.ikon('tambah') + ' Jenjang</button>' : '') + '</div>' +
+        (J.length ? '<div class="gulir" style="margin-top:8px"><table class="mx tabel-jenjang"><thead><tr><th>Jenjang</th><th class="ka">Jumlah PM</th>' + (ubah ? '<th></th>' : '') + '</tr></thead><tbody>' + J.map(function (j) {
+          return '<tr><td><b>' + esc(j.nama) + '</b></td><td class="ka">' + esc(rentangPm(j)) + '</td>' + (ubah ? '<td class="ka"><button class="btn kecil" data-jj="' + esc(j.id) + '" aria-label="Ubah jenjang ' + esc(j.nama) + '">Ubah</button></td>' : '') + '</tr>';
+        }).join('') + '</tbody></table></div>' : '<p class="kecil mute">Belum ada jenjang PM.</p>') + '</div>' +
+        // Tarif per jabatan × jenjang
+        '<div class="kartu" style="margin-bottom:14px"><h2 style="margin-top:0">Tarif insentif per hari</h2>' +
+        (r.kategori.length && J.length ? '<div class="gulir"><table class="mx tabel-insentif"><thead><tr><th>Jabatan/Kategori</th>' + J.map(function (j) { return '<th class="ka">' + esc(j.nama) + '</th>'; }).join('') + '</tr></thead><tbody>' + r.kategori.map(function (k) {
+          return '<tr class="' + (ubah ? 'tj-klik' : '') + '"' + (ubah ? ' tabindex="0" data-k="' + esc(k.id) + '"' : '') + '><td><b>' + esc(k.nama) + '</b>' + (k.jabatan.length ? '<small>' + esc(k.jabatan.join(', ')) + '</small>' : (ubah ? '<small class="kuning-teks">Belum dipasangkan ke jabatan</small>' : '')) + '</td>' +
+            J.map(function (j) { var x = k.tarif[j.id], a = k.akan[j.id]; return '<td class="ka tarif-angka">' + (x ? A.rp(x.nominal) : '<span class="mute">–</span>') + (a ? '<small>' + A.rp(a.nominal) + ' mulai ' + P.tglIndo(a.mulai) + '</small>' : '') + '</td>'; }).join('') + '</tr>';
+        }).join('') + '</tbody></table></div>' +
+          // tampilan HP: satu kartu per jabatan, kelima jenjang terlihat sekaligus
+          '<div class="tj-kartu">' + r.kategori.map(function (k) {
+            return '<div class="tj-satu' + (ubah ? ' tj-klik' : '') + '"' + (ubah ? ' role="button" tabindex="0" data-k="' + esc(k.id) + '"' : '') + '><div class="tj-judul"><b>' + esc(k.nama) + '</b>' + (k.jabatan.length ? '<small>' + esc(k.jabatan.join(', ')) + '</small>' : (ubah ? '<small class="kuning-teks">Belum dipasangkan ke jabatan</small>' : '')) + '</div><div class="tj-nilai">' +
+              J.map(function (j) { var x = k.tarif[j.id], a = k.akan[j.id]; return '<div><span>' + esc(j.nama) + '</span><b>' + (x ? A.rp(x.nominal) : '–') + '</b>' + (a ? '<small>' + A.rp(a.nominal) + ' mulai ' + P.tglIndo(a.mulai) + '</small>' : '') + '</div>'; }).join('') + '</div></div>';
+          }).join('') + '</div>' +
+          (ubah ? '<p class="kecil mute" style="margin:8px 0 0">Ketuk baris atau kartu untuk mengubah tarif dan jabatan yang memakainya.</p>' : '') :
+          P.kosong('Belum ada tarif insentif', ubah ? 'Isi tarif standar SPPG (jenjang I–V, 6 jabatan) atau tambahkan sendiri.' : 'Pengelola insentif belum mengisi tarif.', ubah ? '<button class="btn utama" id="tj_std">Isi tarif standar SPPG</button>' : '')) + '</div>' +
+        '<details class="kartu tj-lain"><summary><b>Tarif lain per jabatan & tarif khusus orang</b><span class="kecil mute"> · dipakai bila jabatan belum masuk tabel di atas</span></summary><div id="tj_lama" style="margin-top:10px"></div></details>';
+      w.innerHTML = html;
+      $('#tj_t').onchange = function () { uTarif.t = this.value; uTarif(w); };
+      var ulang = function () { uTarif(w); };
+      var tb = $('#tj_tambah'); if (tb) tb.onclick = function () { formKategori(r, null, ulang); };
+      $$('[data-k]', w).forEach(function (tr) { tr.onclick = function () { formKategori(r, r.kategori.filter(function (k) { return k.id === tr.dataset.k; })[0], ulang); }; tr.onkeydown = function (e) { if (e.key === 'Enter') tr.onclick(); }; });
+      var jt = $('#tj_jt'); if (jt) jt.onclick = function () { formJenjang(null, ulang); };
+      $$('[data-jj]', w).forEach(function (b) { b.onclick = function () { formJenjang(J.filter(function (j) { return j.id === b.dataset.jj; })[0], ulang); }; });
+      var sd = $('#tj_std'); if (sd) sd.onclick = function () { P.sibuk(sd, true); P.api('tarifJenjangStandar', {}).then(function () { P.toast('Tarif standar terisi. Periksa pasangan jabatannya.'); ulang(); }, function (e) { P.sibuk(sd, false); P.galat(e); }); };
+      var lain = $('.tj-lain', w); lain.addEventListener('toggle', function () { if (lain.open && !lain.dataset.isi) { lain.dataset.isi = 1; uTarifLama($('#tj_lama', w)); } });
+    }, function (e) { P.gagalMuat(w, e, function () { uTarif(w); }); });
+  }
+  function angkaRp(v) { return String(v == null ? '' : v).replace(/\D/g, ''); }
+  function formKategori(r, k, selesai) {
+    k = k || { nama: '', urutan: '', jabatan_ids: [], tarif: {} };
+    var J = r.jenjang;
+    var l = P.lembar({ judul: k.id ? 'Ubah tarif ' + k.nama : 'Tambah jabatan/kategori', isi:
+      '<label class="f"><span class="wajib">Jabatan/kategori</span><input id="tk_n" value="' + esc(k.nama) + '" placeholder="Mis. Petugas Umum"></label>' +
+      '<div class="tk-nominal">' + J.map(function (j) { var x = k.tarif[j.id]; return '<label class="f"><span>Jenjang ' + esc(j.nama) + ' <small class="mute">(' + esc(rentangPm(j)) + ' PM)</small></span><input data-pita="' + esc(j.id) + '" inputmode="numeric" placeholder="Rp" value="' + (x ? Number(x.nominal).toLocaleString('id-ID') : '') + '"></label>'; }).join('') + '</div>' +
+      A.pilihTanggal('tk_m', A.tglLokal(), 'Berlaku mulai') +
+      '<div class="f"><span>Jabatan yang memakai tarif ini</span><div class="tk-jabatan">' + r.jabatan.map(function (j) {
+        var milik = k.jabatan_ids.indexOf(j.id) >= 0;
+        return '<label class="chip"><input type="checkbox" value="' + esc(j.id) + '"' + (milik ? ' checked' : '') + '> ' + esc(j.nama) + (j.kategori && !milik ? ' <small class="mute">(' + esc(j.kategori) + ')</small>' : '') + '</label>';
+      }).join('') + '</div><small class="mute">Satu jabatan hanya di satu baris. Jabatan yang dipilih di sini dilepas dari baris lain.</small></div>' +
+      '<label class="f"><span>Urutan tampil (opsional)</span><input id="tk_u" inputmode="numeric" value="' + esc(k.urutan) + '"></label>' +
+      '<label class="f"><span>Catatan perubahan (opsional)</span><input id="tk_c" placeholder="Mis. penyesuaian Januari 2027"></label>',
+      tombol: [k.id ? { label: 'Hapus', kelas: 'bahaya', klik: function (x) { P.konfirmasi('Hapus ' + k.nama + '?', 'Baris ini tidak dipakai lagi. Riwayat tarif lama tetap tersimpan untuk rekap yang sudah ada.', 'Hapus', true).then(function (ya) { if (ya) P.api('kategoriInsentifHapus', { id: k.id }).then(function () { x.tutup(); P.toast('Dihapus.'); selesai(); }, P.galat); }); } } : null,
+        { label: 'Batal', klik: function (x) { x.tutup(); } },
+        { label: 'Simpan', kelas: 'utama', klik: function (x, b) {
+          var nominal = {}; $$('[data-pita]', x.root).forEach(function (i) { nominal[i.dataset.pita] = angkaRp(i.value); });
+          P.sibuk(b, true);
+          P.api('tarifJenjangSimpan', { id: k.id || '', nama: $('#tk_n', x.root).value.trim(), urutan: $('#tk_u', x.root).value.trim(), berlaku_mulai: $('#tk_m', x.root).value, catatan: $('#tk_c', x.root).value,
+            jabatan_ids: $$('.tk-jabatan input:checked', x.root).map(function (c) { return c.value; }), nominal: nominal })
+            .then(function (h) { x.tutup(); P.toast(h.berubah ? 'Tarif tersimpan.' : 'Tersimpan (tarif tidak berubah).'); selesai(); }, function (e) { P.sibuk(b, false); P.galat(e); });
+        } }].filter(Boolean) });
+    $$('[data-pita]', l.root).forEach(function (i) { i.onblur = function () { var v = angkaRp(i.value); i.value = v ? Number(v).toLocaleString('id-ID') : ''; }; });
+  }
+  function formJenjang(j, selesai) {
+    j = j || { nama: '', pm_min: '', pm_max: '' };
+    P.lembar({ judul: j.id ? 'Ubah jenjang ' + j.nama : 'Tambah jenjang PM', isi:
+      '<label class="f"><span class="wajib">Nama jenjang</span><input id="jj_n" value="' + esc(j.nama) + '" placeholder="Mis. VI"></label>' +
+      '<div class="baris" style="gap:8px"><label class="f" style="flex:1"><span class="wajib">Jumlah PM dari</span><input id="jj_a" inputmode="numeric" value="' + esc(j.pm_min) + '"></label><label class="f" style="flex:1"><span>Sampai (kosong = ke atas)</span><input id="jj_b" inputmode="numeric" value="' + esc(j.pm_max == null ? '' : j.pm_max) + '"></label></div>',
+      tombol: [j.id ? { label: 'Hapus', kelas: 'bahaya', klik: function (x) { P.konfirmasi('Hapus jenjang ' + j.nama + '?', 'Tarif pada jenjang ini tidak dipakai lagi.', 'Hapus', true).then(function (ya) { if (ya) P.api('jenjangHapus', { id: j.id }).then(function () { x.tutup(); selesai(); }, P.galat); }); } } : null,
+        { label: 'Batal', klik: function (x) { x.tutup(); } },
+        { label: 'Simpan', kelas: 'utama', klik: function (x, b) { P.sibuk(b, true); P.api('jenjangSimpan', { id: j.id || '', nama: $('#jj_n', x.root).value.trim(), pm_min: angkaRp($('#jj_a', x.root).value), pm_max: angkaRp($('#jj_b', x.root).value) }).then(function () { x.tutup(); P.toast('Jenjang tersimpan.'); selesai(); }, function (e) { P.sibuk(b, false); P.galat(e); }); } }].filter(Boolean) });
+  }
+
+  function uTarifLama(w) {
+    var t = uTarifLama.t || A.tglLokal();
     w.innerHTML = '<div class="kerangka"></div><div class="kerangka"></div>';
     P.api('tarifKisi', { tanggal: t }).then(function (r) {
       var nJ = function (id) { return (r.jabatan.filter(function (j) { return j.id === id; })[0] || {}).nama || '-'; };
@@ -344,21 +419,21 @@
             (r.bolehUbah ? '<td class="ka"><button class="tombol-ikon" data-hk="' + esc(k.id) + '" aria-label="Hapus">' + P.ikon('x') + '</button></td>' : '') + '</tr>';
         }).join('') + '</tbody></table></div>' : '<p class="kecil mute">Belum ada. Pakai untuk orang dengan tarif berbeda dari jabatannya (mis. masa percobaan).</p>') +
         (r.bolehUbah ? '<button class="btn" id="tf_khusus" style="margin-top:8px">' + P.ikon('tambah') + ' Insentif khusus orang</button>' : '');
-      $('#tf_t').onchange = function () { uTarif.t = this.value; uTarif(w); };
+      $('#tf_t').onchange = function () { uTarifLama.t = this.value; uTarifLama(w); };
       $('#tf_q').oninput = function () {
         var q = this.value.toLowerCase().trim();
         $$('tbody[data-g]', w).forEach(function (tb) { var ada = 0; $$('.tarif-sel', tb).forEach(function (tr) { var ok = !q || tr.dataset.q.indexOf(q) >= 0; tr.style.display = ok ? '' : 'none'; ada += ok; }); tb.style.display = ada ? '' : 'none'; });
       };
       $$('.tarif-sel', w).forEach(function (b) { b.onkeydown = function (e) { if (e.key === 'Enter') b.onclick(); }; b.onclick = function () {
         var c = r.sel.filter(function (x) { return x.divisi_id === b.dataset.d && x.jabatan_id === b.dataset.j; })[0];
-        formTarif(r, { divisi_id: b.dataset.d, jabatan_id: b.dataset.j, nominal: c.berlaku || '', riwayat: c.riwayat }, function () { uTarif(w); });
+        formTarif(r, { divisi_id: b.dataset.d, jabatan_id: b.dataset.j, nominal: c.berlaku || '', riwayat: c.riwayat }, function () { uTarifLama(w); });
       }; });
-      var tb = $('#tf_tambah'); if (tb) tb.onclick = function () { formTarif(r, {}, function () { uTarif(w); }); };
-      var kb = $('#tf_khusus'); if (kb) kb.onclick = function () { formTarif(r, { khusus: true }, function () { uTarif(w); }); };
+      var tb = $('#tf_tambah'); if (tb) tb.onclick = function () { formTarif(r, {}, function () { uTarifLama(w); }); };
+      var kb = $('#tf_khusus'); if (kb) kb.onclick = function () { formTarif(r, { khusus: true }, function () { uTarifLama(w); }); };
       $$('[data-hk]', w).forEach(function (b) { b.onclick = function () {
-        P.konfirmasi('Hapus tarif khusus?', 'Orang ini kembali memakai tarif jabatannya.', 'Hapus', true).then(function (ya) { if (ya) P.api('tarifHapus', { id: b.dataset.hk }).then(function () { P.toast('Dihapus.'); uTarif(w); }, P.galat); });
+        P.konfirmasi('Hapus tarif khusus?', 'Orang ini kembali memakai tarif jabatannya.', 'Hapus', true).then(function (ya) { if (ya) P.api('tarifHapus', { id: b.dataset.hk }).then(function () { P.toast('Dihapus.'); uTarifLama(w); }, P.galat); });
       }; });
-    }, function (e) { P.gagalMuat(w, e, function () { uTarif(w); }); });
+    }, function (e) { P.gagalMuat(w, e, function () { uTarifLama(w); }); });
   }
 
   function formTarif(r, o, selesai) {
