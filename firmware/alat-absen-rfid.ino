@@ -47,7 +47,7 @@
 // Alamat Portal diisi otomatis saat diunduh dari Portal. Jangan diubah.
 const char* ALAMAT_API = "ISI_ALAMAT_API";
 
-const char* VERSI_PROGRAM = "1.4.7";
+const char* VERSI_PROGRAM = "1.4.8";
 const char* PENANDA = "SIPRES_PROGRAM_UMUM";
 #define PIN_SS     5
 #define PIN_RST    4
@@ -71,6 +71,8 @@ volatile int alasanWifi = 0;           // kode alasan putus terakhir dari ESP32 
 bool dayaRendah = false;               // pancaran Wi-Fi diturunkan (lebih stabil pada daya/antena lemah)
 String pesanSetup = ""; unsigned long tPesanSetup = 0;
 String pesan3 = "", pesan4 = "";   // layar kedua setelah tempel kartu
+unsigned long lamaPesan = 5000;     // lama tiap layar keterangan (ms); diatur Portal: RFID_PESAN_DETIK
+void aturLamaPesan(const String& jwb);
 String cobaNama = "", cobaSandi = ""; bool cobaSambung = false; unsigned long tCobaSambung = 0;
 
 unsigned long tPing = 0, tSinkron = 0, tLayar = 0, tReset = 0, tKartu = 0, tPesan = 0, tPasang = 0, tBoot = 0;
@@ -504,6 +506,7 @@ void ping() {
   if (h.length()) { hadirHariIni = h.toInt(); totalHariIni = t.toInt(); }
   bool siagaBaru = ambil(jwb, "siaga") == "true";
   if (siagaBaru != siaga) { siaga = siagaBaru; if (lcd) { if (siaga) lcd->noBacklight(); else lcd->backlight(); } angka.setBrightness(siaga ? 0 : 5); layarA = ""; }
+  aturLamaPesan(jwb);
   String ma = ambil(jwb, "angka"); if (ma == "JAM" || ma == "HADIR") modeAngka = ma;
   if (ambil(jwb, "mode") == "DAFTAR") { tampil("MODE DAFTAR", bersih(ambil(jwb, "l2"))); tPesan = millis(); }
   String p = ambil(jwb, "perintah");
@@ -537,6 +540,11 @@ void layarDiam() {
 }
 
 // ---------- kartu ditempel ----------
+void aturLamaPesan(const String& jwb) {
+  long d = ambil(jwb, "pesanDetik").toInt();
+  if (d >= 2 && d <= 15) lamaPesan = d * 1000UL;
+}
+
 void prosesKartu(const String& uid) {
   if (idAlat == "") { tampil("ALAT BELUM", "DIPASANGKAN"); angkaKata(K_PAS); bunyi(3); tPesan = millis(); return; }
   tampil("MEMPROSES...", "JANGAN DIANGKAT");
@@ -544,6 +552,7 @@ void prosesKartu(const String& uid) {
   if (kirim("ABSEN", ",\"uid\":\"" + uid + "\"", jwb)) {
     if (ambil(jwb, "ok") == "true") {
       if (!jamSiap) setelJamDari(ambil(jwb, "jam"));
+      aturLamaPesan(jwb);
       tampil(bersih(ambil(jwb, "l1")), bersih(ambil(jwb, "l2")));
       pesan3 = bersih(ambil(jwb, "l3")); pesan4 = bersih(ambil(jwb, "l4"));
       int b = ambil(jwb, "bunyi").toInt(); String j = ambil(jwb, "jenis"); int pola = ambil(jwb, "pola").toInt();
@@ -633,8 +642,9 @@ void loop() {
     rfid.PICC_HaltA(); rfid.PCD_StopCrypto1();
     if (uid != uidTerakhir || kini - tKartu > 4000) { uidTerakhir = uid; tKartu = kini; prosesKartu(uid); }
   }
-  if (tPesan && pesan3.length() && kini - tPesan > 2500) { tampil(pesan3, pesan4); pesan3 = ""; pesan4 = ""; tPesan = kini; }
-  if (tPesan && kini - tPesan > 4000) tPesan = 0;
+  // 1.4.8: tiap layar keterangan tampil selama lamaPesan (Portal › Aturan absen kartu). Kartu baru langsung menggantikan.
+  if (tPesan && pesan3.length() && kini - tPesan > lamaPesan) { tampil(pesan3, pesan4); pesan3 = ""; pesan4 = ""; tPesan = kini; }
+  if (tPesan && kini - tPesan > lamaPesan) tPesan = 0;
   if (!tPesan && kini - tLayar > 500) { tLayar = kini; layarDiam(); }
   delay(20);
 }
