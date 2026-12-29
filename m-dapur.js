@@ -121,8 +121,8 @@
       P.api('tugasTandai', { tanggal: r.tanggal, kunci: c.dataset.k, batal: !c.checked }).then(function () { return P.api('tugasHarian', {}); }).then(function (x) { gambarTugas(tempat, x); }, function (e) { c.disabled = false; c.checked = !c.checked; P.galat(e); });
     }; });
   }
-  P.BERANDA.push(function () {
-    setTimeout(function () { var t = $('#beranda_tugas'); if (t) P.api('tugasHarian', {}).then(function (r) { gambarTugas(t, r); }, function () { t.remove(); }); }, 0);
+  P.BERANDA.push(function (b) {
+    setTimeout(function () { var t = $('#beranda_tugas'); if (t) (b && b.tugasHarian ? Promise.resolve(b.tugasHarian) : P.api('tugasHarian', {})).then(function (r) { gambarTugas(t, r); }, function () { t.remove(); }); }, 0);
     return '<div id="beranda_tugas" style="margin-bottom:14px"></div>';
   });
 

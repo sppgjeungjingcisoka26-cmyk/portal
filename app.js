@@ -1,9 +1,10 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '1.40.2';
+  var VERSI = '1.41.0';
   /** Catatan pembaruan (tampil di Pengaturan › Sistem › Tentang sistem). Tambahkan baris baru di atas setiap rilis. */
   var RILIS = [
+    ['1.41', '30 Des 2026', ['Beranda pengelola punya kartu Kesiapan operasional: peringatan bila 7 hari ke depan jadwal belum lengkap, periode insentif belum ada, menu belum ada atau belum disetujui, ritase kosong, penanda tangan belum diisi, alat absen mati, atau data uji masih ada.', 'Beranda lebih cepat: semua isinya diambil dalam satu permintaan; server dipanaskan tiap 10 menit pada jam kerja.', 'Susunan 5 database: Database Audit & Arsip baru untuk catatan perubahan dan catatan galat; SPS dan ritase pindah ke Database Penerima Manfaat. Dipasang Admin dari Pengaturan › Database (dicadangkan dulu, lembar lama tidak dihapus).', 'Spreadsheet: kolom status berwarna (hijau selesai, biru proses, kuning menunggu, merah bermasalah, abu-abu tidak aktif) dan baris terhapus abu-abu; arti warna ada di lembar Petunjuk.', 'Pengaturan › Sistem menampilkan antrean tulis per jam (lama menunggu dan menyimpan) untuk memantau jam absen ramai.', 'Tampilan HP: tombol pintasan tunggal lebar penuh; kandungan gizi di Menu minggu ini dapat dilipat; Beranda pemasok dan petugas absen tanpa tabel gizi; persen hadir di Penilaian dihitung sampai kemarin.']],
     ['1.40.2', '29 Des 2026', ['Lab uji lengkap: 16 akun untuk semua peran (termasuk Administrasi, Pengawas Keuangan, Pengawas Gizi, dan pemasok), jadwal 15 hari, absen 7 hari lalu (hadir, terlambat, alfa, lupa pulang, izin), izin & koreksi menunggu, periode insentif relawan dan PIC, menu, ritase, konfirmasi penerimaan, penilaian, pengumuman, pengaduan, pesanan, nota, dan barang masuk. Semua terhapus dengan satu tombol, termasuk absen uji.', 'Pengawas Keuangan bisa membuka Insentif dan Pengawas Gizi bisa membuka Penilaian (sebelumnya muncul "tidak punya izin").', 'Kepala SPPG bisa melihat Mutu & keamanan pangan serta Legalitas & SOP (hanya lihat).', 'Kehadiran untuk pengelola dibuka di Papan hari ini, bukan langsung kamera Pindai.']],
     ['1.40.1', '29 Des 2026', ['Label ompreng baru: logo BGN & SPPG, nama dan alamat SPPG, jam batas konsumsi besar, ikon tidak boleh dibawa pulang & segera dikonsumsi, kotak pengaduan berisi telepon, WhatsApp, email, website, dan media sosial dari Profil SPPG. Tanpa tanggal dan nama penerima, jadi bisa dicetak ulang.', 'Pilih kertas A4 atau F4 di Formulir cetak: keduanya muat 10 label per lembar; satu lembar per jam batas konsumsi.', 'BAST & surat jalan: kop surat dari Pengaturan tampil lagi di bagian Surat Jalan; jarak tanda tangan dan nama dirapikan.', 'Label bisa berwarna atau hitam putih (untuk difotokopi banyak).', 'Alat absen SIPRES 1.4.9 bisa tidur: saat tidak ada shift menurut Jadwal, layar mati, Wi-Fi hemat daya, dan prosesor diperlambat supaya alat tidak panas; bangun sendiri menjelang shift. Kartu tetap terbaca saat tidur. Atur di Alat absen › Aturan absen kartu. Perbarui alat lewat Wi-Fi dari kartu alat.']],
     ['1.40', '29 Des 2026', ['Tampilan HP lebih ringkas: pilihan jangka, tanggal, dan Hari ini sebaris; kotak cari lalu divisi, status, dan Excel sebaris; tombol jadwal sebaris; tab dan tabel cukup digeser ke samping; kotak angka seimbang; halaman masuk dan navigasi Pengaturan rapi.',
@@ -746,6 +747,14 @@
           return '<a class="cek" href="' + esc(x.ke) + '"><span class="lencana kuning">' + x.jumlah + '</span><span>' + esc(x.label) + '</span></a>';
         }).join('') + '</div>';
       }
+      if (b.kesiapan && b.kesiapan.butir && b.kesiapan.butir.length) {
+        // 1.41: kesiapan operasional 7 hari ke depan (pengelola)
+        var K = b.kesiapan.butir, mslh = K.filter(function (x) { return x.status !== 'ok'; }), ok = K.length - mslh.length;
+        h += '<div class="kartu kesiapan" style="margin-bottom:14px"><div class="baris antara"><h2 style="margin:0">Kesiapan operasional</h2><span class="lencana ' + (mslh.some(function (x) { return x.status === 'merah'; }) ? 'merah' : mslh.length ? 'kuning' : 'hijau') + '">' + (mslh.length ? mslh.length + ' perlu dibereskan' : 'Siap') + '</span></div>' +
+          '<p class="kecil mute" style="margin:4px 0 6px">7 hari ke depan · ' + b.kesiapan.hari + ' hari operasional</p>' +
+          (mslh.length ? mslh : K).map(function (x) { return '<a class="cek ks-' + x.status + '" href="' + esc(x.ke) + '"><span class="ks-titik"></span><span>' + esc(x.label) + '</span></a>'; }).join('') +
+          (mslh.length && ok ? '<p class="kecil mute" style="margin:6px 0 0">' + ok + ' hal lain sudah siap.</p>' : '') + '</div>';
+      }
       (window.Portal.BERANDA || []).forEach(function (f) { h += f(b) || ''; });
       if (b.ringkas) {
         var R = b.ringkas;
@@ -1310,6 +1319,12 @@
         '<div class="kartu"><span class="mute">Cadangan terakhir</span><div style="font-weight:700;margin:6px 0">' + esc(k.cadanganTerakhir || 'Belum ada') + '</div><span class="kecil mute">' + (k.pemicu.indexOf('cadanganHarian') >= 0 ? 'Cadangan harian terpasang' : 'Jalankan pasangPemicu di editor') + '</span></div>' +
         '<div class="kartu"><span class="mute">WhatsApp</span><div style="font-weight:700;margin:6px 0">' + (k.wa ? 'Hidup' : 'Mati') + '</div></div></div>' +
         (k.galatTerakhir ? '<div class="pesan galat" style="margin-top:14px">Galat terakhir: ' + esc(k.galatTerakhir) + '</div>' : '') + tentangSistem(k) +
+        // 1.41: antrean tulis (kunci) per jam: dasar pengukuran beban jam absen
+        '<div class="kartu" style="margin-top:14px"><h2 style="margin-top:0">Antrean tulis per jam</h2><p class="kecil mute" style="margin:0 0 8px">Setiap penyimpanan (absen, jadwal, dll.) menunggu giliran. Tunggu lebih dari 20 detik = pesan "Portal sedang sibuk". Data 6 jam terakhir.</p>' +
+          ((k.antreanTulis || []).length ? '<div class="tbl-wrap"><table class="tbl"><tr><th>Jam</th><th>Simpan</th><th>Tunggu rata-rata</th><th>Tunggu terlama</th><th>Lama simpan rata-rata</th><th>Terlama</th><th>Sibuk</th></tr>' + k.antreanTulis.map(function (x) {
+            var dt = function (ms) { return (ms / 1000).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' dtk'; };
+            return '<tr><td>' + esc(x.jam.slice(11)) + '</td><td>' + x.tulis + '</td><td>' + dt(x.tungguRata) + '</td><td>' + dt(x.tungguMaks) + '</td><td>' + dt(x.tahanRata) + '</td><td>' + dt(x.tahanMaks) + '</td><td>' + (x.sibuk ? '<b style="color:var(--merah)">' + x.sibuk + '</b>' : '0') + '</td></tr>';
+          }).join('') + '</table></div>' : '<p class="kecil mute">Belum ada data.</p>') + '</div>' +
         '<div class="kartu" style="margin-top:14px"><h2>Alamat portal (domain)</h2><p class="kecil mute" style="margin:0 0 10px">Sekarang dibuka di <b>' + esc(location.origin + location.pathname) + '</b>. Domain sendiri dipasang di pengaturan DNS tempat membeli domain dan di GitHub Pages; setelah aktif, tulis alamatnya di sini agar ikut di pesan WhatsApp (akun baru, sandi sementara). Tautan QR dan dokumen otomatis mengikuti alamat yang sedang dipakai.</p>' +
           '<div class="baris"><input id="dm_url" style="flex:1;min-width:220px" placeholder="https://portal.namadomain.id" value="' + esc(k.alamatPortal || '') + '"><button class="btn" id="dm_simpan">Simpan</button></div></div>' +
         '<div class="kartu" style="margin-top:14px"><h2>Database</h2><p class="kecil mute" style="margin:0 0 10px">' + (k.database || []).map(function (x) { return esc(x.nama) + ' ' + Math.round(x.sel * 1000 / k.batasSel) / 10 + '%'; }).join(' · ') + '</p>' +

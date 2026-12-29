@@ -1279,3 +1279,13 @@ button.pd-item{cursor:pointer}button.pd-item:hover{border-color:color-mix(in srg
 @media (max-width:700px){.cari select{flex:1 1 90px}.cari .btn{padding:0 10px}}
 @media (max-width:700px){.cari:has(> select ~ select):has(> .btn)>select{flex:1 1 0;min-width:0}}
 @media (max-width:700px){.cari:has(> select ~ select):has(> .btn)>input{flex:1 1 100%}}
+
+/* 1.41: kartu Kesiapan operasional */
+.kesiapan .cek{align-items:flex-start;gap:10px;text-decoration:none;color:inherit}
+.kesiapan .ks-titik{flex:0 0 10px;height:10px;border-radius:50%;margin-top:5px;background:var(--hijau,#16a34a)}
+.kesiapan .ks-kuning .ks-titik{background:#d97706}
+.kesiapan .ks-merah .ks-titik{background:#dc2626}
+/* 1.41: pintasan Beranda yang ganjil di akhir jadi lebar penuh; tabel gizi dilipat */
+.aksi-cepat>a:last-child:nth-child(odd){grid-column:1/-1;flex-direction:row;align-items:center}
+.gizi-lipat{margin-top:8px}.gizi-lipat>summary{cursor:pointer;font-size:13px;color:var(--mute);padding:4px 0}
+.gizi-lipat[open]>summary{margin-bottom:6px}

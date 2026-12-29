@@ -79,7 +79,7 @@
   P.BERANDA.push(function (b) {
     setTimeout(function () {
       var tempat = $('#beranda_teladan'); if (!tempat) return;
-      P.api('relawanTeladan', {}).then(function (t) {
+      (b && b.teladan ? Promise.resolve(b.teladan) : P.api('relawanTeladan', {})).then(function (t) {
         if (!t.daftar.length) { tempat.remove(); return; }
         tempat.innerHTML = '<div class="kartu teladan"><div class="baris antara"><h2 style="margin:0">Relawan teladan</h2><span class="kecil mute">' + esc(t.nama) + '</span></div><div class="teladan-daftar">' + t.daftar.map(function (x) {
           return '<div>' + (x.foto ? '<img src="' + esc(x.foto) + '" alt="">' : '<span class="tl-inisial">' + P.inisial(x.nama) + '</span>') + '<b>' + esc(x.panggilan) + '</b><span>' + esc(x.divisi) + '</span><i>' + x.skor + '</i></div>';

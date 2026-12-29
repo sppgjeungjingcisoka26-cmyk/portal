@@ -90,7 +90,7 @@
   function jalankan(b, d, w) {
     var a = b.dataset.db, x = d.db[b.dataset.i];
     var tanya = {
-      pisah: x && ['Pisahkan ' + x.nama + '?', 'Portal membuat cadangan dulu, lalu memindahkan lembar ' + (x.lembar || []).map(function (l) { return l.nama; }).join(', ') + ' ke spreadsheet baru. Selama beberapa menit sebaiknya tidak ada yang mengisi data.', 'Pisahkan'],
+      pisah: x && x.kunci === 'AUDIT' ? ['Pasang susunan 5 database?', 'Portal mencadangkan semua database dulu, lalu memindahkan AUDIT dan LOG_GALAT dari Database Operasional ke Database Audit & Arsip yang baru, serta SPS, SPS_KPM, dan RITASE ke Database Penerima Manfaat. Jumlah baris dicek; lembar lama tidak dihapus, hanya disembunyikan. Butuh ±1–3 menit; sebaiknya tidak ada yang mengisi data.', 'Pasang'] : x && ['Pisahkan ' + x.nama + '?', 'Portal membuat cadangan dulu, lalu memindahkan lembar ' + (x.lembar || []).map(function (l) { return l.nama; }).join(', ') + ' ke spreadsheet baru. Selama beberapa menit sebaiknya tidak ada yang mengisi data.', 'Pisahkan'],
       arsipkan: ['Arsipkan sekarang?', 'Data lama dipindah ke spreadsheet Arsip per tahun (cadangan malam tetap berjalan). Proses ini aman diulang.', 'Arsipkan'],
       rampingkan: ['Rampingkan?', 'Baris dan kolom kosong di ujung tiap lembar dibuang (disisakan 200 baris). Isi data tidak berubah.', 'Rampingkan'],
       bagikan: x && ['Bagikan ' + x.nama + '?', 'Akses lihat diberikan ke: ' + (x.saran || []).map(function (s) { return s.nama; }).join(', ') + '. Google akan mengirim email pemberitahuan ke mereka.', 'Bagikan'],

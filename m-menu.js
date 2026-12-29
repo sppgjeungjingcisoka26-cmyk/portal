@@ -38,7 +38,7 @@
       main.innerHTML = A.kepalaHal('Menu minggu ini', 'Menu yang sudah disetujui.') + '<div class="grid">' + k.hari.filter(function (x) { return x.menu; }).map(function (x) {
         return '<div class="kartu' + (x.tanggal === t ? ' sorot' : '') + '"><b>' + A.namaHari(x.tanggal) + '</b> <span class="mute kecil">' + P.tglIndo(x.tanggal) + '</span>' +
           '<ul class="polos">' + Object.keys(x.menu.isi).map(function (kk) { return '<li>' + esc(x.menu.isi[kk].nama) + '</li>'; }).join('') + '</ul>' +
-          tabelGizi(x.menu) + '</div>';
+          (x.menu.besar && x.menu.besar.energi ? '<details class="gizi-lipat"' + (x.tanggal === t ? ' open' : '') + '><summary>Kandungan gizi · ±' + Math.round(x.menu.besar.energi) + ' kkal porsi besar</summary>' + tabelGizi(x.menu) + '</details>' : tabelGizi(x.menu)) + '</div>';
       }).join('') + '</div>' + (k.hari.some(function (x) { return x.menu; }) ? '' : P.kosong('Menu belum tersedia', 'Menu tampil setelah disetujui Kepala SPPG.'));
     }, function (e) { P.gagalMuat(main, e, function () { vMenuSaya(main); }); });
   }
@@ -712,7 +712,7 @@
   P.BERANDA.push(function (b) {
     if (!b.menu) return '';
     return '<div class="kartu" style="margin-bottom:14px"><div class="baris antara"><h2 style="margin:0">Menu hari ini</h2><span class="kecil mute">' + (b.porsi ? b.porsi.kecil + ' kecil · ' + b.porsi.besar + ' besar' : '') + '</span></div>' +
-      '<p style="margin:8px 0 4px">' + esc(Object.keys(b.menu.isi).map(function (k) { return b.menu.isi[k].nama; }).join(' · ')) + '</p>' + tabelGizi(b.menu) + '</div>';
+      '<p style="margin:8px 0 4px">' + esc(Object.keys(b.menu.isi).map(function (k) { return b.menu.isi[k].nama; }).join(' · ')) + '</p>' + (P.hak('MENU').tingkat ? tabelGizi(b.menu) : '') + '</div>';
   });
 
   P.RUTE.menu = vMenu;
