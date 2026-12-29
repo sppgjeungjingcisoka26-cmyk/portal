@@ -1,0 +1,72 @@
+# Pasang server (Apps Script) dari GitHub — 1.42 (T3).
+# Dijalankan manual oleh Admin: Actions › "Pasang server" › Run workflow › ketik PASANG.
+# Butuh dua secret (diisi Admin sendiri, tidak pernah ditulis di repositori):
+#   CLASPRC_JSON = isi berkas ~/.clasprc.json setelah `clasp login` dengan akun Google pemilik Apps Script
+#   SCRIPT_ID    = ID skrip (Apps Script › Setelan proyek › ID)
+# Alamat /exec tidak berubah: deployment yang sama diberi versi baru. Untuk kembali, isi `ref` dengan commit lama.
+name: Pasang server
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Commit atau tag yang dipasang (kosong = main terbaru; isi commit lama untuk kembali)'
+        required: false
+        default: ''
+      catatan:
+        description: 'Keterangan versi'
+        required: true
+        default: 'rilis'
+      konfirmasi:
+        description: 'Ketik PASANG untuk melanjutkan'
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: pasang-server
+  cancel-in-progress: false
+jobs:
+  pasang:
+    runs-on: ubuntu-latest
+    environment: produksi
+    steps:
+      - name: Konfirmasi
+        if: ${{ inputs.konfirmasi != 'PASANG' }}
+        run: echo "Ketik PASANG di kolom konfirmasi." && exit 1
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || 'main' }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Periksa kode dan versi
+        run: |
+          node -e "new Function(require('fs').readFileSync('server/Code.gs','utf8'))"
+          V=$(grep -oP "var VERSI = '\K[^']+" server/Code.gs)
+          A=$(grep -oP "VERSI = '\K[^']+" app.js | head -1)
+          [ "$V" = "$A" ] || { echo "Versi Code.gs ($V) berbeda dengan app.js ($A)"; exit 1; }
+          echo "VERSI=$V" >> $GITHUB_ENV
+      - name: Siapkan clasp
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          SCRIPT_ID: ${{ secrets.SCRIPT_ID }}
+        run: |
+          [ -n "$CLASPRC_JSON" ] && [ -n "$SCRIPT_ID" ] || { echo "Secret CLASPRC_JSON / SCRIPT_ID belum diisi. Lihat panduan pasang otomatis."; exit 1; }
+          npm install -g @google/clasp@2.4.2 >/dev/null
+          printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+          printf '{"scriptId":"%s","rootDir":"server"}' "$SCRIPT_ID" > .clasp.json
+      - name: Kirim Code.gs dan pasang versi baru
+        run: |
+          DEP=$(grep -oP "macros/s/\K[A-Za-z0-9_-]+" config.js | head -1)
+          [ -n "$DEP" ] || { echo "ID deployment tidak ditemukan di config.js"; exit 1; }
+          clasp push --force
+          clasp deploy -i "$DEP" -d "$VERSI ${{ inputs.catatan }} (GitHub)"
+          echo "DEP=$DEP" >> $GITHUB_ENV
+      - name: Periksa versi live
+        run: |
+          sleep 15
+          LIVE=$(curl -sL "https://script.google.com/macros/s/$DEP/exec" | grep -oP '"versi":"\K[^"]+' || true)
+          echo "Versi live: $LIVE, diharapkan: $VERSI"
+          [ "$LIVE" = "$VERSI" ] || { echo "Versi live belum sama. Periksa Apps Script › Kelola deployment."; exit 1; }
+      - name: Hapus kredensial
+        if: always()
+        run: rm -f ~/.clasprc.json .clasp.json
