@@ -8,7 +8,7 @@
   function status(segar) { return ST && !segar ? Promise.resolve(ST) : P.api('sipandai', { aksi: 'status' }).then(function (s) { ST = s; return s; }); }
   // Markdown sederhana dari AI (judul, tebal, daftar) → HTML aman; teks sudah di-escape lebih dulu
   function teks(t) {
-    var h = esc(t).replace(/\[(Data Portal|Dokumen internal[^\]]*|Pengetahuan umum AI|Web)\]/g, '<span class="ai-label">$1</span>');
+    var h = esc(t).replace(/\[(Data Portal|Dokumen internal[^\]]*|Pengetahuan umum AI|Web|Lampiran)\]/g, '<span class="ai-label">$1</span>');
     h = h.replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/^#{1,4} +(.+)$/gm, '<b>$1</b>');
     h = h.replace(/^[ \t]*[-*•] +(.+)$/gm, '<li>$1</li>').replace(/(?:<li>.*<\/li>\n?)+/g, function (m) { return '<ul>' + m.replace(/\n/g, '') + '</ul>'; });
     return '<div class="ai-teks">' + h.replace(/\n{2,}/g, '<br><br>').replace(/\n/g, '<br>').replace(/<br>(<ul>)|(<\/ul>)<br>/g, '$1$2') + '</div>';
@@ -41,7 +41,7 @@
   var SESI = null;
   function pesanJawaban(r, el) {
     var d = document.createElement('div'); d.className = 'sip-jawab';
-    d.innerHTML = '<div class="kecil mute">' + esc(r.namaSpesialis || 'SIPANDAI') + ' · ' + esc(r.model || '') + '</div>' + teks(r.teks) +
+    d.innerHTML = '<div class="kecil mute sip-asal"><span>' + esc(r.namaSpesialis || 'SIPANDAI') + '</span><span>' + esc(r.model || '') + '</span></div>' + teks(r.teks) +
       '<div class="sip-sumber">' + (r.sumber || []).map(function (x) { return '<span class="chip kecil">' + esc(x) + '</span>'; }).join('') + '</div>' +
       '<div class="baris" style="gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn kecil" data-u="1">Membantu</button><button class="btn kecil" data-u="-1">Kurang tepat</button><button class="btn kecil" data-salin="1">Salin</button></div>';
     el.appendChild(d);
@@ -55,37 +55,114 @@
     $('[data-salin]', d).onclick = function () { try { navigator.clipboard.writeText(r.teks).then(function () { P.toast('Jawaban disalin.'); }); } catch (e) { P.toast('Salin manual dari layar.'); } };
     return d;
   }
+  // ----- Kotak tanya bergaya aplikasi AI: [+] lampiran · ketik · spesialis · mikrofon · kirim -----
+  var SVG = function (d, kelas) { return '<svg class="' + (kelas || 'sip-svg') + '" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg>'; };
+  var IK = { tambah: 'M12 5v14M5 12h14', mik: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM19 11a7 7 0 0 1-14 0M12 18v3', kirim: 'M12 19V5M5 12l7-7 7 7', henti: 'M7 7h10v10H7z',
+    berkas: 'M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5', tutup: 'M6 6l12 12M18 6L6 18', turun: 'M6 9l6 6 6-6', baru: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z' };
+  var TERIMA = 'image/*,application/pdf,.doc,.docx,.xls,.xlsx,.csv,.txt';
+  var MAKS = 5 * 1024 * 1024;
+  function bacaBase64(file) { return new Promise(function (ok, gagal) { var r = new FileReader(); r.onload = function () { ok(String(r.result).replace(/^data:[^,]*,/, '')); }; r.onerror = function () { gagal(new Error('Berkas tidak bisa dibaca.')); }; r.readAsDataURL(file); }); }
+  // Foto diperkecil ke JPEG ≤ 1600 px sebelum dikirim: hemat kuota data dan token, HEIC dari iPhone ikut menjadi JPEG.
+  function kecilkanFoto(file) {
+    return new Promise(function (ok) {
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () {
+        var sk = Math.min(1, 1600 / Math.max(img.width, img.height)), cv = document.createElement('canvas');
+        cv.width = Math.round(img.width * sk); cv.height = Math.round(img.height * sk); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        URL.revokeObjectURL(url); var d = cv.toDataURL('image/jpeg', 0.82);
+        ok({ nama: file.name.replace(/\.[^.]+$/, '') + '.jpg', mime: 'image/jpeg', data: d.replace(/^data:[^,]*,/, ''), pratinjau: d });
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); ok(null); };
+      img.src = url;
+    });
+  }
   function kotakTanya(w, s, opsi) {
     opsi = opsi || {};
-    w.innerHTML = '<div class="kartu sip-chat"><div class="baris" style="gap:6px;flex-wrap:wrap;margin-bottom:8px"><span class="kecil mute" style="align-self:center">Spesialis:</span>' +
-      '<label class="chip"><input type="radio" name="sip_sp" value="" checked> Otomatis</label>' + s.spesialis.map(function (x) { return '<label class="chip"><input type="radio" name="sip_sp" value="' + esc(x.k) + '"> ' + esc(x.nama) + '</label>'; }).join('') + '</div>' +
-      '<div id="sip_log" class="sip-log">' + (opsi.sapa ? '<p class="kecil mute">' + esc(opsi.sapa) + '</p>' : '') + '</div>' +
-      '<div class="sip-masuk"><textarea id="sip_q" rows="2" placeholder="' + esc(opsi.placeholder || 'Tanyakan sesuatu tentang data dapur…') + '"></textarea><button class="btn utama" id="sip_kirim">' + esc(opsi.tombol || 'Kirim') + '</button></div>' +
-      '<div class="baris" style="gap:8px;margin-top:6px"><button class="btn kecil" id="sip_baru">Percakapan baru</button><span class="kecil mute" id="sip_info"></span></div></div>';
-    var log = $('#sip_log', w), q = $('#sip_q', w), b = $('#sip_kirim', w);
-    $('#sip_baru', w).onclick = function () { SESI = null; log.innerHTML = ''; q.focus(); };
-    var kirim = function () {
-      var t = q.value.trim(); if (t.length < 3) return;
-      var sp = ($$('input[name=sip_sp]', w).filter(function (x) { return x.checked; })[0] || {}).value || '';
-      var u = document.createElement('div'); u.className = 'sip-tanya'; u.textContent = t; log.appendChild(u); q.value = '';
-      var tunggu = document.createElement('div'); tunggu.className = 'kecil mute'; tunggu.textContent = 'SIPANDAI sedang membaca data…'; log.appendChild(tunggu);
-      P.sibuk(b, true);
-      P.api('sipandai', Object.assign({ aksi: opsi.aksi || 'tanya', pertanyaan: t, spesialis: sp, halaman: halamanAsal(), sesi: SESI }, opsi.tambah ? opsi.tambah() : {})).then(function (r) {
-        P.sibuk(b, false); tunggu.remove(); SESI = r.sesi; var el = pesanJawaban(r, log); if (opsi.setelah) opsi.setelah(r, el); el.scrollIntoView({ block: 'nearest' });
-      }, function (e) { P.sibuk(b, false); tunggu.remove(); P.galat(e); });
+    var sp = s.spesialis.map(function (x) { return '<option value="' + esc(x.k) + '">' + esc(x.nama) + '</option>'; }).join('');
+    var tbl = opsi.tombol || 'Kirim';
+    w.innerHTML = '<div class="kartu sip-chat"><div id="sip_log" class="sip-log">' + (opsi.sapa ? '<p class="kecil mute">' + esc(opsi.sapa) + '</p>' : '') + '</div>' +
+      '<div class="sip-komposer"><div class="sip-lampir" id="sip_lampir" hidden></div>' +
+      '<textarea id="sip_q" rows="1" enterkeyhint="send" placeholder="' + esc(opsi.placeholder || 'Tanya SIPANDAI…') + '"></textarea>' +
+      '<div class="sip-alat"><button type="button" class="sip-ikon" id="sip_tambah" aria-label="Lampirkan foto atau dokumen" title="Lampirkan foto atau dokumen">' + SVG(IK.tambah) + '</button>' +
+      '<input type="file" id="sip_berkas" accept="' + TERIMA + '" hidden><span class="sip-sela"></span>' +
+      '<label class="sip-pilih" title="Pilih spesialis"><select id="sip_sp" aria-label="Pilih spesialis"><option value="">Otomatis</option>' + sp + '</select>' + SVG(IK.turun, 'sip-panah') + '</label>' +
+      '<button type="button" class="sip-ikon" id="sip_mik" aria-label="Bicara" title="Bicara" hidden>' + SVG(IK.mik) + '</button>' +
+      '<button type="button" class="sip-kirim" id="sip_kirim" aria-label="' + esc(tbl) + '" title="' + esc(tbl) + '" disabled>' + SVG(IK.kirim) + '</button></div></div>' +
+      '<div class="sip-bawah"><button type="button" class="sip-teks" id="sip_baru">' + SVG(IK.baru) + '<span>Percakapan baru</span></button><span class="kecil mute" id="sip_info"></span></div></div>';
+    var log = $('#sip_log', w), q = $('#sip_q', w), b = $('#sip_kirim', w), lampir = $('#sip_lampir', w), inp = $('#sip_berkas', w), mik = $('#sip_mik', w), berkas = null;
+    var segar = function () { b.disabled = b.classList.contains('sibuk') || (q.value.trim().length < 3 && !berkas); q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight, 160) + 'px'; };
+    var tampilLampiran = function () {
+      if (!berkas) { lampir.hidden = true; lampir.innerHTML = ''; segar(); return; }
+      lampir.hidden = false;
+      lampir.innerHTML = '<span class="sip-lampir-isi">' + (berkas.pratinjau ? '<img src="' + berkas.pratinjau + '" alt="">' : SVG(IK.berkas)) + '<span class="sip-lampir-nama">' + esc(berkas.nama) + '</span>' +
+        '<button type="button" class="sip-ikon kecil" id="sip_buang" aria-label="Hapus lampiran" title="Hapus lampiran">' + SVG(IK.tutup) + '</button></span>' +
+        '<span class="kecil mute">Lampiran dikirim ke penyedia AI apa adanya. Jangan unggah KTP, NIK, atau data penerima manfaat.</span>';
+      $('#sip_buang', w).onclick = function () { berkas = null; inp.value = ''; tampilLampiran(); };
+      segar();
     };
-    b.onclick = kirim; q.onkeydown = function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) kirim(); };
+    $('#sip_tambah', w).onclick = function () { inp.click(); };
+    inp.onchange = function () {
+      var f = inp.files && inp.files[0]; if (!f) return;
+      var foto = /^image\//.test(f.type);
+      (foto ? kecilkanFoto(f) : Promise.resolve(null)).then(function (hasil) {
+        if (hasil) return hasil;
+        if (f.size > MAKS) throw new Error('Lampiran terlalu besar (maksimal 5 MB).');
+        return bacaBase64(f).then(function (d) { return { nama: f.name, mime: f.type || '', data: d }; });
+      }).then(function (x) { if (x.data.length > MAKS * 4 / 3) throw new Error('Lampiran terlalu besar (maksimal 5 MB).'); berkas = x; tampilLampiran(); q.focus(); }, function (e) { inp.value = ''; P.toast(e.message || 'Lampiran gagal dibaca.'); });
+    };
+    // Suara → teks memakai fitur bawaan peramban (bila tersedia)
+    var Rek = window.SpeechRecognition || window.webkitSpeechRecognition, rek = null;
+    if (Rek) {
+      mik.hidden = false;
+      mik.onclick = function () {
+        if (rek) { rek.stop(); return; }
+        try {
+          rek = new Rek(); rek.lang = P.bahasa && P.bahasa() === 'en' ? 'en-US' : 'id-ID'; rek.interimResults = true; rek.continuous = false;
+          var awal = q.value ? q.value.replace(/\s*$/, ' ') : '';
+          rek.onresult = function (e) { var t = ''; for (var i = 0; i < e.results.length; i++) t += e.results[i][0].transcript; q.value = awal + t; segar(); };
+          rek.onerror = function (e) { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') P.toast('Izinkan mikrofon di pengaturan peramban untuk bertanya dengan suara.'); };
+          rek.onend = function () { rek = null; mik.classList.remove('rekam'); mik.innerHTML = SVG(IK.mik); mik.setAttribute('aria-label', 'Bicara'); q.focus(); };
+          rek.start(); mik.classList.add('rekam'); mik.innerHTML = SVG(IK.henti); mik.setAttribute('aria-label', 'Berhenti merekam');
+        } catch (e) { rek = null; P.toast('Masukan suara tidak tersedia di peramban ini.'); }
+      };
+    }
+    $('#sip_baru', w).onclick = function () { SESI = null; log.innerHTML = ''; berkas = null; inp.value = ''; tampilLampiran(); q.focus(); };
+    var kirim = function () {
+      var t = q.value.trim(); if (t.length < 3 && berkas) t = 'Jelaskan lampiran ini.'; if (t.length < 3 || b.classList.contains('sibuk')) return;
+      var pilih = $('#sip_sp', w).value, lamp = berkas;
+      $$('.sip-saran', log).forEach(function (z) { z.remove(); });
+      var u = document.createElement('div'); u.className = 'sip-tanya';
+      u.innerHTML = (lamp ? '<span class="sip-tanya-lampir">' + (lamp.pratinjau ? '<img src="' + lamp.pratinjau + '" alt="">' : SVG(IK.berkas)) + '<span>' + esc(lamp.nama) + '</span></span>' : '') + '<span class="sip-tanya-teks"></span>';
+      u.lastChild.textContent = t; log.appendChild(u);
+      q.value = ''; berkas = null; inp.value = ''; tampilLampiran();
+      var tunggu = document.createElement('div'); tunggu.className = 'sip-tunggu'; tunggu.innerHTML = '<span></span><span></span><span></span>'; tunggu.setAttribute('aria-label', 'SIPANDAI sedang membaca data'); log.appendChild(tunggu); tunggu.scrollIntoView({ block: 'nearest' });
+      b.classList.add('sibuk'); segar();
+      var kirimData = { aksi: opsi.aksi || 'tanya', pertanyaan: t, spesialis: pilih, halaman: halamanAsal(), sesi: SESI, bahasa: P.bahasa ? P.bahasa() : 'id' };
+      if (lamp) kirimData.berkas = { nama: lamp.nama, mime: lamp.mime, data: lamp.data };
+      P.api('sipandai', Object.assign(kirimData, opsi.tambah ? opsi.tambah() : {})).then(function (r) {
+        b.classList.remove('sibuk'); segar(); tunggu.remove(); SESI = r.sesi; var el = pesanJawaban(r, log); if (opsi.setelah) opsi.setelah(r, el); el.scrollIntoView({ block: 'nearest' });
+      }, function (e) { b.classList.remove('sibuk'); segar(); tunggu.remove(); P.galat(e); });
+    };
+    b.onclick = kirim;
+    q.oninput = segar;
+    q.onkeydown = function (e) {
+      var layarSentuh = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+      if (e.key === 'Enter' && ((!layarSentuh && !e.shiftKey) || e.ctrlKey || e.metaKey)) { e.preventDefault(); kirim(); }
+    };
     var awal = sessionStorage.getItem('sip.q'); if (awal) { sessionStorage.removeItem('sip.q'); q.value = awal; }
+    segar();
     return { kirim: kirim };
   }
   function vTanya(w, s) {
     var contoh = s.petugas ? ['Jadwal saya minggu ini apa saja?', 'Berapa perkiraan insentif saya periode ini?', 'Kapan saya terakhir terlambat?'] :
       ['Apa yang harus saya bereskan minggu ini?', 'Divisi mana yang paling sering alfa bulan ini?', 'Bahan apa yang perlu dibeli untuk 3 hari ke depan?', 'Menu mana yang proteinnya di bawah target?', 'Instansi mana yang belum konfirmasi penerimaan?', 'Apa isi SOP pencucian ompreng?'];
-    kotakTanya(w, s, { sapa: 'Contoh: ' + contoh.slice(0, 3).join(' · ') });
-    var x = document.createElement('div'); x.className = 'baris'; x.style.cssText = 'gap:6px;flex-wrap:wrap;margin-top:10px';
-    x.innerHTML = contoh.map(function (c) { return '<button class="btn kecil" data-contoh="' + esc(c) + '">' + esc(c) + '</button>'; }).join('');
-    w.appendChild(x);
-    $$('[data-contoh]', w).forEach(function (b) { b.onclick = function () { $('#sip_q', w).value = b.dataset.contoh; $('#sip_kirim', w).click(); }; });
+    var k = kotakTanya(w, s, {}), log = $('#sip_log', w);
+    // Saran pertanyaan di dalam percakapan kosong; hilang setelah pertanyaan pertama
+    var x = document.createElement('div'); x.className = 'sip-saran';
+    x.innerHTML = '<div class="sip-sapa"><b>Halo' + (function () { var o = (P.S.sesi && P.S.sesi.orang) || {}, n = o.panggilan || String(o.nama || '').split(' ')[0]; return n ? ', ' + esc(n) : ''; })() + '</b><span class="kecil mute">Tanyakan data dapur, lampirkan foto atau dokumen, atau pilih spesialis di sebelah tombol kirim.</span></div>' +
+      contoh.slice(0, 4).map(function (c) { return '<button type="button" class="sip-saran-btn" data-contoh="' + esc(c) + '">' + esc(c) + '</button>'; }).join('');
+    log.appendChild(x);
+    $$('[data-contoh]', x).forEach(function (bt) { bt.onclick = function () { $('#sip_q', w).value = bt.dataset.contoh; k.kirim(); }; });
   }
   // ----- Buat draf -----
   function vDraf(w, s) {
@@ -234,7 +311,7 @@
         '<p class="kecil mute">' + esc(Object.keys(k.perSpesialis).map(function (s) { return s + ' ' + k.perSpesialis[s].jumlah; }).join(' · ')) + '</p>' +
         '<h3>Kuota & biaya</h3><div class="baris" style="gap:8px;flex-wrap:wrap">' +
         ['AI_BATAS_PER_ORANG|Per pengelola/hari', 'AI_BATAS_PETUGAS|Per relawan/PIC/hari', 'AI_BATAS_BIAYA_BULAN|Batas biaya/bulan (Rp)', 'AI_HARGA_MASUK|Rp per 1 jt token masuk', 'AI_HARGA_KELUAR|Rp per 1 jt token keluar'].map(function (s) { var p = s.split('|'); return '<label class="f mini"><span>' + esc(p[1]) + '</span><input data-set="' + p[0] + '" inputmode="numeric" value="' + esc(v(p[0], '')) + '"></label>'; }).join('') +
-        A.pilihSelect('ai_pt', 'Relawan & PIC boleh bertanya', [['YA', 'Ya'], ['TIDAK', 'Tidak']], v('AI_UNTUK_PETUGAS', 'YA')) + A.pilihSelect('ai_ot', 'Aturan otomatis', [['YA', 'Hidup'], ['TIDAK', 'Mati']], v('AI_OTOMATIS', 'YA')) + A.pilihSelect('ai_rs', 'Riset web', [['YA', 'Boleh'], ['TIDAK', 'Mati']], v('AI_RISET', 'YA')) + '</div>' +
+        A.pilihSelect('ai_pt', 'Petugas boleh bertanya (relawan, PIC, pemasok, petugas absen)', [['YA', 'Ya'], ['TIDAK', 'Tidak']], v('AI_UNTUK_PETUGAS', 'YA')) + A.pilihSelect('ai_ot', 'Aturan otomatis', [['YA', 'Hidup'], ['TIDAK', 'Mati']], v('AI_OTOMATIS', 'YA')) + A.pilihSelect('ai_rs', 'Riset web', [['YA', 'Boleh'], ['TIDAK', 'Mati']], v('AI_RISET', 'YA')) + '</div>' +
         '<label class="f"><span>Aturan tambahan untuk SIPANDAI (satu per baris)</span><textarea id="ai_at" rows="3">' + esc(k.aturanTambahan) + '</textarea></label><button class="btn utama" id="ai_simpan2">Simpan kuota & aturan</button>' +
         (k.kurang.length ? '<h3>Jawaban yang dinilai kurang tepat</h3>' + k.kurang.map(function (x) { return '<details style="margin:6px 0"><summary class="kecil">' + esc(x.waktu.slice(5, 16) + ' · ' + x.spesialis + ' · ' + x.pertanyaan.slice(0, 80)) + '</summary><p class="kecil">' + esc(x.jawaban) + '</p>' + (x.koreksi ? '<p class="kecil"><b>Koreksi:</b> ' + esc(x.koreksi) + '</p><button class="btn kecil" data-jadikan="' + esc(x.koreksi) + '">Jadikan aturan tambahan</button>' : '') + '</details>'; }).join('') : '') + '</div>';
       $$('[data-jadikan]', tambah).forEach(function (b) { b.onclick = function () { var t = $('#ai_at', tambah); t.value = (t.value ? t.value + '\n' : '') + b.dataset.jadikan; t.focus(); }; });

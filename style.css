@@ -1323,11 +1323,56 @@ svg.grafik .g-garis-min{stroke:#dc2626;stroke-dasharray:3 3;stroke-width:1}
 .sip-tanya{align-self:flex-end;max-width:85%;background:var(--utama);color:#fff;padding:8px 12px;border-radius:14px 14px 4px 14px;white-space:pre-wrap}
 .sip-jawab{align-self:stretch}
 .sip-sumber{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
-.sip-masuk{display:flex;gap:8px;align-items:flex-end;margin-top:10px}
-.sip-masuk textarea{flex:1;min-width:0}
 .ai-label{display:inline-block;font-size:11px;font-weight:600;padding:0 6px;border-radius:6px;background:color-mix(in srgb,var(--utama) 14%,transparent);color:var(--utama);margin:0 2px}
 .sip-fab{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:40;border:0;border-radius:999px;padding:10px 16px;background:var(--utama);color:#fff;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.18);cursor:pointer}
 @media (min-width:900px){.sip-fab{bottom:24px}}
 @media print{.sip-fab{display:none}}
 
 .ai-teks ul{margin:.3em 0 .3em 1.2em;padding:0}.ai-teks li{margin:.15em 0}
+
+/* 1.43.1 — Kotak tanya SIPANDAI bergaya aplikasi AI */
+.sip-chat{display:flex;flex-direction:column;gap:10px}
+.sip-komposer{border:1px solid var(--garis);border-radius:22px;background:var(--kartu);box-shadow:var(--bayang);padding:8px 8px 6px;transition:border-color .15s,box-shadow .15s}
+.sip-komposer:focus-within{border-color:color-mix(in srgb,var(--utama) 55%,var(--garis));box-shadow:0 0 0 3px color-mix(in srgb,var(--utama) 14%,transparent)}
+.sip-komposer textarea{display:block;width:100%;border:0;outline:0;background:transparent;resize:none;padding:6px 8px;font:inherit;font-size:16px;line-height:1.45;color:var(--ink);min-height:36px;max-height:160px;box-shadow:none}
+.sip-alat{display:flex;align-items:center;gap:4px}
+.sip-sela{flex:1}
+.sip-svg{width:20px;height:20px;display:block}
+.sip-ikon{width:38px;height:38px;border-radius:50%;border:0;background:transparent;color:var(--mute);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none;transition:background .15s,color .15s}
+.sip-ikon:hover,.sip-ikon:focus-visible{background:color-mix(in srgb,var(--utama) 10%,transparent);color:var(--utama)}
+.sip-ikon.kecil{width:26px;height:26px}.sip-ikon.kecil .sip-svg{width:15px;height:15px}
+.sip-ikon.rekam{background:var(--merah);color:#fff;animation:sipDenyut 1.2s ease-in-out infinite}
+@keyframes sipDenyut{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--merah) 45%,transparent)}50%{box-shadow:0 0 0 7px transparent}}
+.sip-kirim{width:38px;height:38px;border-radius:50%;border:0;background:var(--utama);color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none;box-shadow:0 3px 10px color-mix(in srgb,var(--utama) 35%,transparent);transition:transform .12s,opacity .15s,background .15s}
+.sip-kirim:hover:not(:disabled){background:var(--utama-gelap);transform:translateY(-1px)}
+.sip-kirim:disabled{opacity:.35;box-shadow:none;cursor:default}
+.sip-kirim.sibuk{opacity:1}.sip-kirim.sibuk .sip-svg{animation:sipPutar 1s linear infinite}
+@keyframes sipPutar{to{transform:rotate(360deg)}}
+.sip-pilih{position:relative;display:inline-flex;align-items:center;max-width:46vw;flex:none}
+.sip-pilih select{appearance:none;-webkit-appearance:none;border:1px solid var(--garis);background:color-mix(in srgb,var(--utama) 6%,var(--kartu));color:var(--ink);border-radius:999px;padding:7px 28px 7px 12px;font:inherit;font-size:13px;font-weight:600;max-width:100%;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;cursor:pointer;min-height:34px}
+.sip-pilih select:focus-visible{outline:2px solid var(--utama);outline-offset:1px}
+.sip-panah{position:absolute;right:9px;width:14px;height:14px;pointer-events:none;color:var(--mute)}
+.sip-lampir{display:flex;flex-direction:column;gap:4px;padding:2px 4px 6px}
+.sip-lampir-isi{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;max-width:100%;border:1px solid var(--garis);border-radius:12px;padding:4px 4px 4px 6px;background:var(--lembut)}
+.sip-lampir-isi img{width:40px;height:40px;object-fit:cover;border-radius:8px;flex:none}
+.sip-lampir-isi .sip-svg{color:var(--utama);flex:none}
+.sip-lampir-nama{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.sip-bawah{display:flex;align-items:center;gap:8px}
+.sip-teks{display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;color:var(--mute);font:inherit;font-size:13px;padding:4px 6px;border-radius:8px;cursor:pointer}
+.sip-teks .sip-svg{width:15px;height:15px}.sip-teks:hover{color:var(--utama)}
+.sip-tanya{display:flex;flex-direction:column;gap:6px}
+.sip-tanya-lampir{display:inline-flex;align-items:center;gap:6px;font-size:12px;opacity:.95}
+.sip-tanya-lampir img{max-width:180px;max-height:140px;border-radius:10px;display:block}
+.sip-tanya-lampir .sip-svg{width:16px;height:16px}
+.sip-tanya-teks{white-space:pre-wrap}
+.sip-asal{display:flex;gap:6px}.sip-asal span+span::before{content:'·';margin-right:6px}
+.sip-tunggu{display:inline-flex;gap:5px;padding:10px 14px;border-radius:14px;background:var(--lembut);align-self:flex-start}
+.sip-tunggu span{width:7px;height:7px;border-radius:50%;background:var(--utama);opacity:.35;animation:sipTitik 1.2s infinite}
+.sip-tunggu span:nth-child(2){animation-delay:.2s}.sip-tunggu span:nth-child(3){animation-delay:.4s}
+@keyframes sipTitik{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+.sip-saran{display:flex;flex-wrap:wrap;gap:8px;padding:4px 0}
+.sip-sapa{flex-basis:100%;display:flex;flex-direction:column;gap:2px;margin-bottom:4px}
+.sip-sapa b{font-size:18px}
+.sip-saran-btn{border:1px solid var(--garis);background:var(--kartu);color:var(--ink);border-radius:999px;padding:7px 12px;font:inherit;font-size:13px;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+.sip-saran-btn:hover{border-color:var(--utama);background:color-mix(in srgb,var(--utama) 6%,var(--kartu))}
+@media (prefers-reduced-motion:reduce){.sip-ikon.rekam,.sip-tunggu span,.sip-kirim.sibuk .sip-svg{animation:none}}
