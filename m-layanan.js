@@ -1699,14 +1699,28 @@
   P.PENGATURAN.lab = ['Lab uji', function (w) {
     w.innerHTML = '<div class="kerangka"></div>';
     P.api('labStatus').then(function (st) {
-      w.innerHTML = '<div class="kartu"><h2 style="margin-top:0">Lab uji</h2><p class="kecil mute">Mengisi data uji lengkap supaya setiap peran bisa dicoba di HP: relawan biasa (Persiapan, Pengolahan, Pemorsian), koordinator, Juru Utama Masak, Asisten Lapangan, Kepala SPPG, Akuntan, Ahli Gizi, petugas absen, serta SD dan Posyandu uji dengan PIC-nya. Ikut dibuat jadwal 7 hari (shift divisi masing-masing), periode insentif uji, dan penerima contoh. Semua bernama <b>[UJI]</b>; satu tombol menghapus semuanya, termasuk absen, koreksi, penerima, dan pengajuan yang dibuat selama uji. Data asli tidak tersentuh.</p>' +
-        (st.ada ? '<div class="pesan info">Data uji sedang ada (' + st.orang + ' orang).</div><button class="btn bahaya penuh" id="lab_h">Hapus semua data uji</button>' : '<button class="btn utama penuh" id="lab_i">Isi data uji</button>') +
+      var langkah = [
+        ['Admin', 'Beranda, Jadwal (jadwal 15 hari sudah ada), Kehadiran › Pengajuan (izin & koreksi menunggu), Rekap, Insentif › Periode [UJI], Informasi, Pengaturan › Lab uji.'],
+        ['Kepala SPPG', 'Setujui menu yang diajukan, periksa insentif & pengajuan biaya, lihat penilaian dan informasi.'],
+        ['Ahli Gizi / Pengawas Gizi', 'Perencanaan menu: lihat menu uji, ajukan; Pengawas Gizi meninjau sebelum Kepala menyetujui.'],
+        ['Akuntan / Pengawas Keuangan', 'Insentif › Periode [UJI]: kunci rekap, periksa, lalu Kepala setujui; buat Pengajuan biaya; nota pemasok di Gudang.'],
+        ['Administrasi / Asisten Lapangan', 'Atur jadwal (Tambah, Salin minggu lalu, Pilih), putuskan izin & koreksi, Dokumen › Formulir cetak (BAST, surat jalan, label ompreng).'],
+        ['Koordinator', 'Lihat jadwal & kehadiran divisinya, ajukan koreksi untuk rekan, beri penilaian.'],
+        ['Juru Utama Masak', 'Menu hari ini, kebutuhan bahan, catat bahan dipakai di Gudang.'],
+        ['Relawan', 'Kartu absen (QR), Jadwal saya (7 hari lalu ada alfa/terlambat/lupa pulang), Ajukan izin/koreksi, Insentif saya, Pengumuman.'],
+        ['Petugas Absen', 'Pindai kartu/QR relawan uji untuk absen masuk dan pulang.'],
+        ['Pemasok', 'Pesanan bahan besok, unggah nota/invoice.'],
+        ['PIC sekolah / Posyandu', 'Konfirmasi penerimaan hari ini (Posyandu kemarin sengaja belum), Pendataan penerima, Menu untuk orang tua, Insentif PIC.']
+      ];
+      w.innerHTML = '<div class="kartu"><h2 style="margin-top:0">Lab uji</h2><p class="kecil mute">Mengisi data uji untuk mencoba <b>semua peran dan alur</b> sebelum dipakai sungguhan: 16 akun (relawan 3 divisi, koordinator, Juru Utama Masak, Asisten Lapangan, Administrasi, Kepala SPPG, Akuntan, Pengawas Keuangan, Ahli Gizi, Pengawas Gizi, petugas absen, pemasok, PIC SD, PIC Posyandu), SD dan Posyandu uji, jadwal 15 hari (7 hari lalu sampai 7 hari ke depan), absen 7 hari lalu (hadir, terlambat, alfa, lupa pulang, izin), izin & koreksi yang menunggu keputusan, periode insentif relawan dan PIC, menu (dari paket menu yang ada, hanya di tanggal yang belum bermenu), ritase, konfirmasi penerimaan, penilaian, pengumuman, pengaduan, pesanan bahan, nota dan barang masuk pemasok. Semua bernama <b>[UJI]</b>. Satu tombol menghapus semuanya, termasuk yang dibuat akun uji selama uji coba. Data asli tidak diubah.</p>' +
+        (st.ada ? '<div class="pesan info">Data uji sedang ada (' + st.orang + ' orang' + (st.baris ? ', ' + st.baris + ' baris data' : '') + ').</div><button class="btn bahaya penuh" id="lab_h">Hapus semua data uji</button>' : '<button class="btn utama penuh" id="lab_i">Isi data uji</button><p class="kecil mute" style="margin-top:6px">Butuh ±1–2 menit.</p>') +
         '<div id="lab_r" style="margin-top:12px"></div>' +
-        '<h3>Langkah uji yang disarankan</h3><ol class="kecil"><li>Masuk di HP/peramban lain dengan akun tiap peran untuk melihat tampilannya (relawan, koordinator, Juru Utama Masak, Kepala SPPG, Akuntan, Ahli Gizi, PIC).</li><li>Sebagai <b>[UJI] Petugas Absen</b>: Pindai → pindai kartu [UJI] Relawan.</li><li>Sebagai [UJI] Relawan → Kartu absen → lihat jadwal; Admin lihat Papan hari ini dan Rekap.</li><li>Sebagai [UJI] PIC → konfirmasi penerimaan, Pendataan, Porsi.</li><li>Selesai uji: tekan <b>Hapus semua data uji</b>.</li></ol></div>';
+        '<h3>Yang bisa dicoba per akun</h3><div class="tbl-wrap"><table class="tbl"><tr><th>Akun</th><th>Coba</th></tr>' + langkah.map(function (x) { return '<tr><td><b>' + x[0] + '</b></td><td class="kecil">' + x[1] + '</td></tr>'; }).join('') + '</table></div>' +
+        '<p class="kecil mute">Masuk dengan akun uji di HP atau jendela penyamaran (incognito) supaya akun Admin tetap masuk. Akun uji wajib ganti sandi saat pertama masuk. Selesai uji: tekan <b>Hapus semua data uji</b>.</p></div>';
       var i = $('#lab_i'); if (i) i.onclick = function () {
         P.sibuk(i, true);
         P.api('labIsi', {}).then(function (r) {
-          $('#lab_r').innerHTML = '<p>' + r.akun.length + ' akun · ' + r.jadwal + ' jadwal · ' + r.periode + ' periode · ' + r.penerima + ' penerima contoh.</p>' + tabelAkun(r.akun.map(function (a) { return { nama: a.nama + (a.sebagai ? ' — ' + a.sebagai : ''), login: a.login, sandi: a.sandi }; }));
+          $('#lab_r').innerHTML = '<p>' + r.akun.length + ' akun · ' + r.jadwal + ' jadwal · ' + (r.absen || 0) + ' absen · ' + (r.menu || 0) + ' menu uji' + (r.menuAsli ? ' (+' + r.menuAsli + ' hari memakai menu asli)' : '') + ' · ' + r.periode + ' periode · ' + r.penerima + ' penerima contoh.</p>' + tabelAkun(r.akun.map(function (a) { return { nama: a.nama + (a.sebagai ? ' — ' + a.sebagai : ''), login: a.login, sandi: a.sandi }; }));
           $('[data-xls]', w).onclick = function () { unduhAkun(r.akun, 'Akun lab uji'); };
           $('[data-cetak]', w).onclick = function () { window.print(); };
           i.remove(); ORANG_CACHE = null;

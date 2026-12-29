@@ -226,7 +226,9 @@
     if (kelola && h.cakupan === 'SEMUA' && P.PENGATURAN.alat) tabs.push(['alat', 'Alat absen SIPRES']);
     if (s.relawan && !tabs.some(function (t) { return t[0] === 'pengajuan'; })) tabs.push(['pengajuan', 'Ajukan']);
     if (!tabs.length) tabs.push(['papan', 'Papan']);
-    sub = tabs.some(function (t) { return t[0] === sub; }) ? sub : tabs[0][0];
+    // 1.40.2: pengelola (bukan petugas absen murni) dibuka di Papan hari ini, bukan langsung kamera Pindai.
+    var awal = tabs[0][0] === 'pindai' && kelola && tabs.some(function (t) { return t[0] === 'papan'; }) ? 'papan' : tabs[0][0];
+    sub = tabs.some(function (t) { return t[0] === sub; }) ? sub : awal;
     berhentiKamera(); berhentiQr();
     main.innerHTML = P.tabHtml(tabs, sub, 'kehadiran') + '<div id="wadah"></div>';
     P.pasangTab(main);

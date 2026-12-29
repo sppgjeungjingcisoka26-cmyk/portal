@@ -52,7 +52,8 @@
   P.PENGATURAN.legalitas = ['Legalitas & SOP', function (w, ubah, tabAwal) {
     w.innerHTML = '<div class="kerangka"></div>';
     P.api('legal', {}).then(function (d) {
-      if (!d.kelola) { w.innerHTML = P.kosong('Hanya untuk pengelola', 'Sertifikat Anda ada di Profil Saya.'); return; }
+      if (!d.kelola && !d.lihat) { w.innerHTML = P.kosong('Hanya untuk pengelola', 'Sertifikat Anda ada di Profil Saya.'); return; }
+      if (!d.kelola) ubah = false;
       var tab = tabAwal || w.dataset.tab || 'lisensi';
       var segar = function (t) { w.dataset.tab = t || tab; P.PENGATURAN.legalitas[1](w, ubah, t || tab); };
       var r = d.ringkas, segera = d.lisensi.filter(function (x) { return x.status === 'SEGERA' || x.status === 'HABIS'; }).length;
