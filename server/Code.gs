@@ -3040,7 +3040,7 @@ function htmlLabelOmpreng_(t, d) {
   var kontak = [[I.telp, hp(p.telepon)], [I.wa, p.wa_publik && p.wa_publik !== p.telepon ? hp(p.wa_publik) : ''], [I.email, p.email], [I.web, web],
     [I.ig, akun(p.instagram)], [I.tiktok, akun(p.tiktok)], [I.fb, p.facebook ? akun(p.facebook) : ''], [I.yt, akun(p.youtube)]].filter(function (x) { return x[1]; });
   String(nilaiPengaturan_('LABEL_PENGADUAN') || '').split('\n').filter(String).forEach(function (x) { kontak.push([I.adu, x]); });
-  kontak = kontak.slice(0, 7);
+  kontak = kontak.slice(0, 6);
   // jam batas: dari jam berangkat tiap ritase yang membawa porsi hari itu
   var P0 = porsiTanggal_(t), R = ritaseAktif_(), jamSet = {};
   R.baris.forEach(function (r) { var ada = String(r.instansi_ids || '').split(',').some(function (iid) { var q = P0.per[iid]; return q && q.kecil + q.besar > 0; }); var j = ada && r.jam_berangkat ? jamTambahMenit_(r.jam_berangkat, batas * 60) : ''; if (j) jamSet[j] = 1; });
@@ -3053,7 +3053,7 @@ function htmlLabelOmpreng_(t, d) {
     return '<td class="lo"><table class="lo-i" cellspacing="0" cellpadding="0"><tr>' +
       '<td class="lo-k"' + (cKiri ? ' bgcolor="' + cKiri + '" style="background-color:' + cKiri + '"' : '') + '><div class="lo-hd"><img src="' + bgn + '">' + (sppg ? '<img src="' + e(sppg) + '">' : '') + '</div>' +
         '<div class="lo-nm"><b>BADAN GIZI NASIONAL</b><br><span>' + e(nmSppg) + '</span></div><div class="lo-al">' + e(kopAlamat_(p)) + '</div>' +
-        kotak(cMerah, '<div class="lo-jt"><img src="' + I.jam + '">HARUS DIKONSUMSI<br>SEBELUM PUKUL</div><div class="lo-jb' + (jam ? '' : ' lo-kos') + '">' + (jam ? e(jam) : '.... : ....') + '</div><div class="lo-wib">WIB</div>', 'lo-jam') + '</td>' +
+        kotak(cMerah, '<div class="lo-jt"><img src="' + I.jam + '">HARUS DIKONSUMSI<br>SEBELUM PUKUL</div><div class="lo-jb' + (jam ? '' : ' lo-kos') + '">' + (jam ? e(jam) : '__ : __') + '</div><div class="lo-wib">WIB</div>', 'lo-jam') + '</td>' +
       '<td class="lo-c"' + (cLak ? ' bgcolor="' + cLak + '" style="background-color:' + cLak + '"' : '') + '><div>area<br>lakban</div></td>' +
       '<td class="lo-n">' + kotak(cMerah2, '<img src="' + I.rumah + '"><span>TIDAK BOLEH<br>DIBAWA PULANG</span>', 'lo-b') +
         kotak(cHijau, '<img src="' + I.makan + '"><span>SEGERA DIKONSUMSI<br>SETELAH DITERIMA</span>', 'lo-b') +
@@ -3062,17 +3062,17 @@ function htmlLabelOmpreng_(t, d) {
   };
   var hal = [];
   jams.forEach(function (jam) { var lb = satu(jam), baris = ''; for (var r = 0; r < 5; r++) baris += '<tr>' + lb + lb + '</tr>'; for (var k = 0; k < lembar; k++) hal.push('<table class="lol">' + baris + '</table>'); });
-  var css = '<style>@page{size:' + (f4 ? '215mm 330mm' : 'A4') + ';margin:' + (f4 ? '12mm 15mm' : '6mm 12mm') + '}table.lol{border-collapse:separate;border-spacing:2mm 1.5mm;margin:0 auto}td.lo{width:85.6mm;height:54mm;border:0.6px dashed ' + (hp1 ? '#000' : '#9aa') + ';padding:0;vertical-align:top}' +
-    'table.lo-i{width:85.6mm;height:54mm;border-collapse:collapse;table-layout:fixed}.lo-i td{vertical-align:top}.lo-k{width:35.5mm;padding:1.8mm}.lo-n{width:39.1mm;padding:1.8mm}' +
+  var css = '<style>@page{size:' + (f4 ? '215mm 330mm' : 'A4') + ';margin:' + (f4 ? '10mm 12mm' : '4mm 10mm') + '}table.lol{border-collapse:separate;border-spacing:1.5mm 1mm;margin:0 auto}td.lo{width:85.6mm;height:54mm;border:0.6px dashed ' + (hp1 ? '#000' : '#9aa') + ';padding:0;vertical-align:top}' +
+    'table.lo-i{width:85.6mm;height:54mm;border-collapse:collapse;table-layout:fixed}.lo-i td{vertical-align:top}.lo-k{width:35.5mm;padding:1.4mm}.lo-n{width:39.1mm;padding:1.4mm}' +
     '.lo-c{width:11mm;text-align:center;vertical-align:middle!important;border-left:0.6px dashed #999;border-right:0.6px dashed #999}.lo-c div{font-size:5px;color:#999;letter-spacing:.5px}' +
-    '.lo-hd{text-align:center}.lo-hd img{height:10.5mm;margin:0 1mm}.lo-nm{text-align:center;line-height:1.15;margin-top:0.8mm}.lo-nm b{font-size:8.6px;color:' + (hp1 ? '#000' : '#1e3a8a') + ';letter-spacing:.3px}.lo-nm span{font-size:7.4px;font-weight:bold;color:#111}' +
-    '.lo-al{font-size:5.8px;color:#333;text-align:center;line-height:1.3;margin:0.8mm 0 1.4mm}' +
+    '.lo-hd{text-align:center}.lo-hd img{height:9mm;margin:0 1mm}.lo-nm{text-align:center;line-height:1.15;margin-top:0.8mm}.lo-nm b{font-size:8px;color:' + (hp1 ? '#000' : '#1e3a8a') + ';letter-spacing:.3px}.lo-nm span{font-size:7px;font-weight:bold;color:#111}' +
+    '.lo-al{font-size:5.4px;color:#333;text-align:center;line-height:1.25;margin:0.5mm 0 1mm}' +
     'table.lo-jam,table.lo-b,table.lo-p{width:100%;border-collapse:collapse}' +
-    '.lo-jam td{text-align:center;padding:1.6mm 0.8mm 1.2mm}.lo-jt{font-size:7px;font-weight:bold;line-height:1.15}.lo-jt img{height:5mm;float:left;margin:0 0.5mm 0 0.3mm}' +
-    '.lo-jb{font-size:31px;font-weight:bold;line-height:1.05;letter-spacing:.5px;margin-top:0.5mm}.lo-kos{font-size:22px;letter-spacing:1px;white-space:nowrap}.lo-wib{font-size:5.5px;letter-spacing:1px}' +
-    'table.lo-b{margin:0 0 1.8mm}.lo-b td{font-size:8.4px;font-weight:bold;line-height:1.22;padding:2mm 1.4mm}.lo-b img{height:7.5mm;float:left;margin-right:1.3mm}.lo-b span{display:block;padding-top:0.5mm}' +
-    '.lo-p td{padding:1.3mm 1.5mm;font-size:6.3px;line-height:1.45}.lo-p .lo-kt{color:#111}.lo-pj{font-size:7.2px;font-weight:bold;color:' + (hp1 ? '#000' : '#0e7490') + ';margin-bottom:0.4mm}.lo-pj img{height:3.6mm;vertical-align:middle;margin-right:0.8mm}' +
-    '.lo-kt{white-space:nowrap;overflow:hidden}.lo-kt img{height:3.2mm;vertical-align:middle;margin-right:0.8mm}.lol+.lol{page-break-before:always}</style>';
+    '.lo-jam td{text-align:center;padding:1mm 0.6mm 0.6mm}.lo-jt{font-size:6.6px;font-weight:bold;line-height:1.15}.lo-jt img{height:4.4mm;float:left;margin:0 0.5mm 0 0.3mm}' +
+    '.lo-jb{font-size:27px;font-weight:bold;line-height:1.05;letter-spacing:.5px;margin-top:0.5mm}.lo-kos{font-size:17px;letter-spacing:1px;white-space:nowrap}.lo-wib{font-size:5.5px;letter-spacing:1px}' +
+    'table.lo-b{margin:0 0 1.2mm}.lo-b td{font-size:7.8px;font-weight:bold;line-height:1.2;padding:1.2mm 1.2mm}.lo-b img{height:6mm;float:left;margin-right:1.3mm}.lo-b span{display:block;padding-top:0.5mm}' +
+    '.lo-p td{padding:0.9mm 1.2mm;font-size:5.7px;line-height:1.35}.lo-p .lo-kt{color:#111}.lo-pj{font-size:6.6px;font-weight:bold;color:' + (hp1 ? '#000' : '#0e7490') + ';margin-bottom:0.4mm}.lo-pj img{height:3.2mm;vertical-align:middle;margin-right:0.8mm}' +
+    '.lo-kt{white-space:nowrap;overflow:hidden}.lo-kt img{height:2.7mm;vertical-align:middle;margin-right:0.8mm}.lol+.lol{page-break-before:always}</style>';
   return css + hal.join('');
 }
 var JENIS_FORMULIR = {
