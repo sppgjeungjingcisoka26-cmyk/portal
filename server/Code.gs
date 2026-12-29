@@ -2800,7 +2800,7 @@ function cssForm_(lanskap) {
     'table.ttd{width:100%;margin-top:14px;border-collapse:collapse}table.ttd td{text-align:center;vertical-align:top;font-size:10.5px;padding:0 6px}.ttd .ruang{height:52px;padding:0}.ttd-isi{height:66px;margin:2px 0 -16px;white-space:nowrap}.ttd-isi img{vertical-align:middle}.ttd-isi .tt{max-height:66px;max-width:170px}.ttd-isi .stp{height:62px;width:62px;margin-right:-34px;opacity:.85}.ttd .nama{font-weight:bold;text-decoration:underline}' +
     '.kotak{display:inline-block;width:9px;height:9px;border:1px solid #333;margin:0 3px -1px 0}</style>';
 }
-function halForm_(isi, lanskap) { return '<html><head><meta charset="utf-8">' + cssForm_(lanskap) + '</head><body>' + isi + '</body></html>'; }
+function halForm_(isi, lanskap) { return '<html><head><meta charset="utf-8">' + cssForm_(lanskap) + '<style>' + cssBast_() + '</style></head><body>' + isi + '</body></html>'; }
 /** Blok tanda tangan: [[label atas, nama (boleh kosong → garis), jabatan]] */
 function ttdForm_(kol) {
   // 1.40: kolom berisi nama pejabat staf → kodenya dicari, lalu tanda tangan (dan stempel) dipasang otomatis.
@@ -2842,18 +2842,49 @@ function htmlRitase_(t, p, R, insMap) {
   h += '<table class="t"><tr><th style="text-align:left">TOTAL KESELURUHAN</th><th>' + gT.k + ' kecil</th><th>' + gT.b + ' besar</th><th>' + (gT.k + gT.b) + ' porsi</th></tr></table>';
   return h + ttdForm_([['Diverifikasi oleh:', pejabatNama_('ASLAP'), pejabatJabatan_('ASLAP', 'Asisten Lapangan')], ['Mengetahui:', pejabatNama_('KEPALA_SPPG'), pejabatJabatan_('KEPALA_SPPG', 'Kepala SPPG')]]);
 }
-function htmlBastSj_(t, ins, q, r, nomor) {
-  var e = escH_, p = profilSppg_(), n = q.kecil + q.besar, sppg = String(p.nama || 'SPPG').toUpperCase();
-  var baris = '<tr><td>' + e(ins.nama) + '</td><td class="c">' + q.kecil + '</td><td class="c">' + q.besar + '</td><td class="c b">' + n + '</td><td class="c">' + e(r ? r.kendaraan || '' : '') + '</td><td class="c">' + '</td><td></td></tr>';
-  var kepalaSj = '<tr><th>Sekolah / penerima manfaat</th><th>Porsi kecil</th><th>Porsi besar</th><th>Total</th><th>No. kendaraan</th><th>Pukul</th><th>Tanda tangan</th></tr>';
-  var pengirim = '<table class="isi"><tr><td>Nama</td><td>: ' + e(r && r.kurir ? r.kurir : '....................................') + '</td></tr><tr><td>No. Telp</td><td>: ....................................</td></tr></table>';
-  return kopForm_() + '<h1>BERITA ACARA PENERIMAAN PAKET MAKANAN</h1><p class="sub b">PROGRAM MAKAN BERGIZI GRATIS<br><span style="font-weight:normal">Nomor: ' + e(nomor || '........./BAST/........./' + ROMAWI[Number(t.slice(5, 7)) - 1] + '/' + t.slice(0, 4)) + '</span></p>' +
-    '<p style="line-height:1.6;text-align:justify">Pada hari <b>' + e(HARI_ID[hariKe_(t)].toUpperCase()) + '</b> tanggal <b>' + e(tglPanjang_(t).toUpperCase()) + '</b> pukul ........ WIB, telah <b>DITERIMA</b> paket makanan bergizi sejumlah <b>' + n + ' paket</b> (' + q.kecil + ' porsi kecil, ' + q.besar + ' porsi besar) dari Satuan Pelayanan Pemenuhan Gizi (SPPG) ' + e(sppg.replace(/^SPPG\s+/, '')) + ' kepada <b>' + e(ins.nama) + '</b>. Baik dikonsumsi maksimal ' + jamKonsumsi_() + ' jam setelah diterima.</p>' +
-    '<table class="ttd"><tr><td>Yang menyerahkan:</td><td>Diterima oleh:</td><td>Mengetahui:</td></tr><tr><td style="text-align:left">' + pengirim + '</td><td style="text-align:left"><table class="isi"><tr><td>Nama</td><td>: ....................................</td></tr><tr><td>No. Telp</td><td>: ....................................</td></tr></table></td><td></td></tr>' +
-    '<tr><td class="ruang"></td><td></td><td class="ruang">' + ttdGambarHtml_('KEPALA_SPPG') + '</td></tr><tr><td>( .................................... )<br>Driver / Asisten Driver</td><td>( .................................... )<br>' + (ins.jenis === 'POSYANDU' ? 'Ketua Posyandu / PIC' : 'Kepala Sekolah / PIC') + '</td><td>' + (pejabatNama_('KEPALA_SPPG') ? '<span class="nama">' + e(pejabatNama_('KEPALA_SPPG')) + '</span>' : '( .................................... )') + '<br>' + e(pejabatJabatan_('KEPALA_SPPG', 'Kepala SPPG')) + '</td></tr></table>' +
-    '<div style="border-top:1px dashed #999;margin:16px 0 8px"></div><h1>SURAT JALAN</h1>' + (r ? '<p class="sub">' + e(r.armada) + ' · ritase ' + e(r.ritase) + (r.jam_berangkat ? ' · berangkat ' + e(r.jam_berangkat) : '') + (r.jam_ambil ? ' · ambil ompreng ' + e(r.jam_ambil) : '') + '</p>' : '') +
-    '<p class="b" style="margin:6px 0 2px">A. PENGANTARAN</p><table class="t">' + kepalaSj + baris + '</table><p class="b" style="margin:6px 0 2px">B. PENGAMBILAN</p><table class="t">' + kepalaSj + baris + '</table>' +
-    ttdForm_([['Yang mengambil:', r && r.kurir ? r.kurir : '', 'Driver / Asisten Driver'], ['Diverifikasi oleh:', pejabatNama_('ASLAP'), pejabatJabatan_('ASLAP', 'Asisten Lapangan')], ['Mengetahui:', pejabatNama_('KEPALA_SPPG'), pejabatJabatan_('KEPALA_SPPG', 'Kepala SPPG')]]);
+/** 1.40: nomor BAST/SJ mengikuti format SPPG, mis. SPPG-AB/BAST/P08-001/17-XII-26. Format & kode diatur di Pengaturan (BAST_NOMOR, BAST_KODE). */
+function nomorBastSj_(jenis, t, urut) {
+  var per = baca_('PERIODE', function (x) { return x.mulai <= t && x.selesai >= t && !x.dihapus; }).sort(function (a, b) { return (a.jenis === 'RELAWAN' ? 0 : 1) - (b.jenis === 'RELAWAN' ? 0 : 1); })[0];
+  var nP = per ? (String(per.nama || '').match(/\d+/) || [''])[0] : '';
+  var f = String(nilaiPengaturan_('BAST_NOMOR') || '{kode}/{jenis}/P{periode}-{urut}/{tgl}-{bulan}-{tahun2}');
+  var kodeAuto = 'SPPG-' + String(profilSppg_().nama || '').replace(/^SPPG\s+/i, '').split(/\s+/).filter(Boolean).map(function (w) { return w.charAt(0).toUpperCase(); }).join('');
+  var isi = { kode: nilaiPengaturan_('BAST_KODE') || kodeAuto, jenis: jenis, periode: nP ? ('0' + nP).slice(-2) : '00', urut: ('00' + urut).slice(-3),
+    tgl: t.slice(8, 10), bulan: ROMAWI[Number(t.slice(5, 7)) - 1], tahun2: t.slice(2, 4), tahun: t.slice(0, 4) };
+  return f.replace(/\{(\w+)\}/g, function (a, k) { return isi[k] !== undefined ? isi[k] : a; });
+}
+function namaPejabatBast_(kode, cad) { var n = pejabatNama_(kode); return n ? '<span class="nmb">' + escH_(n) + '</span>' : '( ................................ )'; }
+function htmlBastSj_(t, ins, q, r, nomor, urut, menuIsi) {
+  var e = escH_, n = q.kecil + q.besar, hari = HARI_ID[hariKe_(t)].toUpperCase(), tgl = tglPanjang_(t).toUpperCase(), p = profilSppg_();
+  var nmSppg = String(nilaiPengaturan_('BAST_NAMA_SPPG') || String(p.nama || '').replace(/^SPPG\s+/i, ''));
+  var noB = nomor || nomorBastSj_('BAST', t, urut || 1), noS = nomorBastSj_('SJ', t, urut || 1);
+  var mi = menuIsi || {}, kol = [['KARBO', 'KARBOHIDRAT'], ['HEWANI', 'PROTEIN HEWANI'], ['NABATI', 'PROTEIN NABATI'], ['SAYUR', 'SAYUR'], ['BUAH', 'BUAH'], ['PELENGKAP', 'PELENGKAP']];
+  var jab = function (kode, cad) { return e(pejabatJabatan_(kode, cad)); };
+  var kepS = '<tr><th>PENERIMA MANFAAT</th><th>PORSI KECIL</th><th>PORSI BESAR</th><th>TOTAL</th><th>NO. KENDARAAN</th><th>PUKUL</th><th>TANDA TANGAN</th></tr>';
+  var brs = '<tr class="tg"><td>' + e(String(ins.nama || '').toUpperCase()) + '</td><td>' + q.kecil + '</td><td>' + q.besar + '</td><td>' + n + '</td><td>' + e(r ? r.kendaraan || '' : '') + '</td><td></td><td></td></tr>';
+  // Kop: memakai kop surat dari Pengaturan › Kop surat (permintaan Admin).
+  return kopForm_() +
+    '<div class="jdl" style="margin-top:8px">BERITA ACARA PENERIMAAN PAKET MAKANAN<br>PROGRAM MAKAN BERGIZI GRATIS<br>Nomor : ' + e(noB) + '</div>' +
+    '<p class="par">Pada hari ' + e(hari) + ', tanggal ' + e(tgl) + ' telah diterima paket Makanan Bergizi Gratis dari Satuan Pelayanan Pemenuhan Gizi (SPPG) ' + e(nmSppg) + ' oleh ' + e(String(ins.nama || '').toUpperCase()) + ', sejumlah ' + n + ' paket.</p>' +
+    '<table class="tb mn"><tr>' + kol.map(function (k) { return '<th>' + k[1] + '</th>'; }).join('') + '</tr><tr>' + kol.map(function (k) { return '<td>' + e((mi[k[0]] && mi[k[0]].nama) || '') + '</td>'; }).join('') + '</tr></table>' +
+    '<p class="cat">Catatan: Paket makanan dikonsumsi maksimal ' + jamKonsumsi_() + ' jam setelah diterima sesuai ketentuan.</p>' +
+    '<table class="tt3"><tr><td>Yang Menyerahkan :</td><td>Diterima oleh :</td><td>Mengetahui :</td></tr>' +
+    '<tr><td class="isi3">Nama : ' + (r && r.kurir ? e(r.kurir) : '........................') + '<br>No. Telp : ....................</td><td class="isi3">Nama : ........................<br>No. Telp : ....................</td><td class="ruangb">' + ttdGambarHtml_('KEPALA_SPPG') + '</td></tr>' +
+    '<tr class="nm"><td>( ................................ )<br>Driver / Asisten Driver</td><td>( ................................ )<br>' + (ins.jenis === 'POSYANDU' ? 'Ketua Posyandu / PIC' : 'Kepala Sekolah / PIC') + '</td><td>' + namaPejabatBast_('KEPALA_SPPG') + '<br>' + jab('KEPALA_SPPG', 'Kepala SPPG') + '</td></tr></table>' +
+    '<div class="garisb" style="margin-top:14px"></div>' +
+    '<div class="jdl">SURAT JALAN<br>Nomor : ' + e(noS) + '<br><span style="font-weight:normal">Hari / Tanggal : ' + e(hari) + ', ' + e(tgl) + '</span></div>' +
+    (r && (r.armada || r.ritase) ? '<p class="cat" style="text-align:center;margin:0 0 4px">' + e([r.armada, r.ritase ? 'ritase ' + r.ritase : '', r.jam_berangkat ? 'berangkat ' + r.jam_berangkat : '', r.jam_ambil ? 'ambil ompreng ' + r.jam_ambil : ''].filter(Boolean).join(' · ')) + '</p>' : '') +
+    '<p class="sb">A. PENGANTARAN MAKANAN</p><table class="tb">' + kepS + brs + '</table><p class="sb">B. PENGAMBILAN OMPRENG</p><table class="tb">' + kepS + brs + '</table>' +
+    '<table class="tt2"><tr><td>DIVERIFIKASI OLEH :</td><td>MENGETAHUI :</td></tr><tr><td class="ruangb">' + ttdGambarHtml_('ASLAP') + '</td><td class="ruangb">' + ttdGambarHtml_('KEPALA_SPPG') + '</td></tr>' +
+    '<tr class="nm"><td>' + namaPejabatBast_('ASLAP') + '<br>' + jab('ASLAP', 'Asisten Lapangan') + '</td><td>' + namaPejabatBast_('KEPALA_SPPG') + '<br>' + jab('KEPALA_SPPG', 'Kepala SPPG') + '</td></tr></table>';
+}
+function cssBast_() {
+  return '.garisb{border-top:3px solid #111;margin:6px 0 10px}' +
+    '.jdl{text-align:center;font-weight:bold;font-size:12px;line-height:1.45;margin:0 0 6px}.par{font-size:12px;line-height:1.5;margin:0 0 8px}' +
+    'table.tb{width:100%;border-collapse:collapse;margin:2px 0 4px}table.tb th{background:#eee;border:1px solid #444;font-size:9.5px;padding:5px 4px}table.tb td{border:1px solid #444;font-size:10px;padding:5px 4px;text-align:center}table.tb tr.tg td{height:30px}' +
+    'table.mn{width:92%;margin:4px auto}.cat{font-size:9.5px;font-style:italic;font-weight:bold;margin:2px 0 10px}.sb{font-weight:bold;font-size:10.5px;margin:6px 0 2px}' +
+    'table.tt3,table.tt2{width:100%;border-collapse:collapse;margin-top:8px}table.tt3 td,table.tt2 td{text-align:center;vertical-align:top;font-size:11px;font-weight:bold;padding:0 4px}' +
+    '.isi3{text-align:left!important;font-weight:normal!important;font-size:10.5px!important}.ruangb{height:86px}.tt3 .ruangb .ttd-isi,.tt2 .ruangb .ttd-isi{height:88px;margin:6px 0 -18px}.ruangb .ttd-isi .tt{max-height:92px;max-width:200px}' +
+    'tr.nm td{font-style:italic;font-weight:bold}.nmb{text-decoration:underline}';
 }
 function htmlOrganoleptik_(t, ins, menu) {
   var e = escH_, n = Math.max(5, menu.length), kota = kotaSppg_();
@@ -2990,10 +3021,44 @@ function htmlLabel_(t, jumlah) {
     '.lb-sert{margin-top:1.5mm}.lb-sert img{height:7mm;vertical-align:middle;margin-right:2px}.lb-sert span{font-size:7px;color:#333;vertical-align:middle;margin-right:5px}</style>' +
     '<table class="lbl">' + baris + '</table>' + (!ls.SLHS ? '<p class="kecil">Nomor SLHS belum tercatat di Pengaturan › Legalitas › Lisensi dapur (atau sudah habis berlaku), jadi tidak dicantumkan.</p>' : '');
 }
+/** 1.40: label ompreng ukuran KTP (85,6 × 54 mm) dengan celah tengah untuk lakban. Satu label per porsi (atau d.jumlah per instansi). */
+function jamTambahMenit_(j, mnt) { var m = String(j || '').match(/(\d{1,2}):(\d{2})/); if (!m) return ''; var x = Number(m[1]) * 60 + Number(m[2]) + mnt; x = ((x % 1440) + 1440) % 1440; return ('0' + Math.floor(x / 60)).slice(-2) + ':' + ('0' + x % 60).slice(-2); }
+function htmlLabelOmpreng_(t, d) {
+  var e = escH_, p = profilSppg_(), P0 = porsiTanggal_(t), R = ritaseAktif_(), insAll = peta_('INSTANSI');
+  var hd = {}; try { hd = ambilHd_(['logo-sppg', 'logo-bgn']); } catch (er) {}
+  var bgn = hd['logo-bgn'] || LOGO_BGN, sppg = hd['logo-sppg'] || p.logo_url || '', batas = angka_(nilaiPengaturan_('LABEL_BATAS_KONSUMSI_JAM')) || 2;
+  var nm = String(nilaiPengaturan_('BAST_NAMA_SPPG') || String(p.nama || '').replace(/^SPPG\s+/i, ''));
+  var kontak = [p.telepon ? 'Telp/WA ' + p.telepon : '', p.email || '', nilaiPengaturan_('ALAMAT_PORTAL') ? String(nilaiPengaturan_('ALAMAT_PORTAL')).replace(/^https?:\/\//, '') : '', p.instagram ? 'IG ' + String(p.instagram).replace(/^https?:\/\/(www\.)?instagram\.com\//, '@').replace(/\/$/, '') : ''].filter(Boolean);
+  var pengaduan = String(nilaiPengaturan_('LABEL_PENGADUAN') || '').split('\n').filter(String);
+  var ids = Object.keys(P0.per).filter(function (iid) { var q = P0.per[iid]; return insAll[iid] && q.kecil + q.besar > 0 && (!d.instansi_ids || !d.instansi_ids.length || d.instansi_ids.indexOf(iid) >= 0); });
+  var label = [], maks = 600;
+  ids.forEach(function (iid) {
+    var q = P0.per[iid], r = R.per[iid] || {}, jam = r.jam_berangkat ? jamTambahMenit_(r.jam_berangkat, batas * 60) : '';
+    var n = angka_(d.jumlah) > 0 ? Math.round(angka_(d.jumlah)) : q.kecil + q.besar;
+    var satu = '<td class="lo"><table class="lo-i"><tr>' +
+      '<td class="lo-k"><div class="lo-h"><img src="' + bgn + '">' + (sppg ? '<img src="' + e(sppg) + '">' : '') + '<span><b>SPPG ' + e(nm.toUpperCase()) + '</b><br>' + e(kopAlamat_(p)) + '</span></div>' +
+        '<div class="lo-jam"><span>HARUS DIKONSUMSI<br>SEBELUM PUKUL</span><b>' + (jam ? e(jam) : '__:__') + '</b></div>' +
+        '<div class="lo-ins"><b>' + e(String(insAll[iid].nama || '').toUpperCase()) + '</b><br>' + e(HARI_ID[hariKe_(t)]) + ', ' + e(tglPanjang_(t)) + '</div></td>' +
+      '<td class="lo-c"><div>area lakban</div></td>' +
+      '<td class="lo-n"><div class="lo-b">TIDAK BOLEH<br>DIBAWA PULANG</div><div class="lo-b">SEGERA KONSUMSI<br>SETELAH DITERIMA</div>' +
+        '<div class="lo-p"><b>Kotak Pengaduan</b>' + kontak.concat(pengaduan).slice(0, 6).map(function (x) { return '<br>' + e(x); }).join('') + '</div></td>' +
+      '</tr></table></td>';
+    for (var i = 0; i < n && label.length < maks; i++) label.push(satu);
+  });
+  if (!label.length) throw galat_('ISIAN', 'Tidak ada porsi yang dikirim pada ' + tglPanjang_(t) + '.');
+  var baris = ''; for (var k = 0; k < label.length; k += 2) baris += '<tr>' + label[k] + (label[k + 1] || '<td class="lo kosong"></td>') + '</tr>';
+  return '<style>@page{size:A4;margin:8mm 10mm}table.lol{border-collapse:separate;border-spacing:3mm 2mm;margin:0 auto}td.lo{width:85.6mm;height:54mm;border:1px dashed #999;padding:0;vertical-align:top}td.lo.kosong{border:0}' +
+    'table.lo-i{width:85.6mm;height:54mm;border-collapse:collapse;table-layout:fixed}.lo-i td{vertical-align:top;padding:2mm}.lo-k{width:36mm}.lo-c{width:11mm;padding:0!important;border-left:1px dotted #bbb;border-right:1px dotted #bbb;text-align:center;vertical-align:middle!important}' +
+    '.lo-c div{font-size:6px;color:#bbb;letter-spacing:.5px;writing-mode:vertical-rl}.lo-n{width:38.6mm}.lo-h{font-size:6.5px;line-height:1.25;color:#222}.lo-h img{height:8.5mm;vertical-align:middle;margin-right:1mm}.lo-h span{display:block;margin-top:1mm}.lo-h b{font-size:7.5px}' +
+    '.lo-jam{border:1.5px solid #111;border-radius:2.5mm;text-align:center;margin:2mm 0 1.5mm;padding:1.5mm 0.5mm}.lo-jam span{font-size:8px;font-weight:bold;line-height:1.15;display:block}.lo-jam b{font-size:30px;letter-spacing:.5px;line-height:1.05}' +
+    '.lo-ins{font-size:7px;line-height:1.3}.lo-ins b{font-size:8px}.lo-b{border:1.5px solid #111;border-radius:2.5mm;text-align:center;font-size:9px;font-weight:bold;padding:2.6mm 0.5mm;margin:0 0 2mm;line-height:1.25}' +
+    '.lo-p{border:1px solid #666;border-radius:2mm;font-size:6.5px;line-height:1.4;padding:1.3mm 1.6mm}.lo-p b{font-size:7.5px}</style>' +
+    '<table class="lol">' + baris + '</table>' + (label.length >= maks ? '<p class="kecil">Dibatasi ' + maks + ' label per PDF; cetak per instansi untuk sisanya.</p>' : '');
+}
 var JENIS_FORMULIR = {
   DISTRIBUSI: ['Paket distribusi harian (ritase, BAST & surat jalan)', 'PENERIMA'], RITASE: ['Jadwal ritase', 'PENERIMA'], BAST_SJ: ['BAST & surat jalan per instansi', 'PENERIMA'],
   ORGANOLEPTIK: ['Checklist uji organoleptik per instansi', 'PENERIMA'], PEMORSIAN: ['Monitoring sesi pemorsian', 'JADWAL'], KEBERSIHAN: ['Monitoring kebersihan mingguan', 'PENILAIAN'],
-  LABEL: ['Label kemasan makanan', 'PENERIMA'], GUDANG_MASUK: ['Form penerimaan barang', 'GUDANG'], GUDANG_KELUAR: ['Form pengeluaran barang', 'GUDANG'], GUDANG_AMBIL: ['Form pengambilan barang', 'GUDANG'], INSENTIF_PIC: ['Daftar masuk & tanda terima insentif PIC', 'UPAH']
+  LABEL: ['Label kemasan makanan', 'PENERIMA'], LABEL_OMPRENG: ['Label ompreng (ukuran KTP, celah lakban)', 'PENERIMA'], GUDANG_MASUK: ['Form penerimaan barang', 'GUDANG'], GUDANG_KELUAR: ['Form pengeluaran barang', 'GUDANG'], GUDANG_AMBIL: ['Form pengambilan barang', 'GUDANG'], INSENTIF_PIC: ['Daftar masuk & tanda terima insentif PIC', 'UPAH']
 };
 /** d = { jenis, tanggal?, dari?, sampai?, instansi_ids?, organoleptik? } → PDF. */
 function aFormulirCetak(d, ctx) {
@@ -3016,11 +3081,13 @@ function aFormulirCetak(d, ctx) {
     var nomor = {}; baca_('DOKUMEN', function (x) { return x.jenis === 'BAST' && x.tanggal === t && x.status !== 'BATAL'; }).forEach(function (x) { nomor[x.instansi_id] = x.nomor; });
     var menu = namaMenuHari_(t), bag = [];
     if (d.jenis === 'DISTRIBUSI' || d.jenis === 'RITASE') { bag.push(kopForm_() + htmlRitase_(t, p, R, insMap)); lanskap = d.jenis === 'RITASE'; }
-    if (d.jenis === 'DISTRIBUSI' || d.jenis === 'BAST_SJ') urut.forEach(function (iid) { bag.push(htmlBastSj_(t, insMap[iid], p.per[iid], R.per[iid], nomor[iid])); });
+    var mIsi = (menuPadaTanggal_(t, false) || {}).isi || {};
+    if (d.jenis === 'DISTRIBUSI' || d.jenis === 'BAST_SJ') urut.forEach(function (iid, ix) { bag.push(htmlBastSj_(t, insMap[iid], p.per[iid], R.per[iid], '', ix + 1, mIsi)); });
     if (d.jenis === 'ORGANOLEPTIK' || (d.jenis === 'DISTRIBUSI' && d.organoleptik)) urut.forEach(function (iid) { bag.push(htmlOrganoleptik_(t, insMap[iid], menu)); });
     html = bag.join('<div class="hal"></div>');
   } else if (d.jenis === 'PEMORSIAN') html = htmlPemorsian_(t);
   else if (d.jenis === 'LABEL') html = htmlLabel_(t, d.jumlah);
+  else if (d.jenis === 'LABEL_OMPRENG') html = htmlLabelOmpreng_(t, d);
   else if (d.jenis === 'KEBERSIHAN') html = htmlKebersihan_(t);
   else if (d.jenis.indexOf('GUDANG_') === 0) { html = htmlGudang_(d.jenis, d.jenis === 'GUDANG_AMBIL' ? dari : t, d.jenis === 'GUDANG_AMBIL' ? sampai : t); if (d.jenis === 'GUDANG_AMBIL') nama = j[0] + ' ' + dari + ' sd ' + sampai; }
   else if (d.jenis === 'INSENTIF_PIC') {
@@ -7965,6 +8032,11 @@ function ingatkanLegal_() {
   B.PEMORSIAN_KAPASITAS = ['400', 'Formulir pemorsian · kapasitas porsi per sesi pemorsian'];
   B.PEMORSIAN_SESI_MAKS = ['3', 'Formulir pemorsian · jumlah sesi bernomor; sisanya digabung jadi sesi Tambahan'];
   B.DISTRIBUSI_BATAS_KONSUMSI_JAM = ['1', 'BAST · makanan baik dikonsumsi maksimal sekian jam setelah diterima'];
+  B.LABEL_BATAS_KONSUMSI_JAM = ['2', 'Label ompreng · HARUS DIKONSUMSI SEBELUM PUKUL = jam berangkat ritase + sekian jam'];
+  B.LABEL_PENGADUAN = ['Badan Gizi Nasional · bgn.go.id', 'Label ompreng · baris tambahan Kotak Pengaduan (satu per baris), di bawah telepon/email/website SPPG'];
+  B.BAST_KODE = ['', 'BAST & surat jalan · kode SPPG di nomor surat, mis. SPPG-AB (kosong = SPPG- + huruf depan nama SPPG)'];
+  B.BAST_NOMOR = ['{kode}/{jenis}/P{periode}-{urut}/{tgl}-{bulan}-{tahun2}', 'BAST & surat jalan · format nomor. Isian: {kode} {jenis} (BAST/SJ) {periode} (angka periode berjalan) {urut} (urutan instansi) {tgl} {bulan} (romawi) {tahun2} {tahun}'];
+  B.BAST_NAMA_SPPG = ['', 'BAST & surat jalan · sebutan SPPG di kop dan isi, mis. NAMA DESA KECAMATAN (kosong = dari Profil SPPG)'];
   B.DOKUMEN_TTD_OTOMATIS = ['YA', 'Tanda tangan pejabat staf (Kepala SPPG, ASLAP, Pengawas, Akuntan, dll.) langsung terpasang saat dokumen/formulir dibuat (YA/TIDAK). Hanya bila pejabat itu sudah menyimpan tanda tangan'];
   B.STEMPEL_GAMBAR = ['', 'Gambar stempel SPPG (PNG, latar transparan). Diunggah di Pengaturan › Penanda tangan'];
   B.STEMPEL_PADA = ['KEPALA_SPPG', 'Stempel dibubuhkan pada tanda tangan pejabat dengan kode ini (pisahkan dengan koma), mis. KEPALA_SPPG'];
