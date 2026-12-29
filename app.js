@@ -9,6 +9,8 @@
       'Jadwal fleksibel: pita 7 hari, daftar per divisi, Tambah untuk banyak orang dan hari, Salin minggu lalu, Pilih untuk mengubah banyak jadwal sekaligus.',
       'Hak akses: jadwal dibuat Admin dan peran baru Administrasi. Koordinator hanya melihat divisinya dan mengajukan koreksi; relawan mengajukan koreksi untuk dirinya; Admin/Administrasi yang memutuskan.',
       'Tanda tangan otomatis: BAST, surat jalan, formulir, dan dokumen langsung bertanda tangan pejabat staf (ASLAP, Kepala SPPG, dll.) + stempel SPPG. Diatur di Pengaturan › Penanda tangan.',
+      'BAST & surat jalan mengikuti format SPPG: nomor {kode}/BAST/P{periode}-{urut}/{tgl}-{bulan}-{tahun}, tabel menu per komponen, kop surat dari Pengaturan, tanda tangan ASLAP & Kepala SPPG (dengan stempel) otomatis.',
+      'Label ompreng ukuran KTP (85,6 × 54 mm) dengan celah tengah untuk lakban: jam batas konsumsi, instansi, larangan dibawa pulang, kotak pengaduan. Dokumen › Formulir cetak.',
       'Gudang menjadi alur berwarna: Pesan → Terima → Catat → Stok → Riwayat; isian bahan rapi di HP.',
       'Kartu petugas: BADAN GIZI NASIONAL dan nama SPPG di antara dua logo, tanpa bahasa Inggris (bisa diatur), foto 3×4, unggah pas foto oleh Admin, kotak TEMPEL PAS FOTO bila belum ada foto.',
       'Penilaian: ringkasan periode (rata-rata, sebaran kategori, rata-rata per divisi, teladan, perlu pembinaan). Informasi: rekomendasi pengumuman untuk relawan dan PIC dari data 14 hari.']],

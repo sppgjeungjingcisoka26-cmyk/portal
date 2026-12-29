@@ -798,6 +798,7 @@
       ['RITASE', 'Jadwal ritase', 'Armada, kurir, nomor polisi, jam berangkat & ambil, porsi per instansi.', 'PENERIMA', 'hari'],
       ['BAST_SJ', 'BAST & surat jalan', 'Satu halaman per instansi: berita acara penerimaan + surat jalan pengantaran/pengambilan.', 'PENERIMA', 'hari'],
       ['ORGANOLEPTIK', 'Checklist uji organoleptik', 'Satu halaman per instansi, nama makanan terisi dari menu hari itu.', 'PENERIMA', 'hari'],
+      ['LABEL_OMPRENG', 'Label ompreng (ukuran KTP)', 'Label 85,6 × 54 mm dengan celah tengah untuk lakban: jam batas konsumsi (jam berangkat ritase + batas di Pengaturan), instansi, larangan dibawa pulang, kotak pengaduan. Satu label per porsi; isi jumlah untuk mengganti.', 'PENERIMA', 'label'],
       ['LABEL', 'Label kemasan makanan', 'Label tempel: SPPG, tanggal & menu, kolom jam masak dan batas konsumsi, nomor & logo SLHS/Halal bila sertifikat berlaku.', 'PENERIMA', 'label']]],
     ['Dapur', [['PEMORSIAN', 'Monitoring sesi pemorsian', 'Sesi pemorsian dihitung dari porsi hari itu (kapasitas per sesi di Pengaturan).', 'JADWAL', 'hari'],
       ['KEBERSIHAN', 'Monitoring kebersihan mingguan', 'Ceklis Senin–Jumat dari catatan kebersihan harian di Mutu & keamanan pangan.', 'PENILAIAN', 'minggu']]],
@@ -817,14 +818,14 @@
         return '<p class="ly-grup">' + esc(g[0]) + '</p><div class="kartu fm-daftar">' + g[1].map(function (f) {
           return '<div class="fm-baris"><div class="fm-atas"><b>' + esc(f[1]) + '</b><span class="kecil mute">' + esc(f[2]) + '</span>' +
             '<span class="kecil fm-pakai">' + (f[4] === 'rentang' ? 'memakai periode' : f[4] === 'minggu' ? 'minggu dari tanggal' : 'memakai tanggal') + '</span>' +
-            (f[4] === 'label' ? '<label class="fm-n"><input id="fm_n" inputmode="numeric" value="24" aria-label="Jumlah label"><span class="kecil mute">label per cetak</span></label>' : '') + '</div>' +
+            (f[4] === 'label' ? '<label class="fm-n"><input data-n="' + f[0] + '" inputmode="numeric" value="' + (f[0] === 'LABEL_OMPRENG' ? '' : '24') + '" placeholder="per porsi" aria-label="Jumlah label"><span class="kecil mute">' + (f[0] === 'LABEL_OMPRENG' ? 'label per instansi (kosong = sesuai porsi)' : 'label per cetak') + '</span></label>' : '') + '</div>' +
             '<button class="btn kecil utama" data-fm="' + f[0] + '" data-mode="' + f[4] + '">PDF</button></div>';
         }).join('') + '</div>';
       }).join('') : P.kosong('Tidak ada formulir', 'Peran Anda belum punya akses ke formulir operasional.'));
     $$('[data-fm]', w).forEach(function (b) { b.onclick = function () {
       var j = b.dataset.fm, d = { jenis: j, organoleptik: j === 'DISTRIBUSI' };
       if (b.dataset.mode === 'rentang') { d.dari = $('#fm_d').value; d.sampai = $('#fm_s').value; } else d.tanggal = $('#fm_t').value;
-      if (b.dataset.mode === 'label') d.jumlah = $('#fm_n').value;
+      if (b.dataset.mode === 'label') d.jumlah = ($('[data-n="' + j + '"]', w) || {}).value || '';
       unduhFormulir(b, d);
     }; });
   }
