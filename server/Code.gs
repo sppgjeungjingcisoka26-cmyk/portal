@@ -3046,18 +3046,18 @@ function htmlLabelOmpreng_(t, d) {
   R.baris.forEach(function (r) { var ada = String(r.instansi_ids || '').split(',').some(function (iid) { var q = P0.per[iid]; return q && q.kecil + q.besar > 0; }); var j = ada && r.jam_berangkat ? jamTambahMenit_(r.jam_berangkat, batas * 60) : ''; if (j) jamSet[j] = 1; });
   var jams = d.jam && /^\d{1,2}:\d{2}$/.test(d.jam) ? [d.jam] : Object.keys(jamSet).sort(); if (!jams.length) jams = [''];
   var lembar = Math.max(1, Math.min(20, Math.round(angka_(d.lembar) || 1))), f4 = String(d.kertas || nilaiPengaturan_('LABEL_KERTAS') || 'A4').toUpperCase() === 'F4';
-  // Konverter PDF Google hanya memakai warna latar pada sel tabel (bgcolor), bukan pada div.
-  var kotak = function (warna, isi, kls) { return '<table class="' + kls + '" cellspacing="0" cellpadding="0"><tr><td' + (warna ? ' bgcolor="' + warna + '" style="background-color:' + warna + '"' : '') + '>' + isi + '</td></tr></table>'; };
-  var cMerah = hp1 ? '' : '#b91c1c', cMerah2 = hp1 ? '' : '#dc2626', cHijau = hp1 ? '' : '#16a34a', cKiri = hp1 ? '' : '#eef3ff', cLak = hp1 ? '' : '#ececec';
+  // Konverter PDF Google tidak mencetak warna latar, jadi kotak memakai garis tepi + tulisan berwarna (juga hemat tinta).
+  var kotak = function (warna, isi, kls) { return '<table class="' + kls + '" cellspacing="0" cellpadding="0"><tr><td style="border:' + (kls === 'lo-p' ? '1px' : '1.8px') + ' solid ' + warna + ';color:' + warna + '">' + isi + '</td></tr></table>'; };
+  var cMerah = hp1 ? '#000' : '#c81e1e', cMerah2 = hp1 ? '#000' : '#dc2626', cHijau = hp1 ? '#000' : '#15803d', cTeal = hp1 ? '#000' : '#0e7490', cKiri = '', cLak = '';
   var satu = function (jam) {
     return '<td class="lo"><table class="lo-i" cellspacing="0" cellpadding="0"><tr>' +
       '<td class="lo-k"' + (cKiri ? ' bgcolor="' + cKiri + '" style="background-color:' + cKiri + '"' : '') + '><div class="lo-hd"><img src="' + bgn + '">' + (sppg ? '<img src="' + e(sppg) + '">' : '') + '</div>' +
         '<div class="lo-nm"><b>BADAN GIZI NASIONAL</b><br><span>' + e(nmSppg) + '</span></div><div class="lo-al">' + e(kopAlamat_(p)) + '</div>' +
-        kotak(cMerah, '<div class="lo-jt"><img src="' + I.jam + '">HARUS DIKONSUMSI<br>SEBELUM PUKUL</div><div class="lo-jb' + (jam ? '' : ' lo-kos') + '">' + (jam ? e(jam) : '___ : ___') + '</div><div class="lo-wib">WIB</div>', 'lo-jam') + '</td>' +
+        kotak(cMerah, '<div class="lo-jt"><img src="' + I.jam + '">HARUS DIKONSUMSI<br>SEBELUM PUKUL</div><div class="lo-jb' + (jam ? '' : ' lo-kos') + '">' + (jam ? e(jam) : '.... : ....') + '</div><div class="lo-wib">WIB</div>', 'lo-jam') + '</td>' +
       '<td class="lo-c"' + (cLak ? ' bgcolor="' + cLak + '" style="background-color:' + cLak + '"' : '') + '><div>area<br>lakban</div></td>' +
       '<td class="lo-n">' + kotak(cMerah2, '<img src="' + I.rumah + '"><span>TIDAK BOLEH<br>DIBAWA PULANG</span>', 'lo-b') +
         kotak(cHijau, '<img src="' + I.makan + '"><span>SEGERA DIKONSUMSI<br>SETELAH DITERIMA</span>', 'lo-b') +
-        kotak('', '<div class="lo-pj"><img src="' + I.adu + '">KOTAK PENGADUAN</div>' + kontak.map(function (x) { return '<div class="lo-kt"><img src="' + x[0] + '">' + e(x[1]) + '</div>'; }).join(''), 'lo-p') + '</td>' +
+        kotak(cTeal, '<div class="lo-pj"><img src="' + I.adu + '">KOTAK PENGADUAN</div>' + kontak.map(function (x) { return '<div class="lo-kt"><img src="' + x[0] + '">' + e(x[1]) + '</div>'; }).join(''), 'lo-p') + '</td>' +
       '</tr></table></td>';
   };
   var hal = [];
@@ -3068,10 +3068,10 @@ function htmlLabelOmpreng_(t, d) {
     '.lo-hd{text-align:center}.lo-hd img{height:10.5mm;margin:0 1mm}.lo-nm{text-align:center;line-height:1.15;margin-top:0.8mm}.lo-nm b{font-size:8.6px;color:' + (hp1 ? '#000' : '#1e3a8a') + ';letter-spacing:.3px}.lo-nm span{font-size:7.4px;font-weight:bold;color:#111}' +
     '.lo-al{font-size:5.8px;color:#333;text-align:center;line-height:1.3;margin:0.8mm 0 1.4mm}' +
     'table.lo-jam,table.lo-b,table.lo-p{width:100%;border-collapse:collapse}' +
-    '.lo-jam td{text-align:center;padding:1.6mm 0.8mm 1.2mm;color:' + (hp1 ? '#000' : '#fff') + ';' + (hp1 ? 'border:1.6px solid #000;' : '') + '}.lo-jt{font-size:7px;font-weight:bold;line-height:1.15}.lo-jt img{height:5mm;float:left;margin:0 0.5mm 0 0.3mm}' +
-    '.lo-jb{font-size:31px;font-weight:bold;line-height:1.05;letter-spacing:.5px;margin-top:0.5mm}.lo-kos{font-size:20px;letter-spacing:0}.lo-wib{font-size:5.5px;letter-spacing:1px}' +
-    'table.lo-b{margin:0 0 1.8mm}.lo-b td{font-size:8.2px;font-weight:bold;line-height:1.22;padding:2.2mm 1.4mm;color:' + (hp1 ? '#000' : '#fff') + ';' + (hp1 ? 'border:1.6px solid #000;' : '') + '}.lo-b img{height:7.5mm;float:left;margin-right:1.3mm}.lo-b span{display:block;padding-top:0.5mm}' +
-    '.lo-p td{border:' + (hp1 ? '1px solid #000' : '0.8px solid #0e7490') + ';padding:1.3mm 1.5mm;font-size:6.3px;line-height:1.45}.lo-pj{font-size:7.2px;font-weight:bold;color:' + (hp1 ? '#000' : '#0e7490') + ';margin-bottom:0.4mm}.lo-pj img{height:3.6mm;vertical-align:middle;margin-right:0.8mm}' +
+    '.lo-jam td{text-align:center;padding:1.6mm 0.8mm 1.2mm}.lo-jt{font-size:7px;font-weight:bold;line-height:1.15}.lo-jt img{height:5mm;float:left;margin:0 0.5mm 0 0.3mm}' +
+    '.lo-jb{font-size:31px;font-weight:bold;line-height:1.05;letter-spacing:.5px;margin-top:0.5mm}.lo-kos{font-size:22px;letter-spacing:1px;white-space:nowrap}.lo-wib{font-size:5.5px;letter-spacing:1px}' +
+    'table.lo-b{margin:0 0 1.8mm}.lo-b td{font-size:8.4px;font-weight:bold;line-height:1.22;padding:2mm 1.4mm}.lo-b img{height:7.5mm;float:left;margin-right:1.3mm}.lo-b span{display:block;padding-top:0.5mm}' +
+    '.lo-p td{padding:1.3mm 1.5mm;font-size:6.3px;line-height:1.45}.lo-p .lo-kt{color:#111}.lo-pj{font-size:7.2px;font-weight:bold;color:' + (hp1 ? '#000' : '#0e7490') + ';margin-bottom:0.4mm}.lo-pj img{height:3.6mm;vertical-align:middle;margin-right:0.8mm}' +
     '.lo-kt{white-space:nowrap;overflow:hidden}.lo-kt img{height:3.2mm;vertical-align:middle;margin-right:0.8mm}.lol+.lol{page-break-before:always}</style>';
   return css + hal.join('');
 }
