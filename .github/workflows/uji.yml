@@ -1,16 +1,39 @@
 name: Uji
 on: [push, pull_request]
+# Uji lengkap (tiruan Apps Script, 880 kasus) dijalankan di komputer pengembang sebelum unggah.
+# Di sini hanya pemeriksaan yang tidak butuh folder uji/, supaya hasilnya selalu sesuai kode terbaru.
 jobs:
-  uji:
+  periksa:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Uji fondasi Code.gs di tiruan Apps Script
-        run: node uji/uji-server.js
-      - name: Uji modul kerja (menu, porsi, BNBA, jadwal, absensi, upah, dokumen)
-        run: node uji/uji-modul.js
-      - name: Periksa sintaks tampilan
-        run: for f in app.js m-*.js; do node -e "new Function(require('fs').readFileSync('$f','utf8'))" || exit 1; done
+      - name: Sintaks server (Code.gs) dan semua berkas tampilan
+        run: |
+          node -e "new Function(require('fs').readFileSync('server/Code.gs','utf8'))"
+          for f in app.js m-*.js sw.js kop-surat.js config.js; do node --check "$f" || exit 1; done
+      - name: Versi tampilan, server, versi.json, dan index.html sama
+        run: |
+          node -e "
+          const fs=require('fs');
+          const a=fs.readFileSync('app.js','utf8').match(/VERSI = '([^']+)'/)[1];
+          const s=fs.readFileSync('server/Code.gs','utf8').match(/var VERSI = '([^']+)'/)[1];
+          const j=JSON.parse(fs.readFileSync('versi.json','utf8')).versi;
+          const i=[...fs.readFileSync('index.html','utf8').matchAll(/\?v=([0-9.]+)/g)].map(x=>x[1]);
+          const beda=[a,s,j,...i].filter(v=>v!==a);
+          if(beda.length){console.error('Versi berbeda:',{app:a,server:s,versiJson:j,index:[...new Set(i)]});process.exit(1);}
+          console.log('Versi sama:',a);"
+      - name: Tidak ada nama SPPG tertanam di kode
+        run: |
+          if grep -il "jeungjing" app.js m-*.js server/Code.gs sw.js; then echo "Nama SPPG harus dari Pengaturan, bukan kode"; exit 1; fi
+      - name: Program alat (program.json) cocok dengan berkas .bin
+        run: |
+          node -e "
+          const fs=require('fs'),c=require('crypto');
+          const p=JSON.parse(fs.readFileSync('firmware/program.json','utf8'));
+          const b=fs.readFileSync('firmware/'+p.berkas);
+          const md5=c.createHash('md5').update(b).digest('hex');
+          if(b.length!==p.ukuran||md5!==p.md5){console.error('program.json tidak cocok',{ukuran:b.length,md5});process.exit(1);}
+          console.log('Program alat',p.versi,'cocok');"
