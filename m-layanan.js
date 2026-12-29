@@ -1110,7 +1110,7 @@
       (d.tujuan && d.arah === 'KELUAR' ? '<p>Kepada Yth. ' + esc(d.tujuan) + '</p>' : d.arah === 'MASUK' ? '<p>Dari: ' + esc(d.tujuan || '-') + '</p>' : '') +
       isiHtml(d.isi) + '<p style="text-align:right">' + esc(d.tanggal_panjang) + '</p>' +
       (v.pihak.length ? '<div class="ttd-baris">' + v.pihak.map(function (p) {
-        return '<div class="ttd-kotak"><span>' + esc(p.sebagai) + '</span><div class="ttd-gbr">' + (p.gambar ? '<img src="' + p.gambar + '" alt="Tanda tangan">' : p.kode === 'PIHAK_KEDUA' ? '<span class="meterai">Meterai<br>Rp10.000</span>' : '') + '</div><b><u>' + esc(p.nama || '……………') + '</u></b><small>' + esc(p.jabatan || '') + '</small>' +
+        return '<div class="ttd-kotak"><span>' + esc(p.sebagai) + '</span><div class="ttd-gbr">' + (p.stempel ? '<img class="ttd-stp" src="' + p.stempel + '" alt="Stempel">' : '') + (p.gambar ? '<img src="' + p.gambar + '" alt="Tanda tangan">' : p.kode === 'PIHAK_KEDUA' ? '<span class="meterai">Meterai<br>Rp10.000</span>' : '') + '</div><b><u>' + esc(p.nama || '……………') + '</u></b><small>' + esc(p.jabatan || '') + '</small>' +
           (p.waktu ? '<small class="mute">' + (p.cara === 'BASAH' ? 'Ttd basah dicatat ' : 'Ditandatangani digital ') + esc(p.waktu) + '</small>' : '') +
           (p.berkas_id ? '<button class="tautan kecil" data-bk="' + esc(p.berkas_id) + '">Lihat pindaian</button>' : '') + '</div>';
       }).join('') + '</div>' : '') + '<p class="kecil mute">Kode verifikasi: ' + esc(d.kode) + '</p></div>';
@@ -1231,7 +1231,7 @@
     main.innerHTML = (tabs.length > 1 ? P.tabHtml(tabs, sub, 'informasi') : '') + '<div id="wadah"></div>';
     P.pasangTab(main);
     var w = $('#wadah');
-    if (sub === 'kelola') return P.vGenerik(w, 'PENGUMUMAN', 'Pilih sasaran: semua pengguna, relawan, PIC, pengelola, atau publik (tampil di halaman publik).');
+    if (sub === 'kelola') { w.innerHTML = '<div id="if_rek"></div><div id="if_gen"></div>'; iRekomendasi($('#if_rek')); return P.vGenerik($('#if_gen'), 'PENGUMUMAN', 'Pilih sasaran: semua pengguna, relawan, PIC, pengelola, atau publik (tampil di halaman publik).'); }
     if (sub === 'pengaduan') return iPengaduan(w);
     if (sub === 'website') return iWebsite(w);
     w.innerHTML = '<div class="kerangka"></div>';
@@ -1240,6 +1240,30 @@
         return '<div class="kartu' + (x.penting ? ' sorot' : '') + '" style="margin-bottom:12px"><div class="baris antara"><b>' + esc(x.judul) + '</b><span class="kecil mute">' + P.tglIndo(x.tanggal) + '</span></div><p style="white-space:pre-wrap;margin:8px 0 0">' + esc(x.isi) + '</p></div>';
       }).join('') : P.kosong('Belum ada pengumuman', '');
     }, function (e) { P.gagalMuat(w, e, function () { vInformasi(main, sub); }); });
+  }
+  /** 1.40: rekomendasi pengumuman dari data kehadiran & PIC 14 hari terakhir. Nama hanya untuk tindak lanjut pengelola. */
+  function iRekomendasi(w) {
+    w.innerHTML = '<div class="kerangka" data-teks="Menyusun rekomendasi…"></div>';
+    P.api('rekomendasiInfo').then(function (r) {
+      if (!r.saran.length) { w.innerHTML = '<div class="pesan sukses">Tidak ada rekomendasi pengumuman: kehadiran dan konfirmasi PIC 14 hari terakhir baik.</div>'; return; }
+      var SAS = { RELAWAN: 'Relawan', PIC: 'PIC', PENGELOLA: 'Pengelola' };
+      w.innerHTML = '<h3 style="margin:0 0 8px">Rekomendasi pengumuman</h3><p class="kecil mute" style="margin:0 0 10px">Dari data ' + P.tglIndo(r.dari) + ' – ' + P.tglIndo(r.sampai) + '. Teks pengumuman tidak menyebut nama; daftar nama untuk ditindaklanjuti langsung.</p>' +
+        r.saran.map(function (x, i) {
+          return '<div class="kartu rek-kartu rek-' + x.warna + '"><div class="baris antara"><b>' + esc(x.judul) + '</b>' + A.lencana('Untuk ' + SAS[x.sasaran], x.warna) + '</div><p class="kecil" style="margin:6px 0">' + esc(x.alasan) + '</p>' +
+            '<details><summary class="kecil">Lihat ' + x.nama.length + ' nama</summary><p class="kecil mute">' + esc(x.nama.join(', ')) + '</p></details>' +
+            '<div class="baris" style="justify-content:flex-end;margin-top:8px"><button class="btn kecil utama" data-rek="' + i + '">Jadikan pengumuman</button></div></div>';
+        }).join('');
+      $$('[data-rek]', w).forEach(function (b) { b.onclick = function () {
+        var x = r.saran[Number(b.dataset.rek)];
+        P.lembar({ judul: 'Pengumuman baru', isi: '<label class="f"><span>Judul</span><input id="rk_j" value="' + esc(x.judul) + '"></label><label class="f"><span>Isi</span><textarea id="rk_i" rows="6">' + esc(x.isi) + '</textarea></label>' +
+          A.pilihSelect('rk_s', 'Untuk', [['RELAWAN', 'Relawan'], ['PIC', 'PIC'], ['SEMUA', 'Semua pengguna'], ['PENGELOLA', 'Pengelola']], x.sasaran) +
+          '<div class="baris">' + A.pilihTanggal('rk_m', A.tglLokal(), 'Tampil mulai') + A.pilihTanggal('rk_z', A.geser(A.tglLokal(), 7), 'Tampil sampai') + '</div>', tombol: [{ label: 'Terbitkan', kelas: 'utama', klik: function (l, bb) {
+            P.sibuk(bb, true);
+            P.api('simpan', { entitas: 'PENGUMUMAN', data: { judul: $('#rk_j', l.root).value, isi: $('#rk_i', l.root).value, sasaran: $('#rk_s', l.root).value, mulai: $('#rk_m', l.root).value, selesai: $('#rk_z', l.root).value, penting: x.jenis === 'ALFA' ? 'YA' : '', status: 'AKTIF' } })
+              .then(function () { l.tutup(); P.toast('Pengumuman terbit.'); vInformasi(document.querySelector('main'), 'kelola'); }, function (e) { P.sibuk(bb, false); P.galat(e); });
+          } }] });
+      }; });
+    }, function (e) { w.innerHTML = '<div class="pesan galat">' + esc(e.pesan || 'Rekomendasi gagal dimuat') + '</div>'; });
   }
   function iPengaduan(w) {
     w.innerHTML = '<div class="kerangka"></div>';
@@ -1522,9 +1546,43 @@
 
   // ================= PEJABAT, AKUN MASSAL, PINDAH DATA LAMA, LAB =================
   P.PENGATURAN.pejabat = ['Penanda tangan', function (w) {
-    w.innerHTML = '<div class="pesan info">Siapa yang menandatangani dokumen menurut jabatannya. Pilih <b>orang</b> yang punya akun (tanda tangan digital), atau tulis <b>nama manual</b> untuk pejabat tanpa akun (tanda tangan basah, dicatat Admin). PIC dan kepala sekolah diambil dari data instansi.</div><div id="pj_g"></div>';
+    w.innerHTML = '<div id="pj_oto"><div class="kerangka"></div></div><div class="pesan info">Siapa yang menandatangani dokumen menurut jabatannya. Pilih <b>orang</b> yang punya akun (tanda tangan digital), atau tulis <b>nama manual</b> untuk pejabat tanpa akun (tanda tangan basah, dicatat Admin). PIC dan kepala sekolah diambil dari data instansi.</div><div id="pj_g"></div>';
     P.vGenerik($('#pj_g'), 'PEJABAT', 'Kode dipakai di template dokumen, mis. KEPALA_SPPG, ASLAP, AHLI_GIZI, AKUNTAN, PENGAWAS_KEUANGAN, PENGAWAS_GIZI.');
+    ttdOtomatis($('#pj_oto'));
   }];
+  /** 1.40: tanda tangan otomatis pejabat staf + stempel (BAST, surat jalan, formulir, dokumen). */
+  function ttdOtomatis(w) {
+    Promise.all([P.api('pejabatDaftar'), P.api('pengaturanBaca')]).then(function (x) {
+      var pj = x[0].pejabat, n = x[1].nilai || {}, v = function (k) { return n[k] ? n[k].nilai : ''; }, admin = P.S.sesi.admin;
+      var aktif = String(v('DOKUMEN_TTD_OTOMATIS') || 'YA').toUpperCase() !== 'TIDAK', stp = v('STEMPEL_GAMBAR'), pada = String(v('STEMPEL_PADA') || 'KEPALA_SPPG');
+      w.innerHTML = '<div class="kartu ttd-oto"><div class="baris antara"><div><h3 style="margin:0">Tanda tangan otomatis</h3><p class="kecil mute" style="margin:2px 0 0">BAST, surat jalan, formulir cetak, dan dokumen langsung bertanda tangan pejabat staf saat dibuat. PIC, kepala sekolah, dan driver tetap tanda tangan sendiri.</p></div>' +
+        '<label class="saklar"><input type="checkbox" id="to_on"' + (aktif ? ' checked' : '') + (admin ? '' : ' disabled') + '><span></span></label></div>' +
+        '<div class="ttd-oto-daftar">' + pj.map(function (p) {
+          return '<div class="ttd-oto-b"><span class="t"><b>' + esc(p.nama_jabatan) + '</b><span>' + esc(p.nama || 'belum diatur') + '</span></span>' +
+            (p.ttdAda ? A.lencana('Tanda tangan siap', 'hijau') : p.orang_id ? A.lencana('Belum ada tanda tangan', 'kuning') : A.lencana(p.nama ? 'Tanpa akun · basah' : 'Belum diatur', '')) +
+            (admin && p.orang_id ? '<button class="btn kecil" data-pttd="' + esc(p.orang_id) + '" data-n="' + esc(p.nama) + '">' + (p.ttdAda ? 'Ganti' : 'Pasang') + '</button>' : '') + '</div>';
+        }).join('') + '</div>' +
+        '<div class="stempel-baris"><div class="stempel-pv">' + (stp ? '<img src="' + esc(stp) + '" alt="Stempel">' : '<span class="kecil mute">Belum ada stempel</span>') + '</div><div style="flex:1">' +
+        '<b>Stempel SPPG</b><p class="kecil mute" style="margin:2px 0 6px">Foto stempel di kertas putih; latar putih dibuang otomatis. Dibubuhkan pada tanda tangan: <b>' + esc(pada) + '</b>. Bila foto tanda tangan pejabat sudah termasuk stempel, biarkan kosong.</p>' +
+        (admin ? '<label class="btn kecil">' + (stp ? 'Ganti stempel' : 'Unggah stempel') + '<input type="file" accept="image/*" id="to_stp" hidden></label>' + (stp ? ' <button class="btn kecil" id="to_hps">Hapus</button>' : '') +
+          '<label class="f" style="margin-top:8px"><span>Stempel pada pejabat</span><select id="to_pada">' + pj.map(function (p) { return '<option value="' + esc(p.kode) + '"' + (pada.split(',').indexOf(p.kode) >= 0 ? ' selected' : '') + '>' + esc(p.nama_jabatan) + '</option>'; }).join('') + '</select></label>' : '') + '</div></div></div>';
+      var simpan = function (nilai, pesan) { return P.api('pengaturanSimpan', { nilai: nilai }).then(function () { P.toast(pesan); ttdOtomatis(w); }, P.galat); };
+      if (!admin) return;
+      $('#to_on', w).onchange = function () { simpan({ DOKUMEN_TTD_OTOMATIS: this.checked ? 'YA' : 'TIDAK' }, this.checked ? 'Tanda tangan otomatis aktif.' : 'Tanda tangan otomatis dimatikan.'); };
+      $('#to_pada', w).onchange = function () { simpan({ STEMPEL_PADA: this.value }, 'Tersimpan.'); };
+      var hp = $('#to_hps', w); if (hp) hp.onclick = function () { simpan({ STEMPEL_GAMBAR: '' }, 'Stempel dihapus.'); };
+      $('#to_stp', w).onchange = function () {
+        var f = this.files[0]; if (!f) return;
+        A.gambarKeDataUrl(f, { jenis: 'ttd', maksSisi: 360, maksPanjang: 44000 }).then(function (u) { simpan({ STEMPEL_GAMBAR: u }, 'Stempel tersimpan.'); }, function (e) { P.toast(e.message, true); });
+      };
+      $$('[data-pttd]', w).forEach(function (b) { b.onclick = function () {
+        var l = P.lembar({ judul: 'Tanda tangan · ' + b.dataset.n, isi: '<p class="kecil mute">Foto tanda tangan di kertas putih; latar putih dibuang otomatis. Dipakai untuk tanda tangan otomatis dokumen staf.</p><div class="ttd-simpan" id="pt_pv"><span class="mute">Pilih foto</span></div><label class="btn">Pilih foto<input type="file" accept="image/*" id="pt_f" hidden></label> <button class="btn utama" id="pt_s" disabled>Simpan</button>' });
+        var baru = '';
+        $('#pt_f', l.root).onchange = function () { var f = this.files[0]; if (!f) return; A.gambarKeDataUrl(f, { jenis: 'ttd', maksSisi: 420, maksPanjang: 44000 }).then(function (u) { baru = u; $('#pt_pv', l.root).innerHTML = '<img src="' + u + '" alt="Pratinjau">'; $('#pt_s', l.root).disabled = false; }, function (e) { P.toast(e.message, true); }); };
+        $('#pt_s', l.root).onclick = function () { var bt = this; P.sibuk(bt, true); P.api('ttdOrang', { orang_id: b.dataset.pttd, gambar: baru }).then(function () { l.tutup(); P.toast('Tanda tangan tersimpan.'); ttdOtomatis(w); }, function (e) { P.sibuk(bt, false); P.galat(e); }); };
+      }; });
+    }, function (e) { w.innerHTML = '<div class="pesan galat">' + esc(e.pesan || 'Gagal memuat') + '</div>'; });
+  }
 
   function unduhAkun(daftar, judul) {
     A.tulisExcel(judul + '.xlsx', [{ nama: 'Akun', kepala: ['Nama', 'Masuk dengan (HP)', 'Kata sandi sementara', 'Terkirim WA'], baris: daftar.map(function (x) { return [x.nama, P.hpTampil(x.login), x.sandi || '', x.terkirimWa ? 'Ya' : '']; }) }]).catch(P.galat);

@@ -178,8 +178,10 @@
   // ---------- potongan tampilan ----------
   function tabel(kepala, baris, opsi) {
     opsi = opsi || {};
-    return '<div class="gulir"><table class="mx' + (opsi.rapat ? ' rapat' : '') + '"><thead><tr>' + kepala.map(function (k) { return '<th>' + esc(k) + '</th>'; }).join('') + '</tr></thead><tbody>' +
-      (baris.length ? baris.map(function (b) { return '<tr' + (b.attr || '') + '>' + (b.sel || b).map(function (v) { return '<td>' + (v == null ? '' : v) + '</td>'; }).join('') + '</tr>'; }).join('') :
+    // 1.40: di HP (≤ 700 px) tabel berubah jadi kartu per baris; label kolom ikut tampil (data-l). opsi.tetap = tetap tabel.
+    var hpKartu = false; // 1.40: tabel tetap tabel dan bisa digeser ke samping (permintaan Admin)
+    return '<div class="gulir' + (hpKartu ? ' gulir-hp' : '') + '"><table class="mx' + (opsi.rapat ? ' rapat' : '') + (hpKartu ? ' hp-kartu' : '') + '"><thead><tr>' + kepala.map(function (k) { return '<th>' + esc(k) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      (baris.length ? baris.map(function (b) { return '<tr' + (b.attr || '') + '>' + (b.sel || b).map(function (v, i) { var l = kepala[i] == null ? '' : String(kepala[i]); return '<td' + (hpKartu && l && !/^no\.?$/i.test(l) ? ' data-l="' + esc(l) + '"' : '') + (hpKartu && /^no\.?$/i.test(l) ? ' class="hp-no"' : '') + '>' + (v == null ? '' : v) + '</td>'; }).join('') + '</tr>'; }).join('') :
         '<tr><td colspan="' + kepala.length + '" class="mute">' + esc(opsi.kosong || 'Belum ada data.') + '</td></tr>') + '</tbody></table></div>';
   }
   function kepalaHal(judul, ket, kanan) {

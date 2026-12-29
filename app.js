@@ -1,14 +1,25 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '1.39.0';
+  var VERSI = '1.40.0';
   /** Catatan pembaruan (tampil di Pengaturan › Sistem › Tentang sistem). Tambahkan baris baru di atas setiap rilis. */
   var RILIS = [
+    ['1.40', '29 Des 2026', ['Tampilan HP lebih ringkas: pilihan jangka, tanggal, dan Hari ini sebaris; kotak cari lalu divisi, status, dan Excel sebaris; tombol jadwal sebaris; tab dan tabel cukup digeser ke samping; kotak angka seimbang; halaman masuk dan navigasi Pengaturan rapi.',
+      'Rekap kehadiran: satu kartu ringkasan (persen hadir, total insentif, Hadir/Terlambat/Izin/Sakit/Alfa/Cuti/Libur giliran/Lupa pulang) tanpa legenda ikon; di HP kolom divisi & rekening disembunyikan.',
+      'Jadwal fleksibel: pita 7 hari, daftar per divisi, Tambah untuk banyak orang dan hari, Salin minggu lalu, Pilih untuk mengubah banyak jadwal sekaligus.',
+      'Hak akses: jadwal dibuat Admin dan peran baru Administrasi. Koordinator hanya melihat divisinya dan mengajukan koreksi; relawan mengajukan koreksi untuk dirinya; Admin/Administrasi yang memutuskan.',
+      'Tanda tangan otomatis: BAST, surat jalan, formulir, dan dokumen langsung bertanda tangan pejabat staf (ASLAP, Kepala SPPG, dll.) + stempel SPPG. Diatur di Pengaturan › Penanda tangan.',
+      'Gudang menjadi alur berwarna: Pesan → Terima → Catat → Stok → Riwayat; isian bahan rapi di HP.',
+      'Kartu petugas: BADAN GIZI NASIONAL dan nama SPPG di antara dua logo, tanpa bahasa Inggris (bisa diatur), foto 3×4, unggah pas foto oleh Admin, kotak TEMPEL PAS FOTO bila belum ada foto.',
+      'Penilaian: ringkasan periode (rata-rata, sebaran kategori, rata-rata per divisi, teladan, perlu pembinaan). Informasi: rekomendasi pengumuman untuk relawan dan PIC dari data 14 hari.']],
+    ['1.39.1', '29 Des 2026', ['Pembaruan program alat lewat Wi-Fi tanpa Arduino: Portal menyediakan program siap kirim. Di kartu alat muncul tombol "Perbarui lewat Wi-Fi ke 1.4.8"; alat mengunduh sendiri ±1–3 menit lalu menyala ulang.',
+      'Lama keterangan di layar alat setelah tempel kartu bisa diatur (Aturan absen kartu › Lama tiap layar keterangan, bawaan 5 detik per layar, 2 layar). Kartu berikutnya tetap bisa langsung ditempel.',
+      'Program alat SIPRES 1.4.8.']],
     ['1.39', '28 Des 2026', ['Tempel ulang dalam 5 menit dianggap sama (layar: SDH MASUK 06:58), tidak dibaca pulang.',
       'Absen pulang baru diterima 3 jam setelah masuk; sebelum itu layar menampilkan jam masuk dan "PULANG MULAI 09:58", tidak dicatat.',
       'Setelah absen pulang, tempelan dalam 4 jam tidak dibaca sebagai masuk shift/hari berikutnya (layar: SDH PULANG).',
       'Shift dengan pilihan baru "Kerja malam untuk hari operasional berikutnya": Persiapan Minggu 19.00 tercatat sebagai absen Senin. Jadwal ke depan otomatis menyesuaikan saat aturan shift diubah.',
-      'Layar alat (program 1.4.7): pesan tampil lebih lama dalam dua layar (mis. MASUK 06:58 → TEPAT WAKTU / SHIFT S/D 15:00; PULANG → KERJA 8J 04M); layar diam menampilkan hari dan tanggal, ajakan tempel kartu, jumlah hadir, dan ikon kecil status di pojok.',
+      'Layar alat (program 1.4.7): pesan tampil dalam dua layar (mis. MASUK 06:58 → TEPAT WAKTU / SHIFT S/D 15:00; PULANG → KERJA 8J 04M); layar diam menampilkan hari dan tanggal, ajakan tempel kartu, jumlah hadir, dan ikon kecil status di pojok.',
       'Bunyi berbeda: 1 panjang masuk, 2 panjang pulang, 2 pendek sudah tercatat, 3 pendek ditolak, 1 panjang + 3 pendek kartu belum terdaftar.',
       'Ketiga jeda (tempel ulang, pulang paling cepat, setelah pulang) bisa diatur di Alat absen SIPRES › Aturan absen kartu.']],
     ['1.38.1', '27 Des 2026', ['Tombol Hapus alat di Alat absen SIPRES (Cetak stiker/label · pasang ulang): kunci dicabut, perintah tertunda dibuang, alat hilang dari daftar; riwayat absen tetap dan bisa dipulihkan dari arsip.']],
@@ -1315,11 +1326,13 @@
       var url = URL.createObjectURL(file), img = new Image();
       img.onload = function () {
         try {
-          var m = Math.min(img.naturalWidth, img.naturalHeight), x = (img.naturalWidth - m) / 2, y = (img.naturalHeight - m) / 2;
-          if (o.maks) sisi = Math.min(sisi, m); // versi tajam: tidak diperbesar melebihi foto aslinya
-          var c = document.createElement('canvas'); c.width = c.height = sisi; var g = c.getContext('2d');
+          // o.rasio (lebar/tinggi, mis. 0.75 = pas foto 3×4): potong tegak, sedikit ke atas agar kepala tidak terpotong.
+          var R = o.rasio || 1, iw = img.naturalWidth, ih = img.naturalHeight, cw = Math.min(iw, ih * R), ch = cw / R;
+          var x = (iw - cw) / 2, y = Math.max(0, (ih - ch) * (R < 1 ? 0.3 : 0.5));
+          if (o.maks) sisi = Math.min(sisi, Math.round(ch)); // versi tajam: tidak diperbesar melebihi foto aslinya
+          var c = document.createElement('canvas'); c.height = sisi; c.width = Math.round(sisi * R); var g = c.getContext('2d');
           g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-          g.fillStyle = '#fff'; g.fillRect(0, 0, sisi, sisi); g.drawImage(img, x, y, m, m, 0, 0, sisi, sisi);
+          g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, x, y, cw, ch, 0, 0, c.width, c.height);
           var q = o.q || 0.85, data = c.toDataURL('image/jpeg', q);
           while (data.length > maks && q > 0.35) { q -= 0.1; data = c.toDataURL('image/jpeg', q); }
           URL.revokeObjectURL(url); data.length > maks ? gagal() : ok(data);
@@ -1406,7 +1419,7 @@
     lembar: lembar, konfirmasi: konfirmasi, kredit: kredit, ikon: ikon, IKON: IKON, fInput: fInput, tabHtml: tabHtml, pasangTab: pasangTab, kosong: kosong, gagalMuat: gagalMuat,
     inputKolom: inputKolom, bacaKolom: bacaKolom, vGenerik: vGenerik, labelPilihan: labelPilihan, namaRef: namaRef, lencanaStatus: lencanaStatus,
     hak: hak, bolehUbah: bolehUbah, jalur: jalur, RUTE: RUTE, PUBLIK: PUBLIK, logoHtml: logoHtml, terapkanMerk: terapkanMerk, vMasuk: function (x) { vMasuk(x); },
-    simpan: simpan, app: app, BERANDA: [], SAYA: [], PENGATURAN: {}, ORANG: {}, AKSI: {}, DETAIL_ORANG: []
+    simpan: simpan, app: app, BERANDA: [], SAYA: [], PENGATURAN: {}, ORANG: {}, AKSI: {}, DETAIL_ORANG: [], fotoPotong: fotoPersegi
   };
   /* Kepala halaman ringkas (1.31): tombol tambah berikon pindah ke samping kotak cari (dibuatkan kotak cari bila belum ada),
      dan judul yang sama dengan judul halaman Pengaturan tidak diulang — catatannya naik ke kepala halaman. */

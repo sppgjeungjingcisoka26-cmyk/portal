@@ -25,28 +25,87 @@
     var dari = mingguJadwal, sampai = A.geser(dari, 6), fDiv = jMinggu.div || '';
     w.innerHTML = '<div class="kerangka"></div>';
     P.api('jadwalDaftar', { dari: dari, sampai: sampai, divisi_id: fDiv }).then(function (r) {
-      var hari = r.hari;
-      w.innerHTML = '<div class="kepala-hal"><div class="baris" style="gap:6px"><button class="btn kecil" id="jm_k">‹</button><b>' + P.tglIndo(dari) + ' – ' + P.tglIndo(sampai) + '</b><button class="btn kecil" id="jm_n">›</button></div>' +
-        '<div class="baris">' + A.pilihSelect('jm_div', 'Divisi', r.divisi, fDiv, 'Semua divisi') + (r.bolehUbah ? '<button class="btn" id="jm_t" style="align-self:flex-end">' + P.ikon('tambah') + ' Tambah</button>' : '') + '</div></div>' +
-        (r.baris.length ? '' : P.kosong('Jadwal minggu ini belum dibuat', 'Buka tab Buat jadwal untuk membuatnya otomatis dari shift divisi.')) +
-        hari.map(function (h) {
-          var b = r.baris.filter(function (x) { return x.tanggal === h.tanggal; });
-          if (!b.length && h.buka) return '';
-          var masuk = b.filter(function (x) { return x.status === 'TERJADWAL'; }).length;
-          return '<details class="kartu" ' + (h.tanggal === A.tglLokal() ? 'open' : '') + '><summary><b>' + A.namaHari(h.tanggal) + ', ' + P.tglIndo(h.tanggal) + '</b> ' +
-            (h.buka ? '<span class="kecil mute">' + masuk + ' masuk · ' + (b.length - masuk) + ' tidak</span>' : A.lencana('Libur' + (h.keterangan ? ': ' + h.keterangan : ''))) + '</summary>' +
-            '<div class="daftar">' + b.map(function (x) {
-              return '<button class="item" data-j="' + esc(x.id) + '"><span class="t"><b>' + esc(x.nama) + '</b><span>' + esc(x.divisi) + ' · ' + esc(x.shift) + ' ' + jam(x.mulai) + '–' + jam(x.selesai) + (x.catatan ? ' · ' + esc(x.catatan) : '') + '</span></span>' + A.lencanaHadir(x.status) + '</button>';
-            }).join('') + '</div></details>';
-        }).join('');
-      $('#jm_k').onclick = function () { mingguJadwal = A.geser(mingguJadwal, -7); jMinggu(w); };
-      $('#jm_n').onclick = function () { mingguJadwal = A.geser(mingguJadwal, 7); jMinggu(w); };
+      var hari = r.hari, pilih = {}, modePilih = false;
+      var hr = jMinggu.hari && jMinggu.hari >= dari && jMinggu.hari <= sampai ? jMinggu.hari : (A.tglLokal() >= dari && A.tglLokal() <= sampai ? A.tglLokal() : dari);
+      var HR3 = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+      // 1.40: satu baris navigasi minggu, pita 7 hari, daftar ringkas per divisi, pilih banyak untuk diubah sekaligus.
+      w.innerHTML = '<div class="jm-nav"><button class="btn kecil" id="jm_k" aria-label="Minggu sebelumnya">‹</button><b>' + P.tglIndo(dari) + ' – ' + P.tglIndo(sampai) + '</b><button class="btn kecil" id="jm_n" aria-label="Minggu berikutnya">›</button></div>' +
+        '<div class="jm-alat">' + A.pilihSelect('jm_div', 'Divisi', r.divisi, fDiv, 'Semua divisi') +
+        (r.bolehUbah ? '<div class="jm-tombol"><button class="btn" id="jm_t">' + P.ikon('tambah') + ' Tambah</button><button class="btn" id="jm_s">Salin minggu lalu</button><button class="btn" id="jm_p">Pilih</button></div>' : '') + '</div>' +
+        '<div class="jm-hari">' + hari.map(function (h) {
+          var b = r.baris.filter(function (x) { return x.tanggal === h.tanggal; }), masuk = b.filter(function (x) { return x.status === 'TERJADWAL'; }).length, o = new Date(h.tanggal + 'T12:00:00');
+          return '<button data-hr="' + h.tanggal + '" class="' + (h.tanggal === hr ? 'on ' : '') + (h.buka ? '' : 'libur') + (h.tanggal === A.tglLokal() ? ' kini' : '') + '"><span>' + HR3[o.getDay()] + '</span><b>' + o.getDate() + '</b><small>' + (h.buka || masuk ? masuk + ' org' : 'Libur') + '</small></button>';
+        }).join('') + '</div><div id="jm_isi"></div><div id="jm_aksi" class="jm-aksi" hidden></div>';
+      function isiHari() {
+        var h = hari.filter(function (x) { return x.tanggal === hr; })[0] || {}, b = r.baris.filter(function (x) { return x.tanggal === hr; });
+        var grup = {}; b.forEach(function (x) { (grup[x.divisi || 'Tanpa divisi'] = grup[x.divisi || 'Tanpa divisi'] || []).push(x); });
+        var masuk = b.filter(function (x) { return x.status === 'TERJADWAL'; }).length;
+        $('#jm_isi').innerHTML = '<div class="jm-kepala"><b>' + A.namaHari(hr) + ', ' + P.tglIndo(hr) + '</b>' + (h.buka === false ? A.lencana('Libur' + (h.keterangan ? ': ' + h.keterangan : '')) : '<span class="kecil mute">' + masuk + ' masuk · ' + (b.length - masuk) + ' tidak</span>') + '</div>' +
+          (b.length ? Object.keys(grup).sort().map(function (g) {
+            return '<div class="kartu jm-grup"><div class="jm-gj"><b>' + esc(g) + '</b><span class="kecil mute">' + grup[g].filter(function (x) { return x.status === 'TERJADWAL'; }).length + ' / ' + grup[g].length + '</span></div>' +
+              grup[g].map(function (x) {
+                return '<button class="jm-baris' + (pilih[x.id] ? ' dipilih' : '') + '" data-j="' + esc(x.id) + '">' + (modePilih ? '<i class="jm-cek">' + (pilih[x.id] ? '✓' : '') + '</i>' : '') +
+                  '<span class="t"><b>' + esc(x.nama) + '</b><span>' + esc(x.shift) + ' ' + jam(x.mulai) + '–' + jam(x.selesai) + (x.catatan ? ' · ' + esc(x.catatan) : '') + '</span></span>' + A.lencanaHadir(x.status) + '</button>';
+              }).join('') + '</div>';
+          }).join('') : P.kosong(h.buka === false ? 'Hari libur' : 'Belum ada jadwal', h.buka === false ? 'Tidak ada yang dijadwalkan masuk.' : (r.bolehUbah ? 'Tekan Tambah, Salin minggu lalu, atau buka tab Buat jadwal.' : '')));
+        $$('#jm_isi [data-j]').forEach(function (el) { el.onclick = function () {
+          if (modePilih) { if (pilih[el.dataset.j]) delete pilih[el.dataset.j]; else pilih[el.dataset.j] = 1; isiHari(); aksi(); return; }
+          if (r.bolehUbah) ubahJadwal(r, r.baris.filter(function (x) { return x.id === el.dataset.j; })[0], function () { jMinggu(w); });
+        }; });
+      }
+      function aksi() {
+        var n = Object.keys(pilih).length, el = $('#jm_aksi'); el.hidden = !modePilih;
+        if (!modePilih) return;
+        el.innerHTML = '<b>' + n + ' dipilih</b><button class="btn kecil" id="jm_sem">Semua hari ini</button><button class="btn kecil utama" id="jm_ubah"' + (n ? '' : ' disabled') + '>Ubah</button><button class="btn kecil" id="jm_x">Selesai</button>';
+        $('#jm_sem').onclick = function () { r.baris.filter(function (x) { return x.tanggal === hr; }).forEach(function (x) { pilih[x.id] = 1; }); isiHari(); aksi(); };
+        $('#jm_x').onclick = function () { modePilih = false; pilih = {}; isiHari(); aksi(); };
+        $('#jm_ubah').onclick = function () {
+          P.lembar({ judul: 'Ubah ' + n + ' jadwal', isi: A.pilihSelect('jx_st', 'Status', STATUS_JADWAL, '', '— tetap —') + A.pilihSelect('jx_sh', 'Shift', r.shift.map(function (s2) { return { id: s2.id, nama: s2.nama + ' ' + s2.jam }; }), '', '— tetap —') +
+            '<label class="f"><span>Catatan (opsional)</span><input id="jx_c" placeholder="mis. lembur, pengganti"></label>', tombol: [{ label: 'Simpan', kelas: 'utama', klik: function (lb, b) {
+              var d = { aksi: 'ubah', ids: Object.keys(pilih), status: $('#jx_st', lb.root).value, shift_id: $('#jx_sh', lb.root).value, catatan: $('#jx_c', lb.root).value };
+              if (!d.status && !d.shift_id && !d.catatan) return P.toast('Pilih yang diubah.', true);
+              P.sibuk(b, true); P.api('jadwalMassal', d).then(function (x) { lb.tutup(); P.toast(x.diubah + ' jadwal diubah' + (x.dilewati ? ', ' + x.dilewati + ' dilewati' : '') + '.'); jMinggu(w); }, function (e) { P.sibuk(b, false); P.galat(e); });
+            } }] });
+        };
+      }
+      isiHari();
+      $$('[data-hr]', w).forEach(function (b) { b.onclick = function () { hr = jMinggu.hari = b.dataset.hr; $$('[data-hr]', w).forEach(function (x) { x.classList.toggle('on', x === b); }); isiHari(); }; });
+      $('#jm_k').onclick = function () { mingguJadwal = A.geser(mingguJadwal, -7); jMinggu.hari = A.geser(hr, -7); jMinggu(w); };
+      $('#jm_n').onclick = function () { mingguJadwal = A.geser(mingguJadwal, 7); jMinggu.hari = A.geser(hr, 7); jMinggu(w); };
       $('#jm_div').onchange = function () { jMinggu.div = this.value; jMinggu(w); };
       if (r.bolehUbah) {
-        $$('[data-j]', w).forEach(function (el) { el.onclick = function () { ubahJadwal(r, r.baris.filter(function (x) { return x.id === el.dataset.j; })[0], function () { jMinggu(w); }); }; });
-        $('#jm_t').onclick = function () { ubahJadwal(r, null, function () { jMinggu(w); }); };
+        $('#jm_p').onclick = function () { modePilih = !modePilih; pilih = {}; isiHari(); aksi(); };
+        $('#jm_t').onclick = function () { tambahBanyak(r, hr, function () { jMinggu(w); }); };
+        $('#jm_s').onclick = function () {
+          var src = A.geser(dari, -7), dv = $('#jm_div').value, btn = this;
+          P.sibuk(btn, true);
+          P.api('jadwalMassal', { aksi: 'salin', dari: src, ke: dari, divisi_id: dv, pratinjau: true }).then(function (x) {
+            P.sibuk(btn, false);
+            if (!x.dibuat) return P.toast('Tidak ada yang perlu disalin dari ' + P.tglIndo(src) + ' – ' + P.tglIndo(A.geser(src, 6)) + (x.dilewati ? ' (' + x.dilewati + ' sudah ada / hari libur)' : '') + '.');
+            P.konfirmasi('Salin ' + x.dibuat + ' jadwal?', 'Dari minggu ' + P.tglIndo(src) + ' – ' + P.tglIndo(A.geser(src, 6)) + ' ke minggu ini' + (dv ? ' (divisi terpilih)' : '') + '. Yang sudah ada dan hari libur dilewati; izin/sakit/cuti disalin sebagai terjadwal.', 'Salin').then(function (y) {
+              if (y) P.api('jadwalMassal', { aksi: 'salin', dari: src, ke: dari, divisi_id: dv }).then(function (z) { P.toast(z.dibuat + ' jadwal disalin.'); jMinggu(w); }, P.galat);
+            });
+          }, function (e) { P.sibuk(btn, false); P.galat(e); });
+        };
       }
     }, function (e) { P.gagalMuat(w, e, function () { jMinggu(w); }); });
+  }
+  /** 1.40: tambah jadwal untuk banyak relawan dan banyak hari sekaligus. */
+  function tambahBanyak(r, tgl, segar) {
+    var l = P.lembar({ judul: 'Tambah jadwal', isi: '<div class="baris">' + A.pilihTanggal('tb_d', tgl, 'Dari') + A.pilihTanggal('tb_s', tgl, 'Sampai') + '</div>' +
+      A.pilihSelect('tb_sh', 'Shift', r.shift.map(function (s) { return { id: s.id, nama: s.nama + ' ' + s.jam }; }), '', 'Pilih shift') +
+      '<label class="f"><span>Cari relawan</span><input id="tb_q" type="search" placeholder="Ketik nama…"></label><div class="tb-daftar" id="tb_o">' +
+      r.orang.map(function (o) { return '<label class="item centang"><input type="checkbox" value="' + esc(o.id) + '"><span class="t"><b>' + esc(o.nama) + '</b>' + (o.divisi ? '<span>' + esc(o.divisi) + '</span>' : '') + '</span></label>'; }).join('') + '</div>' +
+      '<label class="item centang"><input type="checkbox" id="tb_l"><span class="t"><b>Termasuk hari libur</b><span>Biasanya hari libur dilewati</span></span></label>' +
+      '<label class="f"><span>Catatan</span><input id="tb_c" placeholder="mis. lembur, pengganti"></label>', tombol: [{ label: 'Simpan', kelas: 'utama', klik: function (lb, b) {
+        var ids = $$('#tb_o input:checked', lb.root).map(function (c) { return c.value; });
+        if (!ids.length) return P.toast('Pilih relawan.', true);
+        if (!$('#tb_sh', lb.root).value) return P.toast('Pilih shift.', true);
+        P.sibuk(b, true);
+        P.api('jadwalMassal', { aksi: 'tambah', orang_ids: ids, dari: $('#tb_d', lb.root).value, sampai: $('#tb_s', lb.root).value, shift_id: $('#tb_sh', lb.root).value, termasukLibur: $('#tb_l', lb.root).checked, catatan: $('#tb_c', lb.root).value })
+          .then(function (x) { lb.tutup(); P.toast(x.dibuat + ' jadwal dibuat' + (x.dilewati ? ', ' + x.dilewati + ' dilewati (sudah ada/libur)' : '') + '.'); segar(); }, function (e) { P.sibuk(b, false); P.galat(e); });
+      } }] });
+    $('#tb_q', l.root).oninput = function () { var q = this.value.toLowerCase(); $$('#tb_o label', l.root).forEach(function (x) { x.hidden = q && x.textContent.toLowerCase().indexOf(q) < 0; }); };
   }
   function ubahJadwal(r, x, segar) {
     var isi = x ? '<p><b>' + esc(x.nama) + '</b><br><span class="mute kecil">' + A.namaHari(x.tanggal) + ', ' + P.tglIndo(x.tanggal) + ' · ' + esc(x.divisi) + '</span></p>' +
@@ -143,16 +202,19 @@
   function vShiftSaya(main) {
     main.innerHTML = '<div class="kerangka"></div>';
     P.api('shiftSaya').then(function (r) {
-      main.innerHTML = A.kepalaHal('Jadwal saya', '14 hari ke depan.', '<a class="btn" href="#/kehadiran/pengajuan">Ajukan izin / tukar</a>') +
+      main.innerHTML = A.kepalaHal('Jadwal saya', '7 hari terakhir dan 14 hari ke depan. Absen keliru? Ketuk Ajukan koreksi.', '<a class="btn" href="#/kehadiran/pengajuan">Ajukan izin / tukar</a>') +
         '<div class="daftar">' + (r.jadwal.length ? r.jadwal.map(function (j) {
-          return '<div class="item"><span class="t"><b>' + A.namaHari(j.tanggal) + ', ' + P.tglIndo(j.tanggal) + '</b><span>' + esc(j.shift || '') + ' ' + jam(j.mulai) + '–' + jam(j.selesai) + (j.masuk ? ' · masuk ' + j.masuk : '') + (j.pulang ? ' · pulang ' + j.pulang : '') + '</span></span>' + A.lencanaHadir(j.status) + '</div>';
-        }).join('') : P.kosong('Belum ada jadwal', 'Jadwal dibuat oleh Koordinator.')) + '</div>';
+          var lewat = j.tanggal <= A.tglLokal();
+          return '<div class="item"><span class="t"><b>' + A.namaHari(j.tanggal) + ', ' + P.tglIndo(j.tanggal) + '</b><span>' + esc(j.shift || '') + ' ' + jam(j.mulai) + '–' + jam(j.selesai) + (j.masuk ? ' · masuk ' + j.masuk : '') + (j.pulang ? ' · pulang ' + j.pulang : '') + '</span>' +
+            (lewat && ['ALFA', 'LUPA_PULANG', 'TERLAMBAT'].indexOf(j.status) >= 0 ? '<button class="tautan kecil" data-kor="' + esc(j.id) + '">Ajukan koreksi</button>' : '') + '</span>' + A.lencanaHadir(j.status) + '</div>';
+        }).join('') : P.kosong('Belum ada jadwal', 'Jadwal dibuat oleh Admin / Administrasi.')) + '</div>';
+      $$('[data-kor]', main).forEach(function (bt) { bt.onclick = function () { var j = r.jadwal.filter(function (x) { return x.id === bt.dataset.kor; })[0]; koreksi({ id: j.id, nama: 'Absen saya', tanggal: j.tanggal, mulai: j.mulai, selesai: j.selesai, statusAkhir: j.status, masukJam: j.masuk, pulangJam: j.pulang }, function () { vShiftSaya(main); }, true); }; });
     }, function (e) { P.gagalMuat(main, e, function () { vShiftSaya(main); }); });
   }
 
   // ================= KEHADIRAN =================
   function vKehadiran(main, sub) {
-    var s = sesi(), h = P.hak('KEHADIRAN'), kelola = h.cakupan !== 'DIRI' && P.bolehUbah('KEHADIRAN');
+    var s = sesi(), h = P.hak('KEHADIRAN'), kelola = h.cakupan !== 'DIRI' && (P.bolehUbah('KEHADIRAN') || h.cakupan === 'DIVISI'); // 1.40: koordinator melihat pengajuan divisinya
     var tabs = [];
     if (s.relawan) tabs.push(['kartusaya', 'Kartu absen'], ['saya', 'Jadwal & izin']);
     if (sub === 'qr') sub = 'kartusaya';
@@ -380,12 +442,18 @@
       gambar();
     }, function (e) { P.gagalMuat($('#kp_h'), e, function () { kPapan(w); }); });
   }
-  function koreksi(x, segar) {
-    P.lembar({ judul: 'Koreksi kehadiran', isi: '<p><b>' + esc(x.nama) + '</b><br><span class="kecil mute">' + P.tglIndo(x.tanggal) + ' · ' + jam(x.mulai) + '–' + jam(x.selesai) + ' · sekarang: ' + esc((A.STATUS_HADIR[x.statusAkhir] || [x.statusAkhir])[0]) + '</span></p>' +
+  function koreksi(x, segar, ajukan) {
+    // 1.40: ajukan = true → koordinator/relawan hanya MENGAJUKAN; Admin/Administrasi yang memutuskan di Kehadiran › Pengajuan.
+    P.lembar({ judul: ajukan ? 'Ajukan koreksi absen' : 'Koreksi kehadiran', isi: '<p><b>' + esc(x.nama) + '</b><br><span class="kecil mute">' + P.tglIndo(x.tanggal) + ' · ' + jam(x.mulai) + '–' + jam(x.selesai) + ' · sekarang: ' + esc((A.STATUS_HADIR[x.statusAkhir] || [x.statusAkhir])[0]) + '</span></p>' +
       A.pilihSelect('ko_s', 'Status yang benar', [['HADIR', 'Hadir'], ['TERLAMBAT', 'Terlambat'], ['ALFA', 'Alfa'], ['IZIN', 'Izin'], ['SAKIT', 'Sakit'], ['CUTI', 'Cuti']], 'HADIR') +
       '<div class="baris"><label class="f" style="flex:1"><span>Jam masuk</span><input type="time" id="ko_m" value="' + esc(x.masukJam || jam(x.mulai)) + '"></label><label class="f" style="flex:1"><span>Jam pulang</span><input type="time" id="ko_p" value="' + esc(x.pulangJam || jam(x.selesai)) + '"></label></div>' +
-      '<label class="f"><span class="wajib">Alasan</span><textarea id="ko_a" placeholder="mis. HP mati, sudah dikonfirmasi Koordinator"></textarea></label>',
-      tombol: [x.dikoreksi ? { label: 'Batalkan koreksi', klik: function (l, b) { P.sibuk(b, true); P.api('koreksiBatal', { jadwal_id: x.id }).then(function () { l.tutup(); segar(); }, function (e) { P.sibuk(b, false); P.galat(e); }); } } : null,
+      '<label class="f"><span class="wajib">Alasan</span><textarea id="ko_a" placeholder="mis. HP mati, sudah dikonfirmasi Koordinator"></textarea></label>' +
+      (ajukan ? '<p class="kecil mute">Pengajuan dikirim ke Admin/Administrasi untuk disetujui. Status absen berubah setelah disetujui.</p>' : ''),
+      tombol: ajukan ? [{ label: 'Kirim pengajuan', kelas: 'utama', klik: function (l, b) {
+          P.sibuk(b, true);
+          P.api('pengajuanKirim', { jenis: 'KOREKSI', jadwal_id: x.id, status: $('#ko_s', l.root).value, jam_masuk: $('#ko_m', l.root).value, jam_pulang: $('#ko_p', l.root).value, alasan: $('#ko_a', l.root).value })
+            .then(function () { l.tutup(); P.toast('Pengajuan koreksi terkirim.'); if (segar) segar(); }, function (e) { P.sibuk(b, false); P.galat(e); });
+        } }] : [x.dikoreksi ? { label: 'Batalkan koreksi', klik: function (l, b) { P.sibuk(b, true); P.api('koreksiBatal', { jadwal_id: x.id }).then(function () { l.tutup(); segar(); }, function (e) { P.sibuk(b, false); P.galat(e); }); } } : null,
         { label: 'Simpan koreksi', kelas: 'utama', klik: function (l, b) {
           P.sibuk(b, true);
           P.api('koreksiSimpan', { jadwal_id: x.id, status: $('#ko_s', l.root).value, jam_masuk: $('#ko_m', l.root).value, jam_pulang: $('#ko_p', l.root).value, alasan: $('#ko_a', l.root).value })
@@ -394,7 +462,7 @@
   }
 
   // ---------- Pengajuan ----------
-  var JENIS_AJU = [['IZIN', 'Izin'], ['SAKIT', 'Sakit'], ['CUTI', 'Cuti'], ['TUKAR', 'Tukar shift']];
+  var JENIS_AJU = [['IZIN', 'Izin'], ['SAKIT', 'Sakit'], ['CUTI', 'Cuti'], ['TUKAR', 'Tukar shift']], NAMA_AJU = { IZIN: 'Izin', SAKIT: 'Sakit', CUTI: 'Cuti', TUKAR: 'Tukar shift', KOREKSI: 'Koreksi absen' };
   function kAjukan(w) {
     w.innerHTML = '<div class="kerangka"></div>';
     P.api('shiftSaya').then(function (r) {
@@ -404,7 +472,7 @@
         '<label class="f"><span class="wajib">Alasan</span><textarea id="aj_a"></textarea></label><label class="f"><span>Bukti (mis. surat dokter)</span><input type="file" id="aj_f" accept="image/*"></label>' +
         '<button class="btn utama penuh" id="aj_k">Kirim</button></div>' +
         '<h3>Pengajuan saya</h3><div class="daftar">' + (r.pengajuan.length ? r.pengajuan.map(function (p) {
-          return '<div class="item"><span class="t"><b>' + esc((JENIS_AJU.filter(function (x) { return x[0] === p.jenis; })[0] || [0, p.jenis])[1]) + ' · ' + P.tglIndo(p.dari) + (p.sampai !== p.dari ? ' – ' + P.tglIndo(p.sampai) : '') + '</b><span>' + esc(p.alasan) + (p.catatan ? ' · ' + esc(p.catatan) : '') + '</span></span>' +
+          return '<div class="item"><span class="t"><b>' + esc(NAMA_AJU[p.jenis] || p.jenis) + ' · ' + P.tglIndo(p.dari) + (p.sampai !== p.dari ? ' – ' + P.tglIndo(p.sampai) : '') + '</b><span>' + esc(p.alasan) + (p.catatan ? ' · ' + esc(p.catatan) : '') + '</span></span>' +
             A.lencana({ MENUNGGU: 'Menunggu', DISETUJUI: 'Disetujui', DITOLAK: 'Ditolak' }[p.status] || p.status, { MENUNGGU: 'kuning', DISETUJUI: 'hijau', DITOLAK: 'merah' }[p.status]) + '</div>';
         }).join('') : '<p class="mute">Belum ada.</p>') + '</div>';
       $('#aj_j').onchange = function () { $('#aj_r').hidden = this.value !== 'TUKAR'; };
@@ -420,13 +488,15 @@
   function kPengajuan(w) {
     w.innerHTML = '<div class="kerangka"></div>';
     P.api('pengajuanDaftar', { semua: kPengajuan.semua }).then(function (b) {
-      w.innerHTML = A.kepalaHal('Pengajuan izin & tukar shift', 'Disetujui → jadwal hari itu otomatis berubah.', '<label class="centang-kecil"><input type="checkbox" id="pj_s"' + (kPengajuan.semua ? ' checked' : '') + '> tampilkan semua</label>') +
+      var putus = P.bolehUbah('KEHADIRAN');
+      w.innerHTML = A.kepalaHal('Pengajuan izin, tukar shift & koreksi absen', putus ? 'Disetujui → jadwal/absen hari itu otomatis berubah.' : 'Pengajuan divisi Anda. Diputuskan oleh Admin/Administrasi.', '<label class="centang-kecil"><input type="checkbox" id="pj_s"' + (kPengajuan.semua ? ' checked' : '') + '> tampilkan semua</label>') +
         (sesi().relawan ? '<p><a class="tautan" href="#/kehadiran/pengajuan" id="pj_saya">Ajukan untuk diri sendiri</a></p>' : '') +
         '<div class="daftar">' + (b.length ? b.map(function (p) {
-          return '<div class="kartu"><div class="baris antara"><b>' + esc(p.nama) + '</b>' + A.lencana((JENIS_AJU.filter(function (x) { return x[0] === p.jenis; })[0] || [0, p.jenis])[1], 'biru') + '</div>' +
-            '<p class="kecil" style="margin:6px 0">' + P.tglIndo(p.dari) + (p.sampai !== p.dari ? ' – ' + P.tglIndo(p.sampai) : '') + (p.rekan ? ' · diganti ' + esc(p.rekan) : '') + '<br>' + esc(p.alasan) + '</p>' +
+          return '<div class="kartu"><div class="baris antara"><b>' + esc(p.nama) + '</b>' + A.lencana(NAMA_AJU[p.jenis] || p.jenis, p.jenis === 'KOREKSI' ? 'kuning' : 'biru') + '</div>' +
+            '<p class="kecil" style="margin:6px 0">' + P.tglIndo(p.dari) + (p.sampai !== p.dari ? ' – ' + P.tglIndo(p.sampai) : '') + (p.rekan ? ' · diganti ' + esc(p.rekan) : '') +
+            (p.jenis === 'KOREKSI' ? ' · usul: <b>' + esc((A.STATUS_HADIR[p.usul_status] || [p.usul_status])[0]) + '</b>' + (p.jam_masuk ? ' ' + esc(p.jam_masuk) : '') + (p.jam_pulang ? '–' + esc(p.jam_pulang) : '') + (p.oleh ? ' · diajukan ' + esc(p.oleh) : '') : '') + '<br>' + esc(p.alasan) + '</p>' +
             (p.berkas_id ? '<button class="tautan kecil" data-bk="' + esc(p.berkas_id) + '">Lihat bukti</button>' : '') +
-            (p.status === 'MENUNGGU' ? '<div class="baris"><button class="btn kecil" data-t="' + esc(p.id) + '">Tolak</button><button class="btn kecil utama" data-s="' + esc(p.id) + '">Setujui</button></div>' : A.lencana(p.status)) + '</div>';
+            (p.status === 'MENUNGGU' && putus ? '<div class="baris"><button class="btn kecil" data-t="' + esc(p.id) + '">Tolak</button><button class="btn kecil utama" data-s="' + esc(p.id) + '">Setujui</button></div>' : A.lencana({ MENUNGGU: 'Menunggu', DISETUJUI: 'Disetujui', DITOLAK: 'Ditolak' }[p.status] || p.status, { MENUNGGU: 'kuning', DISETUJUI: 'hijau', DITOLAK: 'merah' }[p.status])) + '</div>';
         }).join('') : P.kosong('Tidak ada pengajuan menunggu', '')) + '</div>';
       $('#pj_s').onchange = function () { kPengajuan.semua = this.checked; kPengajuan(w); };
       var ps = $('#pj_saya'); if (ps) ps.onclick = function (e) { e.preventDefault(); kAjukan(w); };
@@ -458,7 +528,7 @@
     var st = kRekap.st = kRekap.st || { mode: 'minggu', mulai: A.tglLokal(), sampai: '' };
     var rg = rentangRekap(st.mode, st.mulai, st.sampai), hariN = Math.round((tglObj(rg.sampai) - tglObj(rg.dari)) / 864e5) + 1;
     var kisi = st.mode !== 'bulan' && hariN <= 16; // harian, mingguan, atau rentang pendek: tabel per hari
-    var bolehKoreksi = P.bolehUbah('KEHADIRAN') && P.hak('KEHADIRAN').cakupan !== 'DIRI';
+    var bolehKoreksi = P.bolehUbah('KEHADIRAN') && P.hak('KEHADIRAN').cakupan !== 'DIRI', bolehAjukan = !bolehKoreksi && P.hak('KEHADIRAN').cakupan !== 'DIRI';
     w.innerHTML = '<div class="alat-saring"><label class="f saring-pilih"><span class="sr">Jangka</span><select id="kr_j" aria-label="Jangka rekap">' +
       [['hari', 'Harian'], ['minggu', 'Mingguan'], ['bulan', 'Bulanan'], ['pilih', 'Pilih tanggal…']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === st.mode ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
       A.pilihTanggal('kr_m', st.mulai, st.mode === 'pilih' ? 'Dari' : 'Mulai') + (st.mode === 'pilih' ? A.pilihTanggal('kr_s', rg.sampai, 'Sampai') : '') +
@@ -478,15 +548,19 @@
       var q = '', fDiv = '', fSt = '';
       var jml = function (k) { return b.reduce(function (a, x) { return a + (x[k] || 0); }, 0); };
       var terjadwal = function (x) { return x.jadwal - x.LIBUR_GILIRAN - (x.lain || 0); };
-      var chip = function (n, l, kelas) { return '<span class="rk-chip ' + (kelas || '') + '"><b>' + n + '</b> ' + l + '</span>'; };
-      $('#kr_h').innerHTML = '<div class="rk-ringkas">' + (uang ? chip(A.rp(jml('insentif')), 'Total insentif', 'utama') : '') + chip(jml('HADIR') + jml('TERLAMBAT'), 'Hadir') + chip(jml('TERLAMBAT'), 'Terlambat') +
-        chip(jml('IZIN'), 'Izin') + chip(jml('SAKIT'), 'Sakit') + chip(jml('ALFA'), 'Alfa', jml('ALFA') ? 'merah' : '') + chip(jml('CUTI'), 'Cuti') + chip(jml('LIBUR_GILIRAN'), 'Libur pergiliran') + '</div>' +
+      // 1.40: satu kartu ringkasan rapi (tanpa legenda ikon); angka berwarna sesuai status.
+      var kotak = function (n, l, kelas) { return '<div class="rk-kotak ' + kelas + '"><b>' + n + '</b><span>' + l + '</span></div>'; };
+      var nWajib = b.reduce(function (a, x) { return a + terjadwal(x); }, 0), nHadir = jml('HADIR') + jml('TERLAMBAT');
+      $('#kr_h').innerHTML = '<div class="kartu rk-ringkas">' +
+        '<div class="rk-atas"><div><span class="kecil mute">' + esc(b.length + ' orang · ' + nWajib + ' hari wajib') + '</span><b class="rk-persen">' + (nWajib ? Math.round(nHadir / nWajib * 100) : 0) + '% hadir</b></div>' +
+        (uang ? '<div class="ka"><span class="kecil mute">Total insentif</span><b class="rk-uang">' + A.rp(jml('insentif')) + '</b></div>' : '') + '</div>' +
+        '<div class="rk-kisi">' + kotak(nHadir, 'Hadir', 'rk-h') + kotak(jml('TERLAMBAT'), 'Terlambat', 'rk-t') + kotak(jml('IZIN'), 'Izin', 'rk-i') + kotak(jml('SAKIT'), 'Sakit', 'rk-s') +
+        kotak(jml('ALFA'), 'Alfa', 'rk-a') + kotak(jml('CUTI'), 'Cuti', 'rk-c') + kotak(jml('LIBUR_GILIRAN'), 'Libur giliran', 'rk-lp') + kotak(jml('LUPA_PULANG') || 0, 'Lupa pulang', 'rk-b') + '</div></div>' +
         '<div class="cari"><input id="kr_q" type="search" placeholder="Cari nama…" aria-label="Cari nama">' +
         '<select id="kr_dv" aria-label="Divisi"><option value="">Semua divisi</option>' + Object.keys(divisi).sort(function (a, c) { return divisi[a].localeCompare(divisi[c]); }).map(function (k) { return '<option value="' + esc(k) + '">' + esc(divisi[k]) + '</option>'; }).join('') + '</select>' +
         '<select id="kr_st" aria-label="Status"><option value="">Semua status</option>' + [['ALFA', 'Ada alfa'], ['TERLAMBAT', 'Ada terlambat'], ['IZIN', 'Ada izin'], ['SAKIT', 'Ada sakit'], ['CUTI', 'Ada cuti'], ['LUPA_PULANG', 'Lupa pulang']].map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('') + '</select>' +
-        '<button class="btn kecil" id="kr_x">Unduh Excel</button></div>' +
-        (kisi ? '<div class="rk-legenda">' + LEGENDA.map(function (l) { return '<span><i class="rk-' + l[1] + '">' + esc(l[0]) + '</i>' + l[2] + '</span>'; }).join('') + '</div>' : '') +
-        (kisi && bolehKoreksi ? '<p class="kecil mute" style="margin:4px 0 8px">Ketuk kotak hari untuk mengoreksi absen (mis. lupa tempel kartu, salah status). Koreksi tercatat dengan alasan dan bisa dibatalkan.</p>' : '') +
+        '<button class="btn kecil" id="kr_x" title="Unduh Excel">⤓ Excel</button></div>' +
+        (kisi && (bolehKoreksi || bolehAjukan) ? '<p class="kecil mute" style="margin:2px 0 8px">' + (bolehKoreksi ? 'Ketuk kotak hari untuk koreksi.' : 'Ketuk kotak hari untuk mengajukan koreksi.') + '</p>' : '') +
         '<div id="kr_t"></div>';
       function saring() {
         return b.filter(function (x) { return (!q || x.nama.toLowerCase().indexOf(q) >= 0) && (!fDiv || (x.divisi_id || x.divisi) === fDiv) && (!fSt || x[fSt] > 0); });
@@ -503,15 +577,15 @@
           $('#kr_t').innerHTML = A.tabel(kep, br, { kosong: 'Tidak ada jadwal pada rentang ini.' });
           return;
         }
-        var th = '<tr><th class="rk-no">No</th><th class="rk-nama">Nama</th><th>Divisi</th>' + (uang ? '<th>No. Rekening</th>' : '') +
+        var th = '<tr><th class="rk-no">No</th><th class="rk-nama">Nama</th><th class="rk-div">Divisi</th>' + (uang ? '<th class="rk-rek">No. Rekening</th>' : '') +
           tanggal.map(function (t) { var o = tglObj(t); return '<th class="rk-hari">' + HARI3[o.getDay()] + '<small>' + o.getDate() + ' ' + P.tglIndo(t).split(' ')[1] + '</small></th>'; }).join('') +
           '<th class="ka">Hadir</th><th class="ka">Terjadwal</th>' + (uang ? '<th class="ka">Insentif /hari</th><th class="ka">Total insentif</th>' : '') + '</tr>';
         var tb = rows.map(function (x, i) {
-          return '<tr><td class="rk-no">' + (i + 1) + '</td><td class="rk-nama"><b>' + esc(x.nama) + '</b></td><td>' + esc(x.divisi) + '</td>' + (uang ? '<td class="rk-rek">' + esc(x.rekening || '–') + (x.bank ? '<small>' + esc(x.bank) + '</small>' : '') + '</td>' : '') +
+          return '<tr><td class="rk-no">' + (i + 1) + '</td><td class="rk-nama"><b>' + esc(x.nama) + '</b><small class="rk-sub">' + esc(x.divisi || '') + '</small></td><td class="rk-div">' + esc(x.divisi) + '</td>' + (uang ? '<td class="rk-rek">' + esc(x.rekening || '–') + (x.bank ? '<small>' + esc(x.bank) + '</small>' : '') + '</td>' : '') +
             tanggal.map(function (t) {
               var c = x.hari && x.hari[t], m = c ? (SEL[c.s] || ['·', 'b', c.s]) : ['', 'l', 'Libur'];
               var judul = m[2] + (c && c.m ? ' · masuk ' + c.m : '') + (c && c.p ? ' · pulang ' + c.p : '') + (c && c.t ? ' · telat ' + c.t + ' mnt' : '') + (c && c.k ? ' · dikoreksi' : '');
-              return '<td class="rk-sel rk-' + m[1] + (c && c.k ? ' rk-kor' : '') + (c && bolehKoreksi ? ' rk-klik' : '') + '"' + (c ? ' data-o="' + esc(x.orang_id) + '" data-t="' + t + '"' : '') + ' title="' + esc(judul) + '">' + esc(m[0]) + '</td>';
+              return '<td class="rk-sel rk-' + m[1] + (c && c.k ? ' rk-kor' : '') + (c && (bolehKoreksi || bolehAjukan) ? ' rk-klik' : '') + '"' + (c ? ' data-o="' + esc(x.orang_id) + '" data-t="' + t + '"' : '') + ' title="' + esc(judul) + '">' + esc(m[0]) + '</td>';
             }).join('') +
             '<td class="ka"><b>' + (x.HADIR + x.TERLAMBAT) + '</b></td><td class="ka">' + terjadwal(x) + '</td>' +
             (uang ? '<td class="ka">' + (x.tarif ? A.rp(x.tarif) : '<span class="lencana kuning">belum ada</span>') + '</td><td class="ka"><b>' + A.rp(x.insentif) + '</b></td>' : '') + '</tr>';
@@ -519,9 +593,9 @@
         var kol = 3 + (uang ? 1 : 0) + tanggal.length;
         var kaki = uang && rows.length ? '<tr class="total"><td></td><td colspan="' + (kol - 1) + '"><b>Total</b></td><td class="ka"><b>' + rows.reduce(function (a, x) { return a + x.HADIR + x.TERLAMBAT; }, 0) + '</b></td><td class="ka">' + rows.reduce(function (a, x) { return a + terjadwal(x); }, 0) + '</td><td></td><td class="ka"><b>' + A.rp(rows.reduce(function (a, x) { return a + (x.insentif || 0); }, 0)) + '</b></td></tr>' : '';
         $('#kr_t').innerHTML = rows.length ? '<div class="gulir rk-gulir"><table class="mx rk-tabel"><thead>' + th + '</thead><tbody>' + tb + kaki + '</tbody></table></div>' : P.kosong('Tidak ada jadwal', 'Ubah jangka, tanggal, atau saringan.');
-        if (bolehKoreksi) $$('#kr_t [data-o]').forEach(function (el) { el.onclick = function () {
+        if (bolehKoreksi || bolehAjukan) $$('#kr_t [data-o]').forEach(function (el) { el.onclick = function () {
           var x = b.filter(function (y) { return y.orang_id === el.dataset.o; })[0], c = x.hari[el.dataset.t];
-          koreksi({ id: c.j, nama: x.nama, tanggal: el.dataset.t, mulai: c.mu, selesai: c.se, statusAkhir: c.s, masukJam: c.m, pulangJam: c.p, dikoreksi: !!c.k }, ulang);
+          koreksi({ id: c.j, nama: x.nama, tanggal: el.dataset.t, mulai: c.mu, selesai: c.se, statusAkhir: c.s, masukJam: c.m, pulangJam: c.p, dikoreksi: !!c.k }, ulang, bolehAjukan);
         }; });
       }
       $('#kr_q').oninput = function () { q = this.value.toLowerCase(); gambar(); };
@@ -619,7 +693,18 @@
       $('#nr_p').onchange = function () { nRelawan.p = this.value; nRelawan(w); };
       P.api('penilaianData', { periode_id: pid }).then(function (r) {
         var WARNA = { 'Sangat baik': 'hijau', Baik: 'biru', Cukup: 'kuning', 'Perlu pembinaan': 'merah' };
-        $('#nr_h').innerHTML = '<p class="kecil mute">Skor 0–100: kehadiran 30, nilai Koordinator 30, ketepatan waktu 20, disiplin (alfa/lupa pulang) 10, dasar 10. Nilai 1–5 per aspek.</p>' +
+        // 1.40: akumulasi periode — rata-rata, sebaran kategori, rata-rata per divisi, teladan & perlu pembinaan.
+        var B0 = r.baris, n0 = B0.length, rata = n0 ? Math.round(B0.reduce(function (a2, x) { return a2 + x.skor; }, 0) / n0) : 0;
+        var kat = ['Sangat baik', 'Baik', 'Cukup', 'Perlu pembinaan'], jml = {}; B0.forEach(function (x) { jml[x.kategori] = (jml[x.kategori] || 0) + 1; });
+        var perDiv = {}; B0.forEach(function (x) { var k = x.divisi || 'Tanpa divisi'; (perDiv[k] = perDiv[k] || []).push(x.skor); });
+        var urut = B0.slice().sort(function (a2, b2) { return b2.skor - a2.skor; }), belumNilai = B0.filter(function (x) { return !x.dinilai; }).length;
+        var akum = n0 ? '<div class="kartu nr-akum"><div class="rk-atas"><div><span class="kecil mute">' + esc(r.periode.nama) + ' · ' + n0 + ' relawan</span><b class="rk-persen">Rata-rata ' + rata + '</b></div>' +
+          (belumNilai ? '<div class="ka"><span class="kecil mute">Belum dinilai Koordinator</span><b class="rk-uang" style="color:var(--kuning)">' + belumNilai + '</b></div>' : '') + '</div>' +
+          '<div class="nr-sebar">' + kat.map(function (k) { var v = jml[k] || 0; return '<div class="nr-sb ' + WARNA[k] + '"><b>' + v + '</b><span>' + k + '</span><i style="width:' + Math.round(v / n0 * 100) + '%"></i></div>'; }).join('') + '</div>' +
+          '<div class="nr-div">' + Object.keys(perDiv).sort().map(function (k) { var a3 = perDiv[k], m = Math.round(a3.reduce(function (x, y) { return x + y; }, 0) / a3.length); return '<div><span>' + esc(k) + '</span><span class="nr-bar"><i style="width:' + m + '%"></i></span><b>' + m + '</b></div>'; }).join('') + '</div>' +
+          '<div class="nr-sorot"><div><span class="kecil mute">Teladan</span>' + urut.slice(0, 3).map(function (x) { return '<b>' + esc(x.nama) + ' · ' + x.skor + '</b>'; }).join('') + '</div>' +
+          '<div><span class="kecil mute">Perlu pembinaan</span>' + (B0.filter(function (x) { return x.kategori === 'Perlu pembinaan'; }).slice(0, 5).map(function (x) { return '<b class="merah-teks">' + esc(x.nama) + ' · ' + x.skor + '</b>'; }).join('') || '<b class="mute">—</b>') + '</div></div></div>' : '';
+        $('#nr_h').innerHTML = akum + '<p class="kecil mute">Skor 0–100: kehadiran 30, nilai Koordinator 30, ketepatan waktu 20, disiplin (alfa/lupa pulang) 10, dasar 10. Nilai 1–5 per aspek.</p>' +
           '<div class="daftar">' + (r.baris.length ? r.baris.map(function (x) {
             return '<div class="kartu" data-o="' + esc(x.orang_id) + '"><div class="baris antara"><div><b>' + esc(x.nama) + '</b><div class="kecil mute">' + esc(x.divisi) + ' · hadir ' + x.hadirPersen + '% · tepat ' + x.tepatPersen + '%' + (x.alfa ? ' · alfa ' + x.alfa : '') + '</div></div>' +
               '<div style="text-align:right"><div class="angka" style="font-size:22px">' + x.skor + '</div>' + A.lencana(x.kategori, WARNA[x.kategori]) + '<div><button class="tautan kecil" data-rapor="' + esc(x.orang_id) + '" style="min-height:0;padding:4px 0">Rapor</button></div></div></div>' +

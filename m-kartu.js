@@ -57,7 +57,7 @@
   // 1.35: alamat SPPG sudah ada di depan kartu, jadi tidak diulang di belakang
   var HILANG_UMUM = '*Menemukan kartu ini?* Hubungi {telepon} atau antarkan ke {nama_sppg}.';
   var HILANG_PERSONAL = '*Kartu milik {nama}.* Bila ditemukan, hubungi {hp_pemilik} atau antarkan ke {nama_sppg}.';
-  var TAMPIL_AWAL = { LOGO_BGN: 1, LOGO_SPPG: 1, INGGRIS: 1, YAYASAN: 1, ID_SPPG: 1, ALAMAT: 1, KONTAK: 1, FOTO: 1, JABATAN: 1, DIVISI: 1, ID: 1, BERLAKU: 1, STATUS: 0 };
+  var TAMPIL_AWAL = { LOGO_BGN: 1, LOGO_SPPG: 1, INGGRIS: 0, SPPG_TENGAH: 1, YAYASAN: 1, ID_SPPG: 1, ALAMAT: 1, KONTAK: 1, FOTO: 1, PAS_FOTO: 1, JABATAN: 1, DIVISI: 1, ID: 1, BERLAKU: 1, STATUS: 0 };
   var PERINGATAN_AWAL = [{ ikon: 'apd', teks: 'APD lengkap' }, { ikon: 'diri', teks: 'Diri bersih' }, { ikon: 'alat', teks: 'Alat bersih' }, { ikon: 'pangan', teks: 'Higiene pangan' }];
   var GAYA_PRESET = {
     MINIMALIS: { kepala: 'PUTIH', ornamen: 'TANPA', bingkai: 'TANPA', sudut: 'BULAT' },
@@ -314,6 +314,22 @@
       if (adaB) logoKartu(g, d.bgn, 3, 2.6, lg, false, false);
       if (adaS) logoKartu(g, d.logo, W - 3 - lg, 2.6, lg, false, true);
       var tengahLogo = 2.6 + (adaLogo ? lg / 2 : 2);
+      if (t.tampil.SPPG_TENGAH !== 0 && adaLogo) {
+        // 1.40: "BADAN GIZI NASIONAL" lalu nama SPPG (≤ 2 baris) di tengah, di antara dua logo; tanpa baris bahasa Inggris.
+        var ukJ = ukurPas(g, judul, 4.9, 3.2, lebarJ, 800), ukS = 4.6, bS;
+        for (; ukS >= 3.0; ukS -= 0.2) { huruf(c, s, 800, ukS); bS = pecahKaya(c, nmS, lebarJ * s, s, ukS, 800); if (bS.length <= 2 && bS.every(function (b) { return c.measureText(b.map(function (q) { return q.t; }).join('').trim()).width <= lebarJ * s; })) break; }
+        var tgS = ukS * PT * 1.05, tgJ = ukJ * PT * 1.05, totT = tgJ + 0.5 + bS.length * tgS, yy = tengahLogo - totT / 2 + tgJ * 0.78;
+        huruf(c, s, 800, ukJ); c.fillStyle = p.teks; c.textAlign = 'center'; c.fillText(judul, tengah, Y(yy));
+        yy += 0.5 + tgS * 0.2;
+        bS.forEach(function (b) { yy += tgS * 0.9; baris(b.map(function (q) { return q.t; }).join('').trim(), ukS, 800, p.utama, 1, yy); });
+        y = 2.6 + lg + 1.2; lebar = W - 6;
+        if (k3) { y += 2.2; baris(k3, ukurPas(g, k3, 3.9, 3.0, lebar, 600), 600, p.teks, 0.8, y); }
+        if (alamat) { alamatB = pecahKaya(c, alamat, lebar * s, s, 3.3, 500).slice(0, 2); alamatB.forEach(function (b) { y += 1.65; baris(b.map(function (q) { return q.t; }).join('').trim(), 3.3, 500, p.teks, 0.75, y); }); }
+        if (kontak) { y += 1.75; baris(kontak, ukurPas(g, kontak, 3.5, 2.8, lebar, 500), 500, p.teks, 0.75, y); }
+        tinggi = y + 1.8;
+        c.fillStyle = p.utama; c.fillRect(X(3), Y(tinggi - 0.7), (W - 6) * s, 0.45 * s); c.fillRect(X(3), Y(tinggi), (W - 6) * s, 0.15 * s);
+        return tinggi + 0.3;
+      }
       ukurPas(g, judul, 5.6, 3.6, lebarJ, 800); c.fillStyle = p.teks; c.textAlign = 'center'; c.fillText(judul, tengah, Y(tengahLogo + (t.tampil.INGGRIS ? -0.2 : 0.7)));
       if (t.tampil.INGGRIS) { huruf(c, s, 600, Math.min(3.6, ukurPas(g, 'NATIONAL NUTRITION AGENCY', 3.6, 2.8, lebarJ, 600)), 'italic ' + HURUF); c.fillStyle = p.utama; c.fillText('NATIONAL NUTRITION AGENCY', tengah, Y(tengahLogo + 1.8)); }
       y = 2.6 + (adaLogo ? lg : 5) + 3.2; lebar = W - 6;
@@ -377,6 +393,14 @@
     kotakBulat(c, X(fx - 0.5), Y(fy - 0.5), (fw + 1) * s, (fh + 1) * s, (r + 0.3) * s); c.fillStyle = '#fff'; c.fill();
     kotakBulat(c, X(fx), Y(fy), fw * s, fh * s, r * s); c.clip();
     if (g.d.foto) gambarCover(c, g.d.foto, X(fx), Y(fy), fw * s, fh * s);
+    else if (g.t.tampil.PAS_FOTO !== 0) { // 1.40: belum ada foto → kotak siap ditempel pas foto 3×4
+      c.fillStyle = '#fff'; c.fillRect(X(fx), Y(fy), fw * s, fh * s);
+      c.save(); c.strokeStyle = p.utama; c.globalAlpha = 0.55; c.lineWidth = 0.25 * s; c.setLineDash([0.9 * s, 0.7 * s]); c.strokeRect(X(fx + 0.8), Y(fy + 0.8), (fw - 1.6) * s, (fh - 1.6) * s); c.restore();
+      c.fillStyle = p.utama; c.globalAlpha = 0.75; c.textAlign = 'center';
+      var uk = Math.max(5, Math.min(9, fw * 0.36)), lh = uk * PT * 1.25;
+      huruf(c, s, 800, uk); c.fillText('TEMPEL', X(fx + fw / 2), Y(fy + fh / 2 - lh * 0.6));
+      huruf(c, s, 700, uk * 0.9); c.fillText('PAS FOTO', X(fx + fw / 2), Y(fy + fh / 2 + lh * 0.45));
+      huruf(c, s, 800, uk * 1.1); c.fillText('3 × 4', X(fx + fw / 2), Y(fy + fh / 2 + lh * 1.55)); c.globalAlpha = 1; }
     else { c.fillStyle = '#fff'; c.fillRect(X(fx), Y(fy), fw * s, fh * s); c.globalAlpha = 0.13; c.fillStyle = p.utama; c.fillRect(X(fx), Y(fy), fw * s, fh * s); c.globalAlpha = 1;
       huruf(c, s, 800, Math.min(20, fw * 1.02)); c.fillStyle = p.utama; c.textAlign = 'center'; c.fillText(P.inisial(k.panggilan || k.nama || '?'), X(fx + fw / 2), Y(fy + fh / 2 + fw * 0.13)); }
     c.restore();
@@ -431,7 +455,7 @@
     var ph = g.potret ? 7 : 6.4, py = H - ph, b;
     if (!g.potret) {
       var atas = kh + 3, bawah = py - 2.2, tersedia = bawah - atas;
-      var fh = Math.min(24.5 * UK_FOTO[t.ukuran.foto], tersedia), fw = fh * 0.796, fx = 3.6, fy = atas + (tersedia - fh) / 2;
+      var fh = Math.min(24.5 * UK_FOTO[t.ukuran.foto], tersedia), fw = fh * 0.75, fx = 3.6, fy = atas + (tersedia - fh) / 2;
       var tx = adaFoto ? fx + fw + 3.4 : 5.5;
       b = ukurBlok(g, W - tx - 3.2);
       if (adaFoto) fotoKartu(g, fx, fy, fw, fh);
@@ -439,7 +463,7 @@
     } else {
       b = ukurBlok(g, W - (t.bingkai === 'TANPA' ? 6 : 8));
       var atas2 = kh + 3, bawah2 = py - 2.4, ruang = bawah2 - atas2;
-      var fh2 = adaFoto ? Math.max(0, Math.min(31 * UK_FOTO[t.ukuran.foto], ruang - b.tinggi - 3)) : 0, fw2 = fh2 * 0.796;
+      var fh2 = adaFoto ? Math.max(0, Math.min(31 * UK_FOTO[t.ukuran.foto], ruang - b.tinggi - 3)) : 0, fw2 = fh2 * 0.75;
       var total = (fh2 > 8 ? fh2 + 3 : 0) + b.tinggi, y = atas2 + Math.max(0, (ruang - total) / 2);
       if (fh2 > 8) { fotoKartu(g, (W - fw2) / 2, y, fw2, fh2); y += fh2 + 3; }
       tulisBlok(g, b, W / 2, y, true);
@@ -765,6 +789,7 @@
       (kt.dicetak_pada ? ' · dicetak ' + esc(P.tglIndo(kt.dicetak_pada.slice(0, 10))) : '') + (kt.alasan ? '<br>Catatan: ' + esc(kt.alasan) : '') + '</div>' +
       '<div class="kp-aksi">' +
         '<button class="btn" data-a="cetak">' + P.ikon('cetak') + ' Unduh PDF kartu ini</button>' +
+        '<label class="btn">' + (k.foto ? 'Ganti pas foto' : 'Unggah pas foto 3×4') + '<input type="file" accept="image/*" data-pasfoto hidden></label>' +
         (kt.status !== 'DIBLOKIR' ? '<button class="btn" data-a="pasang">' + (kt.terpasang ? 'Pasangkan ulang kartu RFID' : 'Pasangkan kartu RFID') + '</button>' : '') +
         (kt.status === 'DIBLOKIR' ? '<button class="btn" data-a="buka">Buka blokir</button>' : (k.kartu ? '<button class="btn bahaya" data-a="blokir">Blokir (hilang)</button>' : '')) +
         '<button class="btn" data-a="ganti">Terbitkan kartu baru</button>' +
@@ -774,6 +799,14 @@
       '</div>', tombol: tombol });
     pratinjau($('#kb_p', l.root), r, k, 10);
     function aksi(data, pesan) { return P.api('kartuAksi', data).then(function (x) { P.toast(pesan); l.tutup(); segar && segar(); return x; }, P.galat); }
+    // 1.40: pas foto 3×4 untuk petugas yang belum punya foto profil (foto tajam disimpan untuk cetak kartu).
+    $('[data-pasfoto]', l.root).onchange = function () {
+      var f = this.files && this.files[0]; if (!f || !P.fotoPotong) return;
+      P.toast('Menyiapkan pas foto…');
+      Promise.all([P.fotoPotong(f, 320), P.fotoPotong(f, 1200, { maks: 3000000, q: 0.9, rasio: 0.75 }).catch(function () { return ''; })]).then(function (x) {
+        return P.api('fotoProfil', { orang_id: k.orang_id, foto: x[0], asli: x[1] });
+      }).then(function () { P.toast('Pas foto tersimpan.'); l.tutup(); P.bukaKartuOrang ? P.bukaKartuOrang(k.orang_id) : (segar && segar()); }, function (e) { P.galat(e && e.pesan ? e : { pesan: 'Foto tidak bisa dibaca. Coba foto lain.' }); });
+    };
     $$('[data-a]', l.root).forEach(function (b) {
       b.onclick = function () {
         var a = b.dataset.a;
@@ -904,8 +937,8 @@
             '<span class="ke-lbl">Bingkai</span>' + seg('bingkai', [['TANPA', 'Tanpa'], ['TIPIS', 'Tipis'], ['TEBAL', 'Tebal']], '', dis) +
             '<span class="ke-lbl">Ornamen</span>' + seg('ornamen', [['TANPA', 'Tanpa'], ['GARIS', 'Garis pembatas'], ['LENGKUNG', 'Lengkungan'], ['GEOMETRIS', 'Geometris']], '', dis) +
             '<p class="kecil mute">Hindari tinta/foil metalik dan stiker berlapis logam: dapat mengganggu pembacaan RFID 13,56 MHz.</p>') +
-          bagian('Elemen kartu', '<span class="ke-lbl">Kepala</span><div class="chip-daftar">' + cek('tampil.LOGO_BGN', 'Logo BGN') + cek('tampil.LOGO_SPPG', 'Logo SPPG') + cek('tampil.INGGRIS', 'National Nutrition Agency') + cek('tampil.YAYASAN', 'Nama yayasan') + cek('tampil.ID_SPPG', 'ID SPPG') + cek('tampil.ALAMAT', 'Alamat SPPG') + cek('tampil.KONTAK', 'Telepon & email') + '</div>' +
-            '<span class="ke-lbl">Identitas petugas</span><div class="chip-daftar">' + cek('tampil.FOTO', 'Foto') + cek('tampil.JABATAN', 'Jabatan') + cek('tampil.DIVISI', 'Divisi') + cek('tampil.ID', 'ID petugas') + cek('tampil.BERLAKU', 'Masa berlaku') + cek('tampil.STATUS', 'Tulisan AKTIF') + '</div>' +
+          bagian('Elemen kartu', '<span class="ke-lbl">Kepala</span><div class="chip-daftar">' + cek('tampil.LOGO_BGN', 'Logo BGN') + cek('tampil.LOGO_SPPG', 'Logo SPPG') + cek('tampil.SPPG_TENGAH', 'Nama SPPG di antara logo') + cek('tampil.INGGRIS', 'National Nutrition Agency') + cek('tampil.YAYASAN', 'Nama yayasan') + cek('tampil.ID_SPPG', 'ID SPPG') + cek('tampil.ALAMAT', 'Alamat SPPG') + cek('tampil.KONTAK', 'Telepon & email') + '</div>' +
+            '<span class="ke-lbl">Identitas petugas</span><div class="chip-daftar">' + cek('tampil.FOTO', 'Foto') + cek('tampil.PAS_FOTO', 'Kotak tempel pas foto 3×4 bila belum ada foto') + cek('tampil.JABATAN', 'Jabatan') + cek('tampil.DIVISI', 'Divisi') + cek('tampil.ID', 'ID petugas') + cek('tampil.BERLAKU', 'Masa berlaku') + cek('tampil.STATUS', 'Tulisan AKTIF') + '</div>' +
             '<p class="kecil mute">Nama lengkap selalu tampil. Foto, nama, jabatan, divisi, dan ID diambil dari data petugas di Portal.</p>' +
             '<span class="ke-lbl">Ukuran foto</span>' + seg('ukuran.foto', [['S', 'Kecil'], ['M', 'Sedang'], ['L', 'Besar']], '', dis) +
             '<span class="ke-lbl">Ukuran logo</span>' + seg('ukuran.logo', [['S', 'Kecil'], ['M', 'Sedang'], ['L', 'Besar']], '', dis) +
@@ -1082,7 +1115,7 @@
   }, function () { var s = P.S.sesi || {}; return s.admin || (P.hak('ORANG').cakupan === 'SEMUA' && P.bolehUbah('ORANG')); }];
 
   // ---------- Identitas produk SIPRES & label alat ----------
-  var SIPRES = { nama: 'SIPRES', sistem: 'Sistem Presensi SPPG', jenis: 'SMART ATTENDANCE DEVICE', teknologi: 'RFID + QR CODE', versi: '1.4.7', pembuat: 'Fatur Rizky Fahriansyah' };
+  var SIPRES = { nama: 'SIPRES', sistem: 'Sistem Presensi SPPG', jenis: 'SMART ATTENDANCE DEVICE', teknologi: 'RFID + QR CODE', versi: '1.4.8', pembuat: 'Fatur Rizky Fahriansyah' };
   P.SIPRES = SIPRES;
   /** Label nama alat 80 × 50 mm untuk ditempel di kotak alat. */
   function buatLabelAlat(a) {
@@ -1298,6 +1331,18 @@
   }
 
   // ---------- Pengaturan › Alat absen ----------
+  /** 1.39.1: bandingkan versi program "1.4.8" > "1.4.7". */
+  function versiBaru(a, b) { var x = String(a || '0').split('.'), y = String(b || '0').split('.'); for (var i = 0; i < 3; i++) { var d = (+x[i] || 0) - (+y[i] || 0); if (d) return d > 0; } return false; }
+  /** Program .bin hasil kompilasi Portal (firmware/SIPRES.bin) dipakai untuk pembaruan lewat Wi-Fi tanpa Arduino IDE. */
+  function siapkanProgramWeb(sudah) {
+    return fetch('firmware/program.json?' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('Info program tidak ditemukan.'); return r.json(); }).then(function (pj) {
+      if (sudah && sudah.versi === pj.versi && sudah.md5 === pj.md5) return sudah;
+      return fetch('firmware/' + pj.berkas + '?' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('Program ' + pj.versi + ' belum ada di website.'); return r.blob(); }).then(function (bl) {
+        if (bl.size !== pj.ukuran) throw new Error('Unduhan program tidak lengkap. Coba lagi.');
+        return new Promise(function (ok, gagal) { var fr = new FileReader(); fr.onload = function () { ok(String(fr.result)); }; fr.onerror = function () { gagal(new Error('Program tidak bisa dibaca.')); }; fr.readAsDataURL(bl); });
+      }).then(function (data) { return P.api('alatAbsen', { aksi: 'program', versi: pj.versi, data: data }).then(function (h) { return h.program; }); });
+    });
+  }
   var NAMA_PERINTAH = { BUNYI: 'uji bunyi', SINKRON: 'kirim antrean', RESTART: 'nyalakan ulang', PERBARUI: 'perbarui program', HAPUS_ANTREAN: 'hapus antrean', SETUP_WIFI: 'buka hotspot Wi-Fi', WIFI: 'ganti Wi-Fi' };
   /** Arti kode kegagalan kirim yang dilaporkan alat (1.3). */
   function artiGalat(g) {
@@ -1348,6 +1393,7 @@
             (a.perintah ? '<p class="kecil al-tunggu">⏳ Menunggu alat menjalankan: <b>' + esc(NAMA_PERINTAH[a.perintah] || a.perintah) + '</b> (±30 detik bila tersambung)</p>' : '') +
             (a.galat ? '<details class="al-galat"><summary class="kecil">Detail kegagalan kirim' + (a.galatPada ? ' · ' + esc(a.galatPada.slice(5)) : '') + '</summary><p class="kecil"><code>' + esc(a.galat) + '</code></p></details>' : '') +
             (a.rssi !== null && a.rssi !== undefined ? '<div class="kp-sehat">' + sehatAlat(a) + (a.terakhir ? '<span>🕑 Lapor ' + esc(a.terakhir.slice(11, 16)) + '</span>' : '') + '</div>' : '') +
+            (ubah && a.status === 'AKTIF' && !lama && a.adaKunci && a.versi && versiBaru(SIPRES.versi, a.versi) ? '<div class="kotak-info kecil">Program baru <b>' + esc(SIPRES.versi) + '</b> tersedia (alat ini ' + esc(a.versi) + '). Bisa dikirim lewat Wi-Fi, tanpa kabel dan tanpa Arduino.<div class="baris" style="margin-top:6px"><button class="btn utama kecil" data-ota="' + esc(a.id) + '">⤓ Perbarui lewat Wi-Fi ke ' + esc(SIPRES.versi) + '</button></div></div>' : '') +
             (ubah && a.status === 'AKTIF' && lama && a.adaKunci ? '<div class="kotak-info kecil">Alat masih memakai program ' + esc(a.versi || 'lama') + '. Upload <b>SIPRES.ino</b> (1.4) sekali lewat kabel USB; Wi-Fi dan pasangan alat tetap tersimpan. Setelah itu pembaruan lewat Wi-Fi.</div>' : '') +
             (ubah && a.status === 'AKTIF' ? '<div class="al-aksi">' +
               (a.adaKunci ? '<button class="btn" data-cepat="SIAGA" data-a="' + esc(a.id) + '">' + (a.siaga ? '▶ Aktifkan alat' : '⏸ Matikan alat') + '</button>' +
@@ -1365,13 +1411,13 @@
           '<li><b>Pasangkan kartu</b> tiap relawan: Kehadiran › Kartu petugas › pilih nama › Pasangkan kartu RFID, lalu tempel kartu saat layar alat menampilkan MODE DAFTAR.</li>' +
           '<li>Ubah <b>Absen dengan kartu RFID</b> menjadi Aktif di bawah. Wi-Fi diganti kapan saja lewat tombol Ganti Wi-Fi; tombol BOOT ditahan 3 detik juga membuka hotspot.</li></ol></details>' +
         (ubah ? '<details class="kartu" style="margin-top:14px"><summary><b>Lanjutan: pembaruan program lewat Wi-Fi</b></summary>' +
-          '<p class="kecil mute">Setelah alat memakai program 1.3 ke atas, versi berikutnya cukup diunggah di sini lalu dikirim ke alat tanpa membuka kotak. Bila pembaruan gagal, alat tetap memakai program lama.</p>' +
+          '<p class="kecil mute">Portal menyediakan program siap kirim setiap ada versi baru. Cukup tekan <b>Perbarui lewat Wi-Fi</b> di kartu alat: Portal menyiapkan programnya, alat mengunduh sendiri (±1–3 menit) lalu menyala ulang. Tanpa kabel, tanpa Arduino IDE. Bila gagal, alat tetap memakai program lama. Cara di bawah hanya untuk program buatan sendiri.</p>' +
           (d.program ? '<dl class="ts-dl"><dt>Program siap kirim</dt><dd>versi ' + esc(d.program.versi) + ' · ' + Math.round(d.program.ukuran / 1024) + ' KB</dd><dt>Diunggah</dt><dd>' + esc(String(d.program.waktu || '').slice(0, 16)) + '</dd></dl>' : '<p class="kecil">Belum ada program yang diunggah.</p>') +
           '<ol class="kecil" style="padding-left:18px;margin:8px 0">' +
             '<li>Unduh <b>SIPRES.ino</b> terbaru (tombol di atas), buka di Arduino IDE (folder SIPRES).</li>' +
             '<li>Di Arduino IDE: buka file itu › <b>Sketch › Export Compiled Binary</b>. Ambil file <code>.bin</code> (bukan yang berakhiran bootloader/partitions/merged).</li>' +
             '<li>Unggah di sini, lalu buka <b>Perintah › Perbarui program</b> di tiap alat.</li></ol>' +
-          '<div class="baris"><button class="btn utama" id="al_bin">Unggah program (.bin)</button></div></details>' : '') +
+          '<div class="baris"><button class="btn utama" id="al_web">Siapkan program ' + esc(SIPRES.versi) + ' dari Portal</button><button class="btn" id="al_bin">Unggah program sendiri (.bin)</button></div></details>' : '') +
         '<div class="kartu" style="margin-top:14px"><h2>Aturan absen kartu</h2>' +
           A.pilihSelect('al_aktif', 'Absen dengan kartu RFID', [['TIDAK', 'Belum aktif (alat hanya untuk memasangkan kartu)'], ['YA', 'Aktif']], v('RFID_AKTIF')) +
           '<label class="f"><span>' + esc(n.ABSEN_JEDA_GANDA_MENIT.keterangan) + '</span><input id="al_jeda" inputmode="numeric" value="' + esc(v('ABSEN_JEDA_GANDA_MENIT')) + '"></label>' +
@@ -1379,6 +1425,7 @@
           (n.ABSEN_JEDA_SETELAH_PULANG_JAM ? '<label class="f"><span>' + esc(n.ABSEN_JEDA_SETELAH_PULANG_JAM.keterangan) + '</span><input id="al_pjeda" inputmode="decimal" value="' + esc(v('ABSEN_JEDA_SETELAH_PULANG_JAM')) + '"></label>' : '') +
           '<label class="f"><span>' + esc(n.RFID_OFFLINE_MAKS_JAM.keterangan) + '</span><input id="al_off" inputmode="numeric" value="' + esc(v('RFID_OFFLINE_MAKS_JAM')) + '"></label>' +
           '<label class="f"><span>' + esc(n.RFID_ALAT_MATI_MENIT.keterangan) + '</span><input id="al_mati" inputmode="numeric" value="' + esc(v('RFID_ALAT_MATI_MENIT')) + '"></label>' +
+          (n.RFID_PESAN_DETIK ? '<label class="f"><span>' + esc(n.RFID_PESAN_DETIK.keterangan) + '</span><input id="al_pesan" inputmode="numeric" value="' + esc(v('RFID_PESAN_DETIK') || '5') + '"></label>' : '') +
           '<label class="f"><span>' + esc((n.RFID_JAM_AKTIF || {}).keterangan || 'Jam alat aktif') + '</span><input id="al_jam" placeholder="mis. 04:00-20:00" value="' + esc(v('RFID_JAM_AKTIF')) + '"></label>' +
           A.pilihSelect('al_bz', 'Jenis modul buzzer', [['TINGGI', 'Biasa: bunyi saat sinyal HIGH'], ['RENDAH', 'Low level trigger: bunyi saat sinyal LOW (pilih ini bila buzzer berbunyi terus)']], v('RFID_BUZZER') || 'TINGGI') +
           A.pilihSelect('al_angka', 'Layar angka 4 digit menampilkan', [['JAM', 'Jam besar (LCD menampilkan jumlah hadir & status)'], ['HADIR', 'Jumlah hadir hari ini (LCD menampilkan jam & status)']], v('RFID_LAYAR_ANGKA') || 'JAM') +
@@ -1468,6 +1515,16 @@
             r.readAsDataURL(fl);
           } }] });
       };
+      var bw = $('#al_web'); if (bw) bw.onclick = function () { P.sibuk(bw, true); siapkanProgramWeb(d.program).then(function (pg) { P.toast('Program ' + pg.versi + ' siap dikirim ke alat.'); P.PENGATURAN.alat[1](w, ubah); }, function (e) { P.sibuk(bw, false); P.galat(e); }); };
+      $$('[data-ota]', w).forEach(function (b) { b.onclick = function () {
+        var a = d.alat.filter(function (x) { return x.id === b.dataset.ota; })[0];
+        P.konfirmasi('Perbarui ' + a.nama + ' ke ' + SIPRES.versi + '?', 'Lakukan di luar jam absen. Alat mengunduh program lewat Wi-Fi ±1–3 menit (layar MEMPERBARUI … %), lalu menyala ulang sendiri. Jangan cabut daya selama itu. Bila gagal, alat tetap memakai program lama.', 'Perbarui').then(function (y) {
+          if (!y) return;
+          P.sibuk(b, true);
+          siapkanProgramWeb(d.program).then(function () { return P.api('alatAbsen', { aksi: 'perintah', id: a.id, perintah: 'PERBARUI' }); })
+            .then(function () { P.toast('Perintah dikirim. Dalam ±30 detik layar alat menampilkan MEMPERBARUI.'); P.PENGATURAN.alat[1](w, ubah); }, function (e) { P.sibuk(b, false); P.galat(e); });
+        });
+      }; });
       $$('[data-cepat]', w).forEach(function (b) { b.onclick = function () { bukaPerintah(b.dataset.a, b.dataset.cepat); }; });
       function bukaPerintah(idAlat, langsung) { var tombolP = w.querySelector('[data-perintah="' + idAlat + '"]'); if (tombolP) { tombolP.dataset.langsung = langsung || ''; tombolP.click(); } }
       $$('[data-perintah]', w).forEach(function (b) { b.onclick = function () {
@@ -1505,7 +1562,7 @@
       $$('[data-ubah]', w).forEach(function (b) { b.onclick = function () { simpanAlat(d.alat.filter(function (x) { return x.id === b.dataset.ubah; })[0]); }; });
       var bs = $('#al_s'); if (bs) bs.onclick = function () {
         P.sibuk(bs, true);
-        P.api('pengaturanSimpan', { nilai: { RFID_AKTIF: $('#al_aktif').value, ABSEN_JEDA_GANDA_MENIT: $('#al_jeda').value, ABSEN_PULANG_MIN_JAM: $('#al_pmin') ? $('#al_pmin').value : undefined, ABSEN_JEDA_SETELAH_PULANG_JAM: $('#al_pjeda') ? $('#al_pjeda').value : undefined, RFID_OFFLINE_MAKS_JAM: $('#al_off').value, RFID_ALAT_MATI_MENIT: $('#al_mati').value, RFID_JAM_AKTIF: $('#al_jam').value.trim(), RFID_LAYAR_ANGKA: $('#al_angka').value, RFID_BUZZER: $('#al_bz').value } })
+        P.api('pengaturanSimpan', { nilai: { RFID_AKTIF: $('#al_aktif').value, ABSEN_JEDA_GANDA_MENIT: $('#al_jeda').value, ABSEN_PULANG_MIN_JAM: $('#al_pmin') ? $('#al_pmin').value : undefined, ABSEN_JEDA_SETELAH_PULANG_JAM: $('#al_pjeda') ? $('#al_pjeda').value : undefined, RFID_OFFLINE_MAKS_JAM: $('#al_off').value, RFID_ALAT_MATI_MENIT: $('#al_mati').value, RFID_JAM_AKTIF: $('#al_jam').value.trim(), RFID_LAYAR_ANGKA: $('#al_angka').value, RFID_BUZZER: $('#al_bz').value, RFID_PESAN_DETIK: $('#al_pesan') ? $('#al_pesan').value : undefined } })
           .then(function () { P.sibuk(bs, false); P.toast('Aturan absen kartu tersimpan.'); }, function (e) { P.sibuk(bs, false); P.galat(e); });
       };
     }, function (e) { P.gagalMuat(w, e, function () { P.PENGATURAN.alat[1](w, ubah); }); });

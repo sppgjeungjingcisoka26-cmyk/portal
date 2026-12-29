@@ -499,7 +499,16 @@
     var tabs = pemasok ? [['pesanan', 'Pesanan bahan'], ['nota', 'Invoice & nota']]
       : [['stok', 'Stok'], ['catat', 'Catat keluar-masuk'], ['pesanan', 'Pesanan'], ['nota', 'Nota pemasok'], ['riwayat', 'Riwayat'], ['harga', 'Harga'], ['pemasok', 'Pemasok']];
     sub = tabs.some(function (t) { return t[0] === sub; }) ? sub : tabs[0][0];
-    main.innerHTML = P.tabHtml(tabs, sub, 'gudang') + '<div id="wadah"></div>';
+    if (pemasok) main.innerHTML = P.tabHtml(tabs, sub, 'gudang') + '<div id="wadah"></div>';
+    else {
+      // 1.40: Gudang ditampilkan sebagai alur berwarna (urutan kerja), bukan deretan tab.
+      var ALUR = [['pesanan', 'Pesan', 'Pesan bahan ke pemasok sesuai kebutuhan menu', 'gd-1'], ['nota', 'Terima', 'Barang datang: cocokkan nota/invoice pemasok', 'gd-2'],
+        ['catat', 'Catat', 'Catat barang masuk ke gudang dan bon keluar ke divisi', 'gd-3'], ['stok', 'Stok', 'Sisa stok, yang menipis dan hampir kedaluwarsa', 'gd-4'], ['riwayat', 'Riwayat', 'Semua mutasi masuk-keluar', 'gd-5']];
+      var ini = ALUR.filter(function (x) { return x[0] === sub; })[0];
+      main.innerHTML = '<div class="gd-alur kartu"><div class="gd-judul"><b>Alur gudang</b><span>' + esc(ini ? ini[2] : (sub === 'harga' ? 'Harga bahan terakhir per pemasok' : 'Data pemasok dan akun pemasok')) + '</span></div>' +
+        '<div class="gd-langkah">' + ALUR.map(function (x, i) { return '<button class="' + x[3] + (x[0] === sub ? ' on' : '') + '" data-ke="#/gudang/' + x[0] + '"><i>' + (i + 1) + '</i><span>' + esc(x[1]) + '</span></button>'; }).join('') + '</div>' +
+        '<div class="gd-data"><span class="kecil mute">Data:</span><button class="chip' + (sub === 'harga' ? ' on' : '') + '" data-ke="#/gudang/harga">Harga bahan</button><button class="chip' + (sub === 'pemasok' ? ' on' : '') + '" data-ke="#/gudang/pemasok">Pemasok</button></div></div><div id="wadah"></div>';
+    }
     P.pasangTab(main);
     var w = $('#wadah');
     if (sub === 'pesanan') return gPesanan(w);
@@ -656,9 +665,9 @@
       var j = $('#gc_j').value;
       $('#gc_ambil').hidden = j !== 'KELUAR';
       $('#gc_r').innerHTML = rows.map(function (r, i) {
-        return '<div class="baris-bahan" data-i="' + i + '"><select data-k="bahan_id" aria-label="Bahan"><option value="">Pilih bahan</option>' + opsi.replace('value="' + esc(r.bahan_id) + '"', 'value="' + esc(r.bahan_id) + '" selected') + '</select>' +
+        return '<div class="baris-bahan gc-baris' + (j === 'MASUK' ? ' gc-masuk' : '') + '" data-i="' + i + '"><select data-k="bahan_id" aria-label="Bahan"><option value="">Pilih bahan</option>' + opsi.replace('value="' + esc(r.bahan_id) + '"', 'value="' + esc(r.bahan_id) + '" selected') + '</select>' +
           '<input data-k="jumlah" inputmode="decimal" placeholder="' + (j === 'OPNAME' ? 'stok nyata' : 'jumlah') + '" value="' + esc(r.jumlah) + '" aria-label="Jumlah">' +
-          (j === 'MASUK' ? '<input data-k="harga" inputmode="numeric" placeholder="harga/satuan" value="' + esc(r.harga) + '" aria-label="Harga per satuan"><input data-k="kedaluwarsa" type="date" value="' + esc(r.kedaluwarsa) + '" aria-label="Kedaluwarsa">' : '') +
+          (j === 'MASUK' ? '<input data-k="harga" inputmode="numeric" placeholder="harga/satuan" title="Harga per satuan" value="' + esc(r.harga) + '" aria-label="Harga per satuan"><label class="gc-ked"><span>Kedaluwarsa</span><input data-k="kedaluwarsa" type="date" value="' + esc(r.kedaluwarsa) + '" aria-label="Kedaluwarsa"></label>' : '') +
           '<button class="tombol-ikon" data-h="' + i + '" aria-label="Hapus baris">' + P.ikon('x') + '</button></div>';
       }).join('');
       $$('[data-h]', w).forEach(function (b) { b.onclick = function () { baca(); rows.splice(Number(b.dataset.h), 1); if (!rows.length) rows.push({}); gambar(); }; });

@@ -132,7 +132,7 @@
       var l = P.lembar({ judul: 'Tanda tangan · ' + (x.nama || ''), isi: '<div class="kerangka"></div>' });
       P.api('ttdOrang', { orang_id: x.orang_id }).then(function (t) {
         var baru = '';
-        l.bd.innerHTML = '<p class="kecil mute">Foto tanda tangan (boleh dengan cap) di kertas putih. Latar putih dibuang otomatis. Gambar ini hanya tertempel saat orangnya sendiri menandatangani dengan akun dan kata sandinya.</p>' +
+        l.bd.innerHTML = '<p class="kecil mute">Foto tanda tangan (boleh dengan cap) di kertas putih. Latar putih dibuang otomatis. Untuk pejabat staf (Kepala SPPG, ASLAP, dll.) tanda tangan ini otomatis terpasang di BAST, surat jalan, dan formulir bila tanda tangan otomatis aktif. Lainnya tertempel saat orangnya menandatangani dengan akun dan kata sandinya.</p>' +
           '<div class="ttd-simpan" id="to_pv">' + (t.ada ? '<img src="' + esc(t.gambar) + '" alt="Tanda tangan">' : '<span class="mute">Belum ada</span>') + '</div>' +
           '<label class="btn">Pilih foto tanda tangan<input type="file" accept="image/*" id="to_f" hidden></label> <button class="btn utama" id="to_s" disabled>Simpan</button>';
         $('#to_f', l.bd).onchange = function () {

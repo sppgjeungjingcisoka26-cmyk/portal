@@ -18,7 +18,7 @@ self.addEventListener('fetch', function (e) {
   var req = e.request;
   if (req.method !== 'GET') return;
   var u = new URL(req.url);
-  if (u.origin !== self.location.origin || /versi\.json$/.test(u.pathname) || /sw\.js$/.test(u.pathname)) return; // API (Apps Script) dan pemeriksa versi tidak disimpan
+  if (u.origin !== self.location.origin || /versi\.json$/.test(u.pathname) || /sw\.js$/.test(u.pathname) || /\/firmware\//.test(u.pathname)) return; // API (Apps Script), pemeriksa versi, dan program alat (firmware) tidak disimpan
   var simpanKe = function (r) { if (r && r.ok && r.type === 'basic') { var c = r.clone(); caches.open(CACHE).then(function (x) { x.put(req, c); }); } return r; };
   // 1) Berkas berversi & pustaka: simpanan dulu (cepat), jaringan bila belum ada.
   if (u.searchParams.has('v') || /\/lib\/|\.(png|woff2|svg|ico)$/.test(u.pathname)) {
