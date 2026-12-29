@@ -27,13 +27,14 @@
         '<div><span class="kecil mute">Grade HACCP</span><div>' + (d.grade ? '<b>' + esc(d.grade.grade) + '</b> ' + lenc('monev ' + d.grade.monev + '×/tahun', WARNA_GRADE[d.grade.grade]) : '<b>—</b>') + '</div></div>' +
         '<div><span class="kecil mute">Ceklis kebersihan (30 hari)</span><div><b>' + rerataKeb(d.kebersihan) + '</b></div></div>' +
         '<div><span class="kecil mute">Sampah tercatat</span><div><b>' + totalSampah(d.sampah.perJenis).toLocaleString('id-ID') + ' kg</b></div></div></div></div>' +
-        '<div class="seg-tab" style="margin:14px 0">' + [['ringkas', 'Ringkasan'], ['slhs', 'Inspeksi SLHS'], ['haccp', 'Audit HACCP'], ['bersih', 'Kebersihan & sampah']].map(function (t) {
+        '<div class="seg-tab" style="margin:14px 0">' + [['ringkas', 'Ringkasan'], ['insiden', 'Insiden'], ['slhs', 'Inspeksi SLHS'], ['haccp', 'Audit HACCP'], ['bersih', 'Kebersihan & sampah']].map(function (t) {
           return '<button class="btn kecil' + (t[0] === tab ? ' utama' : '') + '" data-tab="' + t[0] + '">' + esc(t[1]) + '</button>'; }).join('') + '</div><div id="mt_isi"></div>';
       $$('[data-tab]', w).forEach(function (b) { b.onclick = function () { segar(b.dataset.tab); }; });
       var isi = $('#mt_isi', w);
       if (tab === 'slhs') return tabSlhs(isi, d, ubah, segar);
       if (tab === 'haccp') return tabHaccp(isi, d, ubah, segar);
       if (tab === 'bersih') return tabBersih(isi, d, segar);
+      if (tab === 'insiden') return tabInsiden(isi, segar);
       return tabRingkas(isi, d);
     }, function (e) { P.gagalMuat(w, e, function () { P.PENGATURAN.mutu[1](w, ubah, tabAwal); }); });
   }, function () { var s = P.S.sesi; return s && (s.admin || (s.hak.ORANG && s.hak.ORANG.cakupan === 'SEMUA')); }];
@@ -227,6 +228,81 @@
       gambar();
     }, P.galat);
   }
+
+
+  // ================= INSIDEN KEAMANAN PANGAN (1.42) =================
+  var TINGKAT_W = { RINGAN: '', SEDANG: 'kuning', BERAT: 'merah' }, STATUS_W = { DILAPORKAN: ['Dilaporkan', 'kuning'], DITANGANI: ['Ditangani', 'biru'], SELESAI: ['Selesai', 'hijau'], BATAL: ['Batal', ''] };
+  var LOKASI = [['DAPUR', 'Dapur'], ['GUDANG', 'Gudang'], ['DISTRIBUSI', 'Perjalanan distribusi'], ['INSTANSI', 'Sekolah/Posyandu'], ['LAINNYA', 'Lainnya']];
+  function lencStatus(st) { var x = STATUS_W[st] || [st, '']; return lenc(x[0], x[1]); }
+  function barisInsiden(x, tombol) {
+    return '<div class="kartu lg-item"><div class="baris antara" style="gap:8px;flex-wrap:wrap"><div><b>' + esc(x.nomor) + '</b> ' + lencStatus(x.status) + ' ' + lenc(x.tingkat.charAt(0) + x.tingkat.slice(1).toLowerCase(), TINGKAT_W[x.tingkat]) +
+      '<div>' + esc(x.jenisNama) + '</div><div class="kecil mute">' + esc([tgl(x.tanggal) + (x.jam ? ' ' + x.jam : ''), x.instansi, x.terdampak ? x.terdampak + ' terdampak' : '', x.pelapor ? 'dilaporkan ' + x.pelapor : ''].filter(Boolean).join(' · ')) + '</div></div>' +
+      '<div class="baris">' + (tombol || '') + '</div></div></div>';
+  }
+  function tabInsiden(w, segar) {
+    w.innerHTML = '<div class="kerangka"></div>';
+    P.api('insiden', { aksi: 'daftar' }).then(function (d) {
+      var h = d.hitung;
+      w.innerHTML = '<div class="baris" style="gap:8px;margin-bottom:10px;flex-wrap:wrap"><button class="btn utama" id="in_lapor">Laporkan insiden</button><span class="kecil mute" style="align-self:center">90 hari terakhir: ' + (h.DILAPORKAN || 0) + ' baru · ' + (h.DITANGANI || 0) + ' ditangani · ' + (h.SELESAI || 0) + ' selesai</span></div>' +
+        (d.baris.length ? d.baris.map(function (x) { return barisInsiden(x, '<button class="btn kecil" data-buka="' + esc(x.id) + '">' + (d.kelola && x.status !== 'SELESAI' ? 'Tindak lanjut' : 'Lihat') + '</button>'); }).join('')
+          : P.kosong('Belum ada insiden', 'Semua petugas dan PIC bisa melapor dari Profil Saya. Laporan berat langsung diberitahukan ke Kepala SPPG.'));
+      $('#in_lapor', w).onclick = function () { formLapor(function () { segar('insiden'); }); };
+      $$('[data-buka]', w).forEach(function (b) { b.onclick = function () { bukaInsiden(d.baris.filter(function (x) { return x.id === b.dataset.buka; })[0], d.kelola, function () { segar('insiden'); }); }; });
+    }, function (e) { P.gagalMuat(w, e, function () { tabInsiden(w, segar); }); });
+  }
+  function bukaInsiden(x, kelola, selesai) {
+    var t = function (label, v) { return v ? '<p style="margin:6px 0"><span class="kecil mute">' + esc(label) + '</span><br>' + esc(v).replace(/\n/g, '<br>') + '</p>' : ''; };
+    var isi = '<p>' + lencStatus(x.status) + ' ' + lenc(x.tingkat, TINGKAT_W[x.tingkat]) + ' <b>' + esc(x.jenisNama) + '</b></p>' +
+      '<p class="kecil mute">' + esc([tgl(x.tanggal) + (x.jam ? ' ' + x.jam : ''), (LOKASI.filter(function (l) { return l[0] === x.lokasi; })[0] || [0, x.lokasi])[1], x.instansi, x.menu ? 'menu: ' + x.menu : '', x.terdampak ? x.terdampak + ' orang terdampak' : '', x.sampel ? 'sampel disimpan: ' + x.sampel.toLowerCase() : '', 'pelapor: ' + (x.pelapor || '-')].filter(Boolean).join(' · ')) + '</p>' +
+      t('Kejadian', x.uraian) + t('Tindakan segera', x.tindakan_segera) + (x.adaFoto ? '<button class="btn kecil" id="in_foto">Lihat foto</button><div id="in_foto_w"></div>' : '');
+    if (kelola) isi += '<hr><label class="f"><span>Status</span><select id="in_st">' + ['DILAPORKAN', 'DITANGANI', 'SELESAI', 'BATAL'].map(function (s) { return '<option value="' + s + '"' + (s === x.status ? ' selected' : '') + '>' + STATUS_W[s][0] + '</option>'; }).join('') + '</select></label>' +
+      '<label class="f"><span>Tingkat</span><select id="in_tk">' + ['RINGAN', 'SEDANG', 'BERAT'].map(function (s) { return '<option' + (s === x.tingkat ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></label>' +
+      '<label class="f"><span>Akar masalah</span><textarea id="in_ak">' + esc(x.akar_masalah || '') + '</textarea></label><label class="f"><span>Tindakan perbaikan</span><textarea id="in_tp">' + esc(x.tindakan_perbaikan || '') + '</textarea></label>' +
+      '<label class="f"><span>Pencegahan berikutnya</span><textarea id="in_pc">' + esc(x.pencegahan || '') + '</textarea></label><label class="f"><span>Dilaporkan ke (Puskesmas, Dinkes, BGN…)</span><input id="in_ke" value="' + esc(x.dilaporkan_ke || '') + '"></label>' +
+      '<p class="kecil mute">Untuk menutup (Selesai), isi akar masalah dan tindakan perbaikan. Pelapor diberi tahu saat status berubah.</p>';
+    else isi += t('Akar masalah', x.akar_masalah) + t('Tindakan perbaikan', x.tindakan_perbaikan) + t('Pencegahan', x.pencegahan) + t('Dilaporkan ke', x.dilaporkan_ke);
+    var l = P.lembar({ judul: 'Insiden ' + x.nomor, isi: isi, tombol: kelola ? [{ label: 'Tutup', klik: function (y) { y.tutup(); } }, { label: 'Simpan', kelas: 'utama', klik: function (y) {
+      P.api('insiden', { aksi: 'tindak', id: x.id, status: $('#in_st').value, tingkat: $('#in_tk').value, akar_masalah: $('#in_ak').value, tindakan_perbaikan: $('#in_tp').value, pencegahan: $('#in_pc').value, dilaporkan_ke: $('#in_ke').value })
+        .then(function () { y.tutup(); P.toast('Tindak lanjut tersimpan.'); selesai(); }, P.galat);
+    } }] : [{ label: 'Tutup', klik: function (y) { y.tutup(); } }] });
+    var f = $('#in_foto', l.root); if (f) f.onclick = function () { P.sibuk(f, true); P.api('insiden', { aksi: 'foto', id: x.id }).then(function (b) { f.remove(); $('#in_foto_w', l.root).innerHTML = '<img alt="Foto insiden" style="max-width:100%;border-radius:8px" src="data:' + esc(b.mime || 'image/jpeg') + ';base64,' + b.data + '">'; }, function (e) { P.sibuk(f, false); P.galat(e); }); };
+  }
+  /** Formulir lapor insiden: untuk semua petugas, PIC, dan pengelola. */
+  function formLapor(selesai) {
+    P.api('insiden', { aksi: 'definisi' }).then(function (D) {
+      var l = P.lembar({ judul: 'Laporkan insiden keamanan pangan', isi:
+        '<p class="kecil mute" style="margin-top:0">Bila ada yang sakit, utamakan pertolongan dan hubungi Puskesmas/fasilitas kesehatan terdekat. Simpan sisa makanan dan sampel bila ada.</p>' +
+        '<label class="f"><span class="wajib">Jenis kejadian</span><select id="il_j"><option value="">Pilih…</option>' + D.jenis.map(function (j) { return '<option value="' + esc(j.k) + '">' + esc(j.nama) + '</option>'; }).join('') + '</select></label>' +
+        '<div class="baris" style="gap:8px;flex-wrap:wrap"><label class="f mini"><span>Tanggal</span><input type="date" id="il_t" value="' + hariIni() + '" max="' + hariIni() + '"></label><label class="f mini"><span>Jam</span><input type="time" id="il_jam"></label>' +
+        '<label class="f mini"><span>Tingkat</span><select id="il_tk"><option value="RINGAN">Ringan</option><option value="SEDANG">Sedang</option><option value="BERAT">Berat (ada korban / banyak terdampak)</option></select></label></div>' +
+        '<div class="baris" style="gap:8px;flex-wrap:wrap"><label class="f mini"><span>Lokasi</span><select id="il_l">' + LOKASI.map(function (x) { return '<option value="' + x[0] + '">' + x[1] + '</option>'; }).join('') + '</select></label>' +
+        '<label class="f mini"><span>Instansi (bila di sekolah/Posyandu)</span><select id="il_i"><option value="">—</option>' + D.instansi.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.nama) + '</option>'; }).join('') + '</select></label></div>' +
+        '<label class="f"><span>Menu terkait</span><input id="il_m" value="' + esc(D.menuHariIni || '') + '"></label><label class="f mini"><span>Jumlah orang terdampak</span><input id="il_n" inputmode="numeric" value="0"></label>' +
+        '<label class="f"><span class="wajib">Apa yang terjadi?</span><textarea id="il_u" placeholder="Kapan, di mana, apa yang ditemukan, siapa yang terdampak"></textarea></label>' +
+        '<label class="f"><span>Tindakan yang sudah dilakukan</span><textarea id="il_ts"></textarea></label>' +
+        '<label class="f mini"><span>Sampel/sisa makanan disimpan?</span><select id="il_s"><option value="">—</option><option value="YA">Ya</option><option value="TIDAK">Tidak</option></select></label>' +
+        '<label class="f"><span>Foto (opsional)</span><input type="file" id="il_f" accept="image/*" capture="environment"></label>',
+        tombol: [{ label: 'Batal', klik: function (y) { y.tutup(); } }, { label: 'Kirim laporan', kelas: 'utama', klik: function (y, btn) {
+          var fl = $('#il_f').files[0]; P.sibuk(btn, true);
+          (fl ? P.alat.bacaBerkas(fl, { sisi: 1280 }) : Promise.resolve(null)).then(function (ft) {
+            return P.api('insiden', { aksi: 'lapor', jenis: $('#il_j').value, tanggal: $('#il_t').value, jam: $('#il_jam').value, tingkat: $('#il_tk').value, lokasi: $('#il_l').value, instansi_id: $('#il_i').value,
+              menu: $('#il_m').value, terdampak: $('#il_n').value, uraian: $('#il_u').value, tindakan_segera: $('#il_ts').value, sampel: $('#il_s').value, foto: ft ? ft.data : '' });
+          }).then(function (r) { y.tutup(); P.toast('Laporan ' + r.nomor + ' terkirim ke pengelola.'); if (selesai) selesai(); }, function (e) { P.sibuk(btn, false); P.galat(e); });
+        } }] });
+      if (D.pic && D.instansi.length === 1) { $('#il_i', l.root).value = D.instansi[0].id; $('#il_l', l.root).value = 'INSTANSI'; }
+    }, P.galat);
+  }
+  P.laporInsiden = formLapor;
+  P.SAYA.push(function (main) {
+    var s = P.S.sesi; if (!s || s.pemasok) return;
+    var k = document.createElement('div'); k.className = 'kartu'; k.style.marginTop = '14px'; k.id = 'saya_insiden';
+    k.innerHTML = '<h2>Insiden keamanan pangan</h2><p class="kecil mute">Temukan makanan basi, benda asing, keluhan sakit setelah makan, atau kecelakaan di dapur? Laporkan di sini; pengelola langsung diberi tahu.</p>' +
+      '<button class="btn utama" id="si_lapor">Laporkan insiden</button><div id="si_daftar"></div>';
+    main.appendChild(k);
+    var muat = function () { P.api('insiden', { aksi: 'saya' }).then(function (r) { $('#si_daftar', k).innerHTML = r.baris.length ? '<h3 style="margin:14px 0 6px">Laporan saya</h3>' + r.baris.slice(0, 5).map(function (x) { return barisInsiden(x, ''); }).join('') : ''; }, function () {}); };
+    $('#si_lapor', k).onclick = function () { formLapor(muat); };
+    muat();
+  });
 
   // ================= PROFIL SAYA: petugas kebersihan =================
   P.SAYA.push(function (main) {

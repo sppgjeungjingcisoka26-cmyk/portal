@@ -267,7 +267,7 @@
     return hasil;
   }
   function bacaSpsPdf(pdfjs, data) {
-    return pdfjs.getDocument({ data: data }).promise.then(function (doc) {
+    return pdfjs.getDocument({ data: data, isEvalSupported: false }).promise.then(function (doc) {
       var tugas = [];
       for (var i = 1; i <= doc.numPages; i++) tugas.push(doc.getPage(i).then(function (pg) {
         return pg.getTextContent().then(function (tc) { return { teks: tc.items.map(function (t) { return { s: t.str, x: t.transform[4], y: t.transform[5], w: t.width }; }) }; });

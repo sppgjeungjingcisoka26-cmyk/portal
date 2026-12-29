@@ -1,9 +1,10 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '1.41.0';
+  var VERSI = '1.42.0';
   /** Catatan pembaruan (tampil di Pengaturan › Sistem › Tentang sistem). Tambahkan baris baru di atas setiap rilis. */
   var RILIS = [
+    ['1.42', '30 Des 2026', ['Laporan insiden keamanan pangan: semua petugas dan PIC bisa melapor dari Profil Saya (dengan foto); pengelola langsung diberi notifikasi dan menindaklanjuti di Mutu & keamanan pangan › Insiden (akar masalah, tindakan perbaikan, pencegahan).', 'Pengingat otomatis ke HP: relawan belum absen setelah shift mulai (koordinator menerima ringkasan), PIC belum konfirmasi penerimaan, bahan di bawah stok minimum, dan nota pemasok yang belum diunggah. Kartu Beranda "Perlu ditindaklanjuti hari ini" untuk pengelola.', 'Perkiraan insentif periode berjalan di Beranda relawan dan PIC, termasuk hari yang belum dikonfirmasi PIC; rincian per hari di menu Insentif.', 'Menu baru Grafik & laporan: grafik per peran (kehadiran, porsi, stok, biaya, kebersihan, nilai rasa), laporan bulanan satu klik (Excel/cetak), dan buku kas dengan realisasi anggaran per komponen.', 'Asisten AI (Tahap 1 SIPANDAI): ringkasan laporan bulanan dan saran menu minggu depan memakai Gemini atau Claude. Mati sampai Admin mengisi kunci di Pengaturan › Asisten AI; hanya angka ringkas yang dikirim, tanpa data pribadi.', 'Keamanan: sesi pengelola 7 hari, Content-Security-Policy, pemeriksaan izin berbagi Drive, uji pemulihan cadangan, uji beban absen, dan log galat di Pengaturan › Sistem. Galat yang dulu tertelan kini tercatat.', 'Pemasangan server bisa dilakukan dari GitHub (Actions › Pasang server) setelah Admin mengisi kunci akses sekali.']],
     ['1.41', '30 Des 2026', ['Beranda pengelola punya kartu Kesiapan operasional: peringatan bila 7 hari ke depan jadwal belum lengkap, periode insentif belum ada, menu belum ada atau belum disetujui, ritase kosong, penanda tangan belum diisi, alat absen mati, atau data uji masih ada.', 'Beranda lebih cepat: semua isinya diambil dalam satu permintaan; server dipanaskan tiap 10 menit pada jam kerja.', 'Susunan 5 database: Database Audit & Arsip baru untuk catatan perubahan dan catatan galat; SPS dan ritase pindah ke Database Penerima Manfaat. Dipasang Admin dari Pengaturan › Database (dicadangkan dulu, lembar lama tidak dihapus).', 'Spreadsheet: kolom status berwarna (hijau selesai, biru proses, kuning menunggu, merah bermasalah, abu-abu tidak aktif) dan baris terhapus abu-abu; arti warna ada di lembar Petunjuk.', 'Pengaturan › Sistem menampilkan antrean tulis per jam (lama menunggu dan menyimpan) untuk memantau jam absen ramai.', 'Tampilan HP: tombol pintasan tunggal lebar penuh; kandungan gizi di Menu minggu ini dapat dilipat; Beranda pemasok dan petugas absen tanpa tabel gizi; persen hadir di Penilaian dihitung sampai kemarin.']],
     ['1.40.2', '29 Des 2026', ['Lab uji lengkap: 16 akun untuk semua peran (termasuk Administrasi, Pengawas Keuangan, Pengawas Gizi, dan pemasok), jadwal 15 hari, absen 7 hari lalu (hadir, terlambat, alfa, lupa pulang, izin), izin & koreksi menunggu, periode insentif relawan dan PIC, menu, ritase, konfirmasi penerimaan, penilaian, pengumuman, pengaduan, pesanan, nota, dan barang masuk. Semua terhapus dengan satu tombol, termasuk absen uji.', 'Pengawas Keuangan bisa membuka Insentif dan Pengawas Gizi bisa membuka Penilaian (sebelumnya muncul "tidak punya izin").', 'Kepala SPPG bisa melihat Mutu & keamanan pangan serta Legalitas & SOP (hanya lihat).', 'Kehadiran untuk pengelola dibuka di Papan hari ini, bukan langsung kamera Pindai.']],
     ['1.40.1', '29 Des 2026', ['Label ompreng baru: logo BGN & SPPG, nama dan alamat SPPG, jam batas konsumsi besar, ikon tidak boleh dibawa pulang & segera dikonsumsi, kotak pengaduan berisi telepon, WhatsApp, email, website, dan media sosial dari Profil SPPG. Tanpa tanggal dan nama penerima, jadi bisa dicetak ulang.', 'Pilih kertas A4 atau F4 di Formulir cetak: keduanya muat 10 label per lembar; satu lembar per jam batas konsumsi.', 'BAST & surat jalan: kop surat dari Pengaturan tampil lagi di bagian Surat Jalan; jarak tanda tangan dan nama dirapikan.', 'Label bisa berwarna atau hitam putih (untuk difotokopi banyak).', 'Alat absen SIPRES 1.4.9 bisa tidur: saat tidak ada shift menurut Jadwal, layar mati, Wi-Fi hemat daya, dan prosesor diperlambat supaya alat tidak panas; bangun sendiri menjelang shift. Kartu tetap terbaca saat tidur. Atur di Alat absen › Aturan absen kartu. Perbarui alat lewat Wi-Fi dari kartu alat.']],
@@ -376,6 +377,13 @@
   }
 
   // ---------- mulai ----------
+  /* 1.42 (K1): Content-Security-Policy di index.html. Pelanggaran dilaporkan ke server (maks. sekali per sumber per buka) supaya Admin tahu bila ada yang terblokir. */
+  var cspTerlapor = {};
+  document.addEventListener('securitypolicyviolation', function (e) {
+    var k = (e.violatedDirective || '') + '|' + (e.blockedURI || '');
+    if (cspTerlapor[k] || Object.keys(cspTerlapor).length > 5) return; cspTerlapor[k] = 1;
+    try { api('laporCsp', { diblokir: String(e.blockedURI || '').slice(0, 200), arahan: e.violatedDirective, halaman: location.hash.slice(0, 40) }).catch(function () {}); } catch (x) { /* pelaporan tidak boleh mengganggu */ }
+  });
   function mulai() {
     terapkanPreferensi();
     if (!API || /TEMPEL/.test(API)) {
@@ -624,7 +632,7 @@
   };
   function modulDariRute(r) { return r === 'saya' ? 'SAYA' : r.toUpperCase(); }
   function namaModul(k) { var m = (S.sesi.menu || []).filter(function (x) { return x.k === k; })[0]; return m ? m.nama : (k === 'SAYA' ? 'Profil Saya' : k); }
-  function bolehLihat(r) { return r === 'saya' || r === 'pengajuan' || r === 'pengaturan' || (S.sesi.menu || []).some(function (m) { return m.k === r.toUpperCase(); }); }
+  function bolehLihat(r) { return r === 'saya' || r === 'pengajuan' || r === 'pengaturan' || r === 'laporan' || (S.sesi.menu || []).some(function (m) { return m.k === r.toUpperCase(); }); }
   function hak(k) { return (S.sesi.hak || {})[k] || { tingkat: '', cakupan: '' }; }
   function bolehUbah(k) { var h = hak(k); return (h.tingkat === 'UBAH' || h.tingkat === 'SETUJU'); }
 
@@ -1054,13 +1062,13 @@
       ['peran', 'Peran pengguna dan hak tiap menu', 'perisai'], ['isian', 'Kolom data diri yang boleh diubah sendiri', 'syarat'], ['pejabat', 'Kepala SPPG, Pengawas Keuangan, Yayasan, dll.', 'dokumen']]],
     ['Keuangan', 'Pintasan ke anggaran, pengajuan biaya, dan tarif insentif.', [
       ['#/upah/anggaran', 'Anggaran & biaya per porsi', 'Biaya per porsi BGN, PM + sampel, rincian operasional', 'upah', 'UPAH'], ['#/upah/pengajuan', 'Pengajuan biaya', 'Pengadaan kebutuhan harian dengan tanda tangan berjenjang', 'dokumen', 'UPAH'],
-      ['#/upah/tarif', 'Insentif relawan & PIC', 'Insentif relawan per jabatan, jenjang PM, insentif PIC', 'penilaian', 'UPAH']]],
+      ['#/upah/tarif', 'Insentif relawan & PIC', 'Insentif relawan per jabatan, jenjang PM, insentif PIC', 'penilaian', 'UPAH'], ['#/laporan/kas', 'Buku kas', 'Dana masuk, pengeluaran, dan realisasi anggaran per bulan', 'upah', 'UPAH'], ['#/laporan/bulanan', 'Laporan bulanan', 'Porsi, kehadiran, layanan, mutu, dan keuangan sebulan', 'dokumen', 'BERANDA']]],
     ['Operasional', 'Absensi, kartu, hari kerja, dan pesan otomatis.', [
       ['alat', 'Alat absen kartu, Wi-Fi, pembaruan program', 'kehadiran'], ['tugasbgn', 'Tautan aplikasi BGN per peran, ceklis harian, pengingat', 'dokumen'], ['kartu', 'Desain & cetak kartu petugas', 'orang'], ['aturan', 'Hari kerja, insentif, penomoran surat', 'jadwal'], ['wa', 'Gerbang WhatsApp', 'lonceng']]],
     ['Mutu & legalitas', 'Izin dapur, sertifikat, SOP, keamanan pangan, dan uji lab.', [
       ['legalitas', 'SLHS, halal, sertifikat petugas, pustaka SOP', 'perisai'], ['mutu', 'Inspeksi SLHS, grade HACCP, ceklis kebersihan, sampah', 'penilaian'], ['lab', 'Hasil uji laboratorium', 'gudang']]],
     ['Sistem', 'Semua angka & aturan, kesehatan sistem, dan database.', [
-      ['lanjutan', 'Semua pengaturan per kelompok (anggaran, gizi, mutu, legalitas, …)', 'pengaturan'], ['sistem', 'Versi, domain, cadangan, kesehatan', 'informasi'], ['database', 'Pembaruan, arsip, dan pembersihan data', 'gudang']]]
+      ['lanjutan', 'Semua pengaturan per kelompok (anggaran, gizi, mutu, legalitas, …)', 'pengaturan'], ['sistem', 'Versi, domain, cadangan, kesehatan, uji keamanan', 'informasi'], ['ai', 'Asisten AI: penyedia, model, kunci API, batas harian', 'penilaian'], ['database', 'Pembaruan, arsip, dan pembersihan data', 'gudang']]]
   ];
   var NAMA_INTI = { profil: 'Profil SPPG', divisi: 'Divisi', jabatan: 'Jabatan', shift: 'Shift', peran: 'Peran & hak akses', isian: 'Isian data diri', wa: 'WhatsApp', sistem: 'Sistem' };
   /* Pengaturan pribadi (1.32): untuk semua orang, apa pun perannya. Pengaturan sistem SPPG hanya untuk pemegang hak Pengaturan. */
@@ -1324,7 +1332,7 @@
           ((k.antreanTulis || []).length ? '<div class="tbl-wrap"><table class="tbl"><tr><th>Jam</th><th>Simpan</th><th>Tunggu rata-rata</th><th>Tunggu terlama</th><th>Lama simpan rata-rata</th><th>Terlama</th><th>Sibuk</th></tr>' + k.antreanTulis.map(function (x) {
             var dt = function (ms) { return (ms / 1000).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' dtk'; };
             return '<tr><td>' + esc(x.jam.slice(11)) + '</td><td>' + x.tulis + '</td><td>' + dt(x.tungguRata) + '</td><td>' + dt(x.tungguMaks) + '</td><td>' + dt(x.tahanRata) + '</td><td>' + dt(x.tahanMaks) + '</td><td>' + (x.sibuk ? '<b style="color:var(--merah)">' + x.sibuk + '</b>' : '0') + '</td></tr>';
-          }).join('') + '</table></div>' : '<p class="kecil mute">Belum ada data.</p>') + '</div>' +
+          }).join('') + '</table></div>' : '<p class="kecil mute">Belum ada data.</p>') + '</div><div id="ts_uji"></div>' +
         '<div class="kartu" style="margin-top:14px"><h2>Alamat portal (domain)</h2><p class="kecil mute" style="margin:0 0 10px">Sekarang dibuka di <b>' + esc(location.origin + location.pathname) + '</b>. Domain sendiri dipasang di pengaturan DNS tempat membeli domain dan di GitHub Pages; setelah aktif, tulis alamatnya di sini agar ikut di pesan WhatsApp (akun baru, sandi sementara). Tautan QR dan dokumen otomatis mengikuti alamat yang sedang dipakai.</p>' +
           '<div class="baris"><input id="dm_url" style="flex:1;min-width:220px" placeholder="https://portal.namadomain.id" value="' + esc(k.alamatPortal || '') + '"><button class="btn" id="dm_simpan">Simpan</button></div></div>' +
         '<div class="kartu" style="margin-top:14px"><h2>Database</h2><p class="kecil mute" style="margin:0 0 10px">' + (k.database || []).map(function (x) { return esc(x.nama) + ' ' + Math.round(x.sel * 1000 / k.batasSel) / 10 + '%'; }).join(' · ') + '</p>' +
@@ -1333,6 +1341,7 @@
           return '<tr><td>' + esc(s.nama) + (s.ada ? '' : ' <span class="lencana merah">hilang</span>') + (s.db && s.db !== 'UTAMA' ? ' <span class="lencana">' + esc(s.db.toLowerCase()) + '</span>' : '') + '</td><td>' + s.baris + '</td></tr>';
         }).join('') + '</tbody></table></div>';
       api('alatAbsen', { aksi: 'daftar' }).then(function (d) { var el = $('#ts_alat'); if (el) el.textContent = d.alat.length ? d.alat.map(function (a) { return a.nama + (a.versi ? ' · program ' + a.versi : '') + (a.status !== 'AKTIF' ? ' (nonaktif)' : a.online ? ' · tersambung' : ' · tidak tersambung'); }).join('; ') : 'Belum ada alat terdaftar'; }, function () { var el = $('#ts_alat'); if (el) el.textContent = '—'; });
+      if (window.Portal.ujiTeknis) window.Portal.ujiTeknis($('#ts_uji'), k);
       $('#dm_simpan').onclick = function () { var b = this; sibuk(b, true); api('pengaturanSimpan', { nilai: { ALAMAT_PORTAL: $('#dm_url').value.trim().replace(/\/+$/, '') } }).then(function () { sibuk(b, false); toast('Alamat portal tersimpan.'); }, function (e) { sibuk(b, false); galat(e); }); };
     }, function (e) { gagalMuat(w, e, function () { vSistem(w); }); });
   }

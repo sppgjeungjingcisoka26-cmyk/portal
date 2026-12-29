@@ -1289,3 +1289,30 @@ button.pd-item{cursor:pointer}button.pd-item:hover{border-color:color-mix(in srg
 .aksi-cepat>a:last-child:nth-child(odd){grid-column:1/-1;flex-direction:row;align-items:center}
 .gizi-lipat{margin-top:8px}.gizi-lipat>summary{cursor:pointer;font-size:13px;color:var(--mute);padding:4px 0}
 .gizi-lipat[open]>summary{margin-bottom:6px}
+/* 1.42: kartu perhatian, grafik SVG, asisten AI, uji teknis */
+.perhatian .cek,#ts_uji .cek{align-items:flex-start;gap:10px;text-decoration:none;color:inherit}
+.perhatian .ks-titik,#ts_uji .ks-titik{flex:0 0 10px;height:10px;border-radius:50%;margin-top:5px;background:var(--garis,#cbd5e1)}
+.perhatian .ks-kuning .ks-titik,#ts_uji .ks-titik.kuning{background:#d97706}
+.perhatian .ks-merah .ks-titik,#ts_uji .ks-titik.merah{background:#dc2626}
+#ts_uji .ks-titik.hijau{background:var(--hijau,#16a34a)}
+#ts_uji .cek>span:nth-child(2){flex:1;min-width:0}
+#ts_uji select{width:auto}
+svg.grafik{width:100%;height:auto;display:block;margin-top:6px;overflow:visible}
+svg.grafik .g-lbl{font-size:17px;fill:var(--mute,#64748b)}
+@media (min-width:700px){svg.grafik .g-lbl{font-size:12px}}
+svg.grafik .g-sumbu{stroke:var(--garis,#e2e8f0);stroke-width:1}
+svg.grafik .g-garis-min{stroke:#dc2626;stroke-dasharray:3 3;stroke-width:1}
+.g-legenda{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--mute,#64748b);margin-top:4px}
+.g-legenda i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.ai-teks{white-space:normal;line-height:1.6;background:color-mix(in srgb,var(--utama) 6%,transparent);border-left:3px solid var(--utama);padding:10px 12px;border-radius:8px}
+@media print{#lb_xl,#lb_cetak,#lb_ai,#lb_bln{display:none!important}.cetak-kop{border:0!important}}
+.tbl-wrap{overflow-x:auto;margin:6px 0;-webkit-overflow-scrolling:touch}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th,.tbl td{padding:6px 8px;border-bottom:1px solid var(--garis);text-align:left;vertical-align:top}
+.tbl th{font-size:12px;color:var(--mute);font-weight:600;white-space:nowrap}
+.kas-baris{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--garis)}
+.kas-baris:last-child{border-bottom:0}
+.kas-baris .kb-isi{flex:1;min-width:0}
+.kas-baris .kb-angka{text-align:right;white-space:nowrap}
+.kas-baris .kb-masuk{color:var(--hijau,#15803d);font-weight:700}
+.kas-baris .kb-keluar{color:var(--merah,#b91c1c);font-weight:700}

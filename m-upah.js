@@ -113,7 +113,9 @@
         el.innerHTML = '<div class="baris antara"><div><span class="mute kecil">Perkiraan periode berjalan</span><div><b>' + esc(jalan.nama) + '</b></div><span class="kecil mute">' + P.tglIndo(jalan.mulai) + ' – ' + P.tglIndo(jalan.selesai) + '</span></div>' +
           '<div style="text-align:right"><div class="angka">' + A.rp(x0 ? x0.total : 0) + '</div><span class="kecil mute">' + (x0 ? x0.hari : 0) + ' hari dibayar</span></div></div>' +
           (x0 && x0.ringkas ? '<div class="chip-baris">' + [['Hadir', x0.ringkas.hadir], ['Terlambat', x0.ringkas.terlambat], ['Alfa', x0.ringkas.alfa], ['Izin/sakit', x0.ringkas.izin], ['Libur giliran', x0.ringkas.libur]].map(function (c) { return '<span class="chip"><b>' + c[1] + '</b> ' + c[0] + '</span>'; }).join('') + '</div>' : '') +
-          '<p class="kecil mute" style="margin:8px 0 0">Belum final: angka bisa berubah sampai rekap dikunci dan disahkan.</p>';
+          (x0 && (x0.rincian || []).length ? '<details style="margin-top:8px"><summary class="kecil">Rincian per hari (' + x0.rincian.length + ')</summary><div class="tbl-wrap"><table class="tbl"><tr><th>Tanggal</th>' + (jenisSaya === 'PIC' ? '<th>Penerima</th>' : '<th>Tarif</th>') + '<th>Nilai</th></tr>' +
+            x0.rincian.map(function (d) { return '<tr><td>' + esc(tglPendek(d.tanggal)) + '</td><td>' + (jenisSaya === 'PIC' ? (d.penerima || 0) : A.rp(d.tarif) + (d.persen && d.persen !== 100 ? ' × ' + d.persen + '%' : '')) + '</td><td>' + A.rp(d.nilai) + '</td></tr>'; }).join('') + '</table></div></details>' : '') +
+          '<p class="kecil mute" style="margin:8px 0 0">Belum final: angka bisa berubah sampai rekap dikunci dan disahkan.' + (jenisSaya === 'PIC' ? ' Insentif PIC dihitung dari hari yang sudah dikonfirmasi di menu Penerima Manfaat.' : '') + '</p>';
       }, function () { var el = $('#us_jalan', w); if (el) el.remove(); });
     }, function (e) { P.gagalMuat(w, e, function () { uSaya(w); }); });
   }
