@@ -47,7 +47,7 @@
 // Alamat Portal diisi otomatis saat diunduh dari Portal. Jangan diubah.
 const char* ALAMAT_API = "ISI_ALAMAT_API";
 
-const char* VERSI_PROGRAM = "1.4.8";
+const char* VERSI_PROGRAM = "1.4.9";
 const char* PENANDA = "SIPRES_PROGRAM_UMUM";
 #define PIN_SS     5
 #define PIN_RST    4
@@ -79,6 +79,8 @@ unsigned long tPing = 0, tSinkron = 0, tLayar = 0, tReset = 0, tKartu = 0, tPesa
 String uidTerakhir = "";
 int jumlahAntrean = 0, hadirHariIni = -1, totalHariIni = 0;
 bool jamSiap = false, siaga = false, buzzerRendah = false;
+bool tidur = false, gelap = false;      // 1.4.9: tidur = tidak ada shift (dari Portal); gelap = layar mati & hemat daya
+unsigned long tBangun = 0;             // kartu/tombol menyalakan layar sebentar saat tidur
 String galatKirim = "", modeAngka = "JAM";
 unsigned long tWifiPutus = 0;
 
@@ -288,7 +290,7 @@ String teksAlasan(int r) {
   if (r == 200 || r == 0) return "Router tidak menjawab: sinyal putus-putus atau daya alat kurang.";
   return "Kode alasan " + String(r) + ".";
 }
-void aturDaya() { WiFi.setSleep(false); if (dayaRendah) WiFi.setTxPower(WIFI_POWER_8_5dBm); }
+void aturDaya() { WiFi.setSleep(gelap); if (dayaRendah) WiFi.setTxPower(WIFI_POWER_8_5dBm); }
 void sambungWifi(bool tunggu) {
   if (WiFi.status() == WL_CONNECTED || wifiNama == "") return;
   if (!web) WiFi.mode(WIFI_STA);
@@ -505,7 +507,8 @@ void ping() {
   String h = ambil(jwb, "hadir"), t = ambil(jwb, "total");
   if (h.length()) { hadirHariIni = h.toInt(); totalHariIni = t.toInt(); }
   bool siagaBaru = ambil(jwb, "siaga") == "true";
-  if (siagaBaru != siaga) { siaga = siagaBaru; if (lcd) { if (siaga) lcd->noBacklight(); else lcd->backlight(); } angka.setBrightness(siaga ? 0 : 5); layarA = ""; }
+  if (siagaBaru != siaga) { siaga = siagaBaru; layarA = ""; }
+  tidur = ambil(jwb, "tidur") == "true";
   aturLamaPesan(jwb);
   String ma = ambil(jwb, "angka"); if (ma == "JAM" || ma == "HADIR") modeAngka = ma;
   if (ambil(jwb, "mode") == "DAFTAR") { tampil("MODE DAFTAR", bersih(ambil(jwb, "l2"))); tPesan = millis(); }
@@ -525,6 +528,7 @@ void layarDiam() {
     tampil("KODE PASANG", kodePasang.substring(0, 3) + " " + kodePasang.substring(3) + (giliran ? "  KETIK" : "  DI PORTAL")); angkaKata(K_PAS); return;
   }
   if (siaga) { tampil("ALAT SIAGA", jam + " TUNGGU JAM"); angkaJam(dtk % 2 == 0); return; }
+  if (gelap) { tampil("ALAT TIDUR", jam + " HEMAT DAYA"); angkaJam(dtk % 2 == 0); return; }
   // Baris 1: hari & tanggal + ikon status kecil di pojok. Baris 2 bergiliran: ajakan tempel kartu, jumlah hadir, antrean offline.
   uint8_t ikon = !online ? 1 : !server ? 2 : 0;
   String hadir = hadirHariIni >= 0 && totalHariIni > 0 ? "HADIR " + String(hadirHariIni) + " DARI " + String(totalHariIni) : "";
@@ -537,6 +541,18 @@ void layarDiam() {
   tampilDiam(tanggalLcd(), ikon, baris2);
   if (modeAngka == "HADIR") { if (!online && (dtk % 10) >= 8) angkaKata(K_OFF); else angkaHadir(); }
   else { if (!online && (dtk % 10) >= 8) angkaKata(K_OFF); else angkaJam(dtk % 2 == 0); }
+}
+
+/** 1.4.9: mode gelap (siaga, atau tidur tanpa shift): lampu LCD mati, angka paling redup, Wi-Fi hemat daya, prosesor 80 MHz → alat dingin.
+ *  Saat menyala prosesor 160 MHz (cukup untuk HTTPS, lebih dingin dari 240 MHz). */
+void aturGelap(unsigned long kini) {
+  bool g = siaga || (tidur && (long)(kini - tBangun) > 0 && !web && kodePasang.length() != 6 && wifiNama.length() > 0);
+  if (g == gelap) return;
+  gelap = g;
+  if (lcd) { if (g) lcd->noBacklight(); else lcd->backlight(); }
+  angka.setBrightness(g ? 0 : 5); layarA = "";
+  setCpuFrequencyMhz(g ? 80 : 160);
+  WiFi.setSleep(g);
 }
 
 // ---------- kartu ditempel ----------
@@ -584,10 +600,12 @@ void cekTombol(unsigned long kini) {
   } else if (tBoot) {
     unsigned long lama = kini - tBoot; tBoot = 0;
     if (lama >= 3000 && lama < 10000) mulaiSetupWifi(600000);
+    else if (lama >= 50 && lama < 3000) { tBangun = kini + 60000; aturGelap(kini); }   // tekan sebentar: bangunkan layar 1 menit
   }
 }
 
 void setup() {
+  setCpuFrequencyMhz(160);
   Serial.begin(115200);
   pinMode(PIN_BUZZER, OUTPUT);
   pinMode(PIN_BOOT, INPUT_PULLUP);
@@ -624,6 +642,7 @@ void loop() {
   if (web) { if (dns) dns->processNextRequest(); web->handleClient(); if ((long)(kini - setupSampai) > 0) hentikanSetupWifi(); }
   if (cobaSambung && millis() - tCobaSambung > 1500) { sambungTanpaHotspot(); return; }
   cekTombol(kini);
+  aturGelap(kini);
   if (WiFi.status() != WL_CONNECTED) {
     if (!tWifiPutus) tWifiPutus = kini;
     if (!web && wifiNama.length() && kini - tWifiPutus > 180000) mulaiSetupWifi(600000);   // Wi-Fi gagal >3 menit: buka hotspot
@@ -631,7 +650,7 @@ void loop() {
   } else tWifiPutus = 0;
   if (!jamSiap) { struct tm t; if (getLocalTime(&t, 10)) jamSiap = true; }
   if (kodePasang.length() == 6) { if (WiFi.status() == WL_CONNECTED && kini - tPasang > 5000) { tPasang = kini; cekPasang(); } }
-  else if (WiFi.status() == WL_CONNECTED && kini - tPing > 30000) { tPing = kini; ping(); }
+  else if (WiFi.status() == WL_CONNECTED && kini - tPing > (gelap ? 60000UL : 30000UL)) { tPing = kini; ping(); }
   if (WiFi.status() == WL_CONNECTED && jumlahAntrean > 0 && kini - tSinkron > 30000) { tSinkron = kini; sinkron(); }
   if (kini - tReset > 600000) { tReset = kini; rfid.PCD_Init(); }
 
@@ -640,11 +659,11 @@ void loop() {
     for (byte i = 0; i < rfid.uid.size; i++) { if (rfid.uid.uidByte[i] < 0x10) uid += "0"; uid += String(rfid.uid.uidByte[i], HEX); }
     uid.toUpperCase();
     rfid.PICC_HaltA(); rfid.PCD_StopCrypto1();
-    if (uid != uidTerakhir || kini - tKartu > 4000) { uidTerakhir = uid; tKartu = kini; prosesKartu(uid); }
+    if (uid != uidTerakhir || kini - tKartu > 4000) { uidTerakhir = uid; tKartu = kini; tBangun = kini + 60000 + lamaPesan; aturGelap(kini); prosesKartu(uid); }
   }
   // 1.4.8: tiap layar keterangan tampil selama lamaPesan (Portal › Aturan absen kartu). Kartu baru langsung menggantikan.
   if (tPesan && pesan3.length() && kini - tPesan > lamaPesan) { tampil(pesan3, pesan4); pesan3 = ""; pesan4 = ""; tPesan = kini; }
   if (tPesan && kini - tPesan > lamaPesan) tPesan = 0;
-  if (!tPesan && kini - tLayar > 500) { tLayar = kini; layarDiam(); }
-  delay(20);
+  if (!tPesan && kini - tLayar > (gelap ? 1000UL : 500UL)) { tLayar = kini; layarDiam(); }
+  delay(gelap ? 50 : 20);
 }
