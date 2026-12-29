@@ -1,16 +1,17 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '1.40.0';
+  var VERSI = '1.40.1';
   /** Catatan pembaruan (tampil di Pengaturan › Sistem › Tentang sistem). Tambahkan baris baru di atas setiap rilis. */
   var RILIS = [
+    ['1.40.1', '29 Des 2026', ['Label ompreng baru: logo BGN & SPPG, nama dan alamat SPPG, jam batas konsumsi besar, ikon tidak boleh dibawa pulang & segera dikonsumsi, kotak pengaduan berisi telepon, WhatsApp, email, website, dan media sosial dari Profil SPPG. Tanpa tanggal dan nama penerima, jadi bisa dicetak ulang.', 'Pilih kertas A4 atau F4 di Formulir cetak: keduanya muat 10 label per lembar; satu lembar per jam batas konsumsi.', 'BAST & surat jalan: kop surat dari Pengaturan tampil lagi di bagian Surat Jalan; jarak tanda tangan dan nama dirapikan.', 'Label bisa berwarna atau hitam putih (untuk difotokopi banyak).', 'Alat absen SIPRES 1.4.9 bisa tidur: saat tidak ada shift menurut Jadwal, layar mati, Wi-Fi hemat daya, dan prosesor diperlambat supaya alat tidak panas; bangun sendiri menjelang shift. Kartu tetap terbaca saat tidur. Atur di Alat absen › Aturan absen kartu. Perbarui alat lewat Wi-Fi dari kartu alat.']],
     ['1.40', '29 Des 2026', ['Tampilan HP lebih ringkas: pilihan jangka, tanggal, dan Hari ini sebaris; kotak cari lalu divisi, status, dan Excel sebaris; tombol jadwal sebaris; tab dan tabel cukup digeser ke samping; kotak angka seimbang; halaman masuk dan navigasi Pengaturan rapi.',
       'Rekap kehadiran: satu kartu ringkasan (persen hadir, total insentif, Hadir/Terlambat/Izin/Sakit/Alfa/Cuti/Libur giliran/Lupa pulang) tanpa legenda ikon; di HP kolom divisi & rekening disembunyikan.',
       'Jadwal fleksibel: pita 7 hari, daftar per divisi, Tambah untuk banyak orang dan hari, Salin minggu lalu, Pilih untuk mengubah banyak jadwal sekaligus.',
       'Hak akses: jadwal dibuat Admin dan peran baru Administrasi. Koordinator hanya melihat divisinya dan mengajukan koreksi; relawan mengajukan koreksi untuk dirinya; Admin/Administrasi yang memutuskan.',
       'Tanda tangan otomatis: BAST, surat jalan, formulir, dan dokumen langsung bertanda tangan pejabat staf (ASLAP, Kepala SPPG, dll.) + stempel SPPG. Diatur di Pengaturan › Penanda tangan.',
       'BAST & surat jalan mengikuti format SPPG: nomor {kode}/BAST/P{periode}-{urut}/{tgl}-{bulan}-{tahun}, tabel menu per komponen, kop surat dari Pengaturan, tanda tangan ASLAP & Kepala SPPG (dengan stempel) otomatis.',
-      'Label ompreng ukuran KTP (85,6 × 54 mm) dengan celah tengah untuk lakban: jam batas konsumsi, instansi, larangan dibawa pulang, kotak pengaduan. Dokumen › Formulir cetak.',
+      'Label ompreng ukuran KTP (85,6 × 54 mm), celah tengah untuk lakban, berwarna & berikon: logo BGN & SPPG, alamat, jam batas konsumsi, tidak boleh dibawa pulang, kotak pengaduan dari Profil SPPG. 10 label per lembar A4/F4. Dokumen › Formulir cetak.',
       'Gudang menjadi alur berwarna: Pesan → Terima → Catat → Stok → Riwayat; isian bahan rapi di HP.',
       'Kartu petugas: BADAN GIZI NASIONAL dan nama SPPG di antara dua logo, tanpa bahasa Inggris (bisa diatur), foto 3×4, unggah pas foto oleh Admin, kotak TEMPEL PAS FOTO bila belum ada foto.',
       'Penilaian: ringkasan periode (rata-rata, sebaran kategori, rata-rata per divisi, teladan, perlu pembinaan). Informasi: rekomendasi pengumuman untuk relawan dan PIC dari data 14 hari.']],

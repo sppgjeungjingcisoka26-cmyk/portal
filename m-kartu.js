@@ -1115,7 +1115,7 @@
   }, function () { var s = P.S.sesi || {}; return s.admin || (P.hak('ORANG').cakupan === 'SEMUA' && P.bolehUbah('ORANG')); }];
 
   // ---------- Identitas produk SIPRES & label alat ----------
-  var SIPRES = { nama: 'SIPRES', sistem: 'Sistem Presensi SPPG', jenis: 'SMART ATTENDANCE DEVICE', teknologi: 'RFID + QR CODE', versi: '1.4.8', pembuat: 'Fatur Rizky Fahriansyah' };
+  var SIPRES = { nama: 'SIPRES', sistem: 'Sistem Presensi SPPG', jenis: 'SMART ATTENDANCE DEVICE', teknologi: 'RFID + QR CODE', versi: '1.4.9', pembuat: 'Fatur Rizky Fahriansyah' };
   P.SIPRES = SIPRES;
   /** Label nama alat 80 × 50 mm untuk ditempel di kotak alat. */
   function buatLabelAlat(a) {
@@ -1362,6 +1362,7 @@
     if (!a.terakhir) return ['Belum pernah tersambung', 'merah', 'Pastikan alat menyala dan Wi-Fi 2,4 GHz benar. Bila Wi-Fi salah, alat membuka hotspot SIPRES-xxxx (tanpa sandi) sendiri setelah 3 menit.'];
     if (!a.online) return ['Tidak tersambung', 'merah', 'Terakhir melapor ' + String(a.terakhir).slice(5) + '. Periksa daya listrik dan Wi-Fi alat. Relawan tetap bisa absen: tempelan disimpan di alat lalu dikirim saat tersambung.'];
     if (a.siaga || a.siagaJam) return ['Siaga', 'abu', a.siaga ? 'Alat dimatikan dari Portal: tidak menerima kartu. Ketuk Aktifkan alat untuk menyalakan.' : 'Di luar jam aktif alat; alat menyala lagi otomatis pada jam aktif.'];
+    if (a.tidur && !a.galat && !a.antrean && !a.mode) return ['Tidur (hemat daya)', 'abu', 'Tidak ada shift berjalan: layar mati dan alat mendingin. Kartu tetap terbaca — tempelkan saja, layar menyala lagi. Alat bangun otomatis menjelang shift.'];
     if (a.galat) return ['Tersambung, tapi kiriman gagal', 'merah', artiGalat(a.galat) || 'Alat tidak berhasil membaca jawaban Portal.'];
     if (a.antrean) return ['Ada ' + a.antrean + ' absen menunggu terkirim', 'kuning', 'Ketuk Kirim antrean. Bila itu tempelan uji coba (kartu belum terdaftar), buang lewat Perintah lain › Hapus antrean.'];
     if (a.mode) return ['Menunggu kartu dipasangkan', 'biru', 'Tempelkan kartu yang akan dipasangkan ke alat sekarang.'];
@@ -1426,6 +1427,8 @@
           '<label class="f"><span>' + esc(n.RFID_OFFLINE_MAKS_JAM.keterangan) + '</span><input id="al_off" inputmode="numeric" value="' + esc(v('RFID_OFFLINE_MAKS_JAM')) + '"></label>' +
           '<label class="f"><span>' + esc(n.RFID_ALAT_MATI_MENIT.keterangan) + '</span><input id="al_mati" inputmode="numeric" value="' + esc(v('RFID_ALAT_MATI_MENIT')) + '"></label>' +
           (n.RFID_PESAN_DETIK ? '<label class="f"><span>' + esc(n.RFID_PESAN_DETIK.keterangan) + '</span><input id="al_pesan" inputmode="numeric" value="' + esc(v('RFID_PESAN_DETIK') || '5') + '"></label>' : '') +
+          (n.RFID_TIDUR ? A.pilihSelect('al_tidur', 'Tidur saat tidak ada shift (alat tidak panas)', [['OTOMATIS', 'Otomatis mengikuti Jadwal: layar mati & hemat daya di antara shift, kartu tetap terbaca'], ['TIDAK', 'Tidak: selalu menyala 24 jam']], v('RFID_TIDUR') || 'OTOMATIS') +
+            '<label class="f"><span>' + esc(n.RFID_TIDUR_JEDA_MENIT.keterangan) + '</span><input id="al_tjeda" inputmode="numeric" value="' + esc(v('RFID_TIDUR_JEDA_MENIT') || '60') + '"></label>' : '') +
           '<label class="f"><span>' + esc((n.RFID_JAM_AKTIF || {}).keterangan || 'Jam alat aktif') + '</span><input id="al_jam" placeholder="mis. 04:00-20:00" value="' + esc(v('RFID_JAM_AKTIF')) + '"></label>' +
           A.pilihSelect('al_bz', 'Jenis modul buzzer', [['TINGGI', 'Biasa: bunyi saat sinyal HIGH'], ['RENDAH', 'Low level trigger: bunyi saat sinyal LOW (pilih ini bila buzzer berbunyi terus)']], v('RFID_BUZZER') || 'TINGGI') +
           A.pilihSelect('al_angka', 'Layar angka 4 digit menampilkan', [['JAM', 'Jam besar (LCD menampilkan jumlah hadir & status)'], ['HADIR', 'Jumlah hadir hari ini (LCD menampilkan jam & status)']], v('RFID_LAYAR_ANGKA') || 'JAM') +
@@ -1562,7 +1565,7 @@
       $$('[data-ubah]', w).forEach(function (b) { b.onclick = function () { simpanAlat(d.alat.filter(function (x) { return x.id === b.dataset.ubah; })[0]); }; });
       var bs = $('#al_s'); if (bs) bs.onclick = function () {
         P.sibuk(bs, true);
-        P.api('pengaturanSimpan', { nilai: { RFID_AKTIF: $('#al_aktif').value, ABSEN_JEDA_GANDA_MENIT: $('#al_jeda').value, ABSEN_PULANG_MIN_JAM: $('#al_pmin') ? $('#al_pmin').value : undefined, ABSEN_JEDA_SETELAH_PULANG_JAM: $('#al_pjeda') ? $('#al_pjeda').value : undefined, RFID_OFFLINE_MAKS_JAM: $('#al_off').value, RFID_ALAT_MATI_MENIT: $('#al_mati').value, RFID_JAM_AKTIF: $('#al_jam').value.trim(), RFID_LAYAR_ANGKA: $('#al_angka').value, RFID_BUZZER: $('#al_bz').value, RFID_PESAN_DETIK: $('#al_pesan') ? $('#al_pesan').value : undefined } })
+        P.api('pengaturanSimpan', { nilai: { RFID_AKTIF: $('#al_aktif').value, ABSEN_JEDA_GANDA_MENIT: $('#al_jeda').value, ABSEN_PULANG_MIN_JAM: $('#al_pmin') ? $('#al_pmin').value : undefined, ABSEN_JEDA_SETELAH_PULANG_JAM: $('#al_pjeda') ? $('#al_pjeda').value : undefined, RFID_OFFLINE_MAKS_JAM: $('#al_off').value, RFID_ALAT_MATI_MENIT: $('#al_mati').value, RFID_JAM_AKTIF: $('#al_jam').value.trim(), RFID_LAYAR_ANGKA: $('#al_angka').value, RFID_BUZZER: $('#al_bz').value, RFID_PESAN_DETIK: $('#al_pesan') ? $('#al_pesan').value : undefined, RFID_TIDUR: $('#al_tidur') ? $('#al_tidur').value : undefined, RFID_TIDUR_JEDA_MENIT: $('#al_tjeda') ? $('#al_tjeda').value : undefined } })
           .then(function () { P.sibuk(bs, false); P.toast('Aturan absen kartu tersimpan.'); }, function (e) { P.sibuk(bs, false); P.galat(e); });
       };
     }, function (e) { P.gagalMuat(w, e, function () { P.PENGATURAN.alat[1](w, ubah); }); });

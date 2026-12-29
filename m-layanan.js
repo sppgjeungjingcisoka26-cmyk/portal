@@ -798,7 +798,7 @@
       ['RITASE', 'Jadwal ritase', 'Armada, kurir, nomor polisi, jam berangkat & ambil, porsi per instansi.', 'PENERIMA', 'hari'],
       ['BAST_SJ', 'BAST & surat jalan', 'Satu halaman per instansi: berita acara penerimaan + surat jalan pengantaran/pengambilan.', 'PENERIMA', 'hari'],
       ['ORGANOLEPTIK', 'Checklist uji organoleptik', 'Satu halaman per instansi, nama makanan terisi dari menu hari itu.', 'PENERIMA', 'hari'],
-      ['LABEL_OMPRENG', 'Label ompreng (ukuran KTP)', 'Label 85,6 × 54 mm dengan celah tengah untuk lakban: jam batas konsumsi (jam berangkat ritase + batas di Pengaturan), instansi, larangan dibawa pulang, kotak pengaduan. Satu label per porsi; isi jumlah untuk mengganti.', 'PENERIMA', 'label'],
+      ['LABEL_OMPRENG', 'Label ompreng (ukuran KTP)', 'Label 85,6 × 54 mm, celah tengah untuk lakban: logo BGN & SPPG, alamat, jam batas konsumsi (jam berangkat ritase + batas di Pengaturan), tidak boleh dibawa pulang, kotak pengaduan dari Profil SPPG. 10 label per lembar A4/F4; satu lembar per jam batas — cetak berulang sesuai jumlah ompreng.', 'PENERIMA', 'ompreng'],
       ['LABEL', 'Label kemasan makanan', 'Label tempel: SPPG, tanggal & menu, kolom jam masak dan batas konsumsi, nomor & logo SLHS/Halal bila sertifikat berlaku.', 'PENERIMA', 'label']]],
     ['Dapur', [['PEMORSIAN', 'Monitoring sesi pemorsian', 'Sesi pemorsian dihitung dari porsi hari itu (kapasitas per sesi di Pengaturan).', 'JADWAL', 'hari'],
       ['KEBERSIHAN', 'Monitoring kebersihan mingguan', 'Ceklis Senin–Jumat dari catatan kebersihan harian di Mutu & keamanan pangan.', 'PENILAIAN', 'minggu']]],
@@ -817,7 +817,8 @@
       (grup.length ? grup.map(function (g) {
         return '<p class="ly-grup">' + esc(g[0]) + '</p><div class="kartu fm-daftar">' + g[1].map(function (f) {
           return '<div class="fm-baris"><div class="fm-atas"><b>' + esc(f[1]) + '</b><span class="kecil mute">' + esc(f[2]) + '</span>' +
-            '<span class="kecil fm-pakai">' + (f[4] === 'rentang' ? 'memakai periode' : f[4] === 'minggu' ? 'minggu dari tanggal' : 'memakai tanggal') + '</span>' +
+            '<span class="kecil fm-pakai">' + (f[4] === 'rentang' ? 'memakai periode' : f[4] === 'minggu' ? 'minggu dari tanggal' : f[4] === 'ompreng' ? 'jam dari ritase tanggal itu' : 'memakai tanggal') + '</span>' +
+            (f[4] === 'ompreng' ? '<div class="fm-n"><select data-kertas aria-label="Kertas"><option value="A4">A4 · 10 label</option><option value="F4">F4 · 10 label</option></select><select data-warna aria-label="Warna"><option value="WARNA">Berwarna</option><option value="HITAM_PUTIH">Hitam putih</option></select><input data-lembar inputmode="numeric" value="1" aria-label="Lembar per jam" style="width:60px"><span class="kecil mute">lembar per jam</span></div>' : '') +
             (f[4] === 'label' ? '<label class="fm-n"><input data-n="' + f[0] + '" inputmode="numeric" value="' + (f[0] === 'LABEL_OMPRENG' ? '' : '24') + '" placeholder="per porsi" aria-label="Jumlah label"><span class="kecil mute">' + (f[0] === 'LABEL_OMPRENG' ? 'label per instansi (kosong = sesuai porsi)' : 'label per cetak') + '</span></label>' : '') + '</div>' +
             '<button class="btn kecil utama" data-fm="' + f[0] + '" data-mode="' + f[4] + '">PDF</button></div>';
         }).join('') + '</div>';
@@ -826,6 +827,7 @@
       var j = b.dataset.fm, d = { jenis: j, organoleptik: j === 'DISTRIBUSI' };
       if (b.dataset.mode === 'rentang') { d.dari = $('#fm_d').value; d.sampai = $('#fm_s').value; } else d.tanggal = $('#fm_t').value;
       if (b.dataset.mode === 'label') d.jumlah = ($('[data-n="' + j + '"]', w) || {}).value || '';
+      if (b.dataset.mode === 'ompreng') { d.kertas = $('[data-kertas]', w).value; d.warna = $('[data-warna]', w).value; d.lembar = $('[data-lembar]', w).value; }
       unduhFormulir(b, d);
     }; });
   }
