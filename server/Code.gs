@@ -24,9 +24,9 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '1.39.0';
+var VERSI = '1.40.0';
 var VERSI_RILIS = '2026-12-27';
-var VERSI_SKEMA = 27;
+var VERSI_SKEMA = 28;
 var ZONA_BAWAAN = 'Asia/Jakarta';
 
 var META = ['sppg_id', 'dibuat_pada', 'dibuat_oleh', 'diubah_pada', 'diubah_oleh', 'dihapus'];
@@ -215,7 +215,9 @@ var PERAN_BAWAAN = [
   { kode: 'CHEF', nama: 'Juru Utama Masak', ket: 'Kepala juru masak (chef)',
     hak: 'BERANDA:LIHAT:SEMUA,MENU:LIHAT:SEMUA,JADWAL:LIHAT:SEMUA,KEHADIRAN:LIHAT:SEMUA,PENERIMA:LIHAT:SEMUA,GUDANG:UBAH:DIRI,PENILAIAN:UBAH:DIVISI,INFORMASI:LIHAT:SEMUA' },
   { kode: 'KOORDINATOR', nama: 'Koordinator', ket: 'Kepala divisi',
-    hak: 'BERANDA:LIHAT:DIVISI,JADWAL:UBAH:DIVISI,KEHADIRAN:UBAH:DIVISI,ORANG:LIHAT:DIVISI,GUDANG:UBAH:DIRI,PENILAIAN:UBAH:DIVISI,INFORMASI:LIHAT:SEMUA' },
+    hak: 'BERANDA:LIHAT:DIVISI,JADWAL:LIHAT:DIVISI,KEHADIRAN:LIHAT:DIVISI,ORANG:LIHAT:DIVISI,GUDANG:UBAH:DIRI,PENILAIAN:UBAH:DIVISI,INFORMASI:LIHAT:SEMUA' },
+  { kode: 'ADMINISTRASI', nama: 'Administrasi', ket: 'Staf divisi Administrasi: membuat jadwal, menyetujui izin & koreksi absen, dokumen',
+    hak: 'BERANDA:LIHAT:SEMUA,JADWAL:UBAH:SEMUA,KEHADIRAN:UBAH:SEMUA,ORANG:LIHAT:SEMUA,PENERIMA:LIHAT:SEMUA,DOKUMEN:UBAH:SEMUA,PENILAIAN:LIHAT:SEMUA,INFORMASI:UBAH:SEMUA' },
   { kode: 'GUDANG', nama: 'Petugas Gudang', ket: 'Stok dan bahan',
     hak: 'BERANDA:LIHAT:DIRI,MENU:LIHAT:SEMUA,GUDANG:UBAH:SEMUA,INFORMASI:LIHAT:SEMUA' },
   { kode: 'RELAWAN', nama: 'Relawan', ket: 'Semua relawan',
@@ -510,8 +512,17 @@ function pastikanSkema_(paksa) {
     Object.keys(_memo).forEach(function (k) { if (/^__dbK:/.test(k)) simpanMemo[k] = _memo[k]; });
     _memo = simpanMemo;
     kosongkanCache();
-    if (sudahDisiapkan_()) { var c0 = { akun: null }; seedPeran_(c0); seedPengaturan_(c0); seedAturanKolom_(c0); seedTemplate_(c0); seedPejabat_(c0); }
+    if (sudahDisiapkan_()) { var c0 = { akun: null }; seedPeran_(c0); seedPengaturan_(c0); seedAturanKolom_(c0); seedTemplate_(c0); seedPejabat_(c0); migrasiHakKoordinator_(c0, props); }
   });
+}
+
+/** 1.40 (sekali): Koordinator tidak lagi membuat jadwal/mengoreksi langsung; cukup melihat divisinya dan mengajukan koreksi. Bisa diubah lagi di Pengaturan › Peran. */
+function migrasiHakKoordinator_(ctx, props) {
+  if (props.getProperty('MIGRASI_KOORD_140') === 'YA') return;
+  var pr = baca_('PERAN', function (x) { return x.kode === 'KOORDINATOR'; })[0];
+  if (pr) baca_('HAK', function (h) { return h.peran_id === pr.id && (h.modul === 'JADWAL' || h.modul === 'KEHADIRAN') && (h.tingkat === 'UBAH' || h.tingkat === 'SETUJU'); })
+    .forEach(function (h) { ubah_('HAK', h.id, { tingkat: 'LIHAT' }, ctx, true); });
+  props.setProperty('MIGRASI_KOORD_140', 'YA');
 }
 
 /** Membaca sheet sebagai daftar objek (semua nilai teks). _r = nomor baris. Termasuk baris terhapus. */
@@ -1873,11 +1884,18 @@ function aFotoProfil(d, ctx) {
   if (f.length > 48000) throw galat_('DATA', 'Foto terlalu besar. Pilih foto lain atau potong lebih kecil.');
   if (asli && !f) asli = '';
   if (asli) periksaHd_(asli);
-  if (!ctx.orang || !ctx.orang.id) throw galat_('AKSES', 'Akun ini belum terhubung ke data orang.');
+  // 1.40: Admin / pengelola orang boleh mengunggah pas foto petugas lain (untuk kartu) bila petugas belum punya foto.
+  var tid = ctx.orang && ctx.orang.id;
+  if (d.orang_id && d.orang_id !== tid) {
+    if (!(ctx.admin || (ctx.hak.ORANG && ctx.hak.ORANG.cakupan === 'SEMUA' && TINGKAT[ctx.hak.ORANG.tingkat] >= 2))) throw galat_('AKSES', 'Hanya Admin atau pengelola data orang.');
+    if (!cari_('ORANG', d.orang_id)) throw galat_('TIDAK_ADA', 'Orang tidak ditemukan.');
+    tid = d.orang_id;
+  }
+  if (!tid) throw galat_('AKSES', 'Akun ini belum terhubung ke data orang.');
   return denganKunci_(function () {
-    ubah_('ORANG', ctx.orang.id, { foto_url: f }, ctx, true);
-    try { if (asli) simpanHd_('foto-' + ctx.orang.id, asli); else hapusHd_('foto-' + ctx.orang.id); } catch (e) { if (asli) throw e; }
-    audit_(ctx, 'UBAH', 'ORANG', ctx.orang.id, { foto_url: f ? 'foto profil diganti' + (asli ? ' (resolusi tinggi)' : '') : 'foto profil dihapus' });
+    ubah_('ORANG', tid, { foto_url: f }, ctx, true);
+    try { if (asli) simpanHd_('foto-' + tid, asli); else hapusHd_('foto-' + tid); } catch (e) { if (asli) throw e; }
+    audit_(ctx, 'UBAH', 'ORANG', tid, { foto_url: f ? 'foto profil diganti' + (asli ? ' (resolusi tinggi)' : '') + (tid !== (ctx.orang && ctx.orang.id) ? ' oleh pengelola' : '') : 'foto profil dihapus' });
     return { foto: f, hd: !!asli };
   });
 }
@@ -2285,11 +2303,13 @@ skema_('KOREKSI', { awalan: 'KOR', kolom: [
 ]});
 skema_('PENGAJUAN', { awalan: 'AJN', kolom: [
   { k: 'id' }, { k: 'orang_id', t: 't', w: 1 },
-  { k: 'jenis', l: 'Jenis', t: 'p', p: ['IZIN', 'SAKIT', 'CUTI', 'TUKAR'], pl: ['Izin', 'Sakit', 'Cuti', 'Tukar shift'], w: 1 },
+  { k: 'jenis', l: 'Jenis', t: 'p', p: ['IZIN', 'SAKIT', 'CUTI', 'TUKAR', 'KOREKSI'], pl: ['Izin', 'Sakit', 'Cuti', 'Tukar shift', 'Koreksi absen'], w: 1 },
   { k: 'dari', l: 'Dari tanggal', t: 'd', w: 1 }, { k: 'sampai', l: 'Sampai tanggal', t: 'd', w: 1 },
   { k: 'alasan', l: 'Alasan', t: 'tp', w: 1 }, { k: 'rekan_id', l: 'Rekan pengganti', t: 't' }, { k: 'berkas_id', t: 't' },
   { k: 'status', t: 'p', p: ['MENUNGGU', 'DISETUJUI', 'DITOLAK', 'DIBATALKAN'], bawaan: 'MENUNGGU' },
-  { k: 'diputus_oleh', t: 't' }, { k: 'catatan', t: 't' }
+  { k: 'diputus_oleh', t: 't' }, { k: 'catatan', t: 't' },
+  // 1.40: pengajuan koreksi absen (oleh relawan sendiri atau koordinator untuk rekan divisinya)
+  { k: 'jadwal_id', t: 't' }, { k: 'usul_status', t: 't' }, { k: 'jam_masuk', t: 't' }, { k: 'jam_pulang', t: 't' }, { k: 'diajukan_oleh', t: 't' }
 ]});
 
 skema_('TARIF', { awalan: 'TRF', modul: 'UPAH', judul: 'Insentif relawan per hari', kolom: [
@@ -2371,7 +2391,7 @@ skema_('DOKUMEN_PIHAK', { awalan: 'DPH', kolom: [
   { k: 'id' }, { k: 'dokumen_id', t: 't', w: 1 }, { k: 'urutan', t: 'n' }, { k: 'sebagai', t: 't', w: 1 },
   { k: 'orang_id', t: 't' }, { k: 'nama', t: 't' }, { k: 'jabatan', t: 't' },
   { k: 'status', t: 'p', p: ['MENUNGGU', 'SUDAH'], bawaan: 'MENUNGGU' }, { k: 'waktu', t: 't' }, { k: 'gambar', t: 'tp', maks: 48000 },
-  { k: 'kode', t: 't' }, { k: 'cara', t: 'p', p: ['', 'DIGITAL', 'BASAH'] }, { k: 'berkas_id', t: 't' }
+  { k: 'kode', t: 't' }, { k: 'cara', t: 'p', p: ['', 'DIGITAL', 'BASAH', 'OTOMATIS'] }, { k: 'berkas_id', t: 't' }
 ]});
 skema_('TTD_ORANG', { awalan: 'TTD', kolom: [
   { k: 'id' }, { k: 'orang_id', t: 't', w: 1 }, { k: 'gambar', t: 'tp', w: 1, maks: 48000 }
@@ -2712,6 +2732,27 @@ function pejabatNama_(kode) {
   return pj.orang_id ? namaOrang_(pj.orang_id) || pj.nama || '' : pj.nama || '';
 }
 function pejabatJabatan_(kode, cadangan) { var pj = baca_('PEJABAT', function (x) { return x.kode === kode; })[0]; return (pj && pj.nama_jabatan) || cadangan; }
+/** 1.40: tanda tangan tersimpan milik pejabat staf (untuk tanda tangan otomatis). Kosong bila dimatikan atau belum disimpan. */
+var KODE_BUKAN_STAF = ['PIC', 'KEPALA_SEKOLAH', 'PIHAK_KEDUA', 'DIRI'];
+function ttdOtomatisAktif_() { return String(nilaiPengaturan_('DOKUMEN_TTD_OTOMATIS') || 'YA').toUpperCase() !== 'TIDAK'; }
+function ttdPejabat_(kode) {
+  if (!kode || KODE_BUKAN_STAF.indexOf(kode) >= 0 || !ttdOtomatisAktif_()) return '';
+  var pj = baca_('PEJABAT', function (x) { return x.kode === kode && x.status !== 'NONAKTIF'; })[0];
+  if (!pj || !pj.orang_id) return '';
+  var t = baca_('TTD_ORANG', function (x) { return x.orang_id === pj.orang_id; })[0];
+  return t && t.gambar ? t.gambar : '';
+}
+function stempelUntuk_(kode) {
+  var g = String(nilaiPengaturan_('STEMPEL_GAMBAR') || '');
+  if (!/^data:image\//.test(g)) return '';
+  return String(nilaiPengaturan_('STEMPEL_PADA') || 'KEPALA_SPPG').split(',').map(function (x) { return x.trim(); }).indexOf(kode) >= 0 ? g : '';
+}
+/** Isi kotak tanda tangan formulir: stempel + tanda tangan bila ada. */
+function ttdGambarHtml_(kode) {
+  var t = ttdPejabat_(kode); if (!t) return '';
+  var st = stempelUntuk_(kode);
+  return '<div class="ttd-isi">' + (st ? '<img class="stp" src="' + st + '">' : '') + '<img class="tt" src="' + t + '"></div>';
+}
 /** Ritase aktif, diurutkan, dengan peta instansi → { armada, kendaraan, kurir, ritase, jam }. */
 function ritaseAktif_() {
   var baris = baca_('RITASE', function (x) { return x.status !== 'NONAKTIF'; }).sort(function (a, b) {
@@ -2756,13 +2797,15 @@ function cssForm_(lanskap) {
     'h1{font-size:14px;text-align:center;margin:8px 0 2px;letter-spacing:.3px}h2{font-size:12px;margin:12px 0 4px}.sub{text-align:center;font-size:11px;margin:0 0 10px}' +
     'table.t{width:100%;border-collapse:collapse;margin:4px 0 10px}table.t td,table.t th{border:1px solid #666;padding:4px 5px;font-size:10.5px;vertical-align:middle}table.t th{background:#eef1f6}' +
     '.c{text-align:center}.r{text-align:right}.b{font-weight:bold}.kecil{font-size:9.5px;color:#444}.hal{page-break-before:always}.isi td{padding:2px 4px;font-size:11px;vertical-align:top}' +
-    'table.ttd{width:100%;margin-top:14px;border-collapse:collapse}table.ttd td{text-align:center;vertical-align:top;font-size:10.5px;padding:0 6px}.ttd .ruang{height:52px}.ttd .nama{font-weight:bold;text-decoration:underline}' +
+    'table.ttd{width:100%;margin-top:14px;border-collapse:collapse}table.ttd td{text-align:center;vertical-align:top;font-size:10.5px;padding:0 6px}.ttd .ruang{height:52px;padding:0}.ttd-isi{height:66px;margin:2px 0 -16px;white-space:nowrap}.ttd-isi img{vertical-align:middle}.ttd-isi .tt{max-height:66px;max-width:170px}.ttd-isi .stp{height:62px;width:62px;margin-right:-34px;opacity:.85}.ttd .nama{font-weight:bold;text-decoration:underline}' +
     '.kotak{display:inline-block;width:9px;height:9px;border:1px solid #333;margin:0 3px -1px 0}</style>';
 }
 function halForm_(isi, lanskap) { return '<html><head><meta charset="utf-8">' + cssForm_(lanskap) + '</head><body>' + isi + '</body></html>'; }
 /** Blok tanda tangan: [[label atas, nama (boleh kosong → garis), jabatan]] */
 function ttdForm_(kol) {
-  return '<table class="ttd"><tr>' + kol.map(function (k) { return '<td>' + escH_(k[0]) + '</td>'; }).join('') + '</tr><tr>' + kol.map(function () { return '<td class="ruang"></td>'; }).join('') + '</tr><tr>' +
+  // 1.40: kolom berisi nama pejabat staf → kodenya dicari, lalu tanda tangan (dan stempel) dipasang otomatis.
+  var pj = baca_('PEJABAT', function (x) { return x.status !== 'NONAKTIF'; }), kodeDari = function (k) { if (k[3]) return k[3]; if (!k[1]) return ''; var x = pj.filter(function (y) { return (y.orang_id ? namaOrang_(y.orang_id) || y.nama : y.nama) === k[1]; })[0]; return x ? x.kode : ''; };
+  return '<table class="ttd"><tr>' + kol.map(function (k) { return '<td>' + escH_(k[0]) + '</td>'; }).join('') + '</tr><tr>' + kol.map(function (k) { return '<td class="ruang">' + ttdGambarHtml_(kodeDari(k)) + '</td>'; }).join('') + '</tr><tr>' +
     kol.map(function (k) { return '<td>' + (k[1] ? '<span class="nama">' + escH_(k[1]) + '</span>' : '( .................................... )') + '<br>' + escH_(k[2] || '') + '</td>'; }).join('') + '</tr></table>';
 }
 function kopForm_() { try { return kopHtml_(); } catch (e) { return ''; } }
@@ -2807,7 +2850,7 @@ function htmlBastSj_(t, ins, q, r, nomor) {
   return kopForm_() + '<h1>BERITA ACARA PENERIMAAN PAKET MAKANAN</h1><p class="sub b">PROGRAM MAKAN BERGIZI GRATIS<br><span style="font-weight:normal">Nomor: ' + e(nomor || '........./BAST/........./' + ROMAWI[Number(t.slice(5, 7)) - 1] + '/' + t.slice(0, 4)) + '</span></p>' +
     '<p style="line-height:1.6;text-align:justify">Pada hari <b>' + e(HARI_ID[hariKe_(t)].toUpperCase()) + '</b> tanggal <b>' + e(tglPanjang_(t).toUpperCase()) + '</b> pukul ........ WIB, telah <b>DITERIMA</b> paket makanan bergizi sejumlah <b>' + n + ' paket</b> (' + q.kecil + ' porsi kecil, ' + q.besar + ' porsi besar) dari Satuan Pelayanan Pemenuhan Gizi (SPPG) ' + e(sppg.replace(/^SPPG\s+/, '')) + ' kepada <b>' + e(ins.nama) + '</b>. Baik dikonsumsi maksimal ' + jamKonsumsi_() + ' jam setelah diterima.</p>' +
     '<table class="ttd"><tr><td>Yang menyerahkan:</td><td>Diterima oleh:</td><td>Mengetahui:</td></tr><tr><td style="text-align:left">' + pengirim + '</td><td style="text-align:left"><table class="isi"><tr><td>Nama</td><td>: ....................................</td></tr><tr><td>No. Telp</td><td>: ....................................</td></tr></table></td><td></td></tr>' +
-    '<tr><td class="ruang"></td><td></td><td></td></tr><tr><td>( .................................... )<br>Driver / Asisten Driver</td><td>( .................................... )<br>' + (ins.jenis === 'POSYANDU' ? 'Ketua Posyandu / PIC' : 'Kepala Sekolah / PIC') + '</td><td>' + (pejabatNama_('KEPALA_SPPG') ? '<span class="nama">' + e(pejabatNama_('KEPALA_SPPG')) + '</span>' : '( .................................... )') + '<br>' + e(pejabatJabatan_('KEPALA_SPPG', 'Kepala SPPG')) + '</td></tr></table>' +
+    '<tr><td class="ruang"></td><td></td><td class="ruang">' + ttdGambarHtml_('KEPALA_SPPG') + '</td></tr><tr><td>( .................................... )<br>Driver / Asisten Driver</td><td>( .................................... )<br>' + (ins.jenis === 'POSYANDU' ? 'Ketua Posyandu / PIC' : 'Kepala Sekolah / PIC') + '</td><td>' + (pejabatNama_('KEPALA_SPPG') ? '<span class="nama">' + e(pejabatNama_('KEPALA_SPPG')) + '</span>' : '( .................................... )') + '<br>' + e(pejabatJabatan_('KEPALA_SPPG', 'Kepala SPPG')) + '</td></tr></table>' +
     '<div style="border-top:1px dashed #999;margin:16px 0 8px"></div><h1>SURAT JALAN</h1>' + (r ? '<p class="sub">' + e(r.armada) + ' · ritase ' + e(r.ritase) + (r.jam_berangkat ? ' · berangkat ' + e(r.jam_berangkat) : '') + (r.jam_ambil ? ' · ambil ompreng ' + e(r.jam_ambil) : '') + '</p>' : '') +
     '<p class="b" style="margin:6px 0 2px">A. PENGANTARAN</p><table class="t">' + kepalaSj + baris + '</table><p class="b" style="margin:6px 0 2px">B. PENGAMBILAN</p><table class="t">' + kepalaSj + baris + '</table>' +
     ttdForm_([['Yang mengambil:', r && r.kurir ? r.kurir : '', 'Driver / Asisten Driver'], ['Diverifikasi oleh:', pejabatNama_('ASLAP'), pejabatJabatan_('ASLAP', 'Asisten Lapangan')], ['Mengetahui:', pejabatNama_('KEPALA_SPPG'), pejabatJabatan_('KEPALA_SPPG', 'Kepala SPPG')]]);
@@ -3960,7 +4003,9 @@ function aJadwalDaftar(d, ctx) {
     hari: hari.map(function (t) { var o = hariOperasional_(t); return { tanggal: t, buka: o.buka, keterangan: o.keterangan, diatur: o.diatur, tetapDivisi: o.tetapDivisi, tetapOrang: o.tetapOrang }; }),
     divisi: baca_('DIVISI', function (x) { return x.status === 'AKTIF'; }).map(function (x) { return { id: x.id, nama: x.nama, kuota_libur: angka_(x.kuota_libur), tetap_masuk: x.tetap_masuk === 'YA' }; }),
     shift: baca_('SHIFT', function (x) { return x.status === 'AKTIF'; }).map(function (x) { return { id: x.id, nama: x.nama, jam: x.jam_mulai + '–' + x.jam_selesai }; }),
-    orang: izin ? [] : baca_('RELAWAN', function (r) { return r.status === 'AKTIF'; }).map(function (r) { return { id: r.orang_id, nama: (orang[r.orang_id] || {}).nama, divisi_id: r.divisi_id }; }),
+    orang: baca_('RELAWAN', function (r) { return r.status === 'AKTIF' && (!izin || izin.indexOf(r.orang_id) >= 0) && (!d.divisi_id || r.divisi_id === d.divisi_id); })
+      .map(function (r) { return { id: r.orang_id, nama: (orang[r.orang_id] || {}).nama || '', divisi_id: r.divisi_id, divisi: (divisi[r.divisi_id] || {}).nama || '' }; })
+      .sort(function (a, b) { return a.divisi.localeCompare(b.divisi) || a.nama.localeCompare(b.nama); }),
     bolehUbah: TINGKAT[ctx.hak.JADWAL.tingkat] >= 2 && ctx.hak.JADWAL.cakupan !== 'DIRI'
   };
 }
@@ -3982,6 +4027,69 @@ function aJadwalUbah(d, ctx) {
     var sh = cari_('SHIFT', d.shift_id); if (!sh) throw galat_('ISIAN', 'Pilih shift.');
     var w2 = waktuShift_(sh, d.tanggal);
     return tambah_('JADWAL', { orang_id: d.orang_id, tanggal: d.tanggal, shift_id: d.shift_id, mulai: w2.mulai, selesai: w2.selesai, status: 'TERJADWAL', sumber: 'MANUAL', catatan: d.catatan || '' }, ctx);
+  });
+}
+
+/**
+ * 1.40: jadwal fleksibel.
+ * aksi 'ubah'  : ids[] → status / shift_id / catatan sekaligus.
+ * aksi 'tambah': orang_ids[] × tanggal dari..sampai dengan satu shift (hari libur dilewati kecuali tetap masuk).
+ * aksi 'salin' : salin jadwal minggu sumber (Senin) ke minggu tujuan; yang sudah ada tidak digandakan.
+ */
+function aJadwalMassal(d, ctx) {
+  if (TINGKAT[ctx.hak.JADWAL.tingkat] < 2 || ctx.hak.JADWAL.cakupan === 'DIRI') throw galat_('AKSES', 'Anda tidak punya izin untuk ini.');
+  return denganKunci_(function () {
+    var izin = cakupanOrang_(ctx, 'JADWAL'), hasil = { diubah: 0, dibuat: 0, dilewati: 0 };
+    var boleh = function (oid) { return !izin || izin.indexOf(oid) >= 0; };
+    var sudahAda = function (oid, t, sid) { return baca_('JADWAL', function (x) { return x.orang_id === oid && x.tanggal === t && x.shift_id === sid; })[0]; };
+    if (d.aksi === 'ubah') {
+      var ids = [].concat(d.ids || []); if (!ids.length) throw galat_('ISIAN', 'Pilih jadwal yang diubah.');
+      if (ids.length > 500) throw galat_('ISIAN', 'Paling banyak 500 jadwal sekali ubah.');
+      var sh = d.shift_id ? cari_('SHIFT', d.shift_id) : null; if (d.shift_id && !sh) throw galat_('ISIAN', 'Shift tidak ditemukan.');
+      ids.forEach(function (id) {
+        var j = cari_('JADWAL', id); if (!j || !boleh(j.orang_id)) { hasil.dilewati++; return; }
+        var patch = {};
+        if (d.status) patch.status = d.status;
+        if (sh && sh.id !== j.shift_id) { if (sudahAda(j.orang_id, j.tanggal, sh.id)) { hasil.dilewati++; return; } var w = waktuShift_(sh, j.tanggal); patch.shift_id = sh.id; patch.mulai = w.mulai; patch.selesai = w.selesai; }
+        if (d.catatan !== undefined && d.catatan !== '') patch.catatan = d.catatan;
+        if (!Object.keys(patch).length) { hasil.dilewati++; return; }
+        ubah_('JADWAL', j.id, patch, ctx); hasil.diubah++;
+      });
+      lepasCacheKotor_(); return hasil;
+    }
+    if (d.aksi === 'tambah') {
+      var orang = [].concat(d.orang_ids || []).filter(boleh), s2 = cari_('SHIFT', d.shift_id);
+      if (!orang.length) throw galat_('ISIAN', 'Pilih relawan.'); if (!s2) throw galat_('ISIAN', 'Pilih shift.');
+      var hari = rentang_(d.dari, d.sampai || d.dari); if (hari.length > 62) throw galat_('ISIAN', 'Rentang paling lama 62 hari.');
+      hari.forEach(function (t) {
+        var ho = hariOperasional_(t);
+        orang.forEach(function (oid) {
+          var r = baca_('RELAWAN', function (x) { return x.orang_id === oid; })[0] || { orang_id: oid };
+          if (!ho.buka && !d.termasukLibur && !tetapMasukLibur_(ho, r)) { hasil.dilewati++; return; }
+          if (sudahAda(oid, t, s2.id)) { hasil.dilewati++; return; }
+          var w = waktuShift_(s2, t);
+          tambah_('JADWAL', { orang_id: oid, tanggal: t, shift_id: s2.id, mulai: w.mulai, selesai: w.selesai, status: 'TERJADWAL', sumber: 'MANUAL', catatan: d.catatan || '' }, ctx, true); hasil.dibuat++;
+        });
+      });
+      lepasCacheKotor_(); return hasil;
+    }
+    if (d.aksi === 'salin') {
+      if (!d.dari || !d.ke) throw galat_('ISIAN', 'Pilih minggu sumber dan tujuan.');
+      var geser = Math.round((new Date(d.ke + 'T00:00:00') - new Date(d.dari + 'T00:00:00')) / 864e5);
+      if (!geser) throw galat_('ISIAN', 'Minggu sumber dan tujuan sama.');
+      var sumber = baca_('JADWAL', function (x) { return x.tanggal >= d.dari && x.tanggal <= geserTgl_(d.dari, 6) && x.status !== 'BATAL' && boleh(x.orang_id); });
+      if (d.divisi_id) sumber = sumber.filter(function (x) { var r = baca_('RELAWAN', function (y) { return y.orang_id === x.orang_id; })[0]; return r && r.divisi_id === d.divisi_id; });
+      sumber.forEach(function (x) {
+        var t = geserTgl_(x.tanggal, geser), ho = hariOperasional_(t), sh3 = cari_('SHIFT', x.shift_id);
+        var r = baca_('RELAWAN', function (y) { return y.orang_id === x.orang_id; })[0] || { orang_id: x.orang_id };
+        if (!sh3 || (!ho.buka && !tetapMasukLibur_(ho, r)) || sudahAda(x.orang_id, t, x.shift_id)) { hasil.dilewati++; return; }
+        var w = waktuShift_(sh3, t), st = ['IZIN', 'SAKIT', 'CUTI'].indexOf(x.status) >= 0 ? 'TERJADWAL' : x.status;
+        if (!d.pratinjau) tambah_('JADWAL', { orang_id: x.orang_id, tanggal: t, shift_id: x.shift_id, mulai: w.mulai, selesai: w.selesai, status: st, sumber: 'SALIN', catatan: '' }, ctx, true);
+        hasil.dibuat++;
+      });
+      lepasCacheKotor_(); return hasil;
+    }
+    throw galat_('ISIAN', 'Aksi tidak dikenal.');
   });
 }
 
@@ -4318,7 +4426,7 @@ function aKoreksiBatal(d, ctx) {
 function aShiftSaya(d, ctx) {
   var t0 = hariIni_(), t1 = geserTgl_(t0, 13);
   var shift = peta_('SHIFT');
-  var jad = baca_('JADWAL', function (j) { return j.orang_id === ctx.akun.orang_id && j.tanggal >= geserTgl_(t0, -1) && j.tanggal <= t1; });
+  var jad = baca_('JADWAL', function (j) { return j.orang_id === ctx.akun.orang_id && j.tanggal >= geserTgl_(t0, -7) && j.tanggal <= t1; });
   var ids = {}; jad.forEach(function (j) { ids[j.id] = 1; });
   var scans = baca_('SCAN', function (s) { return ids[s.jadwal_id]; }), kor = baca_('KOREKSI', function (k) { return ids[k.jadwal_id]; });
   var kini = menit_(jamKini_());
@@ -4336,6 +4444,7 @@ function aShiftSaya(d, ctx) {
 }
 
 function aPengajuanKirim(d, ctx) {
+  if (d.jenis === 'KOREKSI') return ajukanKoreksiAbsen_(d, ctx);
   return denganKunci_(function () {
     var data = { orang_id: ctx.akun.orang_id, jenis: d.jenis, dari: d.dari, sampai: d.sampai || d.dari, alasan: d.alasan, rekan_id: d.rekan_id || '', status: 'MENUNGGU' };
     if (d.jenis === 'TUKAR' && !d.rekan_id) throw galat_('ISIAN', 'Pilih rekan pengganti.');
@@ -4345,10 +4454,26 @@ function aPengajuanKirim(d, ctx) {
   });
 }
 
+/** 1.40: koreksi absen diajukan (relawan untuk dirinya, koordinator untuk rekan divisinya), diputuskan Admin/Administrasi. */
+function ajukanKoreksiAbsen_(d, ctx) {
+  var j = cari_('JADWAL', d.jadwal_id); if (!j) throw galat_('TIDAK_ADA', 'Jadwal tidak ditemukan.');
+  var izin = cakupanOrang_(ctx, 'KEHADIRAN');
+  if (j.orang_id !== ctx.akun.orang_id && (ctx.hak.KEHADIRAN.cakupan === 'DIRI' || (izin && izin.indexOf(j.orang_id) < 0))) throw galat_('AKSES', 'Hanya untuk diri sendiri atau rekan divisi Anda.');
+  if (['HADIR', 'TERLAMBAT', 'ALFA', 'IZIN', 'SAKIT', 'CUTI', 'LIBUR_GILIRAN', 'BATAL'].indexOf(d.status) < 0) throw galat_('ISIAN', 'Pilih status yang benar.');
+  if ((d.status === 'HADIR' || d.status === 'TERLAMBAT') && !d.jam_masuk) throw galat_('ISIAN', 'Isi jam masuk.');
+  if (String(d.alasan || '').trim().length < 5) throw galat_('ISIAN', 'Tulis alasan koreksi (minimal 5 huruf).');
+  return denganKunci_(function () {
+    if (baca_('PENGAJUAN', function (p) { return p.jenis === 'KOREKSI' && p.jadwal_id === j.id && p.status === 'MENUNGGU'; }).length) throw galat_('ISIAN', 'Koreksi untuk jadwal ini sedang menunggu keputusan.');
+    return tambah_('PENGAJUAN', { orang_id: j.orang_id, jenis: 'KOREKSI', dari: j.tanggal, sampai: j.tanggal, alasan: String(d.alasan).slice(0, 500), status: 'MENUNGGU',
+      jadwal_id: j.id, usul_status: d.status, jam_masuk: d.jam_masuk || '', jam_pulang: d.jam_pulang || '', diajukan_oleh: ctx.akun.orang_id }, ctx);
+  });
+}
+
 function aPengajuanDaftar(d, ctx) {
   var izin = cakupanOrang_(ctx, 'KEHADIRAN');
   return baca_('PENGAJUAN', function (p) { return (!izin || izin.indexOf(p.orang_id) >= 0) && (d.semua || p.status === 'MENUNGGU'); }).map(function (p) {
-    return { id: p.id, nama: namaOrang_(p.orang_id), jenis: p.jenis, dari: p.dari, sampai: p.sampai, alasan: p.alasan, rekan: p.rekan_id ? namaOrang_(p.rekan_id) : '', status: p.status, berkas_id: p.berkas_id, waktu: p.dibuat_pada };
+    return { id: p.id, nama: namaOrang_(p.orang_id), jenis: p.jenis, dari: p.dari, sampai: p.sampai, alasan: p.alasan, rekan: p.rekan_id ? namaOrang_(p.rekan_id) : '', status: p.status, berkas_id: p.berkas_id, waktu: p.dibuat_pada,
+      usul_status: p.usul_status || '', jam_masuk: p.jam_masuk || '', jam_pulang: p.jam_pulang || '', oleh: p.diajukan_oleh && p.diajukan_oleh !== p.orang_id ? namaOrang_(p.diajukan_oleh) : '' };
   }).reverse();
 }
 
@@ -4358,7 +4483,10 @@ function aPengajuanPutus(d, ctx) {
     var p = cari_('PENGAJUAN', d.id);
     if (!p || p.status !== 'MENUNGGU') throw galat_('TIDAK_ADA', 'Pengajuan tidak ditemukan atau sudah diputuskan.');
     var izin = cakupanOrang_(ctx, 'KEHADIRAN'); if (izin && izin.indexOf(p.orang_id) < 0) throw galat_('AKSES', 'Di luar divisi Anda.');
-    if (d.setuju) {
+    if (d.setuju && p.jenis === 'KOREKSI') {
+      if (!cari_('JADWAL', p.jadwal_id)) throw galat_('TIDAK_ADA', 'Jadwal yang dikoreksi sudah tidak ada.');
+      tambah_('KOREKSI', { jadwal_id: p.jadwal_id, status_baru: p.usul_status, jam_masuk: p.jam_masuk || '', jam_pulang: p.jam_pulang || '', alasan: p.alasan + ' (pengajuan ' + p.id + ')' }, ctx);
+    } else if (d.setuju) {
       rentang_(p.dari, p.sampai).forEach(function (t) {
         baca_('JADWAL', function (j) { return j.orang_id === p.orang_id && j.tanggal === t && j.status === 'TERJADWAL'; }).forEach(function (j) {
           if (p.jenis === 'TUKAR') {
@@ -5054,6 +5182,56 @@ function aPenilaianData(d, ctx) {
   return { periode: { id: per.id, nama: per.nama }, baris: baris, bolehNilai: TINGKAT[ctx.hak.PENILAIAN.tingkat] >= 2 && ctx.hak.PENILAIAN.cakupan !== 'DIRI' && ctx.hak.PENILAIAN.cakupan !== 'INSTANSI' };
 }
 
+/**
+ * 1.40: rekomendasi informasi/pengumuman dari data 14 hari terakhir:
+ * relawan (alfa, terlambat, lupa pulang, apresiasi), PIC (konfirmasi penerimaan, pendataan BNBA vs SPS).
+ * Nama orang hanya untuk tindak lanjut pengelola; teks pengumuman tidak menyebut nama.
+ */
+function aRekomendasiInfo(d, ctx) {
+  if (TINGKAT[ctx.hak.INFORMASI.tingkat] < 2 || ctx.hak.INFORMASI.cakupan !== 'SEMUA') throw galat_('AKSES', 'Hanya pengelola informasi.');
+  var t1 = hariIni_(), t0 = geserTgl_(t1, -13), hasil = [];
+  try {
+    var rk = rekapHadir_(t0, geserTgl_(t1, -1), null), alfa = [], telat = [], lupa = [], teladan = [];
+    Object.keys(rk).forEach(function (oid) {
+      var o = rk[oid], n = namaOrang_(oid); if (!n) return;
+      if (o.ALFA >= 2) alfa.push(n + ' (' + o.ALFA + '×)');
+      if (o.TERLAMBAT >= 3) telat.push(n + ' (' + o.TERLAMBAT + '×)');
+      if (o.LUPA_PULANG >= 2) lupa.push(n + ' (' + o.LUPA_PULANG + '×)');
+      if (o.HADIR >= 8 && !o.TERLAMBAT && !o.ALFA && !o.LUPA_PULANG) teladan.push(n);
+    });
+    if (alfa.length) hasil.push({ jenis: 'ALFA', warna: 'merah', sasaran: 'RELAWAN', judul: 'Pengingat kehadiran', alasan: alfa.length + ' relawan alfa 2 kali atau lebih dalam 14 hari', nama: alfa,
+      isi: 'Rekan-rekan relawan, mohon hadir sesuai jadwal. Bila berhalangan, ajukan izin/sakit lewat Portal (Kehadiran › Ajukan) paling lambat sebelum shift dimulai. Ketidakhadiran tanpa keterangan dicatat sebagai alfa dan memengaruhi penilaian serta insentif.' });
+    if (telat.length) hasil.push({ jenis: 'TERLAMBAT', warna: 'kuning', sasaran: 'RELAWAN', judul: 'Datang tepat waktu', alasan: telat.length + ' relawan terlambat 3 kali atau lebih dalam 14 hari', nama: telat,
+      isi: 'Mohon datang dan tempel kartu absen sebelum jam shift dimulai. Keterlambatan berulang memengaruhi nilai ketepatan waktu pada rapor kinerja.' });
+    if (lupa.length) hasil.push({ jenis: 'LUPA_PULANG', warna: 'kuning', sasaran: 'RELAWAN', judul: 'Jangan lupa absen pulang', alasan: lupa.length + ' relawan lupa absen pulang 2 kali atau lebih', nama: lupa,
+      isi: 'Setelah selesai bekerja, tempelkan kartu ke alat absen sekali lagi (tunggu 2 bunyi panjang = pulang tercatat). Absen pulang yang terlewat harus dikoreksi dan bisa menunda insentif.' });
+    if (teladan.length) hasil.push({ jenis: 'APRESIASI', warna: 'hijau', sasaran: 'RELAWAN', judul: 'Terima kasih atas kedisiplinan', alasan: teladan.length + ' relawan hadir tepat waktu tanpa alfa selama 14 hari', nama: teladan,
+      isi: 'Terima kasih kepada seluruh relawan yang hadir tepat waktu dan disiplin dua minggu terakhir. Pertahankan, semangat melayani makan bergizi untuk anak-anak dan ibu!' });
+  } catch (e) { console.warn('rekomendasi relawan: ' + e); }
+  try {
+    var kemarin = geserTgl_(t1, -1), hariOp = [];
+    for (var i = 1; i <= 5 && hariOp.length < 3; i++) { var tt = geserTgl_(t1, -i); if (hariOperasional_(tt).buka) hariOp.push(tt); }
+    var belum = [];
+    baca_('INSTANSI', function (x) { return x.status === 'AKTIF'; }).forEach(function (ins) {
+      var n = hariOp.filter(function (tt) { var p = porsiTanggal_(tt).per[ins.id]; return p && (p.kecil + p.besar) && !baca_('PENERIMAAN', function (y) { return y.instansi_id === ins.id && y.tanggal === tt; }).length; }).length;
+      if (n) belum.push(ins.nama + ' (' + n + ' hari)');
+    });
+    if (belum.length) hasil.push({ jenis: 'PENERIMAAN', warna: 'kuning', sasaran: 'PIC', judul: 'Konfirmasi penerimaan makanan', alasan: belum.length + ' instansi belum konfirmasi penerimaan pada ' + hariOp.length + ' hari operasional terakhir', nama: belum,
+      isi: 'Bapak/Ibu PIC, mohon konfirmasi penerimaan makanan setiap hari di Portal (Penerima manfaat › Konfirmasi penerimaan): jam terima, jumlah porsi, dan kondisi makanan. Konfirmasi ini menjadi bukti BAST dan dasar insentif PIC.' });
+  } catch (e2) { console.warn('rekomendasi penerimaan: ' + e2); }
+  try {
+    var kq = kuotaSps_(), kurang = [];
+    if (kq) Object.keys(kq.per).forEach(function (iid) {
+      var ins = cari_('INSTANSI', iid); if (!ins || ins.status !== 'AKTIF') return;
+      var ada = baca_('PENERIMA', function (y) { return y.instansi_id === iid && y.menerima !== 'TIDAK'; }).length;
+      if (ada < kq.per[iid]) kurang.push(ins.nama + ' (' + ada + '/' + kq.per[iid] + ')');
+    });
+    if (kurang.length) hasil.push({ jenis: 'BNBA', warna: 'biru', sasaran: 'PIC', judul: 'Lengkapi pendataan penerima manfaat', alasan: kurang.length + ' instansi pendataan BNBA belum sesuai SPS', nama: kurang,
+      isi: 'Bapak/Ibu PIC, mohon lengkapi data penerima manfaat (BNBA) di Portal (Penerima manfaat › Pendataan) sesuai jumlah pada SPS yang berlaku. Data lengkap diperlukan untuk laporan ke BGN.' });
+  } catch (e3) { console.warn('rekomendasi bnba: ' + e3); }
+  return { dari: t0, sampai: t1, saran: hasil };
+}
+
 function aPenilaianSimpan(d, ctx) {
   if (TINGKAT[ctx.hak.PENILAIAN.tingkat] < 2 || ctx.hak.PENILAIAN.cakupan === 'DIRI' || ctx.hak.PENILAIAN.cakupan === 'INSTANSI') throw galat_('AKSES', 'Anda tidak punya izin untuk ini.');
   var izin = cakupanOrang_(ctx, 'PENILAIAN');
@@ -5414,7 +5592,7 @@ function aPejabatDaftar(d, ctx) {
   return {
     pejabat: baca_('PEJABAT', function (x) { return x.status !== 'NONAKTIF'; }).map(function (x) {
       var h = penandaDariKode_(x.kode, {});
-      return { kode: x.kode, nama_jabatan: x.nama_jabatan, nama: h.nama, digital: !!h.orang_id };
+      return { kode: x.kode, nama_jabatan: x.nama_jabatan, nama: h.nama, digital: !!h.orang_id, orang_id: h.orang_id || '', ttdAda: !!(h.orang_id && baca_('TTD_ORANG', function (t) { return t.orang_id === h.orang_id && t.gambar; }).length) };
     }),
     khusus: KODE_TTD_KHUSUS.map(function (k) { return { kode: k[0], nama_jabatan: k[1] }; })
   };
@@ -5452,11 +5630,13 @@ function buatDokumen_(d, ctx) {
   }) : pihakDariTemplate_(tpl.penanda_tangan, d);
   pihak.forEach(function (x, i) {
     var o = x.orang_id ? cari_('ORANG', x.orang_id) : null;
-    if (o) beritahu_(akunOrang_([o.id]), 'Perlu tanda tangan', dok.judul + ' (' + dok.nomor + ')', '#/dokumen/ttd');
+    var otom = o && x.kode ? ttdPejabat_(x.kode) : '';
+    if (o && !otom) beritahu_(akunOrang_([o.id]), 'Perlu tanda tangan', dok.judul + ' (' + dok.nomor + ')', '#/dokumen/ttd');
     tambah_('DOKUMEN_PIHAK', { dokumen_id: dok.id, urutan: String(i + 1), sebagai: x.sebagai || 'Penanda tangan', orang_id: o ? o.id : '', nama: o ? o.nama : (x.nama || ''),
-      jabatan: x.jabatan || '', kode: x.kode || '', status: 'MENUNGGU' }, ctx);
+      jabatan: x.jabatan || '', kode: x.kode || '', status: otom ? 'SUDAH' : 'MENUNGGU', gambar: otom, cara: otom ? 'OTOMATIS' : '', waktu: otom ? jamKini_() : '' }, ctx);
+    if (otom) audit_(ctx, 'TTD_OTOMATIS', 'DOKUMEN', dok.id, { kode: x.kode, nama: o.nama });
   });
-  if (!pihak.length) ubah_('DOKUMEN', dok.id, { status: 'SELESAI' }, ctx, true);
+  if (!pihak.length) ubah_('DOKUMEN', dok.id, { status: 'SELESAI' }, ctx, true); else cekDokumenSelesai_(dok, ctx);
   return dok;
 }
 
@@ -5526,7 +5706,7 @@ function aDokumenLihat(d, ctx) {
     kop: kopHtml_(),
     pihak: baca_('DOKUMEN_PIHAK', function (y) { return y.dokumen_id === x.id; }).sort(function (a, b) { return angka_(a.urutan) - angka_(b.urutan); }).map(function (y) {
       return { id: y.id, sebagai: y.sebagai, nama: y.nama, jabatan: y.jabatan, status: y.status, waktu: y.waktu, gambar: y.gambar, saya: y.orang_id === ctx.akun.orang_id,
-        cara: y.cara, kode: y.kode, digital: !!y.orang_id, berkas_id: y.berkas_id };
+        cara: y.cara, kode: y.kode, digital: !!y.orang_id, berkas_id: y.berkas_id, stempel: y.status === 'SUDAH' ? stempelUntuk_(y.kode) : '' };
     }),
     bolehUbah: TINGKAT[ctx.hak.DOKUMEN.tingkat] >= 2 && x.status !== 'SELESAI'
   };
@@ -6172,16 +6352,18 @@ function penyetujuKehadiran_(orangId) {
     var a = cari_('AKUN', aid), r = a && baca_('RELAWAN', function (x) { return x.orang_id === a.orang_id; })[0];
     return r && r.divisi_id && r.divisi_id === rel.divisi_id;
   });
-  return akunPeran_(['ADMIN', 'ASLAP']).concat(koor).filter(function (x, i, arr) { return arr.indexOf(x) === i; });
+  // 1.40: Administrasi ikut memutuskan; koordinator tetap diberi tahu (melihat pengajuan divisinya).
+  return akunPeran_(['ADMIN', 'ASLAP', 'ADMINISTRASI']).concat(koor).filter(function (x, i, arr) { return arr.indexOf(x) === i; });
 }
 function akunPembuat_(baris) { return baris && baris.dibuat_oleh ? [baris.dibuat_oleh] : []; }
-var JENIS_IZIN = { IZIN: 'Izin', SAKIT: 'Sakit', CUTI: 'Cuti', TUKAR: 'Tukar shift' };
+var JENIS_IZIN = { IZIN: 'Izin', SAKIT: 'Sakit', CUTI: 'Cuti', TUKAR: 'Tukar shift', KOREKSI: 'Koreksi absen' };
 
 /** Notifikasi otomatis setelah aksi berhasil (semua diam bila Firebase belum diatur). */
 var SETELAH = {
   pengajuanKirim: function (d, ctx, h) {
-    beritahu_(penyetujuKehadiran_(ctx.akun.orang_id).filter(function (x) { return x !== ctx.akun.id; }), 'Pengajuan ' + (JENIS_IZIN[d.jenis] || 'izin').toLowerCase() + ' baru',
-      (ctx.orang.nama || '') + ' · ' + tglPanjang_(d.dari) + (d.sampai && d.sampai !== d.dari ? ' – ' + tglPanjang_(d.sampai) : ''), '#/kehadiran/pengajuan');
+    var dari = (h && h.dari) || d.dari, sampai = (h && h.sampai) || d.sampai, oid = (h && h.orang_id) || ctx.akun.orang_id;
+    beritahu_(penyetujuKehadiran_(oid).filter(function (x) { return x !== ctx.akun.id; }), 'Pengajuan ' + (JENIS_IZIN[d.jenis] || 'izin').toLowerCase() + ' baru',
+      namaOrang_(oid) + ' · ' + tglPanjang_(dari) + (sampai && sampai !== dari ? ' – ' + tglPanjang_(sampai) : ''), '#/kehadiran/pengajuan');
   },
   pengajuanPutus: function (d, ctx) {
     var p = cari_('PENGAJUAN', d.id); if (!p) return;
@@ -7783,7 +7965,11 @@ function ingatkanLegal_() {
   B.PEMORSIAN_KAPASITAS = ['400', 'Formulir pemorsian · kapasitas porsi per sesi pemorsian'];
   B.PEMORSIAN_SESI_MAKS = ['3', 'Formulir pemorsian · jumlah sesi bernomor; sisanya digabung jadi sesi Tambahan'];
   B.DISTRIBUSI_BATAS_KONSUMSI_JAM = ['1', 'BAST · makanan baik dikonsumsi maksimal sekian jam setelah diterima'];
+  B.DOKUMEN_TTD_OTOMATIS = ['YA', 'Tanda tangan pejabat staf (Kepala SPPG, ASLAP, Pengawas, Akuntan, dll.) langsung terpasang saat dokumen/formulir dibuat (YA/TIDAK). Hanya bila pejabat itu sudah menyimpan tanda tangan'];
+  B.STEMPEL_GAMBAR = ['', 'Gambar stempel SPPG (PNG, latar transparan). Diunggah di Pengaturan › Penanda tangan'];
+  B.STEMPEL_PADA = ['KEPALA_SPPG', 'Stempel dibubuhkan pada tanda tangan pejabat dengan kode ini (pisahkan dengan koma), mis. KEPALA_SPPG'];
   B.RFID_BUZZER = ['TINGGI', 'Jenis modul buzzer alat: TINGGI (bunyi saat sinyal HIGH, umumnya) atau RENDAH (modul low level trigger)'];
+  B.RFID_PESAN_DETIK = ['5', 'Lama tiap layar keterangan di alat setelah kartu ditempel (detik, 2–15). Keterangan tampil 2 layar, jadi total ± 2× angka ini'];
   B.RFID_LAYAR_ANGKA = ['JAM', 'Isi layar angka 4 digit di alat: JAM (jam besar) atau HADIR (jumlah hadir hari ini)'];
   KET_TABEL.RITASE = 'Jadwal ritase distribusi: armada, nomor polisi, kurir, jam berangkat/ambil, instansi tujuan.';
   KET_TABEL.SPS = 'Surat Penetapan KPM Sementara (SPS) dari BGN: nomor, tanggal, status aktif/diganti.';
@@ -8357,7 +8543,8 @@ function aRfid(d) {
     patch.rssi = String(angka_(d.rssi)); patch.menyala_detik = String(angka_(d.uptime)); patch.memori = String(angka_(d.heap)); patch.suhu_chip = String(Math.round(angka_(d.suhu)));
   }
   if (jenis === 'OTA') return otaPotongan_(d);
-  var dasar = { jam: kini, rfidAktif: nilaiPengaturan_('RFID_AKTIF') === 'YA', nama: teksLcd_(a.nama), siaga: a.siaga === 'YA' || siagaJam_(), angka: nilaiPengaturan_('RFID_LAYAR_ANGKA') || 'JAM', buzzer: nilaiPengaturan_('RFID_BUZZER') === 'RENDAH' ? 'RENDAH' : 'TINGGI' };
+  var dasar = { jam: kini, rfidAktif: nilaiPengaturan_('RFID_AKTIF') === 'YA', nama: teksLcd_(a.nama), siaga: a.siaga === 'YA' || siagaJam_(), angka: nilaiPengaturan_('RFID_LAYAR_ANGKA') || 'JAM', buzzer: nilaiPengaturan_('RFID_BUZZER') === 'RENDAH' ? 'RENDAH' : 'TINGGI',
+    pesanDetik: Math.max(2, Math.min(15, Math.round(angka_(nilaiPengaturan_('RFID_PESAN_DETIK') || 5)) || 5)) };
   return denganKunci_(function () {
     if (jenis === 'PING' && a.perintah) { patch.perintah = ''; patch.perintah_pada = ''; patch.perintah_isi = ''; }
     if (Object.keys(patch).length) ubah_('PERANGKAT_ABSEN', a.id, patch, { akun: null }, true);
@@ -8403,11 +8590,11 @@ function aRfid(d) {
   A('menuHariIni', null, null, aMenuHariIni); A('imporMenuAwal', 'MENU', 'UBAH', aImporMenuAwal);
   A('pesananBahan', null, null, aPesananBahan); A('pesananSimpan', 'GUDANG', 'UBAH', aPesananSimpan); A('notaUnggah', null, null, aNotaUnggah);
   A('notaDaftar', null, null, aNotaDaftar); A('notaPeriksa', null, null, aNotaPeriksa); A('pemasokAkun', 'ORANG', 'UBAH', aPemasokAkun);
-  A('jadwalBuat', 'JADWAL', 'UBAH', aJadwalBuat); A('jadwalDaftar', 'JADWAL', 'LIHAT', aJadwalDaftar); A('jadwalUbah', 'JADWAL', 'UBAH', aJadwalUbah);
+  A('jadwalBuat', 'JADWAL', 'UBAH', aJadwalBuat); A('jadwalDaftar', 'JADWAL', 'LIHAT', aJadwalDaftar); A('jadwalUbah', 'JADWAL', 'UBAH', aJadwalUbah); A('jadwalMassal', 'JADWAL', 'UBAH', aJadwalMassal);
   A('hariOperasionalSimpan', 'JADWAL', 'UBAH', aHariOperasionalSimpan); A('liburRekomendasi', 'JADWAL', 'UBAH', aLiburRekomendasi); A('liburTetapkan', 'JADWAL', 'UBAH', aLiburTetapkan);
   A('qrSaya', null, null, aQrSaya); A('absen', 'KEHADIRAN', 'LIHAT', aAbsen); A('absenPindai', 'KEHADIRAN', 'LIHAT', aAbsenPindai);
   A('kartuData', null, null, aKartuData); A('kartuGanti', 'ORANG', 'UBAH', aKartuGanti); A('perangkatReset', 'KEHADIRAN', 'UBAH', aPerangkatReset);
-  A('papanKehadiran', 'KEHADIRAN', 'LIHAT', aPapanKehadiran); A('koreksiSimpan', 'KEHADIRAN', 'UBAH', aKoreksiSimpan); A('koreksiBatal', 'KEHADIRAN', 'UBAH', aKoreksiBatal);
+  A('rekomendasiInfo', null, null, aRekomendasiInfo); A('papanKehadiran', 'KEHADIRAN', 'LIHAT', aPapanKehadiran); A('koreksiSimpan', 'KEHADIRAN', 'UBAH', aKoreksiSimpan); A('koreksiBatal', 'KEHADIRAN', 'UBAH', aKoreksiBatal);
   A('shiftSaya', null, null, aShiftSaya); A('pengajuanKirim', null, null, aPengajuanKirim); A('pengajuanDaftar', 'KEHADIRAN', 'LIHAT', aPengajuanDaftar);
   A('pengajuanPutus', 'KEHADIRAN', 'UBAH', aPengajuanPutus); A('rekapKehadiran', 'KEHADIRAN', 'LIHAT', aRekapKehadiran);
   A('upahRekap', 'UPAH', 'LIHAT', aUpahRekap); A('upahStatus', 'UPAH', 'LIHAT', aUpahStatus);
