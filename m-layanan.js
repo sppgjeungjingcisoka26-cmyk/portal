@@ -1001,7 +1001,7 @@
         '<div id="db_p2" hidden class="kartu" style="margin:8px 0;padding:10px"><b>Pihak Kedua</b><p class="kecil mute" style="margin:2px 0 6px">Terisi otomatis dari instansi yang dipilih (kepala sekolah / ketua Posyandu, atau PIC). Bisa diubah.</p>' +
           '<select id="db_p2s" aria-label="Pihak kedua"></select><div class="baris"><label class="f" style="flex:1"><span>Nama</span><input id="db_p2n"></label><label class="f" style="flex:1"><span>Jabatan</span><input id="db_p2j" placeholder="mis. Kepala Sekolah, Guru, Kader"></label></div></div>' +
         '<div id="db_masa" hidden class="baris"><label class="f" style="flex:1"><span>Mulai kerja sama</span><input id="db_m" placeholder="1 Januari 2027"></label><label class="f" style="flex:1"><span>Selesai</span><input id="db_s" placeholder="31 Desember 2027"></label></div>' +
-        '<h3>Penanda tangan</h3><p class="kecil mute">Pilih menurut jabatan (Kepala SPPG, Asisten Lapangan, Ahli Gizi, Akuntan, Pengawas Keuangan, Pengawas Gizi, PIC, kepala sekolah), orang tertentu, atau tulis nama. Kosongkan untuk memakai susunan template.</p><div id="db_ph"></div><button class="btn kecil" id="db_tp">' + P.ikon('tambah') + ' Atur penanda tangan</button>' +
+        '<h3>Penanda tangan</h3><p class="kecil mute">Pilih menurut jabatan (Kepala SPPG, Asisten Lapangan, Pengawas Gizi, Pengawas Keuangan, PIC, kepala sekolah), orang tertentu, atau tulis nama. Kosongkan untuk memakai susunan template.</p><div id="db_ph"></div><button class="btn kecil" id="db_tp">' + P.ikon('tambah') + ' Atur penanda tangan</button>' +
         '<h3>Lampiran</h3><input type="file" id="db_l" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx"><p class="kecil mute">Maks. 5 MB per berkas. Lampiran bisa diunduh dari dokumen.</p>' +
         '<button class="btn utama penuh" id="db_ok" style="margin-top:12px">Buat dokumen</button></div>';
       function tplPilih() { return tpl.filter(function (t) { return t.id === $('#db_t').value; })[0] || {}; }
@@ -1492,7 +1492,7 @@
     $('#io_t').onclick = function () {
       var j = $('#io_j').value;
       var k = ['nama', 'panggilan', 'hp', 'nik', 'jk', 'tempat_lahir', 'tgl_lahir', 'provinsi', 'kabupaten', 'kecamatan', 'desa', 'alamat', 'rt_rw', 'bank', 'no_rekening', 'nama_rekening'].concat(j === 'RELAWAN' ? ['divisi', 'jabatan', 'tgl_mulai', 'status'] : j === 'STAF' ? ['jabatan'] : ['instansi', 'peran_pic']);
-      A.tulisExcel('Contoh impor ' + j.toLowerCase() + '.xlsx', [{ nama: 'Data', kepala: k, baris: [k.map(function (x) { return { nama: 'Siti Aminah', hp: '081234567890', jk: 'P', tgl_lahir: '17/08/1995', divisi: 'Pengolahan', jabatan: j === 'STAF' ? 'Ahli Gizi' : 'Juru Masak', instansi: 'SDN 1 Contoh', peran_pic: 'UTAMA', status: 'Aktif' }[x] || ''; })] }]).catch(P.galat);
+      A.tulisExcel('Contoh impor ' + j.toLowerCase() + '.xlsx', [{ nama: 'Data', kepala: k, baris: [k.map(function (x) { return { nama: 'Siti Aminah', hp: '081234567890', jk: 'P', tgl_lahir: '17/08/1995', divisi: 'Pengolahan', jabatan: j === 'STAF' ? 'Pengawas Gizi' : 'Juru Masak', instansi: 'SDN 1 Contoh', peran_pic: 'UTAMA', status: 'Aktif' }[x] || ''; })] }]).catch(P.galat);
     };
     $('#io_p').onclick = function () {
       var b = this, f = $('#io_f').files[0]; if (!f) return P.toast('Pilih berkas Excel.', true);
@@ -1702,8 +1702,8 @@
       var langkah = [
         ['Admin', 'Beranda, Jadwal (jadwal 15 hari sudah ada), Kehadiran › Pengajuan (izin & koreksi menunggu), Rekap, Insentif › Periode [UJI], Informasi, Pengaturan › Lab uji.'],
         ['Kepala SPPG', 'Setujui menu yang diajukan, periksa insentif & pengajuan biaya, lihat penilaian dan informasi.'],
-        ['Ahli Gizi / Pengawas Gizi', 'Perencanaan menu: lihat menu uji, ajukan; Pengawas Gizi meninjau sebelum Kepala menyetujui.'],
-        ['Akuntan / Pengawas Keuangan', 'Insentif › Periode [UJI]: kunci rekap, periksa, lalu Kepala setujui; buat Pengajuan biaya; nota pemasok di Gudang.'],
+        ['Pengawas Gizi', 'Perencanaan menu: lihat menu uji, ajukan; Pengawas Gizi meninjau sebelum Kepala menyetujui.'],
+        ['Pengawas Keuangan', 'Insentif › Periode [UJI]: kunci rekap, periksa, lalu Kepala setujui; buat Pengajuan biaya; nota pemasok di Gudang.'],
         ['Administrasi / Asisten Lapangan', 'Atur jadwal (Tambah, Salin minggu lalu, Pilih), putuskan izin & koreksi, Dokumen › Formulir cetak (BAST, surat jalan, label ompreng).'],
         ['Koordinator', 'Lihat jadwal & kehadiran divisinya, ajukan koreksi untuk rekan, beri penilaian.'],
         ['Juru Utama Masak', 'Menu hari ini, kebutuhan bahan, catat bahan dipakai di Gudang.'],
@@ -1712,7 +1712,7 @@
         ['Pemasok', 'Pesanan bahan besok, unggah nota/invoice.'],
         ['PIC sekolah / Posyandu', 'Konfirmasi penerimaan hari ini (Posyandu kemarin sengaja belum), Pendataan penerima, Menu untuk orang tua, Insentif PIC.']
       ];
-      w.innerHTML = '<div class="kartu"><h2 style="margin-top:0">Lab uji</h2><p class="kecil mute">Mengisi data uji untuk mencoba <b>semua peran dan alur</b> sebelum dipakai sungguhan: 16 akun (relawan 3 divisi, koordinator, Juru Utama Masak, Asisten Lapangan, Administrasi, Kepala SPPG, Akuntan, Pengawas Keuangan, Ahli Gizi, Pengawas Gizi, petugas absen, pemasok, PIC SD, PIC Posyandu), SD dan Posyandu uji, jadwal 15 hari (7 hari lalu sampai 7 hari ke depan), absen 7 hari lalu (hadir, terlambat, alfa, lupa pulang, izin), izin & koreksi yang menunggu keputusan, periode insentif relawan dan PIC, menu (dari paket menu yang ada, hanya di tanggal yang belum bermenu), ritase, konfirmasi penerimaan, penilaian, pengumuman, pengaduan, pesanan bahan, nota dan barang masuk pemasok. Semua bernama <b>[UJI]</b>. Satu tombol menghapus semuanya, termasuk yang dibuat akun uji selama uji coba. Data asli tidak diubah.</p>' +
+      w.innerHTML = '<div class="kartu"><h2 style="margin-top:0">Lab uji</h2><p class="kecil mute">Mengisi data uji untuk mencoba <b>semua peran dan alur</b> sebelum dipakai sungguhan: 16 akun (relawan 3 divisi, koordinator, Juru Utama Masak, Asisten Lapangan, Administrasi, Kepala SPPG, Pengawas Keuangan, Pengawas Gizi, petugas absen, pemasok, PIC SD, PIC Posyandu), SD dan Posyandu uji, jadwal 15 hari (7 hari lalu sampai 7 hari ke depan), absen 7 hari lalu (hadir, terlambat, alfa, lupa pulang, izin), izin & koreksi yang menunggu keputusan, periode insentif relawan dan PIC, menu (dari paket menu yang ada, hanya di tanggal yang belum bermenu), ritase, konfirmasi penerimaan, penilaian, pengumuman, pengaduan, pesanan bahan, nota dan barang masuk pemasok. Semua bernama <b>[UJI]</b>. Satu tombol menghapus semuanya, termasuk yang dibuat akun uji selama uji coba. Data asli tidak diubah.</p>' +
         (st.ada ? '<div class="pesan info">Data uji sedang ada (' + st.orang + ' orang' + (st.baris ? ', ' + st.baris + ' baris data' : '') + ').</div><button class="btn bahaya penuh" id="lab_h">Hapus semua data uji</button>' : '<button class="btn utama penuh" id="lab_i">Isi data uji</button><p class="kecil mute" style="margin-top:6px">Butuh ±1–2 menit.</p>') +
         '<div id="lab_r" style="margin-top:12px"></div>' +
         '<h3>Yang bisa dicoba per akun</h3><div class="tbl-wrap"><table class="tbl"><tr><th>Akun</th><th>Coba</th></tr>' + langkah.map(function (x) { return '<tr><td><b>' + x[0] + '</b></td><td class="kecil">' + x[1] + '</td></tr>'; }).join('') + '</table></div>' +

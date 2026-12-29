@@ -1,4 +1,4 @@
-/* Portal SPPG — Insentif (relawan & PIC): tarif divisi × jabatan, alur pengesahan (Akuntan → Pengawas Keuangan → Kepala), slip bertanda tangan. */
+/* Portal SPPG — Insentif (relawan & PIC): tarif divisi × jabatan, alur pengesahan (Pengawas Keuangan → Kepala), slip bertanda tangan. */
 (function (P) {
   'use strict';
   var esc = P.esc, $ = P.$, $$ = P.$$, A = P.alat;
@@ -18,7 +18,7 @@
     return terbilang(Math.floor(n / 1e9)) + ' miliar' + (n % 1e9 ? ' ' + terbilang(n % 1e9) : '');
   }
   function rupiahKata(n) { var t = terbilang(n); return t ? t.charAt(0).toUpperCase() + t.slice(1) + ' rupiah' : 'Nol rupiah'; }
-  var STATUS_PER = { TERBUKA: ['Terbuka', 'biru'], DIKUNCI: ['Dikunci Akuntan', 'kuning'], DIPERIKSA: ['Diperiksa', 'kuning'], DISETUJUI: ['Disetujui', 'hijau'], DIBAYAR: ['Dibayar', 'hijau'] };
+  var STATUS_PER = { TERBUKA: ['Terbuka', 'biru'], DIKUNCI: ['Dikunci Pengawas Keuangan', 'kuning'], DIPERIKSA: ['Diperiksa', 'kuning'], DISETUJUI: ['Disetujui', 'hijau'], DIBAYAR: ['Dibayar', 'hijau'] };
   function lencanaPer(st) { var x = STATUS_PER[st] || [st, '']; return A.lencana(x[0], x[1]); }
   function final(st) { return st === 'DISETUJUI' || st === 'DIBAYAR'; }
   function urlCek(kode) { return location.origin + location.pathname + '#/cek/' + kode; }
@@ -52,7 +52,7 @@
     }
     if (sub === 'insentif') return uInsentif(w);
     if (sub === 'periode') {
-      w.innerHTML = '<div class="kartu" style="margin-bottom:14px"><h2 style="margin-top:0">Buat periode pembayaran</h2><p class="kecil mute" style="margin:0 0 10px">Relawan & sewa: mingguan · PIC: dua mingguan. Alur: dikunci Akuntan → diperiksa Pengawas Keuangan → disetujui Kepala → dibayar.</p>' +
+      w.innerHTML = '<div class="kartu" style="margin-bottom:14px"><h2 style="margin-top:0">Buat periode pembayaran</h2><p class="kecil mute" style="margin:0 0 10px">Relawan & sewa: mingguan · PIC: dua mingguan. Alur: dikunci Pengawas Keuangan → disetujui Kepala → dibayar.</p>' +
         '<div class="baris" style="flex-wrap:wrap;gap:8px">' + A.pilihSelect('pr_jenis', 'Untuk', [['RELAWAN', 'Insentif relawan'], ['PIC', 'Insentif PIC'], ['SEWA', 'Sewa fasilitas'], ['SEMUA', 'Relawan & PIC sekaligus']], 'RELAWAN') +
         A.pilihSelect('pr_j', 'Siklus', [['MINGGU', 'Per minggu'], ['DUA_MINGGU', 'Per dua minggu'], ['BULAN', 'Per bulan']], 'MINGGU') +
         A.pilihTanggal('pr_m', A.tglLokal(), 'Mulai dari') + '<label class="f mini"><span>Jumlah periode</span><input id="pr_n" inputmode="numeric" value="4"></label>' +
@@ -101,7 +101,7 @@
       var jenisSaya = P.S.sesi && P.S.sesi.relawan ? 'RELAWAN' : 'PIC';
       var slip = x[0], per = (x[1].baris || []).filter(function (p) { return p.status === 'TERBUKA' && ['SEMUA', '', undefined, jenisSaya].indexOf(p.jenis) >= 0; }).sort(function (a, b) { return a.mulai < b.mulai ? 1 : -1; });
       var kini = A.tglLokal(), jalan = per.filter(function (p) { return p.mulai <= kini; })[0] || per[0];
-      w.innerHTML = '<div class="kepala-hal"><div><h1 style="margin:0">Insentif saya</h1><p class="mute kecil">Slip tampil di sini setelah disahkan Akuntan dan Kepala SPPG.</p></div></div>' +
+      w.innerHTML = '<div class="kepala-hal"><div><h1 style="margin:0">Insentif saya</h1><p class="mute kecil">Slip tampil di sini setelah disahkan Pengawas Keuangan dan Kepala SPPG.</p></div></div>' +
         (jalan ? '<div class="kartu kartu-perkiraan" id="us_jalan"><div class="kerangka"></div></div>' : '') +
         '<h2>Slip</h2><div class="daftar">' + (slip.length ? slip.map(function (s, i) {
           return '<button class="item slip-item" data-i="' + i + '"><span class="inisial">' + P.ikon('upah') + '</span><span class="t"><b>' + esc(s.periode) + '</b><span>' + P.tglIndo(s.mulai) + ' – ' + P.tglIndo(s.selesai) + ' · ' + s.hari + ' hari' + (s.jenis === 'PIC' ? ' · insentif PIC' : '') + '</span></span>' +
@@ -161,10 +161,10 @@
     if (s.kode) A.qrSvg(urlCek(s.kode), 120).then(function (q) { var e = $('#slip_qr', l.bd); if (e) e.innerHTML = q; });
     $('#sl_cetak', l.bd).onclick = function () { document.body.classList.add('cetak-slip'); setTimeout(function () { window.print(); document.body.classList.remove('cetak-slip'); }, 60); };
     var kb = $('#sl_kor', l.bd); if (kb) kb.onclick = function () {
-      var k = P.lembar({ judul: 'Ajukan koreksi slip', isi: '<p class="kecil mute">Tulis apa yang perlu diperiksa Akuntan, mis. tanggal hadir yang belum tercatat.</p><label class="f"><span class="wajib">Pesan</span><textarea id="kr_p" maxlength="500"></textarea></label>',
+      var k = P.lembar({ judul: 'Ajukan koreksi slip', isi: '<p class="kecil mute">Tulis apa yang perlu diperiksa Pengawas Keuangan, mis. tanggal hadir yang belum tercatat.</p><label class="f"><span class="wajib">Pesan</span><textarea id="kr_p" maxlength="500"></textarea></label>',
         tombol: [{ label: 'Batal', klik: function (x) { x.tutup(); } }, { label: 'Kirim', kelas: 'utama', klik: function (x, b) {
           P.sibuk(b, true);
-          P.api('koreksiAjukan', { rekap_id: rekapId, pesan: $('#kr_p', x.root).value }).then(function () { x.tutup(); l.tutup(); P.toast('Koreksi terkirim ke Akuntan.'); }, function (e) { P.sibuk(b, false); P.galat(e); });
+          P.api('koreksiAjukan', { rekap_id: rekapId, pesan: $('#kr_p', x.root).value }).then(function () { x.tutup(); l.tutup(); P.toast('Koreksi terkirim ke Pengawas Keuangan.'); }, function (e) { P.sibuk(b, false); P.galat(e); });
         } }] });
       setTimeout(function () { var t = $('#kr_p', k.root); if (t) t.focus(); }, 50);
     };
@@ -207,7 +207,7 @@
   function alurHtml(p, perluPeriksa) {
     var a = p.alur || {}, st = p.status;
     var urut = ['TERBUKA', 'DIKUNCI', 'DIPERIKSA', 'DISETUJUI', 'DIBAYAR'], i = urut.indexOf(st);
-    var langkah = [['Dikunci Akuntan', a.dikunci, 1]];
+    var langkah = [['Dikunci Pengawas Keuangan', a.dikunci, 1]];
     if (perluPeriksa || (a.diperiksa && a.diperiksa[0])) langkah.push(['Diperiksa Pengawas Keuangan', a.diperiksa, 2]);
     langkah.push(['Disetujui Kepala SPPG', a.disetujui, 3], ['Dibayar', [a.dibayar ? P.tglIndo(a.dibayar) : '', ''], 4]);
     return '<ol class="alur">' + langkah.map(function (x) {
@@ -281,8 +281,8 @@
       BUKA: ['Buka kembali?', 'Rekap dibuka lagi dan dihitung ulang dari data terbaru.']
     }[aksi];
     if (aksi === 'KEMBALIKAN' || aksi === 'BAYAR') {
-      var l = P.lembar({ judul: aksi === 'BAYAR' ? 'Tandai sudah dibayar' : 'Kembalikan ke Akuntan', isi: aksi === 'BAYAR' ? A.pilihTanggal('st_t', A.tglLokal(), 'Tanggal transfer') :
-          '<p class="kecil mute">Rekap dibuka lagi supaya Akuntan memperbaiki. Tulis alasannya.</p><label class="f"><span class="wajib">Alasan</span><textarea id="st_c" maxlength="300"></textarea></label>',
+      var l = P.lembar({ judul: aksi === 'BAYAR' ? 'Tandai sudah dibayar' : 'Kembalikan ke Pengawas Keuangan', isi: aksi === 'BAYAR' ? A.pilihTanggal('st_t', A.tglLokal(), 'Tanggal transfer') :
+          '<p class="kecil mute">Rekap dibuka lagi supaya Pengawas Keuangan memperbaiki. Tulis alasannya.</p><label class="f"><span class="wajib">Alasan</span><textarea id="st_c" maxlength="300"></textarea></label>',
         tombol: [{ label: 'Batal', klik: function (x) { x.tutup(); } }, { label: aksi === 'BAYAR' ? 'Simpan' : 'Kembalikan', kelas: 'utama', klik: function (x, bt) {
           P.sibuk(bt, true);
           P.api('upahStatus', { periode_id: p.id, aksi: aksi, tanggal: aksi === 'BAYAR' ? $('#st_t', x.root).value : '', catatan: aksi === 'KEMBALIKAN' ? $('#st_c', x.root).value : '' })

@@ -81,7 +81,7 @@
       var opsiDiv = function (v) { return '<option value="">Semua divisi</option>' + r.divisi.map(function (d) { return '<option value="' + esc(d.id) + '"' + (d.id === v ? ' selected' : '') + '>' + esc(d.nama) + '</option>'; }).join(''); };
       function baca() { langkah = $$('.kk-langkah', l.bd).map(function (e) { var o = {}; $$('[data-k]', e).forEach(function (i) { o[i.dataset.k] = i.value; }); return o; }); }
       function gambar() {
-        l.bd.innerHTML = (r.boleh ? '' : '<p class="pesan info">Hanya Juru Utama Masak / Ahli Gizi yang bisa mengubah.</p>') +
+        l.bd.innerHTML = (r.boleh ? '' : '<p class="pesan info">Hanya Juru Utama Masak / Pengawas Gizi yang bisa mengubah.</p>') +
           langkah.map(function (x, i) {
             return '<div class="kartu kk-langkah"><div class="baris" style="flex-wrap:nowrap"><b>' + (i + 1) + '</b><select data-k="hari">' + HARI.map(function (h) { return '<option value="' + h[0] + '"' + (h[0] === x.hari ? ' selected' : '') + '>' + h[1] + '</option>'; }).join('') + '</select>' +
               '<input data-k="jam" type="time" value="' + esc(x.jam || '') + '" style="max-width:120px"></div>' +

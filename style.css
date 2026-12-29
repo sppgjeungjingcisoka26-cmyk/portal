@@ -1316,3 +1316,18 @@ svg.grafik .g-garis-min{stroke:#dc2626;stroke-dasharray:3 3;stroke-width:1}
 .kas-baris .kb-angka{text-align:right;white-space:nowrap}
 .kas-baris .kb-masuk{color:var(--hijau,#15803d);font-weight:700}
 .kas-baris .kb-keluar{color:var(--merah,#b91c1c);font-weight:700}
+
+/* 1.43: SIPANDAI + grafik layar lebar */
+@media (min-width:700px){svg.grafik{max-width:720px;max-height:300px}}
+.sip-log{display:flex;flex-direction:column;gap:10px;max-height:60vh;overflow-y:auto;padding:4px 0}
+.sip-tanya{align-self:flex-end;max-width:85%;background:var(--utama);color:#fff;padding:8px 12px;border-radius:14px 14px 4px 14px;white-space:pre-wrap}
+.sip-jawab{align-self:stretch}
+.sip-sumber{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.sip-masuk{display:flex;gap:8px;align-items:flex-end;margin-top:10px}
+.sip-masuk textarea{flex:1;min-width:0}
+.ai-label{display:inline-block;font-size:11px;font-weight:600;padding:0 6px;border-radius:6px;background:color-mix(in srgb,var(--utama) 14%,transparent);color:var(--utama);margin:0 2px}
+.sip-fab{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:40;border:0;border-radius:999px;padding:10px 16px;background:var(--utama);color:#fff;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.18);cursor:pointer}
+@media (min-width:900px){.sip-fab{bottom:24px}}
+@media print{.sip-fab{display:none}}
+
+.ai-teks ul{margin:.3em 0 .3em 1.2em;padding:0}.ai-teks li{margin:.15em 0}

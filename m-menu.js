@@ -58,9 +58,9 @@
       w.innerHTML = '<div class="kepala-hal"><div class="baris" style="gap:6px"><button class="btn kecil" id="km_kiri" aria-label="Minggu sebelumnya">‹</button><b>' + P.tglIndo(dari) + ' – ' + P.tglIndo(sampai) + '</b><button class="btn kecil" id="km_kanan" aria-label="Minggu berikutnya">›</button></div>' +
         '<div class="baris">' + (k.bolehUbah && kosongBuka.length && md.paket.length ? '<button class="btn" id="km_auto">Isi otomatis (' + kosongBuka.length + ')</button>' : '') +
         (k.bolehUbah && adaDraf ? '<button class="btn utama" id="km_ajukan">Ajukan minggu ini</button>' : '') +
-        (k.bolehTinjau && k.hari.some(function (h) { return h.menu && h.menu.status === 'DIAJUKAN' && !h.menu.ditinjau; }) ? '<button class="btn" id="km_tk">Kembalikan ke Ahli Gizi</button><button class="btn utama" id="km_tinjau">Tandai sudah ditinjau</button>' : '') +
+        (k.bolehTinjau && k.hari.some(function (h) { return h.menu && h.menu.status === 'DIAJUKAN' && !h.menu.ditinjau; }) ? '<button class="btn" id="km_tk">Kembalikan ke penyusun menu</button><button class="btn utama" id="km_tinjau">Tandai sudah ditinjau</button>' : '') +
         (k.bolehSetuju && adaAjuan ? '<button class="btn" id="km_tolak">Kembalikan</button><button class="btn utama" id="km_setuju">Setujui</button>' : '') + '</div></div>' +
-        (k.perluTinjau && adaAjuan ? '<p class="kecil mute">Alur menu: Ahli Gizi mengajukan → Pengawas Gizi meninjau → Kepala SPPG menyetujui.</p>' : '') +
+        (k.perluTinjau && adaAjuan ? '<p class="kecil mute">Alur menu: penyusun menu mengajukan → Pengawas Gizi meninjau → Kepala SPPG menyetujui.</p>' : '') +
         (md.hidangan.length ? '' : '<div class="pesan info">Bank Menu masih kosong. Buka tab <b>Bank Menu</b> lalu ketuk <b>Impor data awal</b>.</div>') +
         '<div class="grid">' + (hari.length ? hari.map(function (h) { return kartuHari(h, k); }).join('') : P.kosong('Tidak ada hari operasional', 'Atur hari operasional di Jadwal.')) + '</div>';
       $('#km_kiri').onclick = function () { mingguMenu = A.geser(mingguMenu, -7); vKalender(w); };
@@ -69,13 +69,13 @@
       var aj = $('#km_ajukan'); if (aj) aj.onclick = function () { P.sibuk(aj, true); P.api('menuAjukan', { dari: dari, sampai: sampai }).then(function (r) { P.toast(r.diajukan + ' hari diajukan ke Kepala SPPG.'); vKalender(w); }, function (e) { P.sibuk(aj, false); P.galat(e); }); };
       var tj = $('#km_tinjau'); if (tj) tj.onclick = function () { P.sibuk(tj, true); P.api('menuTinjau', { dari: dari, sampai: sampai }).then(function (r) { P.toast(r.ditinjau + ' hari ditinjau, diteruskan ke Kepala SPPG.'); vKalender(w); }, function (e) { P.sibuk(tj, false); P.galat(e); }); };
       var tk = $('#km_tk'); if (tk) tk.onclick = function () {
-        P.lembar({ judul: 'Kembalikan ke Ahli Gizi', isi: '<label class="f"><span class="wajib">Catatan gizi</span><textarea id="tk_c" placeholder="Mis. protein Selasa di bawah target, ganti lauk."></textarea></label>', tombol: [{ label: 'Batal', klik: function (l) { l.tutup(); } }, { label: 'Kembalikan', kelas: 'utama', klik: function (l, b) {
+        P.lembar({ judul: 'Kembalikan ke penyusun menu', isi: '<label class="f"><span class="wajib">Catatan gizi</span><textarea id="tk_c" placeholder="Mis. protein Selasa di bawah target, ganti lauk."></textarea></label>', tombol: [{ label: 'Batal', klik: function (l) { l.tutup(); } }, { label: 'Kembalikan', kelas: 'utama', klik: function (l, b) {
           P.sibuk(b, true); P.api('menuTinjau', { dari: dari, sampai: sampai, kembalikan: true, catatan: $('#tk_c', l.root).value }).then(function () { l.tutup(); P.toast('Menu dikembalikan dengan catatan.'); vKalender(w); }, function (e) { P.sibuk(b, false); P.galat(e); });
         } }] });
       };
       var st = $('#km_setuju'); if (st) st.onclick = function () { P.sibuk(st, true); P.api('menuPutus', { dari: dari, sampai: sampai, setuju: true }).then(function (r) { P.toast(r.diputus + ' hari disetujui.'); vKalender(w); }, function (e) { P.sibuk(st, false); P.galat(e); }); };
       var tl = $('#km_tolak'); if (tl) tl.onclick = function () {
-        P.lembar({ judul: 'Kembalikan menu', isi: '<label class="f"><span class="wajib">Catatan untuk Ahli Gizi</span><textarea id="kt_c"></textarea></label>', tombol: [{ label: 'Kembalikan', kelas: 'utama', klik: function (l, b) {
+        P.lembar({ judul: 'Kembalikan menu', isi: '<label class="f"><span class="wajib">Catatan untuk penyusun menu</span><textarea id="kt_c"></textarea></label>', tombol: [{ label: 'Kembalikan', kelas: 'utama', klik: function (l, b) {
           P.sibuk(b, true); P.api('menuPutus', { dari: dari, sampai: sampai, setuju: false, catatan: $('#kt_c', l.root).value }).then(function () { l.tutup(); P.toast('Menu dikembalikan.'); vKalender(w); }, function (e) { P.sibuk(b, false); P.galat(e); });
         } }] });
       };
@@ -435,7 +435,7 @@
         }).join('') + (r.besok ? '<div class="kartu"><b>Besok:</b> ' + esc(Object.keys(r.besok.isi).map(function (k) { return r.besok.isi[k].nama; }).join(', ')) + '</div>' : '');
       $$('[data-cetak]').forEach(function (c) { c.onclick = function () { window.print(); }; });
       var ba = $('#hi_bauo'); if (ba) ba.onclick = function () {
-        P.lembar({ judul: 'BA uji organoleptik', isi: '<p class="kecil mute">Ditandatangani Ahli Gizi, Pengawas Gizi, dan Kepala SPPG (atur orangnya di Pengaturan › Pejabat penanda tangan).</p><label class="f"><span>Hasil uji (rupa, aroma, rasa, tekstur)</span><textarea id="ba_i">Rupa, aroma, rasa, dan tekstur baik.</textarea></label>',
+        P.lembar({ judul: 'BA uji organoleptik', isi: '<p class="kecil mute">Ditandatangani Pengawas Gizi dan Kepala SPPG (atur orangnya di Pengaturan › Pejabat penanda tangan).</p><label class="f"><span>Hasil uji (rupa, aroma, rasa, tekstur)</span><textarea id="ba_i">Rupa, aroma, rasa, dan tekstur baik.</textarea></label>',
           tombol: [{ label: 'Buat', kelas: 'utama', klik: function (l, b) {
             P.sibuk(b, true);
             P.api('dokumenBuat', { jenis: 'BA_ORGANOLEPTIK', tanggal: r.tanggal, isi: $('#ba_i', l.root).value, data: { menu: Object.keys(m.isi).map(function (k) { return m.isi[k].nama; }).join(', '),
@@ -460,7 +460,7 @@
           var beda = t[z[0]] !== undefined && Math.abs(Number(t[z[0]]) - u[z[0]]) > 0.05;
           return '<td>' + A.angka(u[z[0]], z[3]) + (beda ? '<div class="kecil mute">kini ' + A.angka(Number(t[z[0]]), z[3]) + '</div>' : '') + '</td>'; }).join('') + '</tr>';
       };
-      k.innerHTML = '<div class="kartu">' + A.kepalaHal('Acuan AKG', 'Usulan target = rata-rata AKG harian kelompok penerima × ' + g.persen + '% (porsi makan). Periksa bersama Ahli Gizi sebelum diterapkan.') +
+      k.innerHTML = '<div class="kartu">' + A.kepalaHal('Acuan AKG', 'Usulan target = rata-rata AKG harian kelompok penerima × ' + g.persen + '% (porsi makan). Periksa bersama Pengawas Gizi sebelum diterapkan.') +
         '<div class="gulir"><table class="mx rapat"><thead><tr><th>Porsi</th>' + Z.map(function (z) { return '<th>' + z[1] + ' (' + z[2] + ')</th>'; }).join('') + '</tr></thead><tbody>' + baris('KECIL', 'Porsi kecil') + baris('BESAR', 'Porsi besar') + '</tbody></table></div>' +
         '<details style="margin-top:8px"><summary class="kecil">AKG harian per kelompok sasaran</summary><div class="gulir"><table class="mx rapat"><thead><tr><th>Kelompok</th>' + Z.map(function (z) { return '<th>' + z[1] + '</th>'; }).join('') + '</tr></thead><tbody>' +
         g.akg.map(function (a) { return '<tr><td>' + esc(a.nama) + '</td>' + Z.map(function (z) { return '<td>' + A.angka(a[z[0]], z[3]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div></details>' +
@@ -477,7 +477,7 @@
   function vAturan(w) {
     w.innerHTML = '<div id="at_pola"><div class="kerangka"></div></div><div id="at_akg" style="margin-top:18px"></div><div id="at_t" style="margin-top:18px"></div><div id="at_p" style="margin-top:18px"></div>';
     kartuAkg($('#at_akg'), w);
-    P.vGenerik($('#at_t'), 'TARGET_GIZI', 'Target gizi = batas MINIMAL kandungan gizi satu porsi (energi, protein, dst.) yang diisi Ahli Gizi sesuai pedoman BGN. Gizi tiap menu memang berbeda; target ini hanya alat cek: kalender memberi tanda bila satu hari menu berada di bawah target. Isi satu baris untuk porsi kecil dan satu untuk porsi besar.');
+    P.vGenerik($('#at_t'), 'TARGET_GIZI', 'Target gizi = batas MINIMAL kandungan gizi satu porsi (energi, protein, dst.) yang diisi Pengawas Gizi sesuai pedoman BGN. Gizi tiap menu memang berbeda; target ini hanya alat cek: kalender memberi tanda bila satu hari menu berada di bawah target. Isi satu baris untuk porsi kecil dan satu untuk porsi besar.');
     P.vGenerik($('#at_p'), 'PAGU', 'Pagu bahan = batas BIAYA bahan makanan per porsi (Rp), mis. sesuai anggaran BGN untuk porsi kecil dan porsi besar. Dipakai untuk mengecek apakah perkiraan biaya bahan menu masih di bawah anggaran. Berlaku mulai tanggal yang diisi.');
     menuData(true).then(function (md) {
       var pola = {}; md.pola.forEach(function (x) { pola[x.hari + x.komponen] = x; });
@@ -540,7 +540,7 @@
     muat();
   }
   function gambarPesanan(w, r) {
-    if (!r.hari.length) { w.innerHTML = P.kosong('Belum ada menu pada rentang ini', 'Pesanan bahan muncul setelah menu harian ditetapkan oleh Ahli Gizi.'); return; }
+    if (!r.hari.length) { w.innerHTML = P.kosong('Belum ada menu pada rentang ini', 'Pesanan bahan muncul setelah menu harian ditetapkan oleh Pengawas Gizi.'); return; }
     var stMenu = { DRAF: ['Rencana (belum disetujui)', 'kuning'], DIAJUKAN: ['Diajukan', 'kuning'], DISETUJUI: ['Menu disetujui', 'hijau'] };
     var jml = function (v) { return A.angka(v, 2); };
     var h = '<div class="kartu pesan-kepala"><b>Pesanan bahan ' + esc(r.sppg || '') + '</b><span class="kecil mute">' + esc(P.tglIndo(r.dari)) + ' – ' + esc(P.tglIndo(r.sampai)) + (r.pemasok ? ' · untuk ' + esc(r.pemasok) : '') +

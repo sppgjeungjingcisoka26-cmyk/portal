@@ -891,7 +891,7 @@
   // ---------- Pengaturan › Kartu petugas: editor desain visual (1.33) ----------
   var CONTOH = {
     _REL: { orang_id: '_REL', nama: 'Nama Relawan Contoh', panggilan: 'Contoh', kategori: 'RELAWAN', jabatan: 'Petugas', divisi: 'Pengolahan', nomor: 'REL-0001', kartu_ke: 1, kode: 'CONTOH KARTU - TIDAK BERLAKU', hp: '' },
-    _STF: { orang_id: '_STF', nama: 'Nama Staf Contoh', panggilan: 'Contoh', kategori: 'STAF', jabatan: 'Ahli Gizi', divisi: '', nomor: 'STF-0001', kartu_ke: 1, kode: 'CONTOH KARTU - TIDAK BERLAKU', hp: '' }
+    _STF: { orang_id: '_STF', nama: 'Nama Staf Contoh', panggilan: 'Contoh', kategori: 'STAF', jabatan: 'Pengawas Gizi', divisi: '', nomor: 'STF-0001', kartu_ke: 1, kode: 'CONTOH KARTU - TIDAK BERLAKU', hp: '' }
   };
   function seg(jalur, opsi, nilai, dis) {
     return '<div class="seg-tab ke-seg" data-seg="' + jalur + '" role="group">' + opsi.map(function (o) {

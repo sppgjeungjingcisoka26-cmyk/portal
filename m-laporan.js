@@ -55,7 +55,7 @@
     var kelola = s.admin || (h.BERANDA && h.BERANDA.cakupan === 'SEMUA'), uang = s.admin || (h.UPAH && h.UPAH.cakupan === 'SEMUA');
     if (kelola) t.push(['bulanan', 'Laporan bulanan']);
     if (uang) t.push(['kas', 'Buku kas']);
-    if (kelola || (h.MENU && (h.MENU.tingkat === 'UBAH' || h.MENU.tingkat === 'SETUJU'))) t.push(['ai', 'Asisten AI']);
+    if (kelola || (h.MENU && (h.MENU.tingkat === 'UBAH' || h.MENU.tingkat === 'SETUJU'))) t.push(['ai', 'SIPANDAI']);
     return t;
   }
   function vLaporan(main, sub) {
@@ -65,7 +65,7 @@
     var w = $('#wadah');
     if (sub === 'bulanan') return vBulanan(w);
     if (sub === 'kas') return vKas(w);
-    if (sub === 'ai') return vAi(w);
+    if (sub === 'ai') { location.hash = '#/sipandai'; return; }
     return vGrafik(w);
   }
   P.RUTE.laporan = vLaporan;

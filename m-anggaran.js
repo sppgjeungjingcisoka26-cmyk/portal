@@ -1,5 +1,5 @@
 /* Portal SPPG — Anggaran harian: biaya per porsi BGN (bahan baku, sewa fasilitas, operasional) × PM harian + sampel,
- * dibandingkan realisasi (nota pemasok, insentif relawan & PIC, pengajuan biaya). Untuk Kepala SPPG, Pengawas Keuangan, Akuntan.
+ * dibandingkan realisasi (nota pemasok, insentif relawan & PIC, pengajuan biaya). Untuk Kepala SPPG, Pengawas Keuangan.
  * Semua angka dari database/Pengaturan; tidak ada nama SPPG atau data orang di berkas ini. */
 (function (P) {
   var esc = P.esc, $ = P.$, $$ = P.$$, A = P.alat;
