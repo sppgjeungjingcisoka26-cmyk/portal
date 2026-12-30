@@ -579,6 +579,10 @@
     tulis('trailer\n<< /Size ' + jml + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
     return new Blob(bag, { type: 'application/pdf' });
   }
+  /** 1.45.1: garis potong putus-putus abu-abu tepat di tepi kartu, supaya batas potong terlihat di kartu berlatar putih. */
+  function garisPotongKartu(c, x, y, w, h, s) {
+    c.save(); c.setLineDash([1.3 * s, 0.9 * s]); c.strokeStyle = '#8a93a6'; c.lineWidth = Math.max(1, 0.22 * s); c.strokeRect(x, y, w, h); c.restore();
+  }
   function tandaPotong(c, x, y, w, h, s, b) {
     c.strokeStyle = '#000'; c.lineWidth = Math.max(1, 0.15 * s); var g = (b + 1) * s, l = 3 * s;
     [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].forEach(function (p, i) {
@@ -632,7 +636,7 @@
                 var i = n * 2 + m, cc = i % kol, rr = Math.floor(i / kol), x = kx + cc * (KWb + gx), y = ky + rr * (KHb + gy);
                 var kc = gambarSisi(d, sisi, { pxmm: s2, bleed: b2, bulat: !b2 });
                 c.drawImage(kc, x * s2, y * s2); kc.width = 0;
-                if (tata === 'A4_8' && ct.tanda) tandaPotong(c, (x + b2) * s2, (y + b2) * s2, KWt * s2, KHt * s2, s2, b2);
+                if (ct.tanda) { if (tata === 'A4_8') tandaPotong(c, (x + b2) * s2, (y + b2) * s2, KWt * s2, KHt * s2, s2, b2); garisPotongKartu(c, (x + b2) * s2, (y + b2) * s2, KWt * s2, KHt * s2, s2); }
               });
             });
             return jpegDari(cv, 0.93).then(function (j) { cv.width = 0; j.wmm = 210; j.hmm = 297; halaman.push(j); });
@@ -652,7 +656,7 @@
                 if (sisi === 'belakang') x = 210 - x - KWb;
                 var kc = gambarSisi(d, sisi, { pxmm: s2, bleed: b2, bulat: !b2 });
                 c.drawImage(kc, x * s2, y * s2); kc.width = 0;
-                if (tata === 'A4_8' && ct.tanda) tandaPotong(c, (x + b2) * s2, (y + b2) * s2, KWt * s2, KHt * s2, s2, b2);
+                if (ct.tanda) { if (tata === 'A4_8') tandaPotong(c, (x + b2) * s2, (y + b2) * s2, KWt * s2, KHt * s2, s2, b2); garisPotongKartu(c, (x + b2) * s2, (y + b2) * s2, KWt * s2, KHt * s2, s2); }
               });
               return jpegDari(cv, 0.93).then(function (j) { cv.width = 0; j.wmm = 210; j.hmm = 297; halaman.push(j); });
             });
