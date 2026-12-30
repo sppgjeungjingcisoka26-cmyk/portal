@@ -24,7 +24,7 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '1.44.0';
+var VERSI = '1.44.1';
 var VERSI_RILIS = '2026-12-30';
 var VERSI_SKEMA = 31;
 var ZONA_BAWAAN = 'Asia/Jakarta';
@@ -8385,6 +8385,7 @@ function ingatkanLegal_() {
   B.KARTU_CETAK_TATA = ['PER_KARTU', 'File cetak: PER_KARTU (percetakan kartu ID), A4_8 (lembar A4 8 kartu), KUSTOM'];
   B.KARTU_CETAK_BLEED = ['2', 'Bleed (mm) di file cetak'];
   B.KARTU_CETAK_TANDA = ['YA', 'Tanda potong di lembar A4 (YA/TIDAK)'];
+  B.KARTU_CETAK_SUSUN = ['BERDAMPINGAN', 'Susunan sisi di lembar A4: BERDAMPINGAN (depan & belakang tiap kartu bersebelahan, cetak satu sisi) atau BOLAK_BALIK (depan halaman 1, belakang halaman 2)'];
   B.KARTU_CETAK_KUSTOM = ['2,5,15,12,5,4', 'Tata letak kustom A4: kolom,baris,margin kiri,margin atas,jarak kolom,jarak baris (mm)'];
   B.KARTU_TEMPLAT = ['', 'Kartu petugas · daftar template desain (JSON, diatur dari editor kartu; kosong = disusun dari pengaturan lama)'];
   B.KARTU_TEMPLAT_AKTIF = ['', 'Kartu petugas · template bawaan yang dipakai saat cetak'];
@@ -8532,7 +8533,7 @@ function aturKartu_() {
     petunjuk: barisTeks_('KARTU_PETUNJUK'), peringatanJudul: nilaiPengaturan_('KARTU_PERINGATAN_JUDUL'), peringatan: ikonBaris_('KARTU_PERINGATAN').slice(0, 4),
     hilang: nilaiPengaturan_('KARTU_HILANG'), metode: nilaiPengaturan_('KARTU_METODE') || 'RFID_QR', staf: nilaiPengaturan_('KARTU_STAF') !== 'TIDAK',
     poster: { petunjuk: barisTeks_('KARTU_POSTER_PETUNJUK'), peringatan: ikonBaris_('KARTU_POSTER_PERINGATAN') },
-    cetak: { tata: nilaiPengaturan_('KARTU_CETAK_TATA') || 'PER_KARTU', bleed: angka_(nilaiPengaturan_('KARTU_CETAK_BLEED')), tanda: nilaiPengaturan_('KARTU_CETAK_TANDA') !== 'TIDAK', kustom: ku },
+    cetak: { tata: nilaiPengaturan_('KARTU_CETAK_TATA') || 'PER_KARTU', bleed: angka_(nilaiPengaturan_('KARTU_CETAK_BLEED')), tanda: nilaiPengaturan_('KARTU_CETAK_TANDA') !== 'TIDAK', susun: nilaiPengaturan_('KARTU_CETAK_SUSUN') === 'BOLAK_BALIK' ? 'BOLAK_BALIK' : 'BERDAMPINGAN', kustom: ku },
     rfidAktif: nilaiPengaturan_('RFID_AKTIF') === 'YA', templat: templatKartu_().daftar, templatAktif: templatKartu_().aktif
   };
 }
