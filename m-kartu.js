@@ -611,12 +611,34 @@
           });
         }, Promise.resolve());
       }
-      // lembar A4 (8 kartu landscape / 9 kartu potret, atau kustom); belakang dicerminkan agar pas bolak-balik
+      // lembar A4 (8 sisi landscape / 9 sisi potret, atau kustom)
       var ku = ct.kustom || [], b2 = tata === 'A4_8' ? Math.max(0, Math.min(5, Number(ct.bleed) || 0)) : 0, potret = KHt > KWt;
       var kol = tata === 'A4_8' ? (potret ? 3 : 2) : (ku[0] || 2), brs = tata === 'A4_8' ? (potret ? 3 : 4) : (ku[1] || 5);
       var KWb = KWt + 2 * b2, KHb = KHt + 2 * b2, gx = tata === 'A4_8' ? 6 : (ku[4] || 0), gy = tata === 'A4_8' ? 6 : (ku[5] || 0);
       var kx = tata === 'A4_8' ? (210 - (kol * KWb + (kol - 1) * gx)) / 2 : (ku[2] || 0), ky = tata === 'A4_8' ? (297 - (brs * KHb + (brs - 1) * gy)) / 2 : (ku[3] || 0);
       var per = kol * brs, s2 = 14, lembar = []; // ±355 dpi: tajam, tetap aman untuk memori HP
+      // 1.44.1: BERDAMPINGAN (bawaan) = depan lalu belakang tiap kartu bersebelahan di lembar yang sama (cetak satu sisi);
+      // BOLAK_BALIK = depan di halaman ganjil, belakang dicerminkan di halaman genap (cetak dua sisi).
+      if (ct.susun !== 'BOLAK_BALIK') {
+        var slot = per - (per % 2), perKartu = Math.max(1, slot / 2); // jumlah slot genap supaya pasangan tidak terpisah halaman
+        for (var j0 = 0; j0 < daftar.length; j0 += perKartu) lembar.push(daftar.slice(j0, j0 + perKartu));
+        return lembar.reduce(function (pr, isi, li) {
+          return pr.then(function () { return Promise.all(isi.map(function (k) { return siapkan(r, k, ganti, t); })); }).then(function (ds) {
+            kemajuan && kemajuan(Math.min((li + 1) * perKartu, daftar.length), daftar.length);
+            var cv = document.createElement('canvas'); cv.width = Math.round(210 * s2); cv.height = Math.round(297 * s2);
+            var c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height);
+            ds.forEach(function (d, n) {
+              ['depan', 'belakang'].forEach(function (sisi, m) {
+                var i = n * 2 + m, cc = i % kol, rr = Math.floor(i / kol), x = kx + cc * (KWb + gx), y = ky + rr * (KHb + gy);
+                var kc = gambarSisi(d, sisi, { pxmm: s2, bleed: b2, bulat: !b2 });
+                c.drawImage(kc, x * s2, y * s2); kc.width = 0;
+                if (tata === 'A4_8' && ct.tanda) tandaPotong(c, (x + b2) * s2, (y + b2) * s2, KWt * s2, KHt * s2, s2, b2);
+              });
+            });
+            return jpegDari(cv, 0.93).then(function (j) { cv.width = 0; j.wmm = 210; j.hmm = 297; halaman.push(j); });
+          });
+        }, Promise.resolve());
+      }
       for (var i0 = 0; i0 < daftar.length; i0 += per) lembar.push(daftar.slice(i0, i0 + per));
       return lembar.reduce(function (pr, isi, li) {
         return pr.then(function () { return Promise.all(isi.map(function (k) { return siapkan(r, k, ganti, t); })); }).then(function (ds) {
@@ -765,7 +787,8 @@
   }
   function jalankanCetak(r, daftar, tombol, sesudah, tpl) {
     var potret = tpl.orientasi === 'POTRET';
-    var tata = { PER_KARTU: 'per kartu 600 dpi (untuk percetakan kartu ID)', A4_8: 'lembar A4 isi ' + (potret ? 9 : 8) + ' kartu', KUSTOM: 'tata letak kustom A4' }[r.atur.cetak.tata] || '';
+    var ber = r.atur.cetak.susun !== 'BOLAK_BALIK';
+    var tata = { PER_KARTU: 'per kartu 600 dpi (untuk percetakan kartu ID)', A4_8: 'lembar A4 ' + (ber ? '4 kartu, depan & belakang berdampingan' : (potret ? 9 : 8) + ' kartu, bolak-balik'), KUSTOM: 'tata letak kustom A4' + (ber ? ', depan & belakang berdampingan' : ', bolak-balik') }[r.atur.cetak.tata] || '';
     var l = P.lembar({ judul: 'Membuat file cetak', isi: '<p>' + daftar.length + ' kartu · ' + esc(tpl.nama) + ' (' + (potret ? 'potret' : 'landscape') + ') · ' + esc(tata) + '</p><div class="kp-bar"><i id="kc_bar"></i></div><p class="kecil mute" id="kc_t">Menyiapkan foto & logo resolusi tinggi…</p>' });
     if (tombol) P.sibuk(tombol, true);
     buatFileCetak(r, daftar, function (n, t) { var b = $('#kc_bar', l.root); if (b) b.style.width = Math.round(n / t * 100) + '%'; var x = $('#kc_t', l.root); if (x) x.textContent = n + ' dari ' + t + ' kartu'; }, tpl)
@@ -965,6 +988,7 @@
             '<button class="btn" id="ka_poster" type="button">Unduh poster (pratinjau)</button>') +
           bagian('File cetak', A.pilihSelect('ka_tata', 'Tata letak', [['PER_KARTU', 'Per kartu — untuk percetakan kartu ID (disarankan)'], ['A4_8', 'Lembar A4 + tanda potong (8 landscape / 9 potret)'], ['KUSTOM', 'Kustom (baki printer inkjet PVC)']], v('KARTU_CETAK_TATA')) +
             '<div class="baris"><label class="f" style="flex:1"><span>Bleed (mm)</span><input id="ka_bleed" inputmode="decimal" value="' + esc(v('KARTU_CETAK_BLEED')) + '"' + dis + '></label>' + A.pilihSelect('ka_tanda', 'Tanda potong', [['YA', 'Ya'], ['TIDAK', 'Tidak']], v('KARTU_CETAK_TANDA')) + '</div>' +
+            A.pilihSelect('ka_susun', 'Susunan sisi di lembar A4', [['BERDAMPINGAN', 'Berdampingan — depan & belakang tiap kartu bersebelahan (cetak satu sisi)'], ['BOLAK_BALIK', 'Bolak-balik — depan halaman 1, belakang halaman 2 (cetak dua sisi)']], v('KARTU_CETAK_SUSUN') || 'BERDAMPINGAN') +
             '<label class="f"><span>Kustom: kolom, baris, margin kiri, margin atas, jarak kolom, jarak baris (mm)</span><input id="ka_kustom" value="' + esc(v('KARTU_CETAK_KUSTOM')) + '"' + dis + '></label>' +
             '<p class="kecil mute">Ukuran CR80 85,6 × 54 mm per sisi. File per kartu dibuat 600 dpi.</p>') +
           (ubah ? '<div class="ke-simpan"><button class="btn" id="ka_reset" type="button">Kembalikan ke awal</button><button class="btn utama" id="ka_s" type="button">Simpan</button></div>' : '') +
@@ -1104,7 +1128,7 @@
           KARTU_TAMPIL: ['FOTO', 'DIVISI', 'ID', 'BERLAKU', 'STATUS'].filter(function (k) { return akt.tampil[k]; }).join(','), KARTU_METODE: akt.metode, KARTU_PERINGATAN_JUDUL: akt.peringatanJudul,
           KARTU_PERINGATAN: akt.peringatan.map(function (q) { return q.ikon + '|' + q.teks; }).join('\n') || 'perisai|Patuhi aturan dapur',
           KARTU_STAF: $('#ka_staf').value, KARTU_LABEL: $('#ka_label').value, KARTU_AWALAN: $('#ka_awalan').value, KARTU_JUDUL: $('#ka_judul').value, KARTU_LOGO_BGN: logoBgn, KARTU_ALAMAT: $('#ka_alamat').value,
-          KARTU_POSTER_PETUNJUK: $('#ka_ppet').value, KARTU_POSTER_PERINGATAN: $('#ka_pper').value, KARTU_CETAK_TATA: $('#ka_tata').value, KARTU_CETAK_BLEED: $('#ka_bleed').value, KARTU_CETAK_TANDA: $('#ka_tanda').value, KARTU_CETAK_KUSTOM: $('#ka_kustom').value };
+          KARTU_POSTER_PETUNJUK: $('#ka_ppet').value, KARTU_POSTER_PERINGATAN: $('#ka_pper').value, KARTU_CETAK_TATA: $('#ka_tata').value, KARTU_CETAK_BLEED: $('#ka_bleed').value, KARTU_CETAK_TANDA: $('#ka_tanda').value, KARTU_CETAK_SUSUN: $('#ka_susun').value, KARTU_CETAK_KUSTOM: $('#ka_kustom').value };
         if (!akt.petunjukOtomatis && akt.petunjuk.length) nilai.KARTU_PETUNJUK = akt.petunjuk.join('\n');
         var kirim = { nilai: nilai }; if (logoBgnHd !== undefined) kirim.gambarHd = { logo_bgn: logoBgnHd || '' };
         P.sibuk(bs, true);
