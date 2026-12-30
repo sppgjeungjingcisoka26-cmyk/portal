@@ -29,7 +29,8 @@
   function vUpah(main, sub) {
     var h = P.hak('UPAH');
     if (h.cakupan !== 'SEMUA') { main.innerHTML = '<div id="wadah"></div>'; return uSaya($('#wadah')); }
-    var tabs = [['anggaran', 'Anggaran'], ['pengajuan', 'Pengajuan biaya'], ['rekap', 'Rekap & slip'], ['tarif', 'Insentif relawan'], ['insentif', 'Insentif PIC'], ['pita', 'Jenjang PM'], ['periode', 'Periode']];
+    var tabs = [['anggaran', 'Anggaran'], ['pengajuan', 'Pengajuan biaya'], ['rekap', 'Rekap & slip'], ['tarif', 'Insentif relawan'], ['insentif', 'Insentif PIC'], ['periode', 'Periode']];
+    if (sub === 'pita') sub = 'tarif'; // 1.44: tab Jenjang PM lama dihapus; jenjang diatur di Insentif relawan
     sub = tabs.some(function (t) { return t[0] === sub; }) ? sub : 'rekap';
     main.innerHTML = P.tabHtml(tabs, sub, 'upah') + '<div id="wadah"></div>';
     P.pasangTab(main);
@@ -37,19 +38,6 @@
     if (sub === 'anggaran' && P.vAnggaran) return P.vAnggaran(w);
     if (sub === 'pengajuan' && P.vPengajuan) return P.vPengajuan(w);
     if (sub === 'tarif') return uTarif(w);
-    if (sub === 'pita') {
-      w.innerHTML = '<div class="kartu" id="pt_kartu" style="margin-bottom:14px"><div class="kerangka"></div></div><div id="pt_daftar"></div>';
-      P.api('pengaturanBaca').then(function (p) {
-        var aktif = ((p.nilai.TARIF_IKUT_PM || {}).nilai || 'TIDAK') === 'YA', ubah = P.hak('UPAH').tingkat === 'UBAH' || P.hak('UPAH').tingkat === 'SETUJU' || P.S.sesi.admin;
-        $('#pt_kartu').innerHTML = '<div class="baris antara" style="flex-wrap:wrap;gap:10px"><div style="flex:1;min-width:220px"><h2 style="margin:0">Jenjang PM untuk insentif relawan</h2><p class="kecil mute" style="margin:4px 0 0">Seperti insentif PIC yang memakai jenjang jumlah penerima, insentif relawan bisa mengikuti <b>jenjang jumlah PM</b> hari itu: tarif jabatan × persen jenjang (mis. ≤1.000 PM = 80%, 1.001–3.000 PM = 100%). Bila tidak diaktifkan, tarif selalu 100%.</p></div>' +
-          '<label class="chip" style="align-self:center"><input type="checkbox" id="pt_aktif"' + (aktif ? ' checked' : '') + (ubah ? '' : ' disabled') + '> ' + (aktif ? 'Aktif' : 'Tidak aktif') + '</label></div>';
-        var c = $('#pt_aktif'); if (c && ubah) c.onchange = function () {
-          var nilai = c.checked ? 'YA' : 'TIDAK'; c.disabled = true;
-          P.api('pengaturanSimpan', { nilai: { TARIF_IKUT_PM: nilai } }).then(function () { c.disabled = false; c.parentNode.lastChild.textContent = ' ' + (c.checked ? 'Aktif' : 'Tidak aktif'); P.toast(c.checked ? 'Jenjang PM diaktifkan untuk insentif relawan.' : 'Jenjang PM dimatikan; tarif 100%.'); }, function (e) { c.disabled = false; c.checked = !c.checked; P.galat(e); });
-        };
-      }, function () { $('#pt_kartu').remove(); });
-      return P.vGenerik($('#pt_daftar'), 'PITA_PM', 'Daftar jenjang PM dan persen tarifnya. Berlaku hanya bila jenjang PM diaktifkan di atas.');
-    }
     if (sub === 'insentif') return uInsentif(w);
     if (sub === 'periode') {
       w.innerHTML = '<div class="kartu" style="margin-bottom:14px"><h2 style="margin-top:0">Buat periode pembayaran</h2><p class="kecil mute" style="margin:0 0 10px">Relawan & sewa: mingguan · PIC: dua mingguan. Alur: dikunci Pengawas Keuangan → disetujui Kepala → dibayar.</p>' +
