@@ -1663,6 +1663,7 @@
         '<div class="kartu" style="margin-top:14px"><h2>Aturan absen kartu</h2>' +
           A.pilihSelect('al_aktif', 'Absen dengan kartu RFID', [['TIDAK', 'Belum aktif (alat hanya untuk memasangkan kartu)'], ['YA', 'Aktif']], v('RFID_AKTIF')) +
           '<label class="f"><span>' + esc(n.ABSEN_JEDA_GANDA_MENIT.keterangan) + '</span><input id="al_jeda" inputmode="numeric" value="' + esc(v('ABSEN_JEDA_GANDA_MENIT')) + '"></label>' +
+          (n.ABSEN_BATAS_MASUK_JAM ? '<label class="f"><span>' + esc(n.ABSEN_BATAS_MASUK_JAM.keterangan) + '</span><input id="al_batas" inputmode="decimal" value="' + esc(v('ABSEN_BATAS_MASUK_JAM')) + '"></label>' : '') +
           (n.ABSEN_PULANG_MIN_JAM ? '<label class="f"><span>' + esc(n.ABSEN_PULANG_MIN_JAM.keterangan) + '</span><input id="al_pmin" inputmode="decimal" value="' + esc(v('ABSEN_PULANG_MIN_JAM')) + '"></label>' : '') +
           (n.ABSEN_JEDA_SETELAH_PULANG_JAM ? '<label class="f"><span>' + esc(n.ABSEN_JEDA_SETELAH_PULANG_JAM.keterangan) + '</span><input id="al_pjeda" inputmode="decimal" value="' + esc(v('ABSEN_JEDA_SETELAH_PULANG_JAM')) + '"></label>' : '') +
           '<label class="f"><span>' + esc(n.RFID_OFFLINE_MAKS_JAM.keterangan) + '</span><input id="al_off" inputmode="numeric" value="' + esc(v('RFID_OFFLINE_MAKS_JAM')) + '"></label>' +
@@ -1806,7 +1807,7 @@
       $$('[data-ubah]', w).forEach(function (b) { b.onclick = function () { simpanAlat(d.alat.filter(function (x) { return x.id === b.dataset.ubah; })[0]); }; });
       var bs = $('#al_s'); if (bs) bs.onclick = function () {
         P.sibuk(bs, true);
-        P.api('pengaturanSimpan', { nilai: { RFID_AKTIF: $('#al_aktif').value, ABSEN_JEDA_GANDA_MENIT: $('#al_jeda').value, ABSEN_PULANG_MIN_JAM: $('#al_pmin') ? $('#al_pmin').value : undefined, ABSEN_JEDA_SETELAH_PULANG_JAM: $('#al_pjeda') ? $('#al_pjeda').value : undefined, RFID_OFFLINE_MAKS_JAM: $('#al_off').value, RFID_ALAT_MATI_MENIT: $('#al_mati').value, RFID_JAM_AKTIF: $('#al_jam').value.trim(), RFID_LAYAR_ANGKA: $('#al_angka').value, RFID_BUZZER: $('#al_bz').value, RFID_PESAN_DETIK: $('#al_pesan') ? $('#al_pesan').value : undefined, RFID_TIDUR: $('#al_tidur') ? $('#al_tidur').value : undefined, RFID_TIDUR_JEDA_MENIT: $('#al_tjeda') ? $('#al_tjeda').value : undefined } })
+        P.api('pengaturanSimpan', { nilai: { RFID_AKTIF: $('#al_aktif').value, ABSEN_JEDA_GANDA_MENIT: $('#al_jeda').value, ABSEN_PULANG_MIN_JAM: $('#al_pmin') ? $('#al_pmin').value : undefined, ABSEN_BATAS_MASUK_JAM: $('#al_batas') ? $('#al_batas').value : undefined, ABSEN_JEDA_SETELAH_PULANG_JAM: $('#al_pjeda') ? $('#al_pjeda').value : undefined, RFID_OFFLINE_MAKS_JAM: $('#al_off').value, RFID_ALAT_MATI_MENIT: $('#al_mati').value, RFID_JAM_AKTIF: $('#al_jam').value.trim(), RFID_LAYAR_ANGKA: $('#al_angka').value, RFID_BUZZER: $('#al_bz').value, RFID_PESAN_DETIK: $('#al_pesan') ? $('#al_pesan').value : undefined, RFID_TIDUR: $('#al_tidur') ? $('#al_tidur').value : undefined, RFID_TIDUR_JEDA_MENIT: $('#al_tjeda') ? $('#al_tjeda').value : undefined } })
           .then(function () { P.sibuk(bs, false); P.toast('Aturan absen kartu tersimpan.'); }, function (e) { P.sibuk(bs, false); P.galat(e); });
       };
     }, function (e) { P.gagalMuat(w, e, function () { P.PENGATURAN.alat[1](w, ubah); }); });

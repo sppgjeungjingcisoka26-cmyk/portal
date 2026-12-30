@@ -21,7 +21,7 @@
   }
 
   function jMinggu(w) {
-    mingguJadwal = mingguJadwal || A.senin(A.tglLokal());
+    mingguJadwal = mingguJadwal || A.awalMinggu(A.tglLokal()); // 1.46: pekan Minggu–Sabtu
     var dari = mingguJadwal, sampai = A.geser(dari, 6), fDiv = jMinggu.div || '';
     w.innerHTML = '<div class="kerangka"></div>';
     P.api('jadwalDaftar', { dari: dari, sampai: sampai, divisi_id: fDiv }).then(function (r) {
@@ -122,8 +122,8 @@
   }
 
   function jBuat(w) {
-    var s = A.senin(A.geser(A.tglLokal(), 3));
-    w.innerHTML = '<div class="kartu">' + A.kepalaHal('Buat jadwal otomatis', 'Dibuat dari shift tiap relawan (atau shift divisinya) pada hari operasional. Yang sudah ada tidak digandakan; jadwal yang diubah manual tetap.') +
+    var s = A.awalMinggu(A.geser(A.tglLokal(), 3));
+    w.innerHTML = '<div class="kartu">' + A.kepalaHal('Buat jadwal otomatis', 'Dibuat dari shift tiap relawan (atau shift divisinya) pada hari operasional, pekan Minggu–Sabtu. Divisi bergilir (mis. Keamanan pagi/malam) otomatis bertukar shift tiap minggu. Yang sudah ada tidak digandakan; jadwal yang diubah manual tetap.') +
       '<div class="baris">' + A.pilihTanggal('jb_d', s, 'Dari') + A.pilihTanggal('jb_s', A.geser(s, 6), 'Sampai') + '<span id="jb_dv"></span></div>' +
       '<div class="baris" style="justify-content:flex-end"><button class="btn" id="jb_p">Pratinjau</button><button class="btn utama" id="jb_b">Buat jadwal</button></div><div id="jb_h"></div></div>';
     P.api('jadwalDaftar', { dari: s, sampai: s }).then(function (r) { $('#jb_dv').innerHTML = A.pilihSelect('jb_div', 'Divisi', r.divisi, '', 'Semua divisi'); });
@@ -165,10 +165,10 @@
     var akhir = A.geser(A.geser(bln, 32).slice(0, 8) + '01', -1);
     w.innerHTML = '<div class="kerangka"></div>';
     P.api('jadwalDaftar', { dari: bln, sampai: akhir }).then(function (r) {
-      var pertama = (new Date(bln + 'T12:00:00').getDay() || 7) - 1;
+      var pertama = new Date(bln + 'T12:00:00').getDay(); // 1.46: kalender diawali Minggu
       w.innerHTML = '<div class="kepala-hal"><div class="baris" style="gap:6px"><button class="btn kecil" id="jh_k">‹</button><b>' + P.tglIndo(bln).replace(/^1 /, '') + '</b><button class="btn kecil" id="jh_n">›</button></div></div>' +
         '<p class="kecil mute">Ketuk tanggal untuk menjadikan libur (mis. libur Natal) atau operasional. Saat libur, pilih divisi atau orang yang tetap masuk (mis. Keamanan); yang lain otomatis libur dan jadwalnya dibatalkan.</p>' +
-        '<div class="kalender">' + ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map(function (x) { return '<b>' + x + '</b>'; }).join('') + new Array(pertama + 1).join('<span></span>') +
+        '<div class="kalender">' + ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'].map(function (x) { return '<b>' + x + '</b>'; }).join('') + new Array(pertama + 1).join('<span></span>') +
         r.hari.map(function (h) { return '<button data-t="' + h.tanggal + '" class="' + (h.buka ? 'buka' : 'libur') + (h.diatur ? ' diatur' : '') + '" title="' + esc(h.keterangan) + '">' + Number(h.tanggal.slice(8)) + (h.keterangan ? '<i>' + esc(h.keterangan.slice(0, 10)) + '</i>' : '') + ((h.tetapDivisi || []).length || (h.tetapOrang || []).length ? '<i class="tetap">+' + ((h.tetapDivisi || []).map(function (id) { return ((r.divisi || []).filter(function (d0) { return d0.id === id; })[0] || {}).nama || ''; }).concat((h.tetapOrang || []).length ? [(h.tetapOrang || []).length + ' org'] : []).join(', ')) + '</i>' : '') + '</button>'; }).join('') + '</div>';
       $('#jh_k').onclick = function () { jHari.b = A.geser(bln, -1).slice(0, 8) + '01'; jHari(w); };
       $('#jh_n').onclick = function () { jHari.b = A.geser(bln, 32).slice(0, 8) + '01'; jHari(w); };

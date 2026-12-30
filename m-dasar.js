@@ -7,6 +7,8 @@
   function tglLokal(d) { d = d || new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function geser(t, n) { var d = new Date(t + 'T12:00:00'); d.setDate(d.getDate() + n); return tglLokal(d); }
   function senin(t) { var d = new Date(t + 'T12:00:00'), k = d.getDay() || 7; return geser(t, 1 - k); }
+  /** 1.46: awal pekan jadwal & kehadiran = hari Minggu. */
+  function awalMinggu(t) { var d = new Date(t + 'T12:00:00'); return geser(t, -d.getDay()); }
   var HARI = ['', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
   function namaHari(t) { var k = new Date(t + 'T12:00:00').getDay() || 7; return HARI[k]; }
   function rp(n) { return n == null || n === '' ? '-' : 'Rp' + Math.round(Number(n)).toLocaleString('id-ID'); }
@@ -327,7 +329,7 @@
 
   P.alat = {
     gambarKeDataUrl: gambarKeDataUrl, gambarHd: gambarHd,
-    tglLokal: tglLokal, geser: geser, senin: senin, namaHari: namaHari, HARI: HARI, rp: rp, angka: angka, muatSkrip: muatSkrip, muatJson: muatJson,
+    tglLokal: tglLokal, geser: geser, senin: senin, awalMinggu: awalMinggu, namaHari: namaHari, HARI: HARI, rp: rp, angka: angka, muatSkrip: muatSkrip, muatJson: muatJson,
     bacaBerkas: bacaBerkas, unduhBase64: unduhBase64, unduhBlob: unduhBlob, unduhBerkas: unduhBerkas, bacaExcel: bacaExcel, tulisExcel: tulisExcel, xlsx: xlsx,
     qrSvg: qrSvg, tabel: tabel, kepalaHal: kepalaHal, pilihTanggal: pilihTanggal, pilihSelect: pilihSelect, lencana: lencana, lencanaHadir: lencanaHadir,
     STATUS_HADIR: STATUS_HADIR, pilihPeriode: pilihPeriode, tombolTambahPeriode: tombolTambahPeriode, kartuHtml: kartuHtml, isiQrKartu: isiQrKartu, warnaDivisi: warnaDivisi
