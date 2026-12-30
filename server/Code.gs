@@ -502,6 +502,8 @@ function pastikanSkema_(paksa) {
   if (!paksa && propCepat_('VERSI_SKEMA') === String(VERSI_SKEMA)) return;
   var props = PropertiesService.getScriptProperties();
   denganKunci_(function () {
+    // 1.44: periksa lagi setelah dapat kunci — permintaan yang tadi menunggu tidak mengulang migrasi yang baru selesai.
+    if (!paksa && props.getProperty('VERSI_SKEMA') === String(VERSI_SKEMA)) return;
     var ss = db_(), ubah = { tabel: [], kolom: {} };
     Object.keys(SKEMA).forEach(function (nama) {
       var kol = kolomSheet_(nama);
@@ -528,13 +530,17 @@ function pastikanSkema_(paksa) {
     });
     var awal = ss.getSheetByName('Sheet1') || ss.getSheetByName('Lembar1');
     if (awal && ss.getSheets().length > 1 && awal.getLastRow() === 0) ss.deleteSheet(awal);
-    props.setProperty('VERSI_SKEMA', String(VERSI_SKEMA));
     catatPembaruanDb_(props, ubah);
     var simpanMemo = { __db: ss, __kotor: _memo.__kotor };
     Object.keys(_memo).forEach(function (k) { if (/^__dbK:/.test(k)) simpanMemo[k] = _memo[k]; });
     _memo = simpanMemo;
     kosongkanCache();
-    if (sudahDisiapkan_()) { var c0 = { akun: null }; seedPeran_(c0); seedPengaturan_(c0); seedAturanKolom_(c0); seedTemplate_(c0); seedPejabat_(c0); migrasiHakKoordinator_(c0, props); migrasiIstilahPengawas_(c0, props); try { seedTarifJenjang_(c0, props); } catch (e) { diam_(e, 'seedTarifJenjang'); } }
+    // 1.44: isi awal dan migrasi data dijalankan SEBELUM versi skema ditandai selesai, supaya migrasi yang terputus
+    // (mis. batas waktu Apps Script) diulang pada permintaan berikutnya. Semuanya aman diulang (punya penanda sendiri).
+    try {
+      if (sudahDisiapkan_()) { var c0 = { akun: null }; seedPeran_(c0); seedPengaturan_(c0); seedAturanKolom_(c0); seedTemplate_(c0); seedPejabat_(c0); migrasiHakKoordinator_(c0, props); migrasiIstilahPengawas_(c0, props); try { seedTarifJenjang_(c0, props); } catch (e) { diam_(e, 'seedTarifJenjang'); } }
+    } catch (e) { diam_(e, 'isiAwalSkema'); }
+    props.setProperty('VERSI_SKEMA', String(VERSI_SKEMA));
   });
 }
 
@@ -5210,7 +5216,8 @@ function aTarifJenjangSimpan(d, ctx) {
 function aKategoriInsentifHapus(d, ctx) {
   if (!bolehUbahTarif_(ctx)) throw galat_('AKSES', 'Hanya pengelola insentif.');
   var k = cari_('KATEGORI_INSENTIF', d.id); if (!k) throw galat_('TIDAK_ADA', 'Kategori tidak ditemukan.');
-  return denganKunci_(function () { ubah_('KATEGORI_INSENTIF', k.id, { status: 'NONAKTIF', jabatan_ids: '' }, ctx); return { ok: 1 }; });
+  // 1.44: dihapus lunak (bukan NONAKTIF) supaya nama yang sama bisa ditambahkan lagi; riwayat TARIF_JENJANG tetap ada.
+  return denganKunci_(function () { ubah_('KATEGORI_INSENTIF', k.id, { jabatan_ids: '' }, ctx); hapusLunak_('KATEGORI_INSENTIF', k.id, ctx); return { ok: 1 }; });
 }
 /** Isi awal (sekali, hanya bila masih kosong): jenjang I–V dan tarif standar SPPG; jabatan dipasangkan menurut namanya. */
 var TARIF_JENJANG_BAWAAN = {
@@ -10428,13 +10435,14 @@ function kieEmbed_(teksDaftar, tugas) {
   var j = JSON.parse(r.getContentText() || '{}');
   return (j.embeddings || []).map(function (e) { return e.values || []; });
 }
-function kieKodeVektor_(v) { var n = Math.sqrt(v.reduce(function (s, x) { return s + x * x; }, 0)) || 1; return Utilities.base64Encode(v.map(function (x) { return Math.max(-127, Math.min(127, Math.round(x / n * 127))); })); }
-function kieBacaVektor_(s) { try { return s ? Utilities.base64Decode(s) : null; } catch (e) { return null; } }
+// 1.44: diawali 'b64:' — base64 bisa diawali '+', yang ditolak penjaga rumus spreadsheet.
+function kieKodeVektor_(v) { var n = Math.sqrt(v.reduce(function (s, x) { return s + x * x; }, 0)) || 1; return 'b64:' + Utilities.base64Encode(v.map(function (x) { return Math.max(-127, Math.min(127, Math.round(x / n * 127))); })); }
+function kieBacaVektor_(s) { try { return s ? Utilities.base64Decode(String(s).replace(/^b64:/, '')) : null; } catch (e) { return null; } }
 function kieKosinus_(a, b) { if (!a || !b || a.length !== b.length) return 0; var d = 0, x = 0, y = 0; for (var i = 0; i < a.length; i++) { d += a[i] * b[i]; x += a[i] * a[i]; y += b[i] * b[i]; } return x && y ? d / Math.sqrt(x * y) : 0; }
 function kieIsiVektor_(kartuDaftar) {
   if (!kieEmbedAktif_() || !kartuDaftar.length) return 0;
   var v = kieEmbed_(kartuDaftar.map(function (k) { return k.judul + '\n' + k.isi; }), 'RETRIEVAL_DOCUMENT'), n = 0;
-  kartuDaftar.forEach(function (k, i) { if (v[i] && v[i].length) { ubah_('KIE_KARTU', k.id, { vektor: kieKodeVektor_(v[i]), vektor_model: KIE_MODEL_EMBED + ':' + KIE_DIMENSI }, { akun: null }, true); n++; } });
+  kartuDaftar.forEach(function (k, i) { if (v[i] && v[i].length) { try { ubah_('KIE_KARTU', k.id, { vektor: kieKodeVektor_(v[i]), vektor_model: KIE_MODEL_EMBED + ':' + KIE_DIMENSI }, { akun: null }, true); n++; } catch (e) { diam_(e, 'kie.vektor1'); } } });
   return n;
 }
 
