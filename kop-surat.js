@@ -167,10 +167,11 @@
       isi += '<w:tbl><w:tblPr><w:tblW w:w="' + twip(lebarIsi) + '" w:type="dxa"/><w:tblLayout w:type="fixed"/>' + tblTanpaGaris + '</w:tblPr><w:tr>' + ph.map(function (q) {
         return sel(lb, para(run(q.sebagai, { pt: 10.5 }), { rata: 'center' }) + para(q.gambar ? gbr(q.gambar, 0, 20) : q.kode === 'PIHAK_KEDUA' ? run('Meterai Rp10.000', { pt: 8, warna: '#888888' }) + '<w:r><w:br/></w:r>' + run(' ', { pt: 18 }) : run(' ', { pt: 30 }), { rata: 'center', sebelum: 60, sesudah: 60 }) +
           para(run(q.nama || '……………………', { b: 1, u: 1, pt: 11 }), { rata: 'center' }) + (q.jabatan ? para(run(q.jabatan, { pt: 9.5 }), { rata: 'center' }) : '') +
-          (q.waktu ? para(run((q.cara === 'BASAH' ? 'Tanda tangan basah, dicatat ' : 'Ditandatangani digital ') + q.waktu, { pt: 8, warna: '#555555' }), { rata: 'center' }) : ''), { vAlign: 'top' });
+          (q.waktu && (m.tampil || {}).ketTtd ? para(run((q.cara === 'BASAH' ? 'Tanda tangan basah, dicatat ' : 'Ditandatangani digital ') + q.waktu, { pt: 8, warna: '#555555' }), { rata: 'center' }) : ''), { vAlign: 'top' });
       }).join('') + '</w:tr></w:tbl>';
     }
-    isi += para(run('Kode verifikasi: ' + (d.kode || '-') + ' · Status: ' + (d.status || ''), { pt: 8, warna: '#555555' }), { sebelum: 360 });
+    var tv = m.tampil || { verif: 'KODE' };
+    if (d.kode && tv.verif !== 'TIDAK') isi += para(run(tv.verif === 'QR' && tv.tautan ? 'Periksa keaslian: ' + tv.tautan : 'Kode verifikasi: ' + d.kode + (tv.tautan && tv.verif === 'KEDUANYA' ? ' · ' + tv.tautan : ''), { pt: 8, warna: '#555555' }), { sebelum: 360 });
     return Promise.all(tunggu).then(function () {
       var xml = kop + isi;
       gambar.forEach(function (g) {

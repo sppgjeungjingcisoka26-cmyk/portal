@@ -218,7 +218,7 @@ details.kartu[open] summary{margin-bottom:10px}
 .nilai-aspek{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:10px 0 6px}
 .nilai-aspek label{display:flex;flex-direction:column;gap:4px}.nilai-aspek select{min-height:38px;padding:4px 8px}
 .slip table{margin-top:8px}
-.kertas{background:#fff;color:#111;border:1px solid #ddd;border-radius:8px;padding:18px;font-size:14px}
+.kertas{container-type:inline-size;background:#fff;color:#111;border:1px solid #ddd;border-radius:8px;padding:18px;font-size:14px}
 .kertas .kop{display:flex;gap:12px;align-items:center;justify-content:center;text-align:center;border-bottom:3px double #111;padding-bottom:8px}
 .kertas .kop img{height:46px}.kertas .kop span{font-size:12px}
 .judul-dok{text-align:center;margin:14px 0 2px;font-size:15px}.no-dok{text-align:center;margin-bottom:12px}
@@ -1236,7 +1236,8 @@ button.pd-item{cursor:pointer}button.pd-item:hover{border-color:color-mix(in srg
 .stempel-baris{display:flex;gap:12px;align-items:flex-start;border-top:1px solid var(--garis);padding-top:10px}
 .stempel-pv{width:84px;height:84px;border:1px dashed var(--garis);border-radius:14px;display:grid;place-items:center;flex:none;background:#fff;overflow:hidden;text-align:center}
 .stempel-pv img{max-width:80px;max-height:80px}
-.ttd-gbr{position:relative}.ttd-gbr .ttd-stp{position:absolute;left:50%;top:50%;width:76px;height:76px;margin:-38px 0 0 -62px;opacity:.8;max-height:none}
+.ttd-gbr{position:relative}.ttd-gbr .ttd-stp{position:absolute;left:50%;top:50%;width:calc(var(--stp,40) * 100cqw / 174);height:calc(var(--stp,40) * 100cqw / 174);transform:translate(-80%,-50%);margin:0;opacity:.85;max-height:none;max-width:none;pointer-events:none}
+.dok-verif{display:flex;align-items:center;gap:8px;margin-top:14px}.dok-verif p{margin:0}.dok-qr svg{display:block;width:22mm;height:22mm}
 /* Penilaian: akumulasi */
 .nr-akum{padding:14px 16px;margin:0 0 12px}
 .nr-sebar{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 12px}

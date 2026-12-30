@@ -1107,16 +1107,17 @@
     }).join('') + '</div>';
   }
   function htmlDok(v) {
-    var d = v.dokumen, s = v.sppg;
+    var d = v.dokumen, s = v.sppg, t = v.tampil || { verif: 'KODE', stempelMm: 40 };
     return '<div class="kertas">' + (v.kop ? '<div class="kop-dinamis">' + v.kop + '</div><div style="display:none">' : '') + '<div class="kop">' + (s.logo ? '<img src="' + esc(s.logo) + '" alt="">' : '') + '<div><b>' + esc(s.nama) + '</b><br><span>' + esc(s.alamat || '') + (s.telepon ? ' · ' + esc(P.hpTampil(s.telepon)) : '') + (s.id_sppg ? '<br>ID SPPG ' + esc(s.id_sppg) : '') + '</span></div></div>' + (v.kop ? '</div>' : '') +
       '<h3 class="judul-dok">' + String(d.judul || '').split('\n').map(function (j, i) { return i ? '<small>' + esc(j) + '</small>' : /\n/.test(d.judul) ? '<u>' + esc(j) + '</u>' : esc(j); }).join('') + '</h3>' + (d.nomor ? '<p class="no-dok">Nomor: ' + esc(d.nomor) + '</p>' : '') +
       (d.tujuan && d.arah === 'KELUAR' ? '<p>Kepada Yth. ' + esc(d.tujuan) + '</p>' : d.arah === 'MASUK' ? '<p>Dari: ' + esc(d.tujuan || '-') + '</p>' : '') +
       isiHtml(d.isi) + '<p style="text-align:right">' + esc(d.tanggal_panjang) + '</p>' +
       (v.pihak.length ? '<div class="ttd-baris">' + v.pihak.map(function (p) {
-        return '<div class="ttd-kotak"><span>' + esc(p.sebagai) + '</span><div class="ttd-gbr">' + (p.stempel ? '<img class="ttd-stp" src="' + p.stempel + '" alt="Stempel">' : '') + (p.gambar ? '<img src="' + p.gambar + '" alt="Tanda tangan">' : p.kode === 'PIHAK_KEDUA' ? '<span class="meterai">Meterai<br>Rp10.000</span>' : '') + '</div><b><u>' + esc(p.nama || '……………') + '</u></b><small>' + esc(p.jabatan || '') + '</small>' +
-          (p.waktu ? '<small class="mute">' + (p.cara === 'BASAH' ? 'Ttd basah dicatat ' : 'Ditandatangani digital ') + esc(p.waktu) + '</small>' : '') +
+        return '<div class="ttd-kotak"><span>' + esc(p.sebagai) + '</span><div class="ttd-gbr">' + (p.stempel ? '<img class="ttd-stp" src="' + p.stempel + '" alt="Stempel" style="--stp:' + (t.stempelMm || 40) + '">' : '') + (p.gambar ? '<img src="' + p.gambar + '" alt="Tanda tangan">' : p.kode === 'PIHAK_KEDUA' ? '<span class="meterai">Meterai<br>Rp10.000</span>' : '') + '</div><b><u>' + esc(p.nama || '……………') + '</u></b><small>' + esc(p.jabatan || '') + '</small>' +
+          (p.waktu && t.ketTtd ? '<small class="mute">' + (p.cara === 'BASAH' ? 'Ttd basah dicatat ' : 'Ditandatangani digital ') + esc(p.waktu) + '</small>' : '') +
           (p.berkas_id ? '<button class="tautan kecil" data-bk="' + esc(p.berkas_id) + '">Lihat pindaian</button>' : '') + '</div>';
-      }).join('') + '</div>' : '') + '<p class="kecil mute">Kode verifikasi: ' + esc(d.kode) + '</p></div>';
+      }).join('') + '</div>' : '') + (d.kode && t.verif !== 'TIDAK' ? '<div class="dok-verif">' + ((t.verif === 'QR' || t.verif === 'KEDUANYA') && t.tautan ? '<span class="dok-qr" data-qr="' + esc(t.tautan) + '"></span>' : '') +
+        '<p class="kecil mute">' + (t.verif === 'QR' && t.tautan ? 'Pindai untuk memeriksa keaslian dokumen' : 'Kode verifikasi: <b>' + esc(d.kode) + '</b>') + '</p></div>' : '') + '</div>';
   }
   P.alat.lihatDok = function (id, segar) { lihatDok(id, segar); };
   function lihatDok(id, segar) {
@@ -1133,6 +1134,7 @@
       if (saya && d.status === 'MENUNGGU_TTD') tombol.push({ label: 'Tanda tangani', kelas: 'utama', klik: function (l) { l.tutup(); tandaTangani(saya, d, segar); } });
       var lbd = P.lembar({ judul: JENIS_DOK[d.jenis] || 'Dokumen', isi: '<div class="baris antara" style="margin-bottom:8px">' + A.lencana((STATUS_DOK[d.status] || [d.status])[0], (STATUS_DOK[d.status] || [])[1]) + '<span class="kecil mute">' + v.pihak.filter(function (p) { return p.status === 'SUDAH'; }).length + ' dari ' + v.pihak.length + ' sudah tanda tangan</span></div>' + htmlDok(v), tombol: tombol });
       $$('[data-bk]', lbd.root).forEach(function (b) { b.onclick = function () { A.unduhBerkas(b.dataset.bk); }; });
+      $$('[data-qr]', lbd.root).forEach(function (q) { A.qrSvg(q.dataset.qr, 84).then(function (svg) { q.innerHTML = svg; }); });
     }, P.galat);
   }
   function aturPihak(v, segar) {
@@ -1558,6 +1560,7 @@
     Promise.all([P.api('pejabatDaftar'), P.api('pengaturanBaca')]).then(function (x) {
       var pj = x[0].pejabat, n = x[1].nilai || {}, v = function (k) { return n[k] ? n[k].nilai : ''; }, admin = P.S.sesi.admin;
       var aktif = String(v('DOKUMEN_TTD_OTOMATIS') || 'YA').toUpperCase() !== 'TIDAK', stp = v('STEMPEL_GAMBAR'), pada = String(v('STEMPEL_PADA') || 'KEPALA_SPPG');
+      var ket = String(v('DOKUMEN_KET_TTD') || 'TIDAK').toUpperCase() === 'YA', verif = String(v('DOKUMEN_VERIFIKASI') || 'KEDUANYA').toUpperCase(), mm = v('STEMPEL_UKURAN_MM') || '40';
       w.innerHTML = '<div class="kartu ttd-oto"><div class="baris antara"><div><h3 style="margin:0">Tanda tangan otomatis</h3><p class="kecil mute" style="margin:2px 0 0">BAST, surat jalan, formulir cetak, dan dokumen langsung bertanda tangan pejabat staf saat dibuat. PIC, kepala sekolah, dan driver tetap tanda tangan sendiri.</p></div>' +
         '<label class="saklar"><input type="checkbox" id="to_on"' + (aktif ? ' checked' : '') + (admin ? '' : ' disabled') + '><span></span></label></div>' +
         '<div class="ttd-oto-daftar">' + pj.map(function (p) {
@@ -1568,11 +1571,21 @@
         '<div class="stempel-baris"><div class="stempel-pv">' + (stp ? '<img src="' + esc(stp) + '" alt="Stempel">' : '<span class="kecil mute">Belum ada stempel</span>') + '</div><div style="flex:1">' +
         '<b>Stempel SPPG</b><p class="kecil mute" style="margin:2px 0 6px">Foto stempel di kertas putih; latar putih dibuang otomatis. Dibubuhkan pada tanda tangan: <b>' + esc(pada) + '</b>. Bila foto tanda tangan pejabat sudah termasuk stempel, biarkan kosong.</p>' +
         (admin ? '<label class="btn kecil">' + (stp ? 'Ganti stempel' : 'Unggah stempel') + '<input type="file" accept="image/*" id="to_stp" hidden></label>' + (stp ? ' <button class="btn kecil" id="to_hps">Hapus</button>' : '') +
-          '<label class="f" style="margin-top:8px"><span>Stempel pada pejabat</span><select id="to_pada">' + pj.map(function (p) { return '<option value="' + esc(p.kode) + '"' + (pada.split(',').indexOf(p.kode) >= 0 ? ' selected' : '') + '>' + esc(p.nama_jabatan) + '</option>'; }).join('') + '</select></label>' : '') + '</div></div></div>';
+          '<label class="f" style="margin-top:8px"><span>Stempel pada pejabat</span><select id="to_pada">' + pj.map(function (p) { return '<option value="' + esc(p.kode) + '"' + (pada.split(',').indexOf(p.kode) >= 0 ? ' selected' : '') + '>' + esc(p.nama_jabatan) + '</option>'; }).join('') + '</select></label>' +
+          '<label class="f" style="margin-top:8px"><span>Ukuran stempel (diameter, mm)</span><input type="number" id="to_mm" min="20" max="55" step="1" value="' + esc(mm) + '"><small class="mute">Stempel bulat dinas umumnya 38–40 mm.</small></label>' : '') + '</div></div>' +
+        '<div class="ttd-oto-set"><h3 style="margin:14px 0 4px">Tampilan pada dokumen</h3>' +
+        '<div class="baris antara"><div><b>Keterangan di bawah tanda tangan</b><p class="kecil mute" style="margin:2px 0 0">Tulisan “Ditandatangani digital …” atau “Tanda tangan basah dicatat …”. Matikan agar dokumen tampak seperti surat biasa.</p></div>' +
+        '<label class="saklar"><input type="checkbox" id="to_ket"' + (ket ? ' checked' : '') + (admin ? '' : ' disabled') + '><span></span></label></div>' +
+        '<label class="f" style="margin-top:10px"><span>Tanda keaslian di kaki dokumen</span><select id="to_verif"' + (admin ? '' : ' disabled') + '>' +
+          [['KEDUANYA', 'Kode verifikasi + QR'], ['QR', 'QR saja'], ['KODE', 'Kode verifikasi saja'], ['TIDAK', 'Tidak ada']].map(function (o) { return '<option value="' + o[0] + '"' + (verif === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') +
+          '</select><small class="mute">QR dan kode bisa dicek siapa saja di halaman Cek dokumen' + (v('ALAMAT_PORTAL') ? '' : ' · isi dulu Alamat portal di Pengaturan › Sistem agar QR muncul') + '.</small></label></div></div>';
       var simpan = function (nilai, pesan) { return P.api('pengaturanSimpan', { nilai: nilai }).then(function () { P.toast(pesan); ttdOtomatis(w); }, P.galat); };
       if (!admin) return;
       $('#to_on', w).onchange = function () { simpan({ DOKUMEN_TTD_OTOMATIS: this.checked ? 'YA' : 'TIDAK' }, this.checked ? 'Tanda tangan otomatis aktif.' : 'Tanda tangan otomatis dimatikan.'); };
       $('#to_pada', w).onchange = function () { simpan({ STEMPEL_PADA: this.value }, 'Tersimpan.'); };
+      $('#to_ket', w).onchange = function () { simpan({ DOKUMEN_KET_TTD: this.checked ? 'YA' : 'TIDAK' }, this.checked ? 'Keterangan tanda tangan ditampilkan.' : 'Keterangan tanda tangan disembunyikan.'); };
+      $('#to_verif', w).onchange = function () { simpan({ DOKUMEN_VERIFIKASI: this.value }, 'Tanda keaslian dokumen tersimpan.'); };
+      var mmI = $('#to_mm', w); if (mmI) mmI.onchange = function () { var n = Math.round(Number(this.value)); if (!(n >= 20 && n <= 55)) { P.toast('Isi 20–55 mm.', true); return; } simpan({ STEMPEL_UKURAN_MM: String(n) }, 'Ukuran stempel ' + n + ' mm tersimpan.'); };
       var hp = $('#to_hps', w); if (hp) hp.onclick = function () { simpan({ STEMPEL_GAMBAR: '' }, 'Stempel dihapus.'); };
       $('#to_stp', w).onchange = function () {
         var f = this.files[0]; if (!f) return;
