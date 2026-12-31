@@ -202,50 +202,60 @@
   P.kartuAlergi = kartuAlergi;
 
   // ================= PENDATAAN ULANG TAHUN AJARAN =================
+  // 1.49.1: Pendataan ulang untuk semua instansi (sekolah & Posyandu). Buka/kunci pendataan diatur dari sini.
+  var JENIS_ULANG = [['SEMUA', 'Semua instansi'], ['SATDIK', 'Sekolah saja'], ['POSYANDU', 'Posyandu saja']];
   function vTahunAjaran(main) {
-    main.innerHTML = A.kepalaHal('Pendataan ulang tahun ajaran', 'Setiap tahun ajaran baru: siswa naik kelas, yang lulus/pindah ditandai keluar, siswa baru ditambahkan.') + '<div id="ta_w"><div class="kerangka"></div></div>';
+    main.innerHTML = A.kepalaHal('Pendataan ulang', 'Memastikan penerima masih berhak: siswa naik kelas atau lulus, balita lewat usia, ibu selesai menyusui atau sudah melahirkan. Data lama tidak dihapus.') + '<div id="ta_w"><div class="kerangka"></div></div>';
     var w = $('#ta_w');
     P.api('tahunAjaran', { aksi: 'status' }).then(function (s) {
-      var aktif = !!s.ta;
-      var html = '<div class="kartu">' + (aktif ? '<b>Putaran berjalan: tahun ajaran ' + esc(s.ta) + '</b>' + (s.batas ? '<div class="kecil mute">Batas konfirmasi PIC: ' + esc(P.tglIndo(s.batas)) + '</div>' : '')
-        : '<b>Belum ada putaran pendataan ulang.</b><div class="kecil mute">Mulai menjelang tahun ajaran baru (Juni–Juli). PIC tiap sekolah mendapat notifikasi.</div>');
-      if (s.kelola) html += '<div class="baris" style="gap:8px;margin-top:10px;flex-wrap:wrap">' + (aktif ? '<button class="btn" id="ta_tutup">Tutup putaran</button>' : '<button class="btn utama" id="ta_mulai">Mulai pendataan ulang</button>') + '</div>';
-      html += '<ol class="kecil" style="margin:10px 0 0 18px;padding:0"><li>PIC membuka sekolahnya di bawah ini.</li><li>Centang siswa yang <b>masih sekolah</b> (otomatis naik kelas), tandai yang <b>lulus/pindah</b>.</li><li>Siswa baru ditambahkan lewat Pendataan seperti biasa.</li></ol></div>';
+      var aktif = !!s.ta, jn = (JENIS_ULANG.filter(function (x) { return x[0] === s.jenis; })[0] || JENIS_ULANG[0])[1];
+      var html = '<div class="kartu">' + (aktif ? '<b>Putaran berjalan: ' + esc(s.ta) + '</b><div class="kecil mute">' + esc(jn) + ' · pendataan dibuka' + (s.batas ? ' sampai ' + esc(P.tglIndo(s.batas)) : '') + '</div>'
+        : '<b>Belum ada putaran pendataan ulang.</b><div class="kecil mute">Sekolah: menjelang tahun ajaran baru (Juni–Juli). Posyandu: berkala, mis. tiap 3–6 bulan. Pendataan semua instansi dalam putaran dibuka otomatis, lalu dikunci lagi saat putaran ditutup.</div>');
+      if (s.kelola) html += '<div class="baris" style="gap:8px;margin-top:10px;flex-wrap:wrap">' + (aktif ? '<button class="btn" id="ta_tutup">Tutup putaran & kunci pendataan</button>' : '<button class="btn utama" id="ta_mulai">Mulai pendataan ulang</button>') + '</div>';
+      html += '<ol class="kecil" style="margin:10px 0 0 18px;padding:0"><li>PIC membuka instansinya di bawah ini.</li><li>Tandai <b>Tetap</b> (siswa otomatis naik kelas) atau <b>Keluar</b> beserta alasannya. Yang perlu dicek diberi tanda kuning.</li><li>Ibu hamil yang sudah melahirkan: ubah datanya menjadi Ibu Menyusui di Pendataan. Penerima baru ditambahkan lewat Pendataan.</li></ol></div>';
       html += s.instansi.map(function (i) {
-        var pct = i.siswa ? Math.round(i.sudah / Math.max(i.siswa + i.keluar, 1) * 100) : 0;
-        return '<div class="kartu" style="margin-top:8px"><div class="baris antara"><div><b>' + esc(i.nama) + '</b><div class="kecil mute">' + i.siswa + ' siswa menerima' + (i.kelasAkhir ? ' · ' + i.kelasAkhir + ' di kelas akhir (calon lulus)' : '') + (aktif ? ' · ' + i.sudah + ' sudah dikonfirmasi · ' + i.keluar + ' keluar' : '') + '</div>' +
-          (aktif ? '<div class="batang" style="margin-top:6px;height:6px;background:var(--garis,#eee);border-radius:4px;overflow:hidden"><span style="display:block;height:100%;width:' + pct + '%;background:#2e7d32"></span></div>' : '') + '</div>' +
+        var total = i.aktif + i.keluar, pct = total ? Math.round(i.sudah / total * 100) : 0;
+        return '<div class="kartu" style="margin-top:8px"><div class="baris antara" style="gap:8px"><div><b>' + esc(i.nama) + '</b> ' + A.lencana(i.jenisIns === 'POSYANDU' ? 'Posyandu' : 'Sekolah', '') + ' ' + A.lencana(i.terbuka ? 'Dibuka' : 'Dikunci', i.terbuka ? 'hijau' : '') +
+          '<div class="kecil mute">' + i.aktif + ' menerima' + (i.perlu ? ' · <span style="color:var(--kuning)">' + i.perlu + ' perlu dicek</span>' : '') + (aktif ? ' · ' + i.sudah + ' sudah dikonfirmasi, ' + i.keluar + ' keluar' : '') + '</div>' +
+          (aktif ? '<div class="kj-bar" style="margin-top:6px"><i style="width:' + pct + '%;background:var(--hijau)"></i></div>' : '') + '</div>' +
           (aktif ? '<button class="btn kecil utama" data-ins="' + esc(i.id) + '">Konfirmasi</button>' : '') + '</div></div>';
       }).join('');
       w.innerHTML = html;
       var m = $('#ta_mulai', w); if (m) m.onclick = function () {
-        P.lembar({ judul: 'Mulai pendataan ulang', isi: '<label class="f"><span>Tahun ajaran</span><input id="ta_t" value="' + esc(s.saran) + '" placeholder="2027/2028"></label><label class="f mini"><span>Batas konfirmasi PIC</span><input type="date" id="ta_b"></label><p class="kecil mute">Semua PIC mendapat notifikasi. Data siswa tidak berubah sampai PIC mengonfirmasi.</p>',
-          tombol: [{ label: 'Batal', klik: function (y) { y.tutup(); } }, { label: 'Mulai', kelas: 'utama', klik: function (y, b) { P.sibuk(b, true); P.api('tahunAjaran', { aksi: 'mulai', ta: $('#ta_t').value, batas: $('#ta_b').value }).then(function () { y.tutup(); P.toast('Putaran dimulai.'); vTahunAjaran(main); }, function (e) { P.sibuk(b, false); P.galat(e); }); } }] });
+        P.lembar({ judul: 'Mulai pendataan ulang', isi: '<label class="f"><span class="wajib">Untuk</span><select id="ta_j">' + JENIS_ULANG.map(function (x) { return '<option value="' + x[0] + '">' + x[1] + '</option>'; }).join('') + '</select></label>' +
+          '<label class="f"><span class="wajib">Nama putaran</span><input id="ta_t" value="Tahun ajaran ' + esc(s.saran) + '" maxlength="60"></label><label class="f mini"><span>Batas konfirmasi PIC</span><input type="date" id="ta_b"></label>' +
+          '<p class="kecil mute">Pendataan instansi yang dipilih langsung <b>dibuka</b> sampai tanggal batas, dan PIC-nya diberi notifikasi.</p>',
+          tombol: [{ label: 'Batal', klik: function (y) { y.tutup(); } }, { label: 'Mulai', kelas: 'utama', klik: function (y, b) { P.sibuk(b, true); P.api('tahunAjaran', { aksi: 'mulai', jenis: $('#ta_j').value, ta: $('#ta_t').value, batas: $('#ta_b').value }).then(function (r) { y.tutup(); P.toast('Putaran dimulai; pendataan ' + r.dibuka + ' instansi dibuka.'); vTahunAjaran(main); }, function (e) { P.sibuk(b, false); P.galat(e); }); } }] });
+        var jsel = $('#ta_j'); jsel.onchange = function () { var t = $('#ta_t'); if (jsel.value === 'POSYANDU' && /^Tahun ajaran/.test(t.value)) t.value = 'Posyandu ' + new Date().toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }); else if (jsel.value !== 'POSYANDU' && /^Posyandu/.test(t.value)) t.value = 'Tahun ajaran ' + s.saran; };
       };
       var t = $('#ta_tutup', w); if (t) t.onclick = function () {
-        P.lembar({ judul: 'Tutup putaran ' + s.ta, isi: '<p>Siswa yang belum dikonfirmasi PIC:</p><label class="baris" style="gap:8px"><input type="radio" name="ta_n" value="0" checked> Biarkan tetap menerima</label><label class="baris" style="gap:8px"><input type="radio" name="ta_n" value="1"> Tandai tidak menerima (tidak dikonfirmasi)</label>',
-          tombol: [{ label: 'Batal', klik: function (y) { y.tutup(); } }, { label: 'Tutup putaran', kelas: 'utama', klik: function (y, b) { var n = $('input[name=ta_n]:checked', y.root).value === '1'; P.sibuk(b, true); P.api('tahunAjaran', { aksi: 'tutup', nonaktifkanBelum: n }).then(function (r) { y.tutup(); P.toast('Putaran ditutup. ' + r.belum + ' belum dikonfirmasi' + (n ? ', ' + r.nonaktif + ' ditandai tidak menerima.' : '.')); vTahunAjaran(main); }, function (e) { P.sibuk(b, false); P.galat(e); }); } }] });
+        P.lembar({ judul: 'Tutup putaran ' + s.ta, isi: '<p>Pendataan instansi dalam putaran akan <b>dikunci</b>. Penerima yang belum dikonfirmasi PIC:</p><label class="baris" style="gap:8px"><input type="radio" name="ta_n" value="0" checked> Biarkan tetap menerima</label><label class="baris" style="gap:8px"><input type="radio" name="ta_n" value="1"> Tandai tidak menerima (tidak dikonfirmasi)</label>',
+          tombol: [{ label: 'Batal', klik: function (y) { y.tutup(); } }, { label: 'Tutup & kunci', kelas: 'utama', klik: function (y, b) { var n = $('input[name=ta_n]:checked', y.root).value === '1'; P.sibuk(b, true); P.api('tahunAjaran', { aksi: 'tutup', nonaktifkanBelum: n }).then(function (r) { y.tutup(); P.toast('Putaran ditutup, ' + r.dikunci + ' instansi dikunci. ' + r.belum + ' belum dikonfirmasi' + (n ? ', ' + r.nonaktif + ' ditandai tidak menerima.' : '.')); vTahunAjaran(main); }, function (e) { P.sibuk(b, false); P.galat(e); }); } }] });
       };
       $$('[data-ins]', w).forEach(function (b) { b.onclick = function () { konfirmasiTA(b.dataset.ins, s.instansi.filter(function (i) { return i.id === b.dataset.ins; })[0].nama, function () { vTahunAjaran(main); }); }; });
     }, function (e) { P.gagalMuat(w, e, function () { vTahunAjaran(main); }); });
   }
   function konfirmasiTA(iid, nama, selesai) {
     P.api('tahunAjaran', { aksi: 'daftar', instansi_id: iid }).then(function (d) {
-      var l = P.lembar({ judul: nama + ' · ' + d.ta, isi: '<p class="kecil mute" style="margin-top:0">Pilih untuk tiap siswa. <b>Tetap</b> = masih sekolah tahun ini (naik kelas otomatis). Siswa kelas akhir biasanya <b>Lulus</b>.</p>' +
-        '<div class="baris" style="gap:6px;flex-wrap:wrap;margin-bottom:6px"><button class="chip" id="ta_semua">Semua tetap</button><button class="chip" id="ta_akhir">Kelas akhir = lulus</button></div>' +
+      var opsiKeluar = d.alasan.filter(function (a) { return d.posyandu ? a.k !== 'LULUS' : ['USIA_LEBIH', 'SELESAI_MENYUSUI'].indexOf(a.k) < 0; });
+      var l = P.lembar({ judul: nama + ' · ' + d.ta, isi: '<p class="kecil mute" style="margin-top:0">Pilih untuk tiap penerima. <b>Tetap</b> = masih berhak' + (d.posyandu ? '' : ' (siswa naik kelas otomatis)') + '. Tanda kuning = perlu dicek.' + (d.posyandu ? ' Ibu hamil yang sudah melahirkan: pilih Tetap lalu ubah datanya menjadi Ibu Menyusui di Pendataan.' : '') + '</p>' +
+        '<div class="baris" style="gap:6px;flex-wrap:wrap;margin-bottom:6px"><button class="chip" id="ta_semua">Yang belum = Tetap</button><button class="chip" id="ta_saran">Ikuti saran</button></div>' +
         d.baris.map(function (x) {
           var nilai = x.sudah ? (x.menerima ? 'TETAP' : (x.keluar_alasan || 'LAINNYA')) : '';
-          return '<div class="baris antara" style="gap:6px;padding:6px 0;border-bottom:1px solid var(--garis,#eee)"><span><b>' + esc(x.nama) + '</b><br><span class="kecil mute">' + esc(x.kelas) + (x.kelasBaru ? ' → ' + esc(x.kelasBaru) : x.kelasAkhir ? ' · kelas akhir' : '') + '</span></span>' +
-            '<select data-s="' + esc(x.id) + '" data-akhir="' + (x.kelasAkhir ? 1 : 0) + '"><option value="">Belum</option><option value="TETAP"' + (nilai === 'TETAP' ? ' selected' : '') + '>Tetap</option><option value="LULUS"' + (nilai === 'LULUS' ? ' selected' : '') + '>Lulus</option><option value="PINDAH"' + (nilai === 'PINDAH' ? ' selected' : '') + '>Pindah</option><option value="BERHENTI"' + (nilai === 'BERHENTI' ? ' selected' : '') + '>Berhenti</option></select></div>';
+          var saranK = x.saran && ['USIA_LEBIH', 'SELESAI_MENYUSUI', 'LULUS'].indexOf(x.saran.kode) >= 0 ? x.saran.kode : x.saran ? 'TETAP' : '';
+          return '<div class="baris antara" style="gap:6px;padding:6px 0;border-bottom:1px solid var(--garis)"><span><b>' + esc(x.nama) + '</b>' + (x.menerima ? '' : ' ' + A.lencana('tidak menerima', '')) + '<br><span class="kecil mute">' + esc(x.kelas) + (x.kelasBaru ? ' → ' + esc(x.kelasBaru) : '') + '</span>' +
+            (x.saran ? '<br><span class="kecil" style="color:var(--kuning)">' + esc(x.saran.teks) + '</span>' : '') + '</span>' +
+            '<select data-s="' + esc(x.id) + '" data-saran="' + saranK + '"><option value="">Belum</option><option value="TETAP"' + (nilai === 'TETAP' ? ' selected' : '') + '>Tetap</option>' +
+            opsiKeluar.map(function (a) { return '<option value="' + a.k + '"' + (nilai === a.k ? ' selected' : '') + '>Keluar: ' + esc(a.nama) + '</option>'; }).join('') + '</select></div>';
         }).join(''),
-        tombol: [{ label: 'Tutup', klik: function (y) { y.tutup(); } }, { label: 'Simpan', kelas: 'utama', klik: function (y, b) {
+        tombol: [{ label: 'Tutup', klik: function (y) { y.tutup(); } }, { label: 'Ubah data di Pendataan', klik: function (y) { y.tutup(); location.hash = '#/penerima/bnba'; } }, { label: 'Simpan', kelas: 'utama', klik: function (y, b) {
           var tetap = [], keluar = [];
           $$('[data-s]', y.root).forEach(function (s) { var x = d.baris.filter(function (r) { return r.id === s.dataset.s; })[0]; if (!s.value || (x.sudah && ((s.value === 'TETAP') === x.menerima) && (s.value === 'TETAP' || s.value === x.keluar_alasan))) return; if (s.value === 'TETAP') tetap.push(s.dataset.s); else keluar.push({ id: s.dataset.s, alasan: s.value }); });
           if (!tetap.length && !keluar.length) { y.tutup(); return; }
-          P.sibuk(b, true); P.api('tahunAjaran', { aksi: 'tandai', instansi_id: iid, tetap: tetap, keluar: keluar }).then(function (r) { y.tutup(); P.toast(r.tetap + ' tetap (' + r.naik + ' naik kelas), ' + r.keluar + ' keluar.'); selesai(); }, function (e) { P.sibuk(b, false); P.galat(e); });
+          P.sibuk(b, true); P.api('tahunAjaran', { aksi: 'tandai', instansi_id: iid, tetap: tetap, keluar: keluar }).then(function (r) { y.tutup(); P.toast(r.tetap + ' tetap' + (r.naik ? ' (' + r.naik + ' naik kelas)' : '') + ', ' + r.keluar + ' keluar.'); selesai(); }, function (e) { P.sibuk(b, false); P.galat(e); });
         } }] });
       $('#ta_semua', l.root).onclick = function () { $$('[data-s]', l.root).forEach(function (s) { if (!s.value) s.value = 'TETAP'; }); };
-      $('#ta_akhir', l.root).onclick = function () { $$('[data-akhir="1"]', l.root).forEach(function (s) { s.value = 'LULUS'; }); };
+      $('#ta_saran', l.root).onclick = function () { $$('[data-s]', l.root).forEach(function (s) { if (s.dataset.saran) s.value = s.dataset.saran; }); };
     }, P.galat);
   }
 
@@ -261,7 +271,7 @@
     { k: ['RELAWAN'], judul: 'Relawan', tugas: ['Absen masuk & pulang dengan kartu di alat SIPRES (atau tunjukkan kartu di HP).', 'Lihat jadwal di Profil Saya; ajukan izin/tukar shift dari sana.', 'Perkiraan insentif tampil di Beranda.', 'Lapor kendala atau insiden dari Profil Saya.'], harian: ['Datang sesuai jadwal; batas absen masuk 2 jam dari jam mulai.', 'Absen pulang paling cepat 5 jam setelah jam mulai.'] },
     { k: ['ADMINISTRASI'], judul: 'Administrasi', tugas: ['Membuat dan mengarsipkan surat & dokumen (Dokumen & Surat).', 'Mendata PIC dan instansi.', 'Membantu Admin mengurus izin dan koreksi.'], harian: ['Dokumen yang menunggu tanda tangan.'] },
     { k: ['GUDANG'], judul: 'Petugas Gudang', tugas: ['Catat barang masuk (sesuai nota) dan keluar ke divisi.', 'Proses Pengajuan barang: setujui, lalu Serahkan — stok berkurang otomatis.', 'Opname stok berkala; perhatikan stok minimum dan kedaluwarsa.'], harian: ['Pagi: pesanan yang datang hari ini.', 'Sore: stok menipis.'] },
-    { k: ['PIC'], judul: 'PIC sekolah / Posyandu', tugas: ['Data penerima (BNBA) di menu Pendataan; catat alergi siswa.', 'Konfirmasi makanan diterima setiap hari (jumlah, kondisi, foto).', 'Tahun ajaran baru: konfirmasi siswa tetap / lulus / pindah.', 'Insentif PIC tampil di menu Insentif.'], harian: ['Setelah makanan tiba: tekan Diterima.', 'Ada keluhan atau makanan rusak: laporkan insiden.'] },
+    { k: ['PIC'], judul: 'PIC sekolah / Posyandu', tugas: ['Data penerima (BNBA) di menu Pendataan; catat alergi siswa.', 'Konfirmasi makanan diterima setiap hari (jumlah, kondisi, foto).', 'Pendataan ulang: konfirmasi penerima tetap / keluar (siswa naik kelas, balita lewat usia, ibu selesai menyusui).', 'Insentif PIC tampil di menu Insentif.'], harian: ['Setelah makanan tiba: tekan Diterima.', 'Ada keluhan atau makanan rusak: laporkan insiden.'] },
     { k: ['PEMASOK'], judul: 'Pemasok', tugas: ['Lihat pesanan bahan per hari di Gudang › Pesanan.', 'Unggah invoice/nota setelah mengirim.'], harian: ['Cek pesanan untuk besok.'] }
   ];
   function vPanduan(main) {

@@ -1,9 +1,13 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '1.49.0';
+  var VERSI = '1.49.1';
   /** Catatan pembaruan (tampil di Pengaturan › Sistem › Tentang sistem). Tambahkan baris baru di atas setiap rilis. */
   var RILIS = [
+    ['1.49.1', '31 Des 2026', ['SIKERJA: nilai tambah otomatis per divisi dari data portal — ceklis kebersihan (Kebersihan/Sanitasi), tugas harian selesai (divisi dapur), konfirmasi PIC tepat waktu & kondisi baik (Distribusi), dan melapor kendala/insiden (semua divisi). Hanya bisa menaikkan nilai; tampil di panel bukti penilai. Setelan NILAI_OTOMATIS_DIVISI.',
+      'Pendataan ulang (dulu Tahun ajaran) kini untuk sekolah dan Posyandu: Admin memilih instansinya, pendataan otomatis dibuka sampai batas lalu dikunci saat putaran ditutup. Saran otomatis: balita lewat 5 tahun, anak ibu menyusui ≥ 24 bulan, ibu hamil yang kemungkinan sudah melahirkan, siswa kelas akhir. Alasan keluar lebih lengkap. Data lama tidak dihapus.',
+      'Pendataan: tombol Excel BNBA, Formulir PDF, dan Buat SPK sejajar tiga; saringan di samping kotak cari (porsi kecil/besar, balita, ibu hamil, ibu menyusui, kelas, perlu dicek, tidak menerima); cari juga dengan NIK; NIK tampil utuh bagi Admin, pengelola, dan PIC instansinya.',
+      'Keamanan: peran & hak akses hanya bisa diubah Admin (Kepala SPPG dan peran lain tidak lagi melihat menu Peran); saat membuat akun, selain Admin hanya boleh memberi peran Relawan, PIC, atau Pemasok.']],
     ['1.49.0', '31 Des 2026', ['SIKERJA — penilaian kinerja relawan bulanan yang rahasia di menu Penilaian (judul halaman: SIKERJA): tab Hasil saya (relawan), Menilai (Koordinator, Juru Utama Masak, Asisten Lapangan), dan Validasi & pengesahan (Asisten Lapangan/Admin). Penilaian lama (4 aspek) dihapus dari tampilan karena tujuannya sama.',
       'Tujuh komponen berbobot: Kehadiran 25% (otomatis dari absensi), Produktivitas 20%, SOP & keselamatan 20%, Kedisiplinan 10%, Kerja sama 10%, Inisiatif 10%, Kelengkapan profil 5% (otomatis). Skala 1–5 per indikator, pilihan Tidak teramati, indikator khusus per divisi dan untuk Koordinator.',
       'Beberapa penilai per relawan tanpa saling timpa: Koordinator menilai anggotanya, Juru Utama Masak menilai aspek teknis divisi dapur, Asisten Lapangan menilai Koordinator. Asisten Lapangan, Juru Utama Masak, dan Kepala SPPG bukan objek; tidak ada yang menilai dirinya sendiri.',
@@ -1011,7 +1015,7 @@
         tombol.push({ label: a.status === 'AKTIF' ? 'Nonaktifkan akun' : 'Aktifkan akun', kelas: a.status === 'AKTIF' ? 'bahaya' : '', klik: function (l) {
           api('akunStatus', { akun_id: a.id, status: a.status === 'AKTIF' ? 'NONAKTIF' : 'AKTIF' }).then(function () { l.tutup(); toast('Status akun diubah.'); segar(); }, galat);
         } });
-        if (bolehUbah('PENGATURAN')) tombol.push({ label: 'Atur peran', klik: function (l) { l.tutup(); aturPeran(r, x, segar); } });
+        if (S.sesi && S.sesi.admin) tombol.push({ label: 'Atur peran', klik: function (l) { l.tutup(); aturPeran(r, x, segar); } });
       }
       (window.Portal.DETAIL_ORANG || []).forEach(function (f) { (f(x, jenis, segar) || []).forEach(function (t) { tombol.push(t); }); });
     }
@@ -1131,6 +1135,7 @@
     if (!punyaSistem()) return ada;
     Object.keys(NAMA_INTI).forEach(function (k) { ada[k] = NAMA_INTI[k]; });
     Object.keys(ext).forEach(function (k) { if (!ext[k][2] || ext[k][2]()) ada[k] = ext[k][0]; });
+    if (!(S.sesi && S.sesi.admin)) delete ada.peran;   // 1.49.1: peran & hak akses hanya Admin pusat
     return ada;
   }
   function berandaPengaturan(main) {

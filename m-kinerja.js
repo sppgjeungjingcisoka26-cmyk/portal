@@ -136,7 +136,7 @@
       var bukti = '<div class="kj-bukti"><b class="kecil">Bukti ' + esc(f.nama) + '</b><div class="kj-ringkas">' +
         (kh ? '<div><b>' + kh.hadir + '</b><span>Hadir</span></div><div><b>' + kh.terlambat + '</b><span>Terlambat</span></div><div><b>' + kh.alfa + '</b><span>Alfa</span></div><div><b>' + kh.izin + '</b><span>Izin/sakit</span></div><div><b>' + kh.lupaPulang + '</b><span>Lupa pulang</span></div>' : '<div><span>Belum ada data kehadiran</span></div>') +
         '<div><b>' + (b.tugas || 0) + '</b><span>Tugas harian</span></div><div><b>' + (b.ceklis || 0) + '</b><span>Ceklis</span></div><div><b>' + ((b.kendala || 0) + (b.insiden || 0)) + '</b><span>Laporan kendala</span></div></div>' +
-        '<span class="kecil mute">Kehadiran dihitung otomatis di komponen Kehadiran; jangan dinilai ulang di sini.</span></div>';
+        (b.otomatis && b.otomatis.length ? '<div class="kecil" style="margin:4px 0"><b>Nilai tambah otomatis:</b> ' + esc(b.otomatis.join('; ')) + '</div>' : '') + '<span class="kecil mute">Kehadiran dan nilai tambah otomatis dihitung sendiri oleh sistem; jangan dinilai ulang di sini.</span></div>';
       var skala = '<div class="kj-legenda kecil">' + [5, 4, 3, 2, 1].map(function (n) { return '<span><b>' + n + '</b> ' + esc(f.skala[n]) + '</span>'; }).join('') + '<span><b>TT</b> Tidak teramati (tidak dihitung)</span></div>';
       var grup = f.komponen.map(function (k) {
         var ind = f.indikator.filter(function (x) { return x.k === k.k; }); if (!ind.length) return '';

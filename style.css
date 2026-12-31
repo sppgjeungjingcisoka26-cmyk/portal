@@ -1484,3 +1484,10 @@ table.tabel-insentif td:first-child b{display:block}
 @media (min-width: 700px) { .kj-umpan { grid-template-columns: repeat(3, 1fr); } .kj-ind { flex-direction: row; align-items: center; justify-content: space-between; } .kj-ind > span { flex: 1; } .kj-skala { width: 300px; flex: none; } }
 .kj-kanan { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; max-width: 48%; text-align: right; }
 .kj-tanda { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+
+/* 1.49.1 Pendataan: tiga tombol sejajar, cari + saringan */
+.pd-aksi3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.pd-aksi3 .btn { padding-left: 6px; padding-right: 6px; white-space: nowrap; font-size: 14px; }
+.pd-cari { display: flex; gap: 8px; align-items: stretch; }
+.pd-cari input { flex: 1; min-width: 0; }
+.pd-cari select { flex: none; max-width: 46%; }

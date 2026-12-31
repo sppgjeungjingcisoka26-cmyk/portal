@@ -6,8 +6,8 @@
   // ================= PENERIMA MANFAAT =================
   function vPenerima(main, sub) {
     var h = P.hak('PENERIMA'), pic = h.cakupan === 'INSTANSI';
-    var tabs = pic ? [['penerimaan', 'Konfirmasi penerimaan'], ['bnba', 'Pendataan'], ['alergi', 'Alergi'], ['tahunajaran', 'Tahun ajaran'], ['porsi', 'Porsi'], ['libur', 'Libur & kegiatan'], ['ortu', 'Menu untuk orang tua']] :
-      [['instansi', 'SPS & instansi'], ['porsi', 'Porsi'], ['bnba', 'Pendataan'], ['alergi', 'Alergi'], ['tahunajaran', 'Tahun ajaran'], ['distribusi', 'Distribusi'], ['penerimaan', 'Penerimaan'], ['libur', 'Libur instansi']];
+    var tabs = pic ? [['penerimaan', 'Konfirmasi penerimaan'], ['bnba', 'Pendataan'], ['alergi', 'Alergi'], ['tahunajaran', 'Pendataan ulang'], ['porsi', 'Porsi'], ['libur', 'Libur & kegiatan'], ['ortu', 'Menu untuk orang tua']] :
+      [['instansi', 'SPS & instansi'], ['porsi', 'Porsi'], ['bnba', 'Pendataan'], ['alergi', 'Alergi'], ['tahunajaran', 'Pendataan ulang'], ['distribusi', 'Distribusi'], ['penerimaan', 'Penerimaan'], ['libur', 'Libur instansi']];
     sub = tabs.some(function (t) { return t[0] === sub; }) ? sub : tabs[0][0];
     main.innerHTML = P.tabHtml(tabs, sub, 'penerima') + '<div id="wadah"></div>';
     P.pasangTab(main);
@@ -444,7 +444,7 @@
         w.innerHTML = '<div class="kartu pd-kepala"><div><h2 style="margin:0">Pendataan penerima manfaat</h2><p class="kecil mute" style="margin:4px 0 0">Data by name by address (BNBA) per instansi' + (r.sps ? ', dibandingkan dengan jumlah di ' + esc(r.sps.nama) : '') + '.</p></div>' +
           '<div class="pd-stats"><div class="pd-stat"><b>' + ribuan(totJ) + '</b><span>penerima terdata' + (r.sps ? ' dari ' + ribuan(totQ) : '') + '</span></div><div class="pd-stat"><b>' + selesai + '/' + r.instansi.length + '</b><span>instansi ' + (r.sps ? 'lengkap' : 'sudah mengisi') + '</span></div>' +
             '<div class="pd-stat"><b>' + r.instansi.filter(function (x) { return x.terbuka; }).length + '</b><span>pendataan dibuka</span></div></div>' +
-          (r.bolehUbah && semuaH ? '<div class="pd-aksi"><button class="btn utama" id="pb_acuan">Jadikan acuan porsi</button><button class="btn" id="pb_buka">Buka pendataan</button><button class="btn" id="pb_kunci">Kunci pendataan</button></div>' : '') + '</div>' +
+          (r.bolehUbah && semuaH ? '<div class="pd-aksi"><button class="btn utama" id="pb_acuan">Jadikan acuan porsi</button><a class="btn" href="#/penerima/tahunajaran">Buka/kunci di Pendataan ulang</a></div>' : '') + '</div>' +
           '<div class="pd-saring"><div class="segmen" id="pb_js"><button class="btn kecil" data-j="">Semua</button><button class="btn kecil" data-j="SATDIK">Sekolah</button><button class="btn kecil" data-j="POSYANDU">Posyandu</button></div>' +
           '<input id="pb_q" type="search" placeholder="Cari instansi…"></div><p class="kecil mute" id="pb_n"></p><div id="pb_d" class="pd-daftar"></div>';
         $('#pb_q').value = f.q;
@@ -475,8 +475,6 @@
         $('#pb_q').oninput = function () { f.q = this.value; pBnba.f = f; gambarDaftar(); };
         gambarDaftar();
         var ac = $('#pb_acuan'); if (ac) ac.onclick = function () { acuanBnba(ac, function () { pBnba(w); }); };
-        var bk = $('#pb_buka'); if (bk) bk.onclick = function () { aturPendataan('DIBUKA', r.instansi, null, function () { pBnba(w); }); };
-        var kc = $('#pb_kunci'); if (kc) kc.onclick = function () { aturPendataan('DIKUNCI', r.instansi, null, function () { pBnba(w); }); };
         return;
       }
       P.api('penerimaDaftar', { instansi_id: iid }).then(function (d) { bnbaInstansi(w, r, d, iid); }, function (e) { P.gagalMuat(w, e, function () { pBnba(w); }); });
@@ -536,23 +534,31 @@
       '<div class="pd-judul"><h2>' + esc(ins.nama) + '</h2>' + (prof.terbuka ? A.lencana(prof.pendataan === 'DIBUKA' ? 'Pendataan dibuka' : 'Bisa diisi', 'hijau') : A.lencana('Dikunci', '')) + '</div>' +
       '<div class="pd-stats">' + statPd('Penerima', d.baris.length) + statPd('Porsi kecil', ins.kecil || 0) + statPd('Porsi besar', ins.besar || 0) + '</div>' +
       (d.bolehUbah ? '<button class="btn utama penuh" id="bi_t">' + P.ikon('tambah') + ' Tambah penerima</button>' : '') +
-      '<div class="pd-aksi"><button class="btn" id="bi_x">Excel BNBA</button><button class="btn" id="bi_fm">Formulir PDF</button>' +
-        (d.bolehUbah && semua ? '<label class="btn">Unggah Excel<input type="file" id="bi_f" accept=".xlsx,.xls" hidden></label>' : '') +
-        (semua && d.bolehUbah ? '<button class="btn" id="bi_a">Jadikan acuan</button>' : '') + (semua && P.bolehUbah('DOKUMEN') ? '<button class="btn" id="bi_spk">Buat SPK</button>' : '') +
-        (d.pengelola ? (prof.terbuka ? '<button class="btn" id="bi_kunci">Kunci pendataan</button>' : '<button class="btn" id="bi_buka">Buka pendataan ulang</button>') : '') + '</div>' +
+      '<div class="pd-aksi3"><button class="btn" id="bi_x">Excel BNBA</button><button class="btn" id="bi_fm">Formulir PDF</button>' +
+        (semua && P.bolehUbah('DOKUMEN') ? '<button class="btn" id="bi_spk">Buat SPK</button>' : '') + '</div>' +
+        ((d.bolehUbah && semua) || d.pengelola ? '<div class="pd-aksi">' + (d.bolehUbah && semua ? '<label class="btn">Unggah Excel<input type="file" id="bi_f" accept=".xlsx,.xls" hidden></label><button class="btn" id="bi_a">Jadikan acuan</button>' : '') +
+          (d.pengelola ? '<a class="btn" href="#/penerima/tahunajaran">Buka/kunci di Pendataan ulang</a>' : '') + '</div>' : '') +
       '<details class="pd-info"><summary class="kecil">Aturan pendataan & isi file unduhan</summary><ul class="kecil mute" style="padding-left:18px;margin:6px 0">' +
         (pos ? '<li>Balita: usia di bawah 5 tahun (0–59 bulan). NIK ibu harus NIK perempuan dan ibu minimal 12 tahun lebih tua.</li><li>Ibu hamil: perempuan 10–55 tahun, wajib HPHT, kehamilan tidak lebih dari 42 minggu.</li><li>Ibu menyusui: perempuan, wajib nama & tanggal lahir anak, anak di bawah 2 tahun.</li>' : '') +
         '<li>NIK harus cocok dengan tanggal lahir dan jenis kelamin.</li><li>Satu orang (NIK/NISN) hanya boleh terdata di satu instansi; data ganda ditolak beserta nama instansinya.</li></ul><p class="kecil mute">Excel BNBA = berkas impor BNBA (Import-3B) yang sudah terisi dari data di bawah. Formulir PDF = Formulir Pendataan PM format BGN (identitas, rekap, lampiran) siap cetak dan ditandatangani.' +
         (semua && d.profil && (!d.profil.npsn || !d.profil.tgl_mulai_mbg || !d.profil.lat) ? ' Lengkapi data instansi (ID/NPSN, tanggal mulai MBG, titik lokasi, jam terima) di tab Instansi agar formulir terisi penuh.' : '') + '</p></details></div>' +
       (prof.terbuka ? (prof.pendataan === 'DIBUKA' ? '<div class="pesan sukses">Pendataan ulang dibuka' + (prof.pendataan_sampai ? ' sampai ' + P.tglIndo(prof.pendataan_sampai) : '') + (prof.pendataan_ket ? ' · ' + esc(prof.pendataan_ket) : '') + '. Tambah yang baru, ubah, atau hapus yang sudah tidak berhak.</div>' : '') :
-        '<div class="pesan info">Pendataan dikunci. ' + (d.pengelola ? 'PIC hanya bisa melihat data. Tekan "Buka pendataan ulang" bila perlu diperbarui.' : 'Data hanya bisa dilihat. Pendataan akan dibuka lagi oleh Admin saat pendataan ulang.') + '</div>') +
+        '<div class="pesan info">Pendataan dikunci. ' + (d.pengelola ? 'PIC hanya bisa melihat data. Buka lewat Penerima manfaat › Pendataan ulang bila perlu diperbarui.' : 'Data hanya bisa dilihat. Pendataan akan dibuka lagi oleh Admin saat pendataan ulang.') + '</div>') +
       kartuInstansi(d, iid) +
-      '<div class="cari"><input id="bi_q" type="search" placeholder="Cari nama penerima…"></div><div id="bi_d" class="pd-daftar"></div>';
+      '<div class="cari pd-cari"><input id="bi_q" type="search" placeholder="Cari nama atau NIK…"><select id="bi_s" aria-label="Saring">' + saringanOpsi(d.baris) + '</select></div><div id="bi_d" class="pd-daftar"></div>';
+    var sar = '';
+    function cocokSaring(x) {
+      if (!sar) return true;
+      if (sar === 'P:KECIL' || sar === 'P:BESAR') return x.porsi === sar.slice(2);
+      if (sar === 'TIDAK') return x.menerima !== 'YA';
+      if (sar === 'CEK') return !!cekMasa(x);
+      return namaSubkat(x.sub_kategori) === sar.slice(2);
+    }
     function gambar() {
-      var b = d.baris.filter(function (x) { return !q || x.nama_lengkap.toLowerCase().indexOf(q) >= 0; });
+      var b = d.baris.filter(function (x) { return (!q || x.nama_lengkap.toLowerCase().indexOf(q) >= 0 || String(x.identity_code || '').indexOf(q) >= 0) && cocokSaring(x); });
       if (!b.length) { $('#bi_d').innerHTML = P.kosong(q ? 'Tidak ditemukan' : 'Belum ada penerima', q ? 'Coba nama lain.' : (semua ? 'Tambah penerima atau unggah Excel sesuai templat resmi.' : 'Tekan "Tambah penerima" untuk mulai mendata.')); return; }
       $('#bi_d').innerHTML = b.map(function (x) {
-        var masa = cekMasa(x), kode = String(x.identity_code || ''), samar = kode.length > 4 && !semua ? '••••' + kode.slice(-4) : kode;
+        var masa = cekMasa(x), samar = String(x.identity_code || '');   // 1.49.1: NIK utuh bagi Admin, pengelola, dan PIC instansinya (diatur server)
         var isi = '<span class="pd-nama"><b>' + esc(x.nama_lengkap) + '</b>' + A.lencana(x.porsi === 'KECIL' ? 'Porsi kecil' : 'Porsi besar', x.porsi === 'KECIL' ? 'biru' : '') + '</span>' +
           '<span class="kecil mute">' + esc(namaSubkat(x.sub_kategori)) + ' · ' + (x.gender === 'P' ? 'Perempuan' : 'Laki-laki') + ' · lahir ' + esc(P.tglIndo(x.tanggal_lahir)) + '</span>' +
           '<span class="kecil mute">' + esc((x.type || '').toUpperCase()) + ' ' + esc(samar) + '</span>' +
@@ -563,9 +569,8 @@
     }
     var kb = $('#bi_kembali'); if (kb) kb.onclick = function () { pBnba.i = ''; pBnba(w); };
     pasangKartuInstansi(w, d, iid, function () { pBnba(w); });
-    var bb = $('#bi_buka'); if (bb) bb.onclick = function () { aturPendataan('DIBUKA', [], iid, function () { pBnba(w); }); };
-    var bkc = $('#bi_kunci'); if (bkc) bkc.onclick = function () { aturPendataan('DIKUNCI', [], iid, function () { pBnba(w); }); };
-    $('#bi_q').oninput = function () { q = this.value.toLowerCase(); gambar(); };
+    $('#bi_q').oninput = function () { q = this.value.toLowerCase().trim(); gambar(); };
+    $('#bi_s').onchange = function () { sar = this.value; gambar(); };
     var t = $('#bi_t'); if (t) t.onclick = function () { formPenerima(d, iid, null, function () { pBnba(w); }); };
     var a = $('#bi_a'); if (a) a.onclick = function () { acuanBnba(a, function () { pBnba(w); }, iid); };
     var f = $('#bi_f'); if (f) f.onchange = function () { imporBnba(f.files[0], iid, function () { pBnba(w); }); f.value = ''; };
@@ -573,6 +578,16 @@
     var fm = $('#bi_fm'); if (fm) fm.onclick = function () { P.sibuk(fm, true); P.api('penerimaFormulir', { instansi_id: iid }).then(function (f) { P.sibuk(fm, false); A.unduhBase64(f.nama, 'application/pdf', f.data); }, function (e) { P.sibuk(fm, false); P.galat(e); }); };
     var spk = $('#bi_spk'); if (spk) spk.onclick = function () { dBuat.pre = { jenis: 'PKS_PIC', instansi: iid }; location.hash = '#/dokumen/buat'; };
     gambar();
+  }
+  /** 1.49.1: pilihan saringan daftar penerima: porsi, kategori yang ada (balita, ibu hamil, ibu menyusui, kelas), perlu dicek, tidak menerima. */
+  function saringanOpsi(baris) {
+    var kat = {}; baris.forEach(function (x) { var n = namaSubkat(x.sub_kategori); if (n) kat[n] = (kat[n] || 0) + 1; });
+    var n = function (f) { return baris.filter(f).length; };
+    var o = [['', 'Semua (' + baris.length + ')'], ['P:KECIL', 'Porsi kecil (' + n(function (x) { return x.porsi === 'KECIL'; }) + ')'], ['P:BESAR', 'Porsi besar (' + n(function (x) { return x.porsi !== 'KECIL'; }) + ')']];
+    Object.keys(kat).sort().forEach(function (k) { o.push(['K:' + k, k + ' (' + kat[k] + ')']); });
+    var cek = n(function (x) { return !!cekMasa(x); }), tdk = n(function (x) { return x.menerima !== 'YA'; });
+    if (cek) o.push(['CEK', 'Perlu dicek (' + cek + ')']); if (tdk) o.push(['TIDAK', 'Tidak menerima (' + tdk + ')']);
+    return o.map(function (x) { return '<option value="' + esc(x[0]) + '">' + esc(x[1]) + '</option>'; }).join('');
   }
   var JAB_KEPALA = ['KEPALA_SEKOLAH', 'KETUA_POSYANDU'];
   /** Kartu data instansi: bagian terkunci (diatur Admin / data BGN) dan bagian yang dilengkapi PIC. */
