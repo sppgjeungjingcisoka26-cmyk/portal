@@ -24,8 +24,8 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '1.48.2';
-var VERSI_RILIS = '2026-12-30';
+var VERSI = '1.49.0';
+var VERSI_RILIS = '2026-12-31';
 var VERSI_SKEMA = 34;
 var ZONA_BAWAAN = 'Asia/Jakarta';
 
@@ -5372,6 +5372,8 @@ function skorRelawan_(oid, dari, sampai) {
 }
 function bolehLihatOrang_(ctx, oid, modul) {
   if (oid === ctx.akun.orang_id) return true;
+  // 1.49: rapor/nilai orang lain hanya untuk pengelola & peninjau SIKERJA (Administrasi, Pengawas Gizi, Koordinator tidak lagi).
+  if (!modul || modul === 'PENILAIAN') return typeof kinerjaLihat_ === 'function' ? kinerjaLihat_(ctx) : !!ctx.admin;
   var izin = cakupanOrang_(ctx, modul || 'PENILAIAN');
   return ctx.hak[modul || 'PENILAIAN'].cakupan !== 'DIRI' && ctx.hak[modul || 'PENILAIAN'].cakupan !== 'INSTANSI' && (!izin || izin.indexOf(oid) >= 0);
 }
@@ -5389,14 +5391,16 @@ function aRaporRelawan(d, ctx) {
   var q = Math.floor((Number(kini.slice(5, 7)) - 1) / 3), qDari = kini.slice(0, 4) + '-' + ('0' + (q * 3 + 1)).slice(-2) + '-01';
   var tri = skorRelawan_(oid, qDari, bulanRentang_(kini.slice(0, 4) + '-' + ('0' + (q * 3 + 3)).slice(-2))[1]);
   var rel = baca_('RELAWAN', function (r) { return r.orang_id === oid; })[0] || {};
+  // 1.49: catatan penilai tidak pernah sampai ke relawan apa adanya (umpan balik resmi lewat SIKERJA setelah disahkan).
+  if (!(typeof kinerjaLihat_ === 'function' && kinerjaLihat_(ctx))) { bulan.forEach(function (b) { delete b.catatan; delete b.koordinator; }); if (tri) { delete tri.catatan; delete tri.koordinator; } }
   return { orang_id: oid, nama: namaOrang_(oid), divisi: (cari_('DIVISI', rel.divisi_id) || {}).nama || '', jabatan: (cari_('JABATAN', rel.jabatan_id) || {}).nama || '',
     bulan: bulan, triwulan: tri ? Object.assign(tri, { nama: 'Triwulan ' + (q + 1) + ' ' + kini.slice(0, 4), dari: qDari }) : null,
-    bolehDokumen: TINGKAT[ctx.hak.DOKUMEN.tingkat] >= 2 && ctx.hak.PENILAIAN.cakupan === 'SEMUA' };
+    bolehDokumen: TINGKAT[ctx.hak.DOKUMEN.tingkat] >= 2 && typeof kinerjaKelola_ === 'function' && kinerjaKelola_(ctx) };
 }
 
 /** Membuat dokumen rapor triwulan bertanda tangan (Koordinator divisi + Kepala SPPG). */
 function aRaporDokumen(d, ctx) {
-  if (TINGKAT[ctx.hak.DOKUMEN.tingkat] < 2 || ctx.hak.PENILAIAN.cakupan !== 'SEMUA') throw galat_('AKSES', 'Hanya pengelola.');
+  if (TINGKAT[ctx.hak.DOKUMEN.tingkat] < 2 || !(typeof kinerjaKelola_ === 'function' && kinerjaKelola_(ctx))) throw galat_('AKSES', 'Hanya pengelola penilaian.');
   var r = aRaporRelawan({ orang_id: d.orang_id }, ctx), t = r.triwulan;
   if (!t) throw galat_('ISIAN', 'Belum ada data kehadiran triwulan ini.');
   var rel = baca_('RELAWAN', function (x) { return x.orang_id === d.orang_id; })[0] || {};
@@ -5411,7 +5415,9 @@ function aRaporDokumen(d, ctx) {
 
 /** Relawan teladan per divisi untuk satu bulan (skor tertinggi, minimal 8 hari hadir). Disimpan 6 jam. */
 function relawanTeladan_(ym) {
-  var c = CacheService.getScriptCache(), k = 'teladan:' + ym, ada = c.get(k);
+  // 1.49 (SIKERJA): kartu teladan otomatis dari skor dimatikan bawaan — penghargaan harus ditetapkan manusia dan tanpa nilai.
+  if (String(nilaiPengaturan_('BERANDA_TELADAN') || 'TIDAK').toUpperCase() !== 'YA') return [];
+  var c = CacheService.getScriptCache(), k = 'teladan2:' + ym, ada = c.get(k);
   if (ada) return JSON.parse(ada);
   var rg = bulanRentang_(ym), per = rekapHadir_(rg[0], rg[1] > hariIni_() ? hariIni_() : rg[1], null);
   var rel = {}; baca_('RELAWAN', function (r) { return r.status === 'AKTIF'; }).forEach(function (r) { rel[r.orang_id] = r; });
@@ -5423,7 +5429,7 @@ function relawanTeladan_(ym) {
     var t = terbaik[r.divisi_id];
     if (!t || x.skor > t.skor || (x.skor === t.skor && o.HADIR > t.hadirTepat)) terbaik[r.divisi_id] = { orang_id: oid, skor: x.skor, hadirTepat: o.HADIR };
   });
-  var hasil = Object.keys(terbaik).map(function (dv) { var o = cari_('ORANG', terbaik[dv].orang_id) || {}; return { divisi: (cari_('DIVISI', dv) || {}).nama || '', nama: o.nama || '', panggilan: String(o.panggilan || o.nama || '').split(' ')[0], foto: o.foto_url || '', skor: terbaik[dv].skor }; })
+  var hasil = Object.keys(terbaik).map(function (dv) { var o = cari_('ORANG', terbaik[dv].orang_id) || {}; return { divisi: (cari_('DIVISI', dv) || {}).nama || '', nama: o.nama || '', panggilan: String(o.panggilan || o.nama || '').split(' ')[0], foto: o.foto_url || '' }; })
     .sort(function (a, b) { return a.divisi.localeCompare(b.divisi); });
   try { c.put(k, JSON.stringify(hasil), 21600); } catch (e) { /* cache penuh/tidak tersedia: lanjut tanpa cache */ }
   return hasil;
@@ -5616,6 +5622,8 @@ function aLiburInstansi(d, ctx) {
 var ASPEK = ['kerja_sama', 'kebersihan', 'kecekatan', 'kepatuhan'];
 
 function aPenilaianData(d, ctx) {
+  // 1.49: penilaian lama kini arsip baca-saja untuk pengelola SIKERJA.
+  if (!(typeof kinerjaLihat_ === 'function' && kinerjaLihat_(ctx))) throw galat_('AKSES', 'Penilaian relawan kini lewat SIKERJA (Penilaian › Menilai / Hasil saya).');
   var per = cari_('PERIODE', d.periode_id);
   if (!per) throw galat_('TIDAK_ADA', 'Pilih periode.');
   var izin = cakupanOrang_(ctx, 'PENILAIAN');
@@ -5625,7 +5633,8 @@ function aPenilaianData(d, ctx) {
   var rekap = rekapHadir_(per.mulai, per.selesai, izin), lalu = akhir >= per.mulai ? rekapHadir_(per.mulai, akhir, izin) : {};
   var nilai = {}; baca_('PENILAIAN_RELAWAN', function (x) { return x.periode_id === per.id; }).forEach(function (x) { nilai[x.orang_id] = x; });
   var rel = {}, divisi = peta_('DIVISI'); baca_('RELAWAN').forEach(function (r) { rel[r.orang_id] = r; });
-  var baris = Object.keys(rekap).map(function (oid) {
+  var objekSah = typeof objekKinerja_ === 'function' ? (function () { var m = {}; objekKinerja_(per.mulai.slice(0, 7)).forEach(function (x) { m[x.orang_id] = 1; }); return m; })() : null;
+  var baris = Object.keys(rekap).filter(function (oid) { return !objekSah || objekSah[oid]; }).map(function (oid) {
     var o = lalu[oid] || (function () { var z = {}; Object.keys(rekap[oid]).forEach(function (k) { z[k] = typeof rekap[oid][k] === 'number' ? 0 : rekap[oid][k]; }); return z; })(), n = nilai[oid] || {};
     var wajib = o.jadwal - o.LIBUR_GILIRAN - o.IZIN - o.SAKIT - o.CUTI;
     var hadir = wajib > 0 ? (o.HADIR + o.TERLAMBAT) / wajib : 1;
@@ -5638,7 +5647,7 @@ function aPenilaianData(d, ctx) {
       hadirPersen: Math.round(hadir * 100), tepatPersen: Math.round(tepat * 100), alfa: o.ALFA, nilai: { kerja_sama: n.kerja_sama || '', kebersihan: n.kebersihan || '', kecekatan: n.kecekatan || '', kepatuhan: n.kepatuhan || '', catatan: n.catatan || '' },
       dinilai: !!koord.length, skor: skor, kategori: skor >= 85 ? 'Sangat baik' : skor >= 70 ? 'Baik' : skor >= 55 ? 'Cukup' : 'Perlu pembinaan' };
   }).sort(function (a, b) { return a.divisi.localeCompare(b.divisi) || a.nama.localeCompare(b.nama); });
-  return { periode: { id: per.id, nama: per.nama }, baris: baris, bolehNilai: TINGKAT[ctx.hak.PENILAIAN.tingkat] >= 2 && ctx.hak.PENILAIAN.cakupan !== 'DIRI' && ctx.hak.PENILAIAN.cakupan !== 'INSTANSI' };
+  return { periode: { id: per.id, nama: per.nama }, baris: baris, bolehNilai: false, arsip: true };
 }
 
 /**
@@ -5692,6 +5701,7 @@ function aRekomendasiInfo(d, ctx) {
 }
 
 function aPenilaianSimpan(d, ctx) {
+  throw galat_('ISIAN', 'Penilaian relawan kini lewat SIKERJA: buka Penilaian › Menilai.');
   if (TINGKAT[ctx.hak.PENILAIAN.tingkat] < 2 || ctx.hak.PENILAIAN.cakupan === 'DIRI' || ctx.hak.PENILAIAN.cakupan === 'INSTANSI') throw galat_('AKSES', 'Anda tidak punya izin untuk ini.');
   var izin = cakupanOrang_(ctx, 'PENILAIAN');
   return denganKunci_(function () {
