@@ -24,7 +24,7 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '1.48.1';
+var VERSI = '1.48.2';
 var VERSI_RILIS = '2026-12-30';
 var VERSI_SKEMA = 34;
 var ZONA_BAWAAN = 'Asia/Jakarta';
@@ -7708,7 +7708,13 @@ function aLegal(d, ctx) {
     return isiBerkasDokumen_(dk);
   }
   var lihatLegal = pemantauLegal_(ctx);
-  if (d.aksi === 'saya' || !lihatLegal && (!d.aksi || d.aksi === 'data')) {
+  // 1.48.2: Profil Saya hanya memuat yang terkait akun: sertifikat milik sendiri + SOP yang ditujukan khusus ke divisinya.
+  if (d.aksi === 'saya') {
+    var divSaya = ctx.relawan ? ctx.relawan.divisi_id : '';
+    return { sertifikat: baca_('SERTIFIKAT', function (x) { return x.orang_id === ctx.akun.orang_id; }).map(function (x) { return barisSertifikat_(x); }),
+      dokumen: divSaya ? dokumenUntuk_(ctx, false).filter(function (x) { return x.divisi_id === divSaya; }) : [], kelola: false };
+  }
+  if (!lihatLegal && (!d.aksi || d.aksi === 'data')) {
     return { sertifikat: baca_('SERTIFIKAT', function (x) { return x.orang_id === ctx.akun.orang_id; }).map(function (x) { return barisSertifikat_(x); }),
       dokumen: dokumenUntuk_(ctx, false), lisensi: baca_('LISENSI').map(barisLisensi_), kelola: false };
   }
