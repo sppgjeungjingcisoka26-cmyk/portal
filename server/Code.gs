@@ -2566,7 +2566,8 @@ skema_('TEMPLATE_DOKUMEN', { awalan: 'TPL', modul: 'DOKUMEN', judul: 'Template d
     pl: ['Berita acara serah terima', 'Surat jalan', 'Surat keluar', 'Surat pernyataan relawan', 'PKS relawan', 'PKS PIC/instansi', 'BA uji organoleptik', 'BA penerimaan bahan', 'Pengesahan rekap insentif', 'Pengajuan biaya', 'Lainnya'], w: 1 },
   { k: 'nama', l: 'Nama template', t: 't', w: 1 }, { k: 'kode', l: 'Kode nomor (mis. BAST)', t: 't', w: 1 },
   { k: 'judul', l: 'Judul dokumen', t: 't', w: 1 }, { k: 'isi', l: 'Isi (boleh memakai {{nama}}, {{sppg}}, dll.)', t: 'tp', maks: 30000 },
-  { k: 'penanda_tangan', l: 'Kolom tanda tangan (pisahkan dengan |)', t: 't' }, STATUS_AKTIF
+  { k: 'penanda_tangan', l: 'Kolom tanda tangan (pisahkan dengan |)', t: 't' },
+  { k: 'verifikasi', l: 'Tanda keaslian (kosong = sesuai jenis dokumen)', t: 'p', p: ['', 'KEDUANYA', 'QR', 'KODE', 'TIDAK'], pl: ['Sesuai jenis dokumen', 'Kode verifikasi + QR', 'QR saja', 'Kode saja', 'Tidak ada'] }, STATUS_AKTIF
 ], unik: [['nama']], tampil: ['nama', 'jenis', 'kode', 'status'] });
 skema_('DOKUMEN', { awalan: 'DOK', kolom: [
   { k: 'id' }, { k: 'template_id', t: 't' }, { k: 'jenis', t: 't', w: 1 }, { k: 'nomor', t: 't' }, { k: 'tanggal', t: 'd', w: 1 },
@@ -6164,7 +6165,7 @@ function aDokumenLihat(d, ctx) {
       kode: x.kode_verifikasi, lampiran: JSON.parse(x.lampiran || '[]'), revisi: x.revisi },
     sppg: { nama: p.nama, alamat: kopAlamat_(p), telepon: p.telepon, email: p.email, logo: p.logo_url, id_sppg: p.nomor, yayasan: p.yayasan },
     kop: kopHtml_(),
-    tampil: setelanDok_(x.kode_verifikasi),
+    tampil: setelanDok_(x.kode_verifikasi, x.jenis, x.template_id),
     pihak: baca_('DOKUMEN_PIHAK', function (y) { return y.dokumen_id === x.id; }).sort(function (a, b) { return angka_(a.urutan) - angka_(b.urutan); }).map(function (y) {
       return { id: y.id, sebagai: y.sebagai, nama: y.nama, jabatan: y.jabatan, status: y.status, waktu: y.waktu, gambar: y.gambar, saya: y.orang_id === ctx.akun.orang_id,
         cara: y.cara, kode: y.kode, digital: !!y.orang_id, berkas_id: y.berkas_id, stempel: y.status === 'SUDAH' ? stempelUntuk_(y.kode) : '' };
@@ -6491,9 +6492,18 @@ function qrGambar_(teks, sel) {
   try { var q = qrLib_()(0, 'M'); q.addData(String(teks)); q.make(); return q.createDataURL(sel || 4, 2); } catch (e) { diam_(e, 'qrGambar'); return ''; }
 }
 /** 1.47: setelan tampilan dokumen — keterangan tanda tangan, tanda keaslian (kode/QR), ukuran stempel. */
-function setelanDok_(kode) {
-  var verif = String(nilaiPengaturan_('DOKUMEN_VERIFIKASI') || 'KEDUANYA').toUpperCase();
-  if (['KODE', 'QR', 'KEDUANYA', 'TIDAK'].indexOf(verif) < 0) verif = 'KEDUANYA';
+/** 1.48: tanda keaslian otomatis menurut jenis dokumen. Dokumen yang dibawa ke luar (sertifikat, surat keterangan, PKS, surat keluar,
+ *  pengajuan/pengesahan) memakai QR + kode; dokumen harian yang dicetak banyak (BAST, surat jalan, berita acara) cukup kode;
+ *  dokumen internal (rapor, surat pernyataan relawan) tanpa tanda keaslian. */
+var VERIF_JENIS = { SERTIFIKAT_RELAWAN: 'KEDUANYA', PAKLARING: 'KEDUANYA', SK_AKTIF: 'KEDUANYA', PKS_RELAWAN: 'KEDUANYA', PKS_PIC: 'KEDUANYA', SURAT_KELUAR: 'KEDUANYA',
+  PENGAJUAN_BIAYA: 'KEDUANYA', PENGESAHAN_UPAH: 'KEDUANYA', BAST: 'KODE', SURAT_JALAN: 'KODE', BA_ORGANOLEPTIK: 'KODE', BA_TERIMA_BAHAN: 'KODE',
+  RAPOR_RELAWAN: 'TIDAK', PERNYATAAN_RELAWAN: 'TIDAK', LAINNYA: 'KODE' };
+function verifOtomatis_(jenis) { return VERIF_JENIS[String(jenis || '').toUpperCase()] || (/SERTIFIKAT/i.test(jenis || '') ? 'KEDUANYA' : 'KODE'); }
+function setelanDok_(kode, jenis, templateId) {
+  var verif = String(nilaiPengaturan_('DOKUMEN_VERIFIKASI') || 'OTOMATIS').toUpperCase();
+  var tpl = templateId ? cari_('TEMPLATE_DOKUMEN', templateId) : null;
+  if (tpl && ['KODE', 'QR', 'KEDUANYA', 'TIDAK'].indexOf(String(tpl.verifikasi || '')) >= 0) verif = tpl.verifikasi; // templat boleh menentukan sendiri
+  else if (verif === 'OTOMATIS' || ['KODE', 'QR', 'KEDUANYA', 'TIDAK'].indexOf(verif) < 0) verif = verifOtomatis_(jenis);
   var mm = Math.max(20, Math.min(55, angka_(nilaiPengaturan_('STEMPEL_UKURAN_MM')) || 40));
   var web = String(nilaiPengaturan_('ALAMAT_PORTAL') || '').trim().replace(/\/+$/, '');
   return { ketTtd: String(nilaiPengaturan_('DOKUMEN_KET_TTD') || 'TIDAK').toUpperCase() === 'YA', verif: verif, stempelMm: mm,
@@ -6517,7 +6527,7 @@ function stempelHtml_(src, mm, tinggiKotak) {
 function htmlDokumen_(v) {
   if (adalahSertifikat_(v.dokumen)) return sertifikatHtml_(v); // 1.48: berbentuk sertifikat, bukan surat
   var e = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
-  var dok = v.dokumen, s = v.sppg, t = v.tampil || setelanDok_(dok.kode);
+  var dok = v.dokumen, s = v.sppg, t = v.tampil || setelanDok_(dok.kode, dok.jenis);
   var ttd = v.pihak.map(function (p) {
     return '<td style="width:' + Math.floor(100 / Math.max(v.pihak.length, 1)) + '%;text-align:center;vertical-align:top;padding:8px">' + e(p.sebagai) + '<div style="height:80px;margin:6px 0;white-space:nowrap">' +
       (p.gambar ? stempelHtml_(p.stempel, t.stempelMm, 21) + '<img src="' + p.gambar + '" style="height:76px;vertical-align:middle">' : p.kode === 'PIHAK_KEDUA' ? '<div style="display:inline-block;margin-top:14px;border:1px dashed #999;color:#888;font-size:9px;padding:6px 8px">Meterai<br>Rp10.000</div>' : '') + '</div><b><u>' + e(p.nama || '……………………') + '</u></b><br><span style="font-size:11px">' + e(p.jabatan || '') + '</span>' +
@@ -8516,7 +8526,7 @@ function ingatkanLegal_() {
   B.DOKUMEN_TTD_OTOMATIS = ['YA', 'Tanda tangan pejabat staf (Kepala SPPG, ASLAP, Pengawas Gizi, Pengawas Keuangan, dll.) langsung terpasang saat dokumen/formulir dibuat (YA/TIDAK). Hanya bila pejabat itu sudah menyimpan tanda tangan'];
   B.STEMPEL_GAMBAR = ['', 'Gambar stempel SPPG (PNG, latar transparan). Diunggah di Pengaturan › Penanda tangan'];
   B.DOKUMEN_KET_TTD = ['TIDAK', 'Tulis keterangan "Ditandatangani digital" / "tanda tangan basah dicatat" di bawah tanda tangan dokumen (YA/TIDAK)'];
-  B.DOKUMEN_VERIFIKASI = ['KEDUANYA', 'Tanda keaslian di kaki dokumen: KODE (kode verifikasi), QR (kode QR untuk dipindai), KEDUANYA, atau TIDAK'];
+  B.DOKUMEN_VERIFIKASI = ['OTOMATIS', 'Tanda keaslian di kaki dokumen: OTOMATIS (sesuai jenis dokumen), KODE (kode verifikasi), QR (kode QR untuk dipindai), KEDUANYA, atau TIDAK'];
   B.STEMPEL_UKURAN_MM = ['40', 'Diameter stempel pada dokumen dan formulir dalam mm (stempel bulat dinas umumnya 38–40 mm)'];
   B.STEMPEL_PADA = ['KEPALA_SPPG', 'Stempel dibubuhkan pada tanda tangan pejabat dengan kode ini (pisahkan dengan koma), mis. KEPALA_SPPG'];
   B.RFID_BUZZER = ['TINGGI', 'Jenis modul buzzer alat: TINGGI (bunyi saat sinyal HIGH, umumnya) atau RENDAH (modul low level trigger)'];

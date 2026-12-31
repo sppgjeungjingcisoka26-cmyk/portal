@@ -24,7 +24,7 @@ function warnaAman_(w, bawaan) { return /^#[0-9a-f]{3,8}$/i.test(String(w || '')
 
 function sertifikatHtml_(v) {
   var e = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
-  var dok = v.dokumen, t = v.tampil || setelanDok_(dok.kode), u = uraiSertifikat_(dok.isi);
+  var dok = v.dokumen, t = v.tampil || setelanDok_(dok.kode, dok.jenis), u = uraiSertifikat_(dok.isi);
   var W = warnaAman_(nilaiPengaturan_('SERTIFIKAT_WARNA'), '#1f3a6e'), G = warnaAman_(nilaiPengaturan_('SERTIFIKAT_AKSEN'), '#b8892b');
   var p = profilSppg_(), hd = {}; try { hd = ambilHd_(['logo-sppg', 'logo-yayasan', 'logo-bgn']); } catch (er) { diam_(er, 'sertifikat.logo'); }
   var kopS = setelanKop_();
