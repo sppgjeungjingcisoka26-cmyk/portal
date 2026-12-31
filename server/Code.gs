@@ -24,7 +24,7 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '1.48.0';
+var VERSI = '1.48.1';
 var VERSI_RILIS = '2026-12-30';
 var VERSI_SKEMA = 34;
 var ZONA_BAWAAN = 'Asia/Jakarta';

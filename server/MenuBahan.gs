@@ -179,18 +179,27 @@ function aBahanPeriksa(d, ctx) {
     if (/^air\b/i.test(b.nama) && e > 0) catat('GIZI', 'Air seharusnya 0 kkal');
     if (b.satuan_beli !== 'kg' && b.satuan_beli !== 'liter' && angka_(b.gram_per_satuan) >= 1000 && /pcs|butir|lembar|ekor/.test(b.satuan_beli)) catat('SATUAN', 'Berat per ' + b.satuan_beli + ' ' + b.gram_per_satuan + ' g, periksa');
   });
-  // Kembar bahan: nama sama setelah dinormalkan, atau kata-kata nama yang satu termasuk seluruhnya di nama lain (selisih ≤ 1 kata),
-  // mis. "Beras" ~ "Beras putih", "Tahu" ~ "Tahu putih", "Brokoli" ~ "Brokoli / kembang kol". Admin tetap memilih sendiri sebelum digabung.
-  var kata = B.map(function (b) { return normalNama148_(b.nama).replace(/\b(segar|biasa)\b/g, ' ').split(' ').filter(Boolean); });
+  // Kembar bahan (hanya yang jelas sama): nama sama setelah dinormalkan, salah satu bagian "a / b" sama dengan nama lain,
+  // atau berbeda hanya karena kata keterangan umum (putih, segar, biasa, lokal, sapi untuk bakso). "Beras" ≠ "Tepung beras", "Jeruk" ≠ "Daun jeruk".
+  var KET = ['putih', 'segar', 'biasa', 'lokal', 'kupas', 'curah'];
+  var alias = function (nama) {
+    var dasar = String(nama || '').toLowerCase().replace(/\(.*?\)/g, ' ');
+    var bagian = [dasar, String(nama || '').toLowerCase().replace(/[()]/g, ' ')].concat(dasar.indexOf('/') >= 0 ? dasar.split('/') : []);
+    var hasil = [];
+    bagian.forEach(function (b) {
+      var n = normalNama148_(b); if (!n) return;
+      hasil.push(n);
+      var tanpa = n.split(' ').filter(function (k) { return KET.indexOf(k) < 0; }).join(' ');
+      if (tanpa && tanpa !== n) hasil.push(tanpa);
+      if (/^bakso sapi$/.test(n)) hasil.push('bakso');
+    });
+    return hasil;
+  };
+  var al = B.map(function (b) { return alias(b.nama); });
   var induk = B.map(function (b, i) { return i; });
   var akar = function (i) { while (induk[i] !== i) { induk[i] = induk[induk[i]]; i = induk[i]; } return i; };
-  for (var i = 0; i < B.length; i++) for (var j = i + 1; j < B.length; j++) {
-    var a1 = kata[i], a2 = kata[j], pendek = a1.length <= a2.length ? a1 : a2, panjang = pendek === a1 ? a2 : a1;
-    if (!pendek.length) continue;
-    var sama = pendek.join(' ') === panjang.join(' ');
-    var termasuk = panjang.length - pendek.length <= 1 && pendek.every(function (k) { return panjang.indexOf(k) >= 0; }) && (pendek.length > 1 || pendek[0].length >= 4);
-    if (sama || termasuk) induk[akar(j)] = akar(i);
-  }
+  var peta = {};
+  al.forEach(function (daftar, i) { daftar.forEach(function (n) { if (peta[n] !== undefined) induk[akar(i)] = akar(peta[n]); else peta[n] = i; }); });
   var grup = {}; B.forEach(function (b, i) { (grup[akar(i)] = grup[akar(i)] || []).push(b); });
   var kembarB = Object.keys(grup).filter(function (k) { return grup[k].length > 1; }).map(function (k) { return grup[k].map(function (b) { return { id: b.id, nama: b.nama, dipakai: pakai[b.id] || 0 }; }); });
   var kelompokH = {};
