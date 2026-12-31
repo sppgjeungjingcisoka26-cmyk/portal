@@ -24,7 +24,7 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '1.47.0';
+var VERSI = '1.47.1';
 var VERSI_RILIS = '2026-12-30';
 var VERSI_SKEMA = 33;
 var ZONA_BAWAAN = 'Asia/Jakarta';
@@ -2086,7 +2086,7 @@ function aFotoAsli(d, ctx) {
 // ----- Gambar resolusi tinggi di Drive Portal (1.33) -----
 // Sel Google Sheets dibatasi 50.000 karakter, jadi logo & foto di Sheets hanya versi kecil.
 // Versi tajam disimpan sebagai file privat bernama tetap (foto-ORG-xxxx, logo-sppg, ...) dan dipakai saat cetak/PDF.
-var GAMBAR_HD = { logo_sppg: 'logo-sppg', logo_yayasan: 'logo-yayasan', logo_mitra: 'logo-mitra', logo_bgn: 'logo-bgn', logo_halal: 'logo-halal', logo_slhs: 'logo-slhs' };
+var GAMBAR_HD = { logo_sppg: 'logo-sppg', logo_yayasan: 'logo-yayasan', logo_mitra: 'logo-mitra', logo_bgn: 'logo-bgn', logo_halal: 'logo-halal', logo_slhs: 'logo-slhs', stempel: 'stempel' };
 function folderGambar_() { return ambilFolder_('GAMBAR_FOLDER_ID', 'Gambar resolusi tinggi', ambilFolder_('FOLDER_ID', 'Portal SPPG', null)); }
 function periksaHd_(dataUrl) {
   var m = /^data:image\/(jpeg|png);base64,([A-Za-z0-9+\/=]+)$/.exec(String(dataUrl || ''));
@@ -2229,6 +2229,7 @@ function aPengaturanSimpan(d, ctx) {
         if (bersih[x[0]] !== undefined && String(bersih[x[0]] || '') !== String(p[x[0]] || '') && !(d.gambarHd && d.gambarHd[x[1]] !== undefined)) { try { hapusHd_(GAMBAR_HD[x[1]]); } catch (e) { diam_(e, 'aPengaturanSimpan'); } }
       });
     }
+    if (d.nilai && d.nilai.STEMPEL_GAMBAR !== undefined && !(d.gambarHd && d.gambarHd.stempel !== undefined)) { try { hapusHd_(GAMBAR_HD.stempel); } catch (e) { diam_(e, 'aPengaturanSimpan'); } }
     if (d.nilai && d.nilai.KARTU_LOGO_BGN !== undefined && String(d.nilai.KARTU_LOGO_BGN || '') !== String(nilaiPengaturan_('KARTU_LOGO_BGN') || '') && !(d.gambarHd && d.gambarHd.logo_bgn !== undefined)) { try { hapusHd_(GAMBAR_HD.logo_bgn); } catch (e) { diam_(e, 'aPengaturanSimpan'); } }
     Object.keys(d.gambarHd || {}).forEach(function (k) {
       if (!GAMBAR_HD[k]) return;
@@ -2945,15 +2946,21 @@ function ttdPejabat_(kode) {
   var t = baca_('TTD_ORANG', function (x) { return x.orang_id === pj.orang_id; })[0];
   return t && t.gambar ? t.gambar : '';
 }
-function stempelUntuk_(kode) {
+/** tajam = true (PDF/formulir cetak): pakai versi resolusi tinggi bila ada (1.47.1), agar stempel tidak pecah di ukuran asli. */
+function stempelUntuk_(kode, tajam) {
   var g = String(nilaiPengaturan_('STEMPEL_GAMBAR') || '');
   if (!/^data:image\//.test(g)) return '';
-  return String(nilaiPengaturan_('STEMPEL_PADA') || 'KEPALA_SPPG').split(',').map(function (x) { return x.trim(); }).indexOf(kode) >= 0 ? g : '';
+  if (String(nilaiPengaturan_('STEMPEL_PADA') || 'KEPALA_SPPG').split(',').map(function (x) { return x.trim(); }).indexOf(kode) < 0) return '';
+  if (tajam) {
+    if (stempelUntuk_.hd === undefined) { try { stempelUntuk_.hd = ambilHd_([GAMBAR_HD.stempel])[GAMBAR_HD.stempel] || ''; } catch (e) { stempelUntuk_.hd = ''; } }
+    if (stempelUntuk_.hd) return stempelUntuk_.hd;
+  }
+  return g;
 }
 /** Isi kotak tanda tangan formulir: stempel + tanda tangan bila ada. */
 function ttdGambarHtml_(kode) {
   var t = ttdPejabat_(kode); if (!t) return '';
-  var st = stempelUntuk_(kode);
+  var st = stempelUntuk_(kode, true);
   return '<div class="ttd-isi">' + stempelHtml_(st, setelanDok_('').stempelMm, 17.5) + '<img class="tt" src="' + t + '"></div>';
 }
 /** Ritase aktif, diurutkan, dengan peta instansi → { armada, kendaraan, kurir, ritase, jam }. */
@@ -6525,6 +6532,7 @@ function htmlDokumen_(v) {
 
 function aDokumenPdf(d, ctx) {
   var v = aDokumenLihat(d, ctx);
+  v.pihak.forEach(function (p) { if (p.stempel) p.stempel = stempelUntuk_(p.kode, true) || p.stempel; });
   var blob = Utilities.newBlob(htmlDokumen_(v), 'text/html', 'dokumen.html').getAs('application/pdf');
   return { nama: (v.dokumen.judul || 'Dokumen').replace(/[^\w\- ]+/g, '').slice(0, 60) + ' ' + v.dokumen.nomor.replace(/\//g, '-') + '.pdf', data: Utilities.base64Encode(blob.getBytes()) };
 }
