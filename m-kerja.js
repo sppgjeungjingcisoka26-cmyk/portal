@@ -672,17 +672,30 @@
   });
 
   // ================= PENILAIAN =================
+  // 1.49: SIKERJA — Hasil saya (relawan), Menilai (penilai), Validasi & pengesahan (Aslap/Admin) / Hasil (Kepala), Layanan PIC, Arsip lama.
   function vPenilaian(main, sub) {
     var h = P.hak('PENILAIAN');
     if (h.cakupan === 'INSTANSI') { location.hash = '#/penerima/penerimaan'; return; }
-    var tabs = [['relawan', 'Kinerja relawan']];
-    if (h.cakupan === 'SEMUA') tabs.push(['layanan', 'Penilaian layanan oleh PIC']);
-    sub = tabs.some(function (t) { return t[0] === sub; }) ? sub : 'relawan';
-    main.innerHTML = (tabs.length > 1 ? P.tabHtml(tabs, sub, 'penilaian') : '') + '<div id="wadah"></div>';
-    P.pasangTab(main);
-    var w = $('#wadah');
-    if (sub === 'layanan') return nLayanan(w);
-    nRelawan(w);
+    main.innerHTML = '<div class="kerangka"></div>';
+    P.api('kinerja', { aksi: 'status' }).then(function (st) {
+      var tabs = [];
+      if (st.objek) tabs.push(['saya', 'Hasil saya']);
+      if (st.penilai) tabs.push(['nilai', 'Menilai' + (st.tugas ? ' (' + st.tugas + ')' : '')]);
+      if (st.lihat) tabs.push(['kelola', st.kelola ? 'Validasi & pengesahan' : 'Hasil penilaian']);
+      if (h.cakupan === 'SEMUA') tabs.push(['layanan', 'Layanan oleh PIC']);
+      if (st.lihat) tabs.push(['arsip', 'Arsip lama']);
+      if (!tabs.length) { main.innerHTML = P.kosong('Penilaian kinerja', 'Belum ada penilaian untuk akun Anda.'); return; }
+      sub = sub === 'relawan' ? tabs[0][0] : sub;
+      sub = tabs.some(function (t) { return t[0] === sub; }) ? sub : tabs[0][0];
+      main.innerHTML = A.kepalaHal('Penilaian kinerja', 'SIKERJA · penilaian bulanan yang rahasia: relawan hanya melihat hasilnya sendiri, tanpa identitas penilai.') + (tabs.length > 1 ? P.tabHtml(tabs, sub, 'penilaian') : '') + '<div id="wadah"></div>';
+      P.pasangTab(main);
+      var w = $('#wadah');
+      if (sub === 'layanan') return nLayanan(w);
+      if (sub === 'arsip') return nRelawan(w);
+      if (sub === 'saya') return A.kinerjaSaya(w, st);
+      if (sub === 'nilai') return A.kinerjaNilai(w, st);
+      return A.kinerjaKelola(w, st);
+    }, function (e) { P.gagalMuat(main, e, function () { vPenilaian(main, sub); }); });
   }
   var ASPEK = [['kerja_sama', 'Kerja sama'], ['kebersihan', 'Kebersihan'], ['kecekatan', 'Kecekatan'], ['kepatuhan', 'Kepatuhan SOP']];
   function nRelawan(w) {
@@ -706,7 +719,7 @@
           '<div class="nr-div">' + Object.keys(perDiv).sort().map(function (k) { var a3 = perDiv[k], m = Math.round(a3.reduce(function (x, y) { return x + y; }, 0) / a3.length); return '<div><span>' + esc(k) + '</span><span class="nr-bar"><i style="width:' + m + '%"></i></span><b>' + m + '</b></div>'; }).join('') + '</div>' +
           '<div class="nr-sorot"><div><span class="kecil mute">Teladan</span>' + urut.slice(0, 3).map(function (x) { return '<b>' + esc(x.nama) + ' · ' + x.skor + '</b>'; }).join('') + '</div>' +
           '<div><span class="kecil mute">Perlu pembinaan</span>' + (B0.filter(function (x) { return x.kategori === 'Perlu pembinaan'; }).slice(0, 5).map(function (x) { return '<b class="merah-teks">' + esc(x.nama) + ' · ' + x.skor + '</b>'; }).join('') || '<b class="mute">—</b>') + '</div></div></div>' : '';
-        $('#nr_h').innerHTML = akum + '<p class="kecil mute">Skor 0–100: kehadiran 30, nilai Koordinator 30, ketepatan waktu 20, disiplin (alfa/lupa pulang) 10, dasar 10. Nilai 1–5 per aspek.</p>' +
+        $('#nr_h').innerHTML = '<div class="kartu peringatan" style="margin-bottom:10px">Arsip penilaian lama (sebelum SIKERJA), baca saja. Penilaian baru dilakukan di tab Menilai dan Validasi & pengesahan.</div>' + akum + '<p class="kecil mute">Skor lama 0–100: kehadiran 30, nilai Koordinator 30, ketepatan waktu 20, disiplin (alfa/lupa pulang) 10, dasar 10.</p>' +
           '<div class="daftar">' + (r.baris.length ? r.baris.map(function (x) {
             return '<div class="kartu" data-o="' + esc(x.orang_id) + '"><div class="baris antara"><div><b>' + esc(x.nama) + '</b><div class="kecil mute">' + esc(x.divisi) + ' · hadir ' + x.hadirPersen + '% · tepat ' + x.tepatPersen + '%' + (x.alfa ? ' · alfa ' + x.alfa : '') + '</div></div>' +
               '<div style="text-align:right"><div class="angka" style="font-size:22px">' + x.skor + '</div>' + A.lencana(x.kategori, WARNA[x.kategori]) + '<div><button class="tautan kecil" data-rapor="' + esc(x.orang_id) + '" style="min-height:0;padding:4px 0">Rapor</button></div></div></div>' +

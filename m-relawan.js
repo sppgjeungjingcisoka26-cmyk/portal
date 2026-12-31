@@ -87,11 +87,11 @@
       }, function () { tempat.remove(); });
     }, 0);
     var h = '';
-    if (P.S.sesi && P.S.sesi.relawan) h += '<button class="kartu kartu-rapor" id="beranda_rapor" style="margin-bottom:14px;width:100%;text-align:left;cursor:pointer;color:inherit;font:inherit"><div class="baris antara"><div><b>Rapor kinerja saya</b><div class="kecil mute">Kehadiran, ketepatan, disiplin, dan nilai koordinator</div></div><span class="lencana biru">Lihat</span></div></button>';
+    if (P.S.sesi && P.S.sesi.relawan) h += '<button class="kartu kartu-rapor" id="beranda_rapor" style="margin-bottom:14px;width:100%;text-align:left;cursor:pointer;color:inherit;font:inherit"><div class="baris antara"><div><b>Penilaian kinerja saya</b><div class="kecil mute">Hasil bulanan yang sudah disahkan · hanya Anda yang melihat</div></div><span class="lencana biru">Lihat</span></div></button>';
     return h + '<div id="beranda_teladan" style="margin-bottom:14px"></div>';
   });
   P.AKSI = P.AKSI || {};
-  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#beranda_rapor')) bukaRapor(); });
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#beranda_rapor')) location.hash = '#/penilaian/saya'; });   // 1.49: hasil resmi SIKERJA
 
   // ---------- Dokumen › Permintaan relawan ----------
   A.dPermintaan = function (w, lihatDok) {
