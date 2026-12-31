@@ -24,9 +24,9 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '1.49.1';
+var VERSI = '1.49.2';
 var VERSI_RILIS = '2026-12-31';
-var VERSI_SKEMA = 34;
+var VERSI_SKEMA = 35; // 1.49.2: tabel SIKERJA (NILAI_*) & kolom pendataan ulang belum dibuat di 1.49.0–1.49.1
 var ZONA_BAWAAN = 'Asia/Jakarta';
 
 var META = ['sppg_id', 'dibuat_pada', 'dibuat_oleh', 'diubah_pada', 'diubah_oleh', 'dihapus'];
