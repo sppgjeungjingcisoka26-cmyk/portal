@@ -40,7 +40,7 @@ jobs:
           node-version: '22'
       - name: Periksa kode dan versi
         run: |
-          node -e "new Function(require('fs').readFileSync('server/Code.gs','utf8'))"
+          for g in server/*.gs; do node -e "new Function(require('fs').readFileSync('$g','utf8'))" || { echo "Sintaks salah: $g"; exit 1; }; done
           V=$(grep -oP "var VERSI = '\K[^']+" server/Code.gs)
           A=$(grep -oP "VERSI = '\K[^']+" app.js | head -1)
           [ "$V" = "$A" ] || { echo "Versi Code.gs ($V) berbeda dengan app.js ($A)"; exit 1; }

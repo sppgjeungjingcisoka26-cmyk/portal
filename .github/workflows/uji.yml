@@ -12,7 +12,7 @@ jobs:
           node-version: '22'
       - name: Sintaks server (Code.gs) dan semua berkas tampilan
         run: |
-          node -e "new Function(require('fs').readFileSync('server/Code.gs','utf8'))"
+          for g in server/*.gs; do node -e "new Function(require('fs').readFileSync('$g','utf8'))" || { echo "Sintaks salah: $g"; exit 1; }; done
           for f in app.js m-*.js sw.js kop-surat.js config.js; do node --check "$f" || exit 1; done
       - name: Versi tampilan, server, versi.json, dan index.html sama
         run: |
@@ -27,7 +27,7 @@ jobs:
           console.log('Versi sama:',a);"
       - name: Tidak ada nama SPPG tertanam di kode
         run: |
-          if grep -il "jeungjing" app.js m-*.js server/Code.gs sw.js; then echo "Nama SPPG harus dari Pengaturan, bukan kode"; exit 1; fi
+          if grep -il "jeungjing" app.js m-*.js server/*.gs sw.js; then echo "Nama SPPG harus dari Pengaturan, bukan kode"; exit 1; fi
       - name: Program alat (program.json) cocok dengan berkas .bin
         run: |
           node -e "
