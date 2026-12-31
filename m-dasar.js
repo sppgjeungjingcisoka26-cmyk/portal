@@ -284,6 +284,37 @@
       img.src = url;
     });
   }
+  /** 1.47.1: stempel resolusi tinggi untuk cetak ukuran asli — latar putih jadi transparan, warna tinta dipertahankan. */
+  function stempelTajam(f, maks) {
+    return new Promise(function (ok, gagal) {
+      var url = URL.createObjectURL(f), img = new Image();
+      img.onload = function () {
+        try {
+          var sk = Math.min(1, (maks || 900) / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.naturalWidth * sk)); c.height = Math.max(1, Math.round(img.naturalHeight * sk));
+          var x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+          x.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+          var d = x.getImageData(0, 0, c.width, c.height), p = d.data, x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+          for (var i = 0; i < p.length; i += 4) {
+            var r = p[i], g = p[i + 1], b = p[i + 2], a0 = p[i + 3] / 255, w = Math.min(r, g, b) / 255;
+            var al = Math.max(0, Math.min(1, (1 - w) * 1.35)) * a0;
+            if (al < 0.06) { p[i + 3] = 0; continue; }
+            p[i] = Math.max(0, Math.round(255 - (255 - r) / Math.max(al, 0.01))); p[i + 1] = Math.max(0, Math.round(255 - (255 - g) / Math.max(al, 0.01))); p[i + 2] = Math.max(0, Math.round(255 - (255 - b) / Math.max(al, 0.01)));
+            p[i + 3] = Math.round(al * 255);
+            var px = (i / 4) % c.width, py = Math.floor(i / 4 / c.width);
+            if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
+          }
+          if (x1 < 0) return gagal(new Error('Stempel kosong.'));
+          x.putImageData(d, 0, 0);
+          var s = Math.max(x1 - x0, y1 - y0) + 1, o = document.createElement('canvas'); o.width = o.height = s;
+          o.getContext('2d').drawImage(c, x0, y0, x1 - x0 + 1, y1 - y0 + 1, Math.round((s - (x1 - x0 + 1)) / 2), Math.round((s - (y1 - y0 + 1)) / 2), x1 - x0 + 1, y1 - y0 + 1);
+          ok(o.toDataURL('image/png'));
+        } catch (e) { gagal(e); }
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); gagal(new Error('Gambar tidak bisa dibaca.')); };
+      img.src = url;
+    });
+  }
   function gambarKeDataUrl(f, o) {
     o = o || {};
     return new Promise(function (ok, gagal) {
@@ -328,7 +359,7 @@
   }
 
   P.alat = {
-    gambarKeDataUrl: gambarKeDataUrl, gambarHd: gambarHd,
+    gambarKeDataUrl: gambarKeDataUrl, gambarHd: gambarHd, stempelTajam: stempelTajam,
     tglLokal: tglLokal, geser: geser, senin: senin, awalMinggu: awalMinggu, namaHari: namaHari, HARI: HARI, rp: rp, angka: angka, muatSkrip: muatSkrip, muatJson: muatJson,
     bacaBerkas: bacaBerkas, unduhBase64: unduhBase64, unduhBlob: unduhBlob, unduhBerkas: unduhBerkas, bacaExcel: bacaExcel, tulisExcel: tulisExcel, xlsx: xlsx,
     qrSvg: qrSvg, tabel: tabel, kepalaHal: kepalaHal, pilihTanggal: pilihTanggal, pilihSelect: pilihSelect, lencana: lencana, lencanaHadir: lencanaHadir,

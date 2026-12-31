@@ -1579,7 +1579,7 @@
         '<label class="f" style="margin-top:10px"><span>Tanda keaslian di kaki dokumen</span><select id="to_verif"' + (admin ? '' : ' disabled') + '>' +
           [['KEDUANYA', 'Kode verifikasi + QR'], ['QR', 'QR saja'], ['KODE', 'Kode verifikasi saja'], ['TIDAK', 'Tidak ada']].map(function (o) { return '<option value="' + o[0] + '"' + (verif === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') +
           '</select><small class="mute">QR dan kode bisa dicek siapa saja di halaman Cek dokumen' + (v('ALAMAT_PORTAL') ? '' : ' · isi dulu Alamat portal di Pengaturan › Sistem agar QR muncul') + '.</small></label></div></div>';
-      var simpan = function (nilai, pesan) { return P.api('pengaturanSimpan', { nilai: nilai }).then(function () { P.toast(pesan); ttdOtomatis(w); }, P.galat); };
+      var simpan = function (nilai, pesan, hd) { return P.api('pengaturanSimpan', hd ? { nilai: nilai, gambarHd: hd } : { nilai: nilai }).then(function () { P.toast(pesan); ttdOtomatis(w); }, P.galat); };
       if (!admin) return;
       $('#to_on', w).onchange = function () { simpan({ DOKUMEN_TTD_OTOMATIS: this.checked ? 'YA' : 'TIDAK' }, this.checked ? 'Tanda tangan otomatis aktif.' : 'Tanda tangan otomatis dimatikan.'); };
       $('#to_pada', w).onchange = function () { simpan({ STEMPEL_PADA: this.value }, 'Tersimpan.'); };
@@ -1589,7 +1589,10 @@
       var hp = $('#to_hps', w); if (hp) hp.onclick = function () { simpan({ STEMPEL_GAMBAR: '' }, 'Stempel dihapus.'); };
       $('#to_stp', w).onchange = function () {
         var f = this.files[0]; if (!f) return;
-        A.gambarKeDataUrl(f, { jenis: 'ttd', maksSisi: 360, maksPanjang: 44000 }).then(function (u) { simpan({ STEMPEL_GAMBAR: u }, 'Stempel tersimpan.'); }, function (e) { P.toast(e.message, true); });
+        P.toast('Menyiapkan stempel…');
+        Promise.all([A.gambarKeDataUrl(f, { jenis: 'ttd', maksSisi: 360, maksPanjang: 44000 }), A.stempelTajam(f, 720).catch(function () { return ''; })]).then(function (r) {
+          simpan({ STEMPEL_GAMBAR: r[0] }, 'Stempel tersimpan' + (r[1] ? ' (versi tajam untuk cetak).' : '.'), r[1] ? { stempel: r[1] } : null);
+        }, function (e) { P.toast(e.message, true); });
       };
       $$('[data-pttd]', w).forEach(function (b) { b.onclick = function () {
         var l = P.lembar({ judul: 'Tanda tangan · ' + b.dataset.n, isi: '<p class="kecil mute">Foto tanda tangan di kertas putih; latar putih dibuang otomatis. Dipakai untuk tanda tangan otomatis dokumen staf.</p><div class="ttd-simpan" id="pt_pv"><span class="mute">Pilih foto</span></div><label class="btn">Pilih foto<input type="file" accept="image/*" id="pt_f" hidden></label> <button class="btn utama" id="pt_s" disabled>Simpan</button>' });
