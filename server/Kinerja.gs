@@ -137,6 +137,9 @@ function daftarKinerja149_() {
   B.NILAI_TANGGAP_HARI = ['7', 'SIKERJA · berapa hari setelah terbit relawan boleh mengirim tanggapan'];
   B.NILAI_PROFIL_AKTIF = ['YA', 'SIKERJA · hitung komponen Kelengkapan profil (YA/TIDAK; bila TIDAK bobotnya dibagi ke komponen lain)'];
   B.NILAI_UJI_COBA = ['2027-01', 'SIKERJA · bulan uji coba (dihitung, tidak diterbitkan otomatis ke relawan; pisahkan koma)'];
+  B.NILAI_OTOMATIS_DIVISI = ['YA', 'SIKERJA · nilai tambah otomatis per divisi dari data portal (ceklis kebersihan, tugas harian dapur, konfirmasi PIC untuk distribusi, laporan kendala/insiden). Hanya bisa menaikkan nilai (YA/TIDAK)'];
+  B.NILAI_DIVISI_KEBERSIHAN = ['Kebersihan,Sanitasi', 'SIKERJA · nama divisi yang dinilai dari ceklis kebersihan (cocok sebagian)'];
+  B.NILAI_DIVISI_DISTRIBUSI = ['Distribusi,Pengantaran', 'SIKERJA · nama divisi yang dinilai dari konfirmasi penerimaan PIC (cocok sebagian)'];
   B.BERANDA_TELADAN = ['TIDAK', 'Beranda & website · tampilkan kartu relawan teladan otomatis lama (YA/TIDAK). SIKERJA: penghargaan ditetapkan manusia, tanpa nilai'];
   AKSI.kinerja = { modul: null, tingkat: null, fn: aKinerja, publik: 0 };
 }
@@ -251,8 +254,60 @@ function nilaiProfil149_(oid, aturan, ajuan) {
 }
 function bacaIsi149_(x) { try { return JSON.parse(x.isi || '{}') || {}; } catch (e) { return {}; } }
 
+/**
+ * 1.49.1: nilai tambah otomatis per divisi dari data portal. Setiap butir bernilai 4–5 (hanya dicatat bila buktinya cukup),
+ * lalu dipakai hanya bila menaikkan komponen: nilai = maks(nilai penilai, 0,8 × nilai penilai + 0,2 × nilai otomatis).
+ * Mengembalikan { B: [{teks, v}], C: [...] }.
+ */
+function otomatisDivisi149_(objek, bulan, rk, data) {
+  var hasil = { B: [], C: [] };
+  if (String(nilaiPengaturan_('NILAI_OTOMATIS_DIVISI') || 'YA').toUpperCase() === 'TIDAK' || !rk) return hasil;
+  var hadirTgl = rk.hariBayar || [], hadir = hadirTgl.length; if (!hadir) return hasil;
+  var oid = objek.orang_id, skor = function (r) { return r >= 0.9 ? 5 : r >= 0.7 ? 4 : 0; };
+  // Semua divisi: melapor kendala/insiden (komponen SOP: pelaporan kondisi berisiko)
+  var lapor = (data.kendala[oid] || 0) + (data.insiden[oid] || 0);
+  if (lapor) hasil.C.push({ teks: 'Melaporkan kendala/insiden lewat Portal (' + lapor + '×)', v: lapor >= 2 ? 5 : 4 });
+  if (cocokDaftar149_(objek.divisi, daftarKoma_('NILAI_DIVISI_KEBERSIHAN'))) {
+    var hc = {}; (data.ceklis[oid] || []).forEach(function (t) { hc[t] = 1; });
+    var n1 = hadirTgl.filter(function (t) { return hc[t]; }).length, v1 = skor(n1 / hadir);
+    if (v1) hasil.C.push({ teks: 'Ceklis kebersihan diisi ' + n1 + ' dari ' + hadir + ' hari hadir', v: v1 });
+  }
+  if (cocokDaftar149_(objek.divisi, daftarKoma_('NILAI_DIVISI_DAPUR'))) {
+    var ht = {}; (data.tugas[oid] || []).forEach(function (t) { ht[t] = 1; });
+    var n2 = hadirTgl.filter(function (t) { return ht[t]; }).length, v2 = skor(n2 / hadir);
+    if (v2) hasil.B.push({ teks: 'Menandai tugas harian selesai pada ' + n2 + ' dari ' + hadir + ' hari hadir', v: v2 });
+  }
+  if (cocokDaftar149_(objek.divisi, daftarKoma_('NILAI_DIVISI_DISTRIBUSI'))) {
+    var kirim = [], baik = 0;
+    hadirTgl.forEach(function (t) { (data.terima[t] || []).forEach(function (x) { kirim.push(x); if (x.baik) baik++; }); });
+    var v3 = kirim.length >= 5 ? skor(baik / kirim.length) : 0;
+    if (v3) hasil.B.push({ teks: 'Konfirmasi PIC: ' + baik + ' dari ' + kirim.length + ' kiriman tepat waktu & kondisi baik pada hari hadir', v: v3 });
+  }
+  return hasil;
+}
+/** Data bersama untuk nilai otomatis satu bulan (dibaca sekali). */
+function dataOtomatis149_(bulan) {
+  var rg = bulanRentang_(bulan), dlm = function (t) { t = String(t || '').slice(0, 10); return t >= rg[0] && t <= rg[1]; }, d = { kendala: {}, insiden: {}, ceklis: {}, tugas: {}, terima: {} };
+  try { if (SKEMA.KENDALA) baca_('KENDALA', function (x) { return dlm(x.tanggal) && x.status !== 'BATAL'; }).forEach(function (x) { d.kendala[x.pelapor_id] = (d.kendala[x.pelapor_id] || 0) + 1; }); } catch (e) { diam_(e, 'oto.kendala'); }
+  try { baca_('INSIDEN', function (x) { return dlm(x.tanggal); }).forEach(function (x) { d.insiden[x.pelapor_id] = (d.insiden[x.pelapor_id] || 0) + 1; }); } catch (e) { diam_(e, 'oto.insiden'); }
+  try { baca_('INSPEKSI', function (x) { return x.jenis === 'KEBERSIHAN' && dlm(x.tanggal); }).forEach(function (x) { (d.ceklis[x.petugas_id] = d.ceklis[x.petugas_id] || []).push(String(x.tanggal).slice(0, 10)); }); } catch (e) { diam_(e, 'oto.ceklis'); }
+  try {
+    var ak = {}; baca_('AKUN').forEach(function (a) { ak[a.id] = a.orang_id; });
+    baca_('TUGAS_SELESAI', function (x) { return dlm(x.tanggal); }).forEach(function (x) { var o = ak[x.oleh]; if (o) (d.tugas[o] = d.tugas[o] || []).push(String(x.tanggal).slice(0, 10)); });
+  } catch (e) { diam_(e, 'oto.tugas'); }
+  try {
+    var ins = peta_('INSTANSI');
+    baca_('PENERIMAAN', function (x) { return dlm(x.tanggal); }).forEach(function (x) {
+      var j = (ins[x.instansi_id] || {}).jam_terima, tepat = !j || !x.jam_terima || String(x.jam_terima) <= String(j);
+      (d.terima[String(x.tanggal).slice(0, 10)] = d.terima[String(x.tanggal).slice(0, 10)] || []).push({ baik: tepat && (x.kondisi || 'BAIK') === 'BAIK' });
+    });
+  } catch (e) { diam_(e, 'oto.terima'); }
+  return d;
+}
+
 /** Menghitung satu objek dari isian terkirim + data otomatis. Tidak menulis. */
-function hitungObjek149_(sk, objek, isian, rekap, profil, penilaiHarus) {
+function hitungObjek149_(sk, objek, isian, rekap, profil, penilaiHarus, oto) {
+  oto = oto || { B: [], C: [] };
   var ind = {}; [sk.umum, sk.koordinator].concat(sk.divisi.map(function (g) { return g.indikator; })).forEach(function (a) { a.forEach(function (x) { ind[x.id] = x; }); });
   var per = isian.map(function (x, i) {
     var isi = bacaIsi149_(x), kom = {}, n = {};
@@ -273,6 +328,13 @@ function hitungObjek149_(sk, objek, isian, rekap, profil, penilaiHarus) {
         r.nilai = Math.round(ada.reduce(function (t, p) { return t + p.nilai[k.k]; }, 0) / ada.length * 100) / 100;
         if (k.k === 'D' && rekap) { var lp = skorLupaPulang149_(rekap.LUPA_PULANG || 0); r.nilai = Math.round((0.8 * r.nilai + 0.2 * SKALA_KINERJA[lp]) * 100) / 100; r.ket = 'Termasuk absen pulang tertib (lupa pulang ' + (rekap.LUPA_PULANG || 0) + '×)'; }
         r.ket = (r.ket ? r.ket + ' · ' : '') + jml + ' indikator dari ' + ada.length + ' penilai';
+        var ot = oto[k.k] || [];
+        if (ot.length) {
+          var vo = ot.reduce(function (t, x) { return t + SKALA_KINERJA[x.v]; }, 0) / ot.length, naik = Math.round((0.8 * r.nilai + 0.2 * vo) * 100) / 100;
+          r.otomatis = ot.map(function (x) { return x.teks; });
+          if (naik > r.nilai) { r.ket += ' · nilai tambah otomatis +' + Math.round((naik - r.nilai) * 100) / 100 + ' (' + r.otomatis.join('; ') + ')'; r.nilai = naik; }
+          else r.ket += ' · bukti otomatis: ' + r.otomatis.join('; ');
+        }
       } else r.ket = jml ? 'Indikator terisi kurang dari 2' : 'Belum dinilai';
     }
     return r;
@@ -310,7 +372,7 @@ function hitungBulanKinerja_(per, ctx) {
   var rekap = akhir >= rg[0] ? rekapHadir_(rg[0], akhir, ids) : {};
   var aturan = baca_('ATURAN_KOLOM', function (x) { return x.entitas === 'ORANG' && x.wajib === 'YA'; }).map(function (x) { return x.kolom; });
   var ajuan = {}; baca_('AJUAN_UBAH_DATA', function (x) { return x.status === 'MENUNGGU'; }).forEach(function (x) { (ajuan[x.orang_id] = ajuan[x.orang_id] || {})[x.kolom] = 1; });
-  var semuaIsian = baca_('NILAI_ISIAN', function (x) { return x.bulan === per.bulan; }), hasilAda = {};
+  var semuaIsian = baca_('NILAI_ISIAN', function (x) { return x.bulan === per.bulan; }), hasilAda = {}, dataOto = dataOtomatis149_(per.bulan);
   baca_('NILAI_HASIL', function (x) { return x.bulan === per.bulan; }).forEach(function (x) { hasilAda[x.orang_id] = x; });
   var ringkas = { PROSES: 0, BELUM_MEMADAI: 0, SIAP: 0, DIKEMBALIKAN: 0, SAH: 0, KOREKSI: 0 };
   ids.forEach(function (oid) {
@@ -319,10 +381,10 @@ function hitungBulanKinerja_(per, ctx) {
     var isian = semuaIsian.filter(function (x) { return x.orang_id === oid && x.status === 'KIRIM'; });
     var dikembalikan = semuaIsian.some(function (x) { return x.orang_id === oid && x.status === 'DIKEMBALIKAN'; });
     var penilaiHarus = Math.max(1, t.penilai.length);
-    var h = hitungObjek149_(sk, t.objek, isian, rekap[oid], nilaiProfil149_(oid, aturan, ajuan), penilaiHarus);
+    var h = hitungObjek149_(sk, t.objek, isian, rekap[oid], nilaiProfil149_(oid, aturan, ajuan), penilaiHarus, otomatisDivisi149_(t.objek, per.bulan, rekap[oid], dataOto));
     var status = lama && lama.status === 'KOREKSI' ? 'KOREKSI' : dikembalikan ? 'DIKEMBALIKAN' : (isian.length < penilaiHarus && per.status === 'DIBUKA') ? 'PROSES' : h.nilai === null ? 'BELUM_MEMADAI' : 'SIAP';
     if (lama && lama.status === 'KOREKSI' && h.nilai === null) h.tanda.push('BELUM_MEMADAI');
-    var data = { divisi_id: t.objek.divisi_id, jabatan_id: t.objek.jabatan_id, komponen: JSON.stringify(h.komponen.map(function (k) { return { k: k.k, nama: k.nama, bobot: k.bobot, sumber: k.sumber, nilai: k.nilai, ket: k.ket, nonaktif: !!k.nonaktif }; })),
+    var data = { divisi_id: t.objek.divisi_id, jabatan_id: t.objek.jabatan_id, komponen: JSON.stringify(h.komponen.map(function (k) { return { k: k.k, nama: k.nama, bobot: k.bobot, sumber: k.sumber, nilai: k.nilai, ket: k.ket, nonaktif: !!k.nonaktif, otomatis: k.otomatis || null }; })),
       nilai: h.nilai === null ? '' : String(h.nilai), kategori: h.kategori, status: status, tanda: h.tanda.join(','), penilai_n: String(isian.length), penilai_harus: String(penilaiHarus) };
     if (lama) ubah_('NILAI_HASIL', lama.id, data, ctx, true);
     else { data.bulan = per.bulan; data.orang_id = oid; data.versi = '1'; tambah_('NILAI_HASIL', data, ctx); }
@@ -670,6 +732,11 @@ function buktiKinerja149_(oid, bulan) {
   try { b.ceklis = baca_('INSPEKSI', function (x) { return x.jenis === 'KEBERSIHAN' && x.petugas_id === oid && dlm(x.tanggal); }).length; } catch (e) { b.ceklis = 0; }
   try { b.kendala = typeof SKEMA.KENDALA !== 'undefined' ? baca_('KENDALA', function (x) { return x.pelapor_id === oid && dlm(x.tanggal); }).length : 0; } catch (e) { b.kendala = 0; }
   try { b.insiden = baca_('INSIDEN', function (x) { return x.pelapor_id === oid && dlm(x.tanggal); }).length; } catch (e) { b.insiden = 0; }
+  try {
+    var ob = objekKinerja_(bulan).filter(function (x) { return x.orang_id === oid; })[0], rk2 = akhir >= rg[0] ? rekapHadir_(rg[0], akhir, [oid])[oid] : null;
+    var ot = ob ? otomatisDivisi149_(ob, bulan, rk2, dataOtomatis149_(bulan)) : { B: [], C: [] };
+    b.otomatis = ot.B.concat(ot.C).map(function (x) { return x.teks; });
+  } catch (e) { b.otomatis = []; }
   return b;
 }
 

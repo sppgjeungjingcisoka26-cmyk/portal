@@ -24,7 +24,7 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '1.49.0';
+var VERSI = '1.49.1';
 var VERSI_RILIS = '2026-12-31';
 var VERSI_SKEMA = 34;
 var ZONA_BAWAAN = 'Asia/Jakarta';
@@ -1872,6 +1872,8 @@ function aAkunBuat(d, ctx) {
     var sandi = acak_(4, 'abcdefghjkmnpqrstuvwxyz') + acak_(4, '23456789');
     setelSandi_(akun, sandi, true, ctx);
     var peranKode = (d.peran && d.peran.length) ? d.peran : [];
+    // 1.49.1: selain Admin hanya boleh memberi peran dasar; peran pengelola diatur Admin di Atur peran.
+    if (!ctx.admin && peranKode.some(function (k) { return ['RELAWAN', 'PIC', 'PEMASOK'].indexOf(k) < 0; })) throw galat_('AKSES', 'Peran pengelola hanya bisa diberikan Admin.');
     if (!peranKode.length) {
       if (baca_('RELAWAN', function (x) { return x.orang_id === orang.id; }).length) peranKode.push('RELAWAN');
       if (baca_('PIC_INSTANSI', function (x) { return x.orang_id === orang.id; }).length) peranKode.push('PIC');
@@ -1913,6 +1915,7 @@ function aAkunStatus(d, ctx) {
 }
 
 function aAkunPeran(d, ctx) {
+  if (!ctx.admin) throw galat_('AKSES', 'Peran pengguna hanya bisa diubah Admin.');
   return denganKunci_(function () {
     if (!cari_('AKUN', d.akun_id)) throw galat_('TIDAK_ADA', 'Akun tidak ditemukan.');
     aturPeran_(d.akun_id, d.peran || [], ctx);
@@ -1954,6 +1957,7 @@ function aPeranDaftar() {
 }
 
 function aPeranSimpan(d, ctx) {
+  if (!ctx.admin) throw galat_('AKSES', 'Peran hanya bisa diubah Admin.');
   return denganKunci_(function () {
     if (d.id) {
       var lama = cari_('PERAN', d.id);
@@ -1969,6 +1973,7 @@ function aPeranSimpan(d, ctx) {
 
 /** d = { peran_id, hak: { MODUL: { tingkat, cakupan } } } */
 function aHakSimpan(d, ctx) {
+  if (!ctx.admin) throw galat_('AKSES', 'Hak akses hanya bisa diubah Admin.');
   return denganKunci_(function () {
     var peran = cari_('PERAN', d.peran_id);
     if (!peran) throw galat_('TIDAK_ADA', 'Peran tidak ditemukan.');
@@ -3353,7 +3358,8 @@ function aPenerimaDaftar(d, ctx) {
   var baris = [];
   if (d.instansi_id) {
     bolehInstansi_(ctx, d.instansi_id, 'LIHAT');
-    var penuh = ctx.hak.PENERIMA.cakupan === 'SEMUA' && ctx.admin;
+    // 1.49.1: NIK utuh bagi Admin, pengelola penerima (UBAH, semua instansi), dan PIC instansi itu (sesuai kebijakan privasi).
+    var penuh = ctx.admin || (ctx.hak.PENERIMA.cakupan === 'SEMUA' && TINGKAT[ctx.hak.PENERIMA.tingkat] >= 2) || ctx.instansiIds.indexOf(d.instansi_id) >= 0;
     baris = semua.filter(function (y) { return y.instansi_id === d.instansi_id; }).map(function (y) {
       var r = {}; SKEMA.PENERIMA.kolom.forEach(function (k) { r[k.k] = y[k.k]; });
       if (!penuh) ['nik', 'identity_code', 'identity_code_anak', 'identity_code_ibu'].forEach(function (k) { if (r[k]) r[k] = '••••' + String(r[k]).slice(-4); });

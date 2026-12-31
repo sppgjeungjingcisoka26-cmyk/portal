@@ -17,8 +17,9 @@ function daftarPenerimaTA148_() {
   [{ k: 'alergi', l: 'Alergi', t: 't' }, { k: 'alergi_catatan', l: 'Catatan alergi', t: 't' },
    { k: 'ta_cek', l: 'Dikonfirmasi tahun ajaran', t: 't' }, { k: 'keluar_alasan', l: 'Alasan keluar', t: 't' }, { k: 'keluar_tanggal', l: 'Tanggal keluar', t: 'd' }]
     .forEach(function (k) { if (!SKEMA.PENERIMA.kolom.some(function (x) { return x.k === k.k; })) SKEMA.PENERIMA.kolom.push(k); });
-  PENGATURAN_BAWAAN.TA_AKTIF = ['', 'Pendataan ulang · tahun ajaran yang sedang didata ulang (mis. 2027/2028); kosong = tidak ada putaran'];
-  PENGATURAN_BAWAAN.TA_BATAS = ['', 'Pendataan ulang · batas tanggal PIC selesai mengonfirmasi siswa'];
+  PENGATURAN_BAWAAN.TA_AKTIF = ['', 'Pendataan ulang · nama putaran yang berjalan (mis. Tahun ajaran 2027/2028); kosong = tidak ada putaran'];
+  PENGATURAN_BAWAAN.TA_BATAS = ['', 'Pendataan ulang · batas tanggal PIC selesai mengonfirmasi penerima'];
+  PENGATURAN_BAWAAN.TA_JENIS = ['', 'Pendataan ulang · instansi dalam putaran: SEMUA, SATDIK (sekolah), atau POSYANDU'];
   AKSI.alergi = { modul: null, tingkat: null, fn: aAlergi, publik: 0 };
   AKSI.tahunAjaran = { modul: null, tingkat: null, fn: aTahunAjaran, publik: 0 };
 }
@@ -98,73 +99,114 @@ function kelasBerikut_(sub) {
 function namaKelas_(sub) { var x = BNBA_SUBKAT.filter(function (s) { return s[0].toLowerCase() === String(sub || '').toLowerCase(); })[0]; return x ? x[1] + ' ' + x[2] : (sub || ''); }
 function siswaTA_(x) { return x.kategori !== 'GURU' && x.kategori !== 'TENDIK' && !/^pos/i.test(x.sub_kategori || '') && x.kategori !== 'POS' && x.kategori !== 'POSYANDU'; }
 
-/** Pendataan ulang tahun ajaran baru. d.aksi: status | mulai | daftar | tandai | tutup */
+/** 1.49.1: saran pemeriksaan per penerima (Posyandu & kelas akhir). Tidak mengubah data. */
+function saranUlang_(x) {
+  var kini = hariIni_(), sub = String(x.sub_kategori || '').toLowerCase(), m;
+  if (/balita/.test(sub)) { m = bulanAntara_(x.tanggal_lahir, kini); if (m !== null && m >= 60) return { kode: 'USIA_LEBIH', teks: 'Usia ' + Math.floor(m / 12) + ' th, lewat usia balita' }; }
+  if (/menyusui/.test(sub)) { m = bulanAntara_(x.tanggal_lahir_anak, kini); if (m !== null && m >= 24) return { kode: 'SELESAI_MENYUSUI', teks: 'Anak sudah ' + m + ' bulan' }; }
+  if (/hamil/.test(sub)) { m = bulanAntara_(x.hpht, kini); if (m !== null && m >= 10) return { kode: 'MELAHIRKAN', teks: 'HPHT ' + m + ' bln lalu: ubah ke ibu menyusui bila sudah melahirkan' }; }
+  if (/-kelas-\d+$/.test(sub) && !kelasBerikut_(x.sub_kategori)) return { kode: 'LULUS', teks: 'Kelas akhir: calon lulus' };
+  return null;
+}
+var ALASAN_KELUAR = [['LULUS', 'Lulus'], ['PINDAH', 'Pindah'], ['BERHENTI', 'Berhenti'], ['USIA_LEBIH', 'Lewat usia balita'], ['SELESAI_MENYUSUI', 'Selesai menyusui'], ['MENINGGAL', 'Meninggal'], ['LAINNYA', 'Lainnya']];
+function jenisUlang_() { var j = String(nilaiPengaturan_('TA_JENIS') || 'SEMUA').toUpperCase(); return ['SATDIK', 'POSYANDU'].indexOf(j) >= 0 ? j : 'SEMUA'; }
+function dalamPutaran_(ins, jenis) { return ins && ins.status === 'AKTIF' && (jenis === 'SEMUA' || ins.jenis === jenis); }
+function namaKategoriUlang_(x) { return /^pos/i.test(x.sub_kategori || '') ? namaSubkat_('', x.sub_kategori) : namaKelas_(x.sub_kategori); }
+/** Membuka/mengunci pendataan instansi dalam putaran (dipakai mulai & tutup). */
+function aturPendataanPutaran_(jenis, status, sampai, ket, ctx) {
+  var ins = baca_('INSTANSI', function (x) { return dalamPutaran_(x, jenis); });
+  ins.forEach(function (x) { ubah_('INSTANSI', x.id, { pendataan: status, pendataan_sampai: status === 'DIBUKA' ? (sampai || '') : '', pendataan_ket: ket || '' }, ctx); });
+  return ins;
+}
+
+/**
+ * Pendataan ulang (1.48 tahun ajaran → 1.49.1 untuk semua instansi: sekolah & Posyandu).
+ * Satu putaran: Admin memulai (label, jenis instansi, batas) → pendataan instansi itu DIBUKA → PIC menandai tiap penerima Tetap/Keluar
+ * (siswa naik kelas otomatis; Posyandu diberi saran: lewat usia balita, selesai menyusui, sudah melahirkan) dan menambah yang baru →
+ * Admin menutup → pendataan DIKUNCI. Data lama tidak dihapus: yang keluar hanya berhenti menerima (menerima kosong + alasan + tanggal).
+ * d.aksi: status | mulai | daftar | tandai | tutup
+ */
 function aTahunAjaran(d, ctx) {
   d = d || {};
-  var ta = String(nilaiPengaturan_('TA_AKTIF') || ''), batas = String(nilaiPengaturan_('TA_BATAS') || '');
+  var ta = String(nilaiPengaturan_('TA_AKTIF') || ''), batas = String(nilaiPengaturan_('TA_BATAS') || ''), jenis = jenisUlang_();
   var kelola = ctx.admin || (TINGKAT[ctx.hak.PENERIMA.tingkat] >= 2 && ctx.hak.PENERIMA.cakupan === 'SEMUA');
   if (!d.aksi || d.aksi === 'status') {
     if (TINGKAT[ctx.hak.PENERIMA.tingkat] < 1) throw galat_('AKSES', 'Anda tidak punya izin untuk ini.');
-    var ins = baca_('INSTANSI', function (x) { return x.status === 'AKTIF' && x.jenis === 'SATDIK' && (ctx.hak.PENERIMA.cakupan !== 'INSTANSI' || ctx.instansiIds.indexOf(x.id) >= 0); });
-    var pen = baca_('PENERIMA', function (x) { return siswaTA_(x); });
-    return { ta: ta, batas: batas, kelola: kelola, saran: saranTA_(), instansi: ins.map(function (i) {
+    var ins = baca_('INSTANSI', function (x) { return x.status === 'AKTIF' && (!ta || dalamPutaran_(x, jenis)) && (ctx.hak.PENERIMA.cakupan !== 'INSTANSI' || ctx.instansiIds.indexOf(x.id) >= 0); });
+    var pen = baca_('PENERIMA');
+    return { ta: ta, batas: batas, jenis: jenis, kelola: kelola, saran: saranTA_(), alasan: ALASAN_KELUAR.map(function (a) { return { k: a[0], nama: a[1] }; }), instansi: ins.map(function (i) {
       var s = pen.filter(function (x) { return x.instansi_id === i.id; }), aktif = s.filter(function (x) { return x.menerima === 'YA'; });
-      return { id: i.id, nama: i.nama, siswa: aktif.length, sudah: ta ? s.filter(function (x) { return x.ta_cek === ta; }).length : 0,
+      return { id: i.id, nama: i.nama, jenisIns: i.jenis, aktif: aktif.length, siswa: aktif.length, sudah: ta ? s.filter(function (x) { return x.ta_cek === ta; }).length : 0,
         keluar: ta ? s.filter(function (x) { return x.ta_cek === ta && x.menerima !== 'YA'; }).length : 0,
+        perlu: aktif.filter(function (x) { return saranUlang_(x); }).length, terbuka: pendataanTerbuka_(i), pendataan: i.pendataan || '',
         kelasAkhir: aktif.filter(function (x) { return /-kelas-\d+$/.test(x.sub_kategori || '') && !kelasBerikut_(x.sub_kategori); }).length };
-    }) };
+    }).sort(function (a, b) { return a.jenisIns.localeCompare(b.jenisIns) || a.nama.localeCompare(b.nama); }) };
   }
   if (d.aksi === 'mulai') {
     if (!kelola) throw galat_('AKSES', 'Hanya Admin / pengelola penerima manfaat.');
-    var t = String(d.ta || '').trim(); if (!/^\d{4}\/\d{4}$/.test(t)) throw galat_('ISIAN', 'Tulis tahun ajaran seperti 2027/2028.');
+    if (ta) throw galat_('GANDA', 'Masih ada putaran "' + ta + '". Tutup dulu sebelum memulai yang baru.');
+    var t = String(d.ta || '').trim(); if (t.length < 4) throw galat_('ISIAN', 'Beri nama putaran, mis. "Tahun ajaran 2027/2028" atau "Posyandu Juli 2027".');
     if (d.batas && !/^\d{4}-\d{2}-\d{2}$/.test(d.batas)) throw galat_('ISIAN', 'Tanggal batas tidak valid.');
-    denganKunci_(function () { simpanPengaturanNilai148_('TA_AKTIF', t, ctx); simpanPengaturanNilai148_('TA_BATAS', d.batas || '', ctx); });
+    var j = ['SATDIK', 'POSYANDU'].indexOf(String(d.jenis || '').toUpperCase()) >= 0 ? String(d.jenis).toUpperCase() : 'SEMUA';
+    var dibuka = [];
+    denganKunci_(function () {
+      simpanPengaturanNilai148_('TA_AKTIF', t.slice(0, 60), ctx); simpanPengaturanNilai148_('TA_BATAS', d.batas || '', ctx); simpanPengaturanNilai148_('TA_JENIS', j, ctx);
+      dibuka = aturPendataanPutaran_(j, 'DIBUKA', d.batas || '', t, ctx);
+      audit_(ctx, 'PENDATAAN_ULANG_MULAI', 'INSTANSI', '', { putaran: t, jenis: j, instansi: dibuka.length, batas: d.batas || '' });
+    });
     try {
-      var pic = baca_('PIC_INSTANSI', function (p) { return p.status === 'AKTIF'; }).map(function (p) { return p.orang_id; });
-      beritahu_(akunOrang_(pic), 'Pendataan ulang tahun ajaran ' + t, 'Mohon konfirmasi siswa yang masih menerima, tandai yang lulus/pindah, dan tambahkan siswa baru' + (d.batas ? ' paling lambat ' + d.batas : '') + '.', '#/tahunajaran');
-    } catch (e) { diam_(e, 'ta.beritahu'); }
-    return { ta: t, batas: d.batas || '' };
+      var ids = dibuka.map(function (x) { return x.id; });
+      var pic = baca_('PIC_INSTANSI', function (p) { return p.status === 'AKTIF' && ids.indexOf(p.instansi_id) >= 0; }).map(function (p) { return p.orang_id; });
+      beritahu_(akunOrang_(pic), 'Pendataan ulang: ' + t, 'Mohon tandai penerima yang masih berhak (Tetap) dan yang keluar, lalu tambahkan yang baru' + (d.batas ? ' paling lambat ' + tglPanjang_(d.batas) : '') + '.', '#/penerima/tahunajaran');
+    } catch (e) { diam_(e, 'ulang.beritahu'); }
+    return { ta: t, batas: d.batas || '', jenis: j, dibuka: dibuka.length };
   }
   if (d.aksi === 'daftar') {
     bolehInstansi_(ctx, d.instansi_id, 'LIHAT');
-    return { ta: ta, batas: batas, baris: baca_('PENERIMA', function (x) { return x.instansi_id === d.instansi_id && siswaTA_(x); }).map(function (x) {
-      var lanjut = kelasBerikut_(x.sub_kategori);
-      return { id: x.id, nama: x.nama_lengkap, sub: x.sub_kategori, kelas: namaKelas_(x.sub_kategori), kelasBaru: lanjut ? namaKelas_(lanjut) : '', kelasAkhir: /-kelas-\d+$/.test(x.sub_kategori || '') && !lanjut,
-        menerima: x.menerima === 'YA', sudah: !!ta && x.ta_cek === ta, keluar_alasan: x.keluar_alasan || '' };
-    }).sort(function (a, b) { return String(a.sub).localeCompare(String(b.sub)) || a.nama.localeCompare(b.nama); }) };
+    var insD = cari_('INSTANSI', d.instansi_id) || {};
+    return { ta: ta, batas: batas, posyandu: insD.jenis === 'POSYANDU', alasan: ALASAN_KELUAR.map(function (a) { return { k: a[0], nama: a[1] }; }),
+      baris: baca_('PENERIMA', function (x) { return x.instansi_id === d.instansi_id; }).map(function (x) {
+        var lanjut = siswaTA_(x) ? kelasBerikut_(x.sub_kategori) : '', sr = x.menerima === 'YA' ? saranUlang_(x) : null;
+        return { id: x.id, nama: x.nama_lengkap, sub: x.sub_kategori, kelas: namaKategoriUlang_(x), kelasBaru: lanjut ? namaKelas_(lanjut) : '', kelasAkhir: !!(sr && sr.kode === 'LULUS'),
+          saran: sr, menerima: x.menerima === 'YA', sudah: !!ta && x.ta_cek === ta, keluar_alasan: x.keluar_alasan || '' };
+      }).sort(function (a, b) { return (b.saran ? 1 : 0) - (a.saran ? 1 : 0) || String(a.sub).localeCompare(String(b.sub)) || a.nama.localeCompare(b.nama); }) };
   }
   if (d.aksi === 'tandai') {
-    if (!ta) throw galat_('ISIAN', 'Belum ada putaran pendataan ulang. Admin memulainya di Penerima manfaat › Tahun ajaran.');
+    if (!ta) throw galat_('ISIAN', 'Belum ada putaran pendataan ulang. Admin memulainya di Penerima manfaat › Pendataan ulang.');
     bolehInstansi_(ctx, d.instansi_id, 'UBAH');
+    if (!dalamPutaran_(cari_('INSTANSI', d.instansi_id), jenis)) throw galat_('ISIAN', 'Instansi ini tidak termasuk putaran "' + ta + '".');
     var naik = d.naikKelas !== false, n = { tetap: 0, keluar: 0, naik: 0 };
     var semua = {}; baca_('PENERIMA', function (x) { return x.instansi_id === d.instansi_id; }).forEach(function (x) { semua[x.id] = x; });
+    var kodeAl = ALASAN_KELUAR.map(function (a) { return a[0]; });
     denganKunci_(function () {
       (d.tetap || []).forEach(function (id) {
         var x = semua[id]; if (!x) return;
         var patch = { ta_cek: ta, menerima: 'YA', keluar_alasan: '', keluar_tanggal: '' };
-        if (naik && x.ta_cek !== ta) { var lj = kelasBerikut_(x.sub_kategori); if (lj) { patch.sub_kategori = lj; n.naik++; } }
+        if (naik && x.ta_cek !== ta && siswaTA_(x)) { var lj = kelasBerikut_(x.sub_kategori); if (lj) { patch.sub_kategori = lj; n.naik++; } }
         ubah_('PENERIMA', id, patch, ctx, true); n.tetap++;
       });
       (d.keluar || []).forEach(function (k) {
         var x = semua[k.id]; if (!x) return;
-        var al = ['LULUS', 'PINDAH', 'BERHENTI', 'LAINNYA'].indexOf(k.alasan) >= 0 ? k.alasan : 'LAINNYA';
+        var al = kodeAl.indexOf(k.alasan) >= 0 ? k.alasan : 'LAINNYA';
         ubah_('PENERIMA', k.id, { ta_cek: ta, menerima: '', keluar_alasan: al, keluar_tanggal: hariIni_() }, ctx, true); n.keluar++;
       });
-      audit_(ctx, 'TAHUN_AJARAN', 'PENERIMA', d.instansi_id, { ta: ta, tetap: n.tetap, keluar: n.keluar, naik: n.naik });
+      audit_(ctx, 'PENDATAAN_ULANG', 'PENERIMA', d.instansi_id, { putaran: ta, tetap: n.tetap, keluar: n.keluar, naik: n.naik });
     });
     return n;
   }
   if (d.aksi === 'tutup') {
     if (!kelola) throw galat_('AKSES', 'Hanya Admin / pengelola penerima manfaat.');
     if (!ta) throw galat_('ISIAN', 'Tidak ada putaran yang berjalan.');
-    var belum = baca_('PENERIMA', function (x) { return siswaTA_(x) && x.menerima === 'YA' && x.ta_cek !== ta && cari_('INSTANSI', x.instansi_id) && cari_('INSTANSI', x.instansi_id).jenis === 'SATDIK'; });
-    var nonaktif = 0;
+    var dalam = {}; baca_('INSTANSI', function (x) { return dalamPutaran_(x, jenis); }).forEach(function (x) { dalam[x.id] = 1; });
+    var belum = baca_('PENERIMA', function (x) { return dalam[x.instansi_id] && x.menerima === 'YA' && x.ta_cek !== ta; });
+    var nonaktif = 0, dikunci = 0;
     denganKunci_(function () {
       if (d.nonaktifkanBelum) belum.forEach(function (x) { ubah_('PENERIMA', x.id, { menerima: '', keluar_alasan: 'TIDAK_DIKONFIRMASI', keluar_tanggal: hariIni_() }, ctx, true); nonaktif++; });
-      simpanPengaturanNilai148_('TA_AKTIF', '', ctx); simpanPengaturanNilai148_('TA_BATAS', '', ctx);
-      audit_(ctx, 'TAHUN_AJARAN_TUTUP', 'PENERIMA', '', { ta: ta, belum: belum.length, nonaktif: nonaktif });
+      if (d.kunci !== false) dikunci = aturPendataanPutaran_(jenis, 'DIKUNCI', '', '', ctx).length;
+      simpanPengaturanNilai148_('TA_AKTIF', '', ctx); simpanPengaturanNilai148_('TA_BATAS', '', ctx); simpanPengaturanNilai148_('TA_JENIS', '', ctx);
+      audit_(ctx, 'PENDATAAN_ULANG_TUTUP', 'PENERIMA', '', { putaran: ta, belum: belum.length, nonaktif: nonaktif, dikunci: dikunci });
     });
-    return { ta: ta, belum: belum.length, nonaktif: nonaktif };
+    return { ta: ta, belum: belum.length, nonaktif: nonaktif, dikunci: dikunci };
   }
   throw galat_('ISIAN', 'Aksi tidak dikenal.');
 }
