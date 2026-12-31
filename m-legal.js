@@ -1,5 +1,5 @@
 /* Portal SPPG — Legalitas dapur (SLHS, halal, NIB, …), sertifikat petugas (keamanan pangan), pustaka SOP & juknis.
- * Pengelola: Pengaturan › Legalitas & SOP. Petugas: Profil Saya › Sertifikat & SOP. Website publik: lencana legalitas (tanpa nama petugas).
+ * Pengelola: Pengaturan › Legalitas & SOP. Petugas: Profil Saya › Sertifikat saya (+ SOP khusus divisinya, dilipat). Website publik: lencana legalitas (tanpa nama petugas).
  * Tidak ada nama SPPG atau data orang di berkas ini; semua dari database. */
 (function (P) {
   var esc = P.esc, $ = P.$, $$ = P.$$;
@@ -328,17 +328,17 @@
     }, function (e) { bingkai('<div class="kartu"><p>' + esc(e.pesan || 'Dokumen tidak ditemukan.') + '</p></div>'); });
   };
 
-  // ================= PROFIL SAYA › SERTIFIKAT & SOP =================
+  // ================= PROFIL SAYA › SERTIFIKAT SAYA =================
+  // 1.48.2: hanya yang terkait akun. Kartu tidak tampil bila kosong; SOP divisi dilipat supaya tidak memakan tempat.
   P.SAYA.push(function (main) {
-    var k = document.createElement('div'); k.className = 'kartu'; k.style.marginTop = '14px'; k.id = 'saya_legal';
-    k.innerHTML = '<h2>' + esc(T('Sertifikat & SOP')) + '</h2><div class="kerangka"></div>';
+    var k = document.createElement('div'); k.className = 'kartu'; k.style.marginTop = '14px'; k.id = 'saya_legal'; k.hidden = true;
     main.appendChild(k);
     P.api('legal', { aksi: 'saya' }).then(function (d) {
-      var s = d.sertifikat, dk = d.dokumen;
-      k.innerHTML = '<h2>' + esc(T('Sertifikat & SOP')) + '</h2>' +
-        (s.length ? s.map(function (x) { var st = ST[x.status] || ST.TETAP; return '<div class="item-ap"><div><b>' + esc(x.nama || 'Sertifikat') + '</b><span class="kecil mute">' + esc([x.nomor && 'No. ' + x.nomor, x.penerbit, x.selesai && tgl(x.selesai)].filter(Boolean).join(' · ')) + '</span></div>' + (x.status !== 'TETAP' ? lenc(st[0], st[1]) : '') + bukaTautan(x.tautan, 'Lihat') + '</div>'; }).join('')
-          : '<p class="kecil mute">Belum ada sertifikat tercatat. Bila sudah punya sertifikat keamanan pangan, serahkan berkasnya ke Admin.</p>') +
-        (dk.length ? '<h3 style="margin:14px 0 6px">' + esc(T('SOP & juknis')) + '</h3>' + dk.map(function (x) { return '<div class="item-ap"><div><b>' + esc(x.judul) + '</b><span class="kecil mute">' + esc([x.jenis, x.nomor, x.versi && 'versi ' + x.versi].filter(Boolean).join(' · ')) + '</span></div>' + tombolDok(x, 'Baca') + '</div>'; }).join('') : '');
+      var s = d.sertifikat || [], dk = d.dokumen || [];
+      if (!s.length && !dk.length) { k.remove(); return; }
+      k.innerHTML = (s.length ? '<h2>' + esc(T('Sertifikat saya')) + '</h2>' + s.map(function (x) { var st = ST[x.status] || ST.TETAP; return '<div class="item-ap"><div><b>' + esc(x.nama || 'Sertifikat') + '</b><span class="kecil mute">' + esc([x.nomor && 'No. ' + x.nomor, x.penerbit, x.selesai && tgl(x.selesai)].filter(Boolean).join(' · ')) + '</span></div>' + (x.status !== 'TETAP' ? lenc(st[0], st[1]) : '') + bukaTautan(x.tautan, 'Lihat') + '</div>'; }).join('') : '') +
+        (dk.length ? '<details' + (s.length ? ' style="margin-top:10px"' : '') + '><summary><b>' + esc(T('SOP divisi saya')) + '</b> <span class="kecil mute">(' + dk.length + ')</span></summary>' + dk.map(function (x) { return '<div class="item-ap"><div><b>' + esc(x.judul) + '</b><span class="kecil mute">' + esc([x.jenis, x.nomor, x.versi && 'versi ' + x.versi].filter(Boolean).join(' · ')) + '</span></div>' + tombolDok(x, 'Baca') + '</div>'; }).join('') + '</details>' : '');
+      k.hidden = false;
       pasangBuka(k);
     }, function () { k.remove(); });
   });
