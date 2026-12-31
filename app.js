@@ -1,9 +1,11 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '1.49.1';
+  var VERSI = '1.49.2';
   /** Catatan pembaruan (tampil di Pengaturan › Sistem › Tentang sistem). Tambahkan baris baru di atas setiap rilis. */
   var RILIS = [
+    ['1.49.2', '31 Des 2026', ['Poster petunjuk absensi A5 didesain ulang: kop mengikuti Pengaturan › Kop surat (logo BGN, SPPG, dan yayasan bila diaktifkan di kop), pita judul SIPRES, langkah absen bergambar, arti bunyi bip sesuai alat (1 panjang masuk, 2 panjang pulang, 2 pendek perhatian, 3 pendek ditolak, 1 panjang + 3 pendek kartu belum terdaftar), keterangan layar alat, kotak PERHATIAN berikon, dan kontak gangguan.',
+      'Perbaikan: tabel SIKERJA (NILAI_SKEMA, NILAI_PERIODE, NILAI_ISIAN, NILAI_HASIL) dan kolom baru Pendataan ulang kini dibuat otomatis di database (sebelumnya tampil "hilang" di Pengaturan › Sistem).']],
     ['1.49.1', '31 Des 2026', ['SIKERJA: nilai tambah otomatis per divisi dari data portal — ceklis kebersihan (Kebersihan/Sanitasi), tugas harian selesai (divisi dapur), konfirmasi PIC tepat waktu & kondisi baik (Distribusi), dan melapor kendala/insiden (semua divisi). Hanya bisa menaikkan nilai; tampil di panel bukti penilai. Setelan NILAI_OTOMATIS_DIVISI.',
       'Pendataan ulang (dulu Tahun ajaran) kini untuk sekolah dan Posyandu: Admin memilih instansinya, pendataan otomatis dibuka sampai batas lalu dikunci saat putaran ditutup. Saran otomatis: balita lewat 5 tahun, anak ibu menyusui ≥ 24 bulan, ibu hamil yang kemungkinan sudah melahirkan, siswa kelas akhir. Alasan keluar lebih lengkap. Data lama tidak dihapus.',
       'Pendataan: tombol Excel BNBA, Formulir PDF, dan Buat SPK sejajar tiga; saringan di samping kotak cari (porsi kecil/besar, balita, ibu hamil, ibu menyusui, kelas, perlu dicek, tidak menerima); cari juga dengan NIK; NIK tampil utuh bagi Admin, pengelola, dan PIC instansinya.',
