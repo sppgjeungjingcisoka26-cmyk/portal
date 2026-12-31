@@ -6,14 +6,16 @@
   // ================= PENERIMA MANFAAT =================
   function vPenerima(main, sub) {
     var h = P.hak('PENERIMA'), pic = h.cakupan === 'INSTANSI';
-    var tabs = pic ? [['penerimaan', 'Konfirmasi penerimaan'], ['bnba', 'Pendataan'], ['porsi', 'Porsi'], ['libur', 'Libur & kegiatan'], ['ortu', 'Menu untuk orang tua']] :
-      [['instansi', 'SPS & instansi'], ['porsi', 'Porsi'], ['bnba', 'Pendataan'], ['distribusi', 'Distribusi'], ['penerimaan', 'Penerimaan'], ['libur', 'Libur instansi']];
+    var tabs = pic ? [['penerimaan', 'Konfirmasi penerimaan'], ['bnba', 'Pendataan'], ['alergi', 'Alergi'], ['tahunajaran', 'Tahun ajaran'], ['porsi', 'Porsi'], ['libur', 'Libur & kegiatan'], ['ortu', 'Menu untuk orang tua']] :
+      [['instansi', 'SPS & instansi'], ['porsi', 'Porsi'], ['bnba', 'Pendataan'], ['alergi', 'Alergi'], ['tahunajaran', 'Tahun ajaran'], ['distribusi', 'Distribusi'], ['penerimaan', 'Penerimaan'], ['libur', 'Libur instansi']];
     sub = tabs.some(function (t) { return t[0] === sub; }) ? sub : tabs[0][0];
     main.innerHTML = P.tabHtml(tabs, sub, 'penerima') + '<div id="wadah"></div>';
     P.pasangTab(main);
     var w = $('#wadah');
     if (sub === 'libur') return A.vLiburInstansi(w);
     if (sub === 'ortu') return A.vMenuOrtu(w);
+    if (sub === 'alergi') return P.RUTE.alergi(w);
+    if (sub === 'tahunajaran') return P.RUTE.tahunajaran(w);
     ({ instansi: pInstansi, porsi: pPorsi, bnba: pBnba, distribusi: pDistribusi, penerimaan: pic ? pPenerimaanPic : pPenerimaanSemua })[sub](w);
   }
 
@@ -902,7 +904,7 @@
         var opsiKode = function (v) {
           return '<option value="">Dipilih saat membuat dokumen</option><optgroup label="Menurut jabatan">' + dp.pj.pejabat.map(function (p) { return '<option value="' + esc(p.kode) + '"' + (p.kode === v ? ' selected' : '') + '>' + esc(p.nama_jabatan) + '</option>'; }).join('') +
             '</optgroup><optgroup label="Menurut dokumen">' + dp.pj.khusus.map(function (p) { return '<option value="' + esc(p.kode) + '"' + (p.kode === v ? ' selected' : '') + '>' + esc(p.nama_jabatan) + '</option>'; }).join('') + '</optgroup>' +
-            (v && !dp.pj.pejabat.concat(dp.pj.khusus).some(function (p) { return p.kode === v; }) ? '<option value="' + esc(v) + '" selected>' + esc(v) + '</option>' : '');
+            (v && !dp.pj.pejabat.concat(dp.pj.khusus).some(function (p) { return p.kode === v; }) ? '<option value="' + esc(v) + '" selected>' + esc(({ AKUNTAN: 'Pengawas Keuangan', AHLI_GIZI: 'Pengawas Gizi' })[v] || v) + '</option>' : '');
         };
         function baca() { $$('#tp_ph .baris-bahan', l.root).forEach(function (e) { var i = Number(e.dataset.i); baris[i] = { sebagai: $('[data-k=s]', e).value.trim(), kode: $('[data-k=k]', e).value }; }); }
         function gambar() {
@@ -1106,7 +1108,25 @@
       return '<p>' + tebal(b.teks) + '</p>';
     }).join('') + '</div>';
   }
+  /** 1.48: dokumen sertifikat tampil berbentuk sertifikat (bingkai, nama besar), sama dengan PDF-nya. */
+  function htmlSertifikat(v) {
+    var d = v.dokumen, s = v.sppg, t = v.tampil || { verif: 'KODE', stempelMm: 40 };
+    var b = String(d.isi || '').replace(/\r/g, '').split('\n'), i = 0, buka = '', nama = '';
+    while (i < b.length && !b[i].trim()) i++;
+    if (i < b.length && /^(diberikan|dianugerahkan|diserahkan)\s+kepada/i.test(b[i].trim())) { buka = b[i].trim(); i++; }
+    while (i < b.length && !b[i].trim()) i++;
+    if (buka && i < b.length) { nama = b[i].trim().replace(/\*\*/g, ''); i++; }
+    var sub = String(d.judul || '').split('\n')[0].replace(/^\s*SERTIFIKAT\s*/i, '');
+    return '<div class="sertifikat"><div class="srt-dalam"><div class="srt-atas">' + (s.logo ? '<img src="' + esc(s.logo) + '" alt="">' : '') + '<div><small>BADAN GIZI NASIONAL</small><b>' + esc(s.nama) + '</b>' + (s.yayasan ? '<small>' + esc(s.yayasan) + '</small>' : '') + '</div></div>' +
+      '<div class="srt-judul">SERTIFIKAT</div>' + (sub ? '<div class="srt-sub">' + esc(sub.toUpperCase()) + '</div>' : '') + '<div class="srt-no">Nomor: ' + esc(d.nomor || '') + '</div>' +
+      '<div class="srt-buka">' + esc(buka || 'Diberikan kepada') + '</div><div class="srt-nama">' + esc(nama) + '</div>' +
+      '<div class="srt-isi">' + b.slice(i).join('\n').trim().split(/\n{2,}/).map(function (p) { return '<p>' + esc(p.replace(/\n/g, ' ')) + '</p>'; }).join('') + '</div>' +
+      '<div class="srt-tgl">' + esc(d.tanggal_panjang || '') + '</div>' +
+      '<div class="srt-ttd">' + v.pihak.map(function (p) { return '<div><div class="ttd-gbr">' + (p.stempel ? '<img class="ttd-stp" src="' + p.stempel + '" alt="Stempel" style="--stp:' + (t.stempelMm || 40) + '">' : '') + (p.gambar ? '<img src="' + p.gambar + '" alt="Tanda tangan">' : '') + '</div><b>' + esc(p.nama || '') + '</b><small>' + esc(p.jabatan || p.sebagai || '') + '</small></div>'; }).join('') + '</div>' +
+      (d.kode && t.verif !== 'TIDAK' ? '<div class="dok-verif">' + ((t.verif === 'QR' || t.verif === 'KEDUANYA') && t.tautan ? '<span class="dok-qr" data-qr="' + esc(t.tautan) + '"></span>' : '') + '<p class="kecil mute">' + (t.verif === 'QR' && t.tautan ? 'Pindai untuk memeriksa keaslian' : 'Kode verifikasi: <b>' + esc(d.kode) + '</b>') + '</p></div>' : '') + '</div></div>';
+  }
   function htmlDok(v) {
+    if (/SERTIFIKAT/i.test(String(v.dokumen.jenis || '')) || /^\s*SERTIFIKAT\b/i.test(String(v.dokumen.judul || ''))) return htmlSertifikat(v);
     var d = v.dokumen, s = v.sppg, t = v.tampil || { verif: 'KODE', stempelMm: 40 };
     return '<div class="kertas">' + (v.kop ? '<div class="kop-dinamis">' + v.kop + '</div><div style="display:none">' : '') + '<div class="kop">' + (s.logo ? '<img src="' + esc(s.logo) + '" alt="">' : '') + '<div><b>' + esc(s.nama) + '</b><br><span>' + esc(s.alamat || '') + (s.telepon ? ' · ' + esc(P.hpTampil(s.telepon)) : '') + (s.id_sppg ? '<br>ID SPPG ' + esc(s.id_sppg) : '') + '</span></div></div>' + (v.kop ? '</div>' : '') +
       '<h3 class="judul-dok">' + String(d.judul || '').split('\n').map(function (j, i) { return i ? '<small>' + esc(j) + '</small>' : /\n/.test(d.judul) ? '<u>' + esc(j) + '</u>' : esc(j); }).join('') + '</h3>' + (d.nomor ? '<p class="no-dok">Nomor: ' + esc(d.nomor) + '</p>' : '') +
@@ -1560,7 +1580,7 @@
     Promise.all([P.api('pejabatDaftar'), P.api('pengaturanBaca')]).then(function (x) {
       var pj = x[0].pejabat, n = x[1].nilai || {}, v = function (k) { return n[k] ? n[k].nilai : ''; }, admin = P.S.sesi.admin;
       var aktif = String(v('DOKUMEN_TTD_OTOMATIS') || 'YA').toUpperCase() !== 'TIDAK', stp = v('STEMPEL_GAMBAR'), pada = String(v('STEMPEL_PADA') || 'KEPALA_SPPG');
-      var ket = String(v('DOKUMEN_KET_TTD') || 'TIDAK').toUpperCase() === 'YA', verif = String(v('DOKUMEN_VERIFIKASI') || 'KEDUANYA').toUpperCase(), mm = v('STEMPEL_UKURAN_MM') || '40';
+      var ket = String(v('DOKUMEN_KET_TTD') || 'TIDAK').toUpperCase() === 'YA', verif = String(v('DOKUMEN_VERIFIKASI') || 'OTOMATIS').toUpperCase(), mm = v('STEMPEL_UKURAN_MM') || '40';
       w.innerHTML = '<div class="kartu ttd-oto"><div class="baris antara"><div><h3 style="margin:0">Tanda tangan otomatis</h3><p class="kecil mute" style="margin:2px 0 0">BAST, surat jalan, formulir cetak, dan dokumen langsung bertanda tangan pejabat staf saat dibuat. PIC, kepala sekolah, dan driver tetap tanda tangan sendiri.</p></div>' +
         '<label class="saklar"><input type="checkbox" id="to_on"' + (aktif ? ' checked' : '') + (admin ? '' : ' disabled') + '><span></span></label></div>' +
         '<div class="ttd-oto-daftar">' + pj.map(function (p) {
@@ -1577,8 +1597,8 @@
         '<div class="baris antara"><div><b>Keterangan di bawah tanda tangan</b><p class="kecil mute" style="margin:2px 0 0">Tulisan “Ditandatangani digital …” atau “Tanda tangan basah dicatat …”. Matikan agar dokumen tampak seperti surat biasa.</p></div>' +
         '<label class="saklar"><input type="checkbox" id="to_ket"' + (ket ? ' checked' : '') + (admin ? '' : ' disabled') + '><span></span></label></div>' +
         '<label class="f" style="margin-top:10px"><span>Tanda keaslian di kaki dokumen</span><select id="to_verif"' + (admin ? '' : ' disabled') + '>' +
-          [['KEDUANYA', 'Kode verifikasi + QR'], ['QR', 'QR saja'], ['KODE', 'Kode verifikasi saja'], ['TIDAK', 'Tidak ada']].map(function (o) { return '<option value="' + o[0] + '"' + (verif === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') +
-          '</select><small class="mute">QR dan kode bisa dicek siapa saja di halaman Cek dokumen' + (v('ALAMAT_PORTAL') ? '' : ' · isi dulu Alamat portal di Pengaturan › Sistem agar QR muncul') + '.</small></label></div></div>';
+          [['OTOMATIS', 'Otomatis sesuai jenis dokumen (disarankan)'], ['KEDUANYA', 'Semua dokumen: kode + QR'], ['QR', 'Semua dokumen: QR saja'], ['KODE', 'Semua dokumen: kode saja'], ['TIDAK', 'Tidak ada']].map(function (o) { return '<option value="' + o[0] + '"' + (verif === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') +
+          '</select><small class="mute">Otomatis: sertifikat, surat keterangan, PKS, surat keluar, pengajuan & pengesahan memakai QR + kode; BAST, surat jalan, dan berita acara cukup kode; rapor dan surat pernyataan relawan tanpa tanda keaslian. Tiap templat dokumen juga bisa diatur sendiri. QR dan kode bisa dicek siapa saja di halaman Cek dokumen' + (v('ALAMAT_PORTAL') ? '' : ' · isi dulu Alamat portal di Pengaturan › Sistem agar QR muncul') + '.</small></label></div></div>';
       var simpan = function (nilai, pesan, hd) { return P.api('pengaturanSimpan', hd ? { nilai: nilai, gambarHd: hd } : { nilai: nilai }).then(function () { P.toast(pesan); ttdOtomatis(w); }, P.galat); };
       if (!admin) return;
       $('#to_on', w).onchange = function () { simpan({ DOKUMEN_TTD_OTOMATIS: this.checked ? 'YA' : 'TIDAK' }, this.checked ? 'Tanda tangan otomatis aktif.' : 'Tanda tangan otomatis dimatikan.'); };

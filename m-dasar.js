@@ -258,8 +258,10 @@
     if (ubah('DOKUMEN')) a.push(['#/dokumen/harian', 'dokumen', 'BAST & surat jalan']);
     if (h('UPAH').cakupan === 'SEMUA' && h('UPAH').tingkat) a.push(['#/upah/rekap', 'upah', 'Rekap upah']);
     if (ubah('GUDANG')) a.push(['#/gudang/catat', 'gudang', 'Catat barang']);
+    if (ubah('GUDANG')) a.push(['#/gudang/pengajuan', 'gudang', 'Pengajuan barang']);
+    if (s.admin || /KEPALA|ASLAP/.test((s.peran || []).map(function (p) { return p.kode; }).join())) a.push(['#/kendala', 'informasi', 'Kendala operasional']);
     if (!a.length) return '';
-    return '<div class="aksi-cepat">' + a.slice(0, 6).map(function (x) { return '<a href="' + x[0] + '">' + P.ikon(x[1]) + '<span>' + esc(x[2]) + '</span></a>'; }).join('') + '</div>';
+    return '<div class="aksi-cepat">' + a.slice(0, 8).map(function (x) { return '<a href="' + x[0] + '">' + P.ikon(x[1]) + '<span>' + esc(x[2]) + '</span></a>'; }).join('') + '</div>';
   });
 
   /** Membaca berkas gambar menjadi data URL kecil. jenis 'ttd': latar putih dibuat transparan dan dipotong rapat (PNG);

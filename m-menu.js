@@ -23,12 +23,54 @@
     if (h.cakupan === 'DIRI') return vMenuSaya(main);
     var tabs = [['kalender', 'Kalender'], ['siklus', 'Siklus'], ['kerja', 'Kartu kerja'], ['bank', 'Bank Menu'], ['paket', 'Paket'], ['bahan', 'Bahan'], ['belanja', 'Kebutuhan & belanja'], ['hariini', 'Hari ini'], ['aturan', 'Target & pola']];
     sub = tabs.some(function (t) { return t[0] === sub; }) ? sub : 'kalender';
-    main.innerHTML = P.tabHtml(tabs, sub, 'menu') + '<div id="wadah"></div>';
+    main.innerHTML = P.tabHtml(tabs, sub, 'menu') + (P.bolehUbah('MENU') ? alurMenuHtml(sub) : '') + '<div id="wadah"></div>';
     P.pasangTab(main);
     var w = $('#wadah');
+    var al = $('#alur_menu'); if (al) al.addEventListener('toggle', function () { try { localStorage.setItem('alurMenuTutup', al.open ? '' : '1'); } catch (e) { /* abaikan */ } });
     if (sub === 'siklus') return A.vSiklus(w);
     if (sub === 'kerja') return A.vKartuKerjaDaftar(w);
     ({ kalender: vKalender, bank: vBank, paket: vPaket, bahan: vBahan, belanja: vBelanja, hariini: vHariIni, aturan: vAturan })[sub](w);
+  }
+
+  /** 1.48: alur perencanaan menu dalam 6 langkah; langkah halaman ini disorot. */
+  function alurMenuHtml(sub) {
+    var L = [['bahan', 'Bahan', 'satuan beli, gizi per 100 g, harga'], ['bank', 'Bank menu', 'hidangan = bahan + gram porsi kecil/besar'], ['paket', 'Paket', '6 komponen jadi menu sehari'],
+      ['kalender', 'Kalender', 'paket di tanggal → ajukan → disetujui'], ['belanja', 'Kebutuhan', 'gram × porsi + cadangan − stok; bisa diisi sendiri'], ['gudang', 'Gudang', 'pesan, terima, catat keluar']];
+    var tutup = false; try { tutup = localStorage.getItem('alurMenuTutup') === '1'; } catch (e) { /* abaikan */ }
+    return '<details class="kartu alur-menu" id="alur_menu"' + (tutup ? '' : ' open') + '><summary><b>Alur menu</b> <span class="kecil mute">6 langkah dari bahan sampai belanja</span></summary><div class="alur-langkah">' +
+      L.map(function (x, i) { return '<a href="#/' + (x[0] === 'gudang' ? 'gudang' : 'menu/' + x[0]) + '" class="' + (x[0] === sub ? 'on' : '') + '"><i>' + (i + 1) + '</i><b>' + esc(x[1]) + '</b><span>' + esc(x[2]) + '</span></a>'; }).join('') + '</div></details>';
+  }
+
+  /** 1.48: pemeriksa data bahan & bank menu — gizi tidak wajar, kembar, hidangan tanpa bahan; gabungkan kembar. */
+  function lembarPeriksa(jenis, segar) {
+    P.api('bahanPeriksa', {}).then(function (r) {
+      var isi = '';
+      if (jenis === 'bahan') {
+        isi += '<p class="kecil mute" style="margin-top:0">' + r.jumlah.bahan + ' bahan aktif. Gabungkan nama kembar: semua resep, harga, stok, dan pesanan pindah ke bahan yang dipilih; yang lain dinonaktifkan (tidak dihapus).</p>';
+        isi += '<h3>Kemungkinan kembar (' + r.kembarBahan.length + ')</h3>' + (r.kembarBahan.length ? r.kembarBahan.map(function (g, i) { return grupGabung('b' + i, g, function (x) { return x.dipakai + ' resep'; }); }).join('') : '<p class="kecil mute">Tidak ada.</p>');
+        isi += '<h3>Perlu diperiksa (' + r.masalah.length + ')</h3>' + (r.masalah.length ? A.tabel(['Bahan', 'Masalah', 'Dipakai'], r.masalah.map(function (m) { return [esc(m.nama), esc(m.ket), m.dipakai + ' resep']; })) : '<p class="kecil mute">Tidak ada.</p>');
+      } else {
+        isi += '<p class="kecil mute" style="margin-top:0">' + r.jumlah.hidangan + ' hidangan aktif. Menggabungkan memindah paket, kalender, dan kartu kerja ke hidangan yang dipilih; yang lain dinonaktifkan.</p>';
+        isi += '<h3>Belum ada bahan (' + r.tanpaBahan.length + ')</h3>' + (r.tanpaBahan.length ? '<div class="baris" style="flex-wrap:wrap;gap:6px">' + r.tanpaBahan.map(function (h) { return '<button class="chip" data-edit="' + esc(h.id) + '">' + esc(h.nama) + '</button>'; }).join('') + '</div>' : '<p class="kecil mute">Semua hidangan sudah punya bahan.</p>');
+        isi += '<h3>Kemungkinan kembar (' + r.kembarHidangan.length + ')</h3>' + (r.kembarHidangan.length ? r.kembarHidangan.map(function (g, i) { return grupGabung('h' + i, g, function (x) { return x.bahan + ' bahan'; }); }).join('') : '<p class="kecil mute">Tidak ada.</p>');
+      }
+      var l = P.lembar({ judul: jenis === 'bahan' ? 'Periksa data bahan' : 'Periksa bank menu', isi: isi, tombol: [{ label: 'Tutup', klik: function (y) { y.tutup(); segar(); } }] });
+      $$('[data-gabung]', l.root).forEach(function (b) { b.onclick = function () {
+        var grup = b.dataset.gabung, ke = ($('input[name="g_' + grup + '"]:checked', l.root) || {}).value;
+        if (!ke) { P.toast('Pilih nama yang dipakai.', true); return; }
+        var dari = $$('[data-anggota="' + grup + '"]', l.root).map(function (x) { return x.value; }).filter(function (v) { return v !== ke; });
+        P.sibuk(b, true);
+        dari.reduce(function (pr, id) { return pr.then(function () { return P.api(jenis === 'bahan' ? 'bahanGabung' : 'hidanganGabung', { dari: id, ke: ke }); }); }, Promise.resolve())
+          .then(function () { b.closest('.grup-gabung').innerHTML = '<p class="kecil" style="color:#2e7d32">Digabung.</p>'; MD = null; }, function (e) { P.sibuk(b, false); P.galat(e); });
+      }; });
+      $$('[data-edit]', l.root).forEach(function (b) { b.onclick = function () { l.tutup(); menuData(true).then(function (md) { editHidangan(md, md.hidangan.filter(function (h) { return h.id === b.dataset.edit; })[0], function () { MD = null; segar(); }); }); }; });
+    }, P.galat);
+  }
+  function grupGabung(kode, g, ket) {
+    var utama = g.slice().sort(function (a, b) { return (b.dipakai || b.bahan || 0) - (a.dipakai || a.bahan || 0); })[0];
+    return '<div class="kartu grup-gabung" style="margin:6px 0;padding:10px">' + g.map(function (x) {
+      return '<label class="baris" style="gap:8px;padding:3px 0"><input type="radio" name="g_' + kode + '" value="' + esc(x.id) + '"' + (x === utama ? ' checked' : '') + '><input type="hidden" data-anggota="' + kode + '" value="' + esc(x.id) + '"> ' + esc(x.nama) + ' <span class="kecil mute">' + esc(ket(x)) + '</span></label>';
+    }).join('') + '<button class="btn kecil" data-gabung="' + kode + '" style="margin-top:4px">Gabungkan ke yang dipilih</button></div>';
   }
 
   function vMenuSaya(main) {
@@ -181,7 +223,7 @@
     menuData(true).then(function (md) {
       var q = '', fk = '';
       w.innerHTML = A.kepalaHal('Bank Menu', md.hidangan.length + ' hidangan. Gizi dihitung otomatis dari bahan dan gram per porsi.',
-        '<div class="baris">' + (md.bolehUbah ? '<button class="btn" id="bk_impor">Impor data awal</button><button class="btn utama" id="bk_tambah">' + P.ikon('tambah') + ' Hidangan</button>' : '') + '</div>') +
+        '<div class="baris">' + (md.bolehUbah ? '<button class="btn" id="bk_periksa">Periksa & rapikan</button><button class="btn" id="bk_impor">Impor data awal</button><button class="btn utama" id="bk_tambah">' + P.ikon('tambah') + ' Hidangan</button>' : '') + '</div>') +
         '<div class="cari"><input id="bk_q" type="search" placeholder="Cari hidangan…" aria-label="Cari"><select id="bk_k" aria-label="Komponen"><option value="">Semua komponen</option>' + KOMP.map(function (x) { return '<option value="' + x[0] + '">' + x[1] + '</option>'; }).join('') + '</select></div>' +
         '<div class="daftar" id="bk_d"></div>';
       function gambar() {
@@ -196,6 +238,7 @@
       $('#bk_k').onchange = function () { fk = this.value; gambar(); };
       var t = $('#bk_tambah'); if (t) t.onclick = function () { editHidangan(md, null, function () { MD = null; vBank(w); }); };
       var im = $('#bk_impor'); if (im) im.onclick = function () { imporAwal(im, function () { MD = null; vBank(w); }); };
+      var pk = $('#bk_periksa'); if (pk) pk.onclick = function () { lembarPeriksa('hidangan', function () { MD = null; vBank(w); }); };
       gambar();
     }, function (e) { P.gagalMuat(w, e, function () { vBank(w); }); });
   }
@@ -321,6 +364,10 @@
           '<button class="btn" id="tk_massal">' + (kosongGizi.length ? 'Lengkapi otomatis' : 'Cocokkan ulang semua') + '</button></div>';
         var kp = $('.kepala-hal', wadah); kp.parentNode.insertBefore(k, kp.nextSibling);
         $('#tk_massal', k).onclick = function () { lengkapiTkpi(kosongGizi.length ? kosongGizi : r.baris.filter(function (b) { return b.status !== 'NONAKTIF'; }), segar); };
+        var k2 = document.createElement('div'); k2.className = 'kartu'; k2.style.margin = '0 0 12px';
+        k2.innerHTML = '<div class="baris antara" style="gap:8px;flex-wrap:wrap"><div><b>Periksa & rapikan bahan</b><div class="kecil mute">Cari nama kembar, gizi yang tidak wajar, dan kelompok yang kosong.</div></div><button class="btn" id="bh_periksa">Periksa</button></div>';
+        k.parentNode.insertBefore(k2, k.nextSibling);
+        $('#bh_periksa', k2).onclick = function () { lembarPeriksa('bahan', segar); };
       } });
   }
   // ---- TKPI 2020: rujukan gizi bahan (berkas statis data/tkpi-2020.json, data publik Kemenkes) ----
@@ -402,15 +449,16 @@
       var kel = '', baris = [];
       k.daftar.forEach(function (x) {
         if (x.kelompok !== kel) { kel = x.kelompok; baris.push({ attr: ' class="sub"', sel: ['<b>' + esc(kel || 'Lainnya') + '</b>', '', '', '', ''] }); }
-        baris.push([esc(x.nama), A.angka(x.butuh, 2) + ' ' + esc(x.satuan), A.angka(x.stok, 2), '<b>' + A.angka(x.beli, 2) + '</b> ' + esc(x.satuan), x.biaya == null ? '<span class="mute kecil">harga belum ada</span>' : A.rp(x.biaya)]);
+        baris.push([esc(x.nama) + (x.manual ? ' ' + A.lencana('diisi sendiri', 'biru') : ''), A.angka(x.butuh, 2) + ' ' + esc(x.satuan) + (x.manual && x.otomatis !== x.butuh ? '<div class="kecil mute">otomatis ' + A.angka(x.otomatis || 0, 2) + '</div>' : ''), A.angka(x.stok, 2), '<b>' + A.angka(x.beli, 2) + '</b> ' + esc(x.satuan), x.biaya == null ? '<span class="mute kecil">harga belum ada</span>' : A.rp(x.biaya)]);
       });
       h.innerHTML = '<div class="kartu"><div class="baris antara"><div><b>Daftar belanja</b><div class="kecil mute">' + P.tglIndo(k.dari) + ' – ' + P.tglIndo(k.sampai) + ' · ' + k.perHari.length + ' hari masak · sudah termasuk cadangan dan dikurangi stok</div></div>' +
-        '<div class="baris"><span class="angka" style="font-size:20px">' + A.rp(k.totalBiaya) + '</span><button class="btn" id="kb_x">Unduh Excel</button></div></div>' +
+        '<div class="baris"><span class="angka" style="font-size:20px">' + A.rp(k.totalBiaya) + '</span>' + (k.bolehUbah ? '<button class="btn" id="kb_isi">Isi sendiri</button>' : '') + '<button class="btn" id="kb_x">Unduh Excel</button></div></div>' +
         A.tabel(['Bahan', 'Kebutuhan', 'Stok', 'Beli', 'Perkiraan biaya'], baris) + '</div>' +
         '<h3>Rincian per hari</h3>' + k.perHari.map(function (d) {
           return '<details class="kartu"><summary><b>' + A.namaHari(d.tanggal) + ', ' + P.tglIndo(d.tanggal) + '</b> <span class="kecil mute">' + d.porsi.kecil + ' kecil · ' + d.porsi.besar + ' besar</span> ' + A.lencana((STATUS_MENU[d.status] || [d.status])[0], (STATUS_MENU[d.status] || [])[1]) + '</summary>' +
             d.hidangan.map(function (x) { return '<p class="kecil" style="margin:8px 0 2px"><b>' + esc(x.nama) + '</b></p>' + x.bahan.map(function (b) { return '<div class="baris antara kecil"><span>' + esc(b.nama) + ' <span class="mute">(' + b.gram_kecil + '/' + b.gram_besar + ' g)</span></span><b>' + A.angka(b.total_gram / 1000, 2) + ' kg</b></div>'; }).join(''); }).join('') + '</details>';
         }).join('');
+      var kbi = $('#kb_isi'); if (kbi) kbi.onclick = function () { isiSendiri(k, function () { vBelanja(w); }); };
       $('#kb_x').onclick = function () {
         A.tulisExcel('Belanja ' + k.dari + ' sd ' + k.sampai + '.xlsx', [
           { nama: 'Belanja', kepala: ['Kelompok', 'Bahan', 'Satuan', 'Kebutuhan', 'Stok', 'Beli', 'Harga satuan', 'Perkiraan biaya'], baris: k.daftar.map(function (x) { return [x.kelompok, x.nama, x.satuan, x.butuh, x.stok, x.beli, x.harga || '', x.biaya || '']; }) },
@@ -420,14 +468,46 @@
     }, function (e) { P.gagalMuat(h, e, function () { vBelanja(w); }); });
   }
 
+  /** 1.48: kebutuhan bahan diisi sendiri untuk rentang yang dipilih (satu hari atau satu minggu). Kosongkan = kembali ke hitungan otomatis. */
+  function isiSendiri(k, selesai) {
+    menuData().then(function (md) {
+      var bahan = md.bahan.filter(function (b) { return b.status !== 'NONAKTIF'; }).sort(function (a, b) { return a.nama.localeCompare(b.nama); });
+      var baris = k.daftar.map(function (x) { var g = (x.manual || []).filter(function (m) { return m.dari === k.dari && m.sampai === k.sampai && m.mode !== 'TAMBAH'; })[0]; return { bahan_id: x.bahan_id, nama: x.nama, satuan: x.satuan, otomatis: x.otomatis != null ? x.otomatis : x.butuh, nilai: g ? g.jumlah : '' }; });
+      var barisHtml = function (r) { return '<div class="baris antara" style="gap:8px;padding:5px 0;border-bottom:1px solid var(--garis,#eee)" data-b="' + esc(r.bahan_id) + '"><span>' + esc(r.nama) + '<br><span class="kecil mute">otomatis ' + A.angka(r.otomatis, 2) + ' ' + esc(r.satuan) + '</span></span>' +
+        '<span class="baris" style="gap:4px"><input inputmode="decimal" style="width:90px" placeholder="otomatis" value="' + esc(r.nilai) + '"><span class="kecil">' + esc(r.satuan) + '</span></span></div>'; };
+      var l = P.lembar({ judul: 'Isi kebutuhan sendiri', isi: '<p class="kecil mute" style="margin-top:0">' + P.tglIndo(k.dari) + (k.sampai !== k.dari ? ' – ' + P.tglIndo(k.sampai) : '') + '. Isi jumlah total untuk rentang ini (dalam satuan beli). Biarkan kosong untuk memakai hitungan otomatis dari resep.</p>' +
+        '<div id="is_d">' + baris.map(barisHtml).join('') + '</div>' +
+        '<div class="baris" style="gap:6px;margin-top:10px"><input id="is_cari" list="is_list" placeholder="Tambah bahan lain…" style="flex:1"><datalist id="is_list">' + bahan.map(function (b) { return '<option value="' + esc(b.nama) + '">' + esc(b.satuan_beli) + '</option>'; }).join('') + '</datalist><button class="btn" id="is_tb">Tambah</button></div>',
+        tombol: [{ label: 'Kosongkan semua', klik: function (y, b) { P.konfirmasi('Kosongkan isian sendiri?', 'Semua isian sendiri pada rentang ini dihapus dan kembali ke hitungan otomatis.', 'Kosongkan', true).then(function (ya) { if (!ya) return; P.sibuk(b, true); P.api('kebutuhanManual', { aksi: 'kosongkan', dari: k.dari, sampai: k.sampai }).then(function () { y.tutup(); P.toast('Kembali ke hitungan otomatis.'); selesai(); }, function (e) { P.sibuk(b, false); P.galat(e); }); }); } },
+          { label: 'Simpan', kelas: 'utama', klik: function (y, b) {
+            var kirim = [];
+            $$('[data-b]', y.root).forEach(function (el) {
+              var id = el.dataset.b, v = $('input', el).value.trim().replace(',', '.'), lama = baris.filter(function (r) { return r.bahan_id === id; })[0];
+              if (v === String(lama ? lama.nilai : '')) return;
+              kirim.push({ dari: k.dari, sampai: k.sampai, bahan_id: id, jumlah: v, mode: 'GANTI' });
+            });
+            if (!kirim.length) { y.tutup(); return; }
+            P.sibuk(b, true); P.api('kebutuhanManual', { aksi: 'simpan', baris: kirim }).then(function () { y.tutup(); P.toast('Kebutuhan tersimpan.'); selesai(); }, function (e) { P.sibuk(b, false); P.galat(e); });
+          } }] });
+      $('#is_tb', l.root).onclick = function () {
+        var n = $('#is_cari', l.root).value.trim().toLowerCase(), b = bahan.filter(function (x) { return x.nama.toLowerCase() === n; })[0];
+        if (!b) { P.toast('Pilih bahan dari daftar.', true); return; }
+        if ($('[data-b="' + b.id + '"]', l.root)) { $('[data-b="' + b.id + '"] input', l.root).focus(); return; }
+        var r = { bahan_id: b.id, nama: b.nama, satuan: b.satuan_beli, otomatis: 0, nilai: '' }; baris.push(r);
+        $('#is_d', l.root).insertAdjacentHTML('beforeend', barisHtml(r)); $('#is_cari', l.root).value = ''; $('[data-b="' + b.id + '"] input', l.root).focus();
+      };
+    }, P.galat);
+  }
+
   // ---------- hari ini (chef) ----------
   function vHariIni(w) {
     w.innerHTML = '<div class="kerangka"></div>';
     P.api('menuHariIni').then(function (r) {
       var m = r.menu;
+      setTimeout(function () { var al = $('#hi_al'); if (al && P.kartuAlergi) P.kartuAlergi(al, r.tanggal); }, 0);
       if (!m) { w.innerHTML = P.kosong('Belum ada menu disetujui untuk hari ini', 'Menu tampil di sini setelah disetujui Kepala SPPG.'); return; }
       w.innerHTML = A.kepalaHal('Menu ' + A.namaHari(r.tanggal) + ', ' + P.tglIndo(r.tanggal), m.porsi ? m.porsi.kecil + ' porsi kecil · ' + m.porsi.besar + ' porsi besar' : '',
-        '<div class="baris">' + (P.bolehUbah('DOKUMEN') ? '<button class="btn" id="hi_bauo">BA uji organoleptik</button>' : '') + '<button class="btn" data-cetak="1">Cetak</button></div>') +
+        '<div class="baris">' + (P.bolehUbah('DOKUMEN') ? '<button class="btn" id="hi_bauo">BA uji organoleptik</button>' : '') + '<button class="btn" data-cetak="1">Cetak</button></div>') + '<div id="hi_al" style="margin-bottom:12px"></div>' +
         (m.resep || Object.keys(m.isi).map(function (k) { return { komponen: k, nama: m.isi[k].nama, bahan: [] }; })).map(function (x) {
           return '<div class="kartu" style="margin-bottom:12px"><div class="baris antara"><b>' + esc(x.nama) + '</b>' + A.lencana(namaKomp(x.komponen)) + '</div>' +
             (x.bahan.length ? A.tabel(['Bahan', 'Per porsi kecil/besar', 'Total masak'], x.bahan.map(function (b) { return [esc(b.nama), b.gram_kecil + ' / ' + b.gram_besar + ' g', '<b>' + A.angka(b.total_kg, 2) + ' kg</b>']; }), { rapat: 1 }) : '') +
@@ -498,7 +578,7 @@
   function vGudang(main, sub) {
     var pemasok = !!(P.S.sesi && P.S.sesi.pemasok);
     var tabs = pemasok ? [['pesanan', 'Pesanan bahan'], ['nota', 'Invoice & nota']]
-      : [['stok', 'Stok'], ['catat', 'Catat keluar-masuk'], ['pesanan', 'Pesanan'], ['nota', 'Nota pemasok'], ['riwayat', 'Riwayat'], ['harga', 'Harga'], ['pemasok', 'Pemasok']];
+      : [['stok', 'Stok'], ['catat', 'Catat keluar-masuk'], ['pesanan', 'Pesanan'], ['nota', 'Nota pemasok'], ['riwayat', 'Riwayat'], ['harga', 'Harga'], ['pemasok', 'Pemasok'], ['pengajuan', 'Pengajuan barang']];
     sub = tabs.some(function (t) { return t[0] === sub; }) ? sub : tabs[0][0];
     if (pemasok) main.innerHTML = P.tabHtml(tabs, sub, 'gudang') + '<div id="wadah"></div>';
     else {
@@ -508,12 +588,13 @@
       var ini = ALUR.filter(function (x) { return x[0] === sub; })[0];
       main.innerHTML = '<div class="gd-alur kartu"><div class="gd-judul"><b>Alur gudang</b><span>' + esc(ini ? ini[2] : (sub === 'harga' ? 'Harga bahan terakhir per pemasok' : 'Data pemasok dan akun pemasok')) + '</span></div>' +
         '<div class="gd-langkah">' + ALUR.map(function (x, i) { return '<button class="' + x[3] + (x[0] === sub ? ' on' : '') + '" data-ke="#/gudang/' + x[0] + '"><i>' + (i + 1) + '</i><span>' + esc(x[1]) + '</span></button>'; }).join('') + '</div>' +
-        '<div class="gd-data"><span class="kecil mute">Data:</span><button class="chip' + (sub === 'harga' ? ' on' : '') + '" data-ke="#/gudang/harga">Harga bahan</button><button class="chip' + (sub === 'pemasok' ? ' on' : '') + '" data-ke="#/gudang/pemasok">Pemasok</button></div></div><div id="wadah"></div>';
+        '<div class="gd-data"><span class="kecil mute">Data:</span><button class="chip' + (sub === 'pengajuan' ? ' on' : '') + '" data-ke="#/gudang/pengajuan">Pengajuan barang</button><button class="chip' + (sub === 'harga' ? ' on' : '') + '" data-ke="#/gudang/harga">Harga bahan</button><button class="chip' + (sub === 'pemasok' ? ' on' : '') + '" data-ke="#/gudang/pemasok">Pemasok</button></div></div><div id="wadah"></div>';
     }
     P.pasangTab(main);
     var w = $('#wadah');
     if (sub === 'pesanan') return gPesanan(w);
     if (sub === 'nota') return gNota(w);
+    if (sub === 'pengajuan') return P.gPengajuanBarang(w);
     if (sub === 'pemasok') { w.innerHTML = '<div id="pm_akun"></div><div id="pm_daftar"></div>'; gAkunPemasok($('#pm_akun')); return P.vGenerik($('#pm_daftar'), 'PEMASOK', 'Pemasok bahan dan nomor kontaknya.'); }
     w.innerHTML = '<div class="kerangka"></div><div class="kerangka"></div>';
     P.api('stokData', { semua: sub === 'harga' || sub === 'catat' }).then(function (s) {

@@ -733,7 +733,7 @@ ol.langkah{padding-left:20px;line-height:1.6}ol.langkah li{margin:4px 0}
 [hidden]{display:none!important}
 .samping .merk b{font-size:14px;line-height:1.25}.samping .merk small{font-size:12px}
 /* ---- Identitas produk SIPRES ---- */
-.sipres-id{display:grid;gap:10px;padding:18px;border-radius:var(--r);margin-bottom:14px;color:#fff;background:linear-gradient(135deg,#1d1033,#4a2373);box-shadow:var(--bayang)}
+.sipres-id{display:grid;gap:10px;padding:18px;border-radius:var(--r);margin-bottom:14px;color:#fff;background:linear-gradient(135deg,#0f2a44,#1f4e79);box-shadow:var(--bayang)}
 .sipres-id b{font-size:26px;letter-spacing:.14em;display:block;line-height:1.1}
 .sipres-id>div span{font-size:13px;opacity:.8;letter-spacing:.04em}
 .sipres-id dl{display:grid;grid-template-rows:auto auto;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px 12px;margin:0}
@@ -1301,6 +1301,7 @@ button.pd-item{cursor:pointer}button.pd-item:hover{border-color:color-mix(in srg
 #ts_uji .cek>span:nth-child(2){flex:1;min-width:0}
 #ts_uji select{width:auto}
 svg.grafik{width:100%;height:auto;display:block;margin-top:6px;overflow:visible}
+@media (min-width:900px){svg.grafik{max-width:760px;max-height:300px;margin-left:auto;margin-right:auto}} /* 1.48: grafik tidak terlalu tinggi di layar komputer */
 svg.grafik .g-lbl{font-size:17px;fill:var(--mute,#64748b)}
 @media (min-width:700px){svg.grafik .g-lbl{font-size:12px}}
 svg.grafik .g-sumbu{stroke:var(--garis,#e2e8f0);stroke-width:1}
@@ -1429,3 +1430,25 @@ table.tabel-insentif td:first-child b{display:block}
   .tj-nilai b{font-size:14px;white-space:nowrap}
   .tj-nilai small{display:block;font-size:11px;color:var(--mute)}
 }
+
+/* ===== 1.48 ===== */
+.alur-menu{margin:10px 0 12px;padding:10px 12px}.alur-menu summary{cursor:pointer;list-style:none}.alur-menu summary::-webkit-details-marker{display:none}
+.alur-langkah{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:10px}
+.alur-langkah a{display:flex;flex-direction:column;gap:2px;padding:10px;border:1px solid var(--garis);border-radius:12px;text-decoration:none;color:inherit;background:var(--kartu)}
+.alur-langkah a i{font-style:normal;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--lembut);color:var(--utama,#1f4e79)}
+.alur-langkah a span{font-size:12px;color:var(--mute)}.alur-langkah a.on{border-color:var(--utama,#1f4e79);box-shadow:0 0 0 2px color-mix(in srgb,var(--utama,#1f4e79) 25%,transparent)}
+.kartu.peringatan{border-color:#f59e0b;background:color-mix(in srgb,#f59e0b 7%,var(--kartu))}
+.panduan-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px}
+.panduan.milik{border-color:var(--hijau);box-shadow:0 0 0 2px color-mix(in srgb,var(--hijau) 25%,transparent)}
+@media print{.panduan-grid{display:block}.panduan{break-inside:avoid;page-break-after:always;border:0;box-shadow:none}header,nav,.bilah-bawah,.kepala-hal button{display:none!important}}
+.sertifikat{container-type:inline-size;background:#fff;color:#1b1b1b;padding:2.5cqw;border-radius:6px;aspect-ratio:297/210;max-width:1000px;margin:0 auto;font-family:Georgia,'Times New Roman',serif}
+.srt-dalam{height:100%;box-sizing:border-box;border:.7cqw solid #1f3a6e;outline:.2cqw solid #b8892b;outline-offset:-1.3cqw;padding:3cqw 5cqw 2cqw;text-align:center;display:flex;flex-direction:column;align-items:center;gap:.6cqw;position:relative}
+.srt-atas{display:flex;align-items:center;gap:2cqw;font-family:Arial,sans-serif}.srt-atas img{height:6.5cqw}.srt-atas div{display:flex;flex-direction:column}.srt-atas small{font-size:1.3cqw;color:#555}.srt-atas b{font-size:1.9cqw;color:#1f3a6e}
+.srt-judul{font-size:6cqw;font-weight:700;letter-spacing:1cqw;color:#1f3a6e;line-height:1;margin-top:1cqw}.srt-sub{font-family:Arial,sans-serif;font-weight:700;letter-spacing:.4cqw;color:#b8892b;font-size:1.6cqw}
+.srt-no{font-family:Arial,sans-serif;font-size:1.3cqw;color:#555}.srt-buka{font-style:italic;font-size:1.8cqw;margin-top:1cqw}
+.srt-nama{font-size:4.2cqw;font-weight:700;border-bottom:.2cqw solid #b8892b;padding:0 3cqw .3cqw}
+.srt-isi{max-width:72cqw;font-size:1.75cqw;line-height:1.5}.srt-isi p{margin:.4cqw 0}.srt-tgl{font-family:Arial,sans-serif;font-size:1.5cqw}
+.srt-ttd{display:flex;justify-content:center;gap:6cqw;font-family:Arial,sans-serif;margin-top:auto}.srt-ttd>div{display:flex;flex-direction:column;align-items:center;min-width:20cqw}
+.srt-ttd .ttd-gbr{height:8cqw;display:flex;align-items:center;justify-content:center}.srt-ttd .ttd-gbr img:not(.ttd-stp){max-height:7.5cqw}.srt-ttd b{border-top:.15cqw solid #b8892b;padding-top:.4cqw;font-size:1.5cqw}.srt-ttd small{font-size:1.2cqw;color:#444}
+.sertifikat .ttd-gbr .ttd-stp{width:calc(var(--stp,40) * 100cqw / 297);height:calc(var(--stp,40) * 100cqw / 297)}
+.sertifikat .dok-verif{position:absolute;left:3cqw;bottom:2cqw;margin:0}.sertifikat .dok-qr svg{width:7cqw;height:7cqw}
