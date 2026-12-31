@@ -24,9 +24,9 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '1.47.1';
+var VERSI = '1.48.0';
 var VERSI_RILIS = '2026-12-30';
-var VERSI_SKEMA = 33;
+var VERSI_SKEMA = 34;
 var ZONA_BAWAAN = 'Asia/Jakarta';
 
 var META = ['sppg_id', 'dibuat_pada', 'dibuat_oleh', 'diubah_pada', 'diubah_oleh', 'dihapus'];
@@ -2369,7 +2369,7 @@ function skema_(nama, isi) { SKEMA[nama] = isi; }
 skema_('BAHAN', { awalan: 'BHN', modul: 'MENU', judul: 'Bahan', kolom: [
   { k: 'id' }, { k: 'nama', l: 'Nama bahan', t: 't', w: 1 },
   { k: 'kelompok', l: 'Kelompok', t: 'p', p: ['', 'Pokok', 'Lauk hewani', 'Lauk nabati', 'Sayur', 'Buah', 'Susu', 'Minyak & lemak', 'Bumbu', 'Lainnya'] },
-  { k: 'satuan_beli', l: 'Satuan beli', t: 'p', p: ['kg', 'liter', 'butir', 'pcs', 'ikat', 'bungkus', 'kotak', 'botol', 'sachet'], bawaan: 'kg' },
+  { k: 'satuan_beli', l: 'Satuan beli', t: 'p', p: ['kg', 'gram', 'liter', 'ml', 'butir', 'pcs', 'ekor', 'lembar', 'papan', 'ikat', 'bungkus', 'pack', 'kotak', 'karton', 'botol', 'jeriken', 'sachet', 'renceng'], bawaan: 'kg' },
   { k: 'gram_per_satuan', l: 'Berat bersih per satuan beli (gram)', t: 'n', bawaan: '1000' },
   { k: 'energi', l: 'Energi per 100 g (kkal)', t: 'n' }, { k: 'protein', l: 'Protein per 100 g (g)', t: 'n' },
   { k: 'lemak', l: 'Lemak per 100 g (g)', t: 'n' }, { k: 'karbo', l: 'Karbohidrat per 100 g (g)', t: 'n' },
@@ -3992,7 +3992,10 @@ function aKebutuhanBahan(d, ctx) {
     return { bahan_id: bid, nama: b.nama, kelompok: b.kelompok, satuan: b.satuan_beli, gram: Math.round(gram), butuh: butuh, stok: ada, beli: beli,
       harga: h ? angka_(h.harga) : null, biaya: h ? Math.round(beli * angka_(h.harga)) : null };
   }).sort(function (a, b) { return (a.kelompok || '').localeCompare(b.kelompok || '') || a.nama.localeCompare(b.nama); });
-  return { dari: d.dari, sampai: d.sampai, daftar: daftar, perHari: perHari, totalBiaya: daftar.reduce(function (s, x) { return s + (x.biaya || 0); }, 0) };
+  daftar.forEach(function (x) { x.otomatis = x.butuh; });
+  daftar = terapkanKebutuhanManual_(daftar, d.dari, d.sampai, K, stok); // 1.48: isian sendiri menggantikan/menambah hitungan otomatis
+  return { dari: d.dari, sampai: d.sampai, daftar: daftar, perHari: perHari, totalBiaya: daftar.reduce(function (s, x) { return s + (x.biaya || 0); }, 0),
+    bolehUbah: bolehKebutuhan_(ctx, true) };
 }
 
 // ---------- Pesanan bahan & nota pemasok ----------
@@ -6512,6 +6515,7 @@ function stempelHtml_(src, mm, tinggiKotak) {
 }
 
 function htmlDokumen_(v) {
+  if (adalahSertifikat_(v.dokumen)) return sertifikatHtml_(v); // 1.48: berbentuk sertifikat, bukan surat
   var e = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var dok = v.dokumen, s = v.sppg, t = v.tampil || setelanDok_(dok.kode);
   var ttd = v.pihak.map(function (p) {
@@ -11681,3 +11685,8 @@ function samarHp_(hp) {
   hp = String(hp || '');
   return hp.length > 7 ? hp.slice(0, 5) + '****' + hp.slice(-3) : hp;
 }
+
+// 1.48: modul di berkas server lain (MenuBahan.gs, Layanan.gs, PenerimaTA.gs) mendaftar setelah inti siap — urutan muat berkas apa pun aman.
+var SIAP_INTI_ = true;
+(globalThis.ANTRE_MODUL_ || []).forEach(function (f) { f(); });
+globalThis.ANTRE_MODUL_ = [];
