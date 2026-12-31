@@ -672,7 +672,7 @@
   });
 
   // ================= PENILAIAN =================
-  // 1.49: SIKERJA — Hasil saya (relawan), Menilai (penilai), Validasi & pengesahan (Aslap/Admin) / Hasil (Kepala), Layanan PIC, Arsip lama.
+  // 1.49: SIKERJA — Hasil saya (relawan), Menilai (penilai), Validasi & pengesahan (Aslap/Admin) / Hasil (Kepala), Layanan PIC. Penilaian lama dilebur ke SIKERJA.
   function vPenilaian(main, sub) {
     var h = P.hak('PENILAIAN');
     if (h.cakupan === 'INSTANSI') { location.hash = '#/penerima/penerimaan'; return; }
@@ -683,59 +683,19 @@
       if (st.penilai) tabs.push(['nilai', 'Menilai' + (st.tugas ? ' (' + st.tugas + ')' : '')]);
       if (st.lihat) tabs.push(['kelola', st.kelola ? 'Validasi & pengesahan' : 'Hasil penilaian']);
       if (h.cakupan === 'SEMUA') tabs.push(['layanan', 'Layanan oleh PIC']);
-      if (st.lihat) tabs.push(['arsip', 'Arsip lama']);
       if (!tabs.length) { main.innerHTML = P.kosong('Penilaian kinerja', 'Belum ada penilaian untuk akun Anda.'); return; }
       sub = sub === 'relawan' ? tabs[0][0] : sub;
       sub = tabs.some(function (t) { return t[0] === sub; }) ? sub : tabs[0][0];
-      main.innerHTML = A.kepalaHal('Penilaian kinerja', 'SIKERJA · penilaian bulanan yang rahasia: relawan hanya melihat hasilnya sendiri, tanpa identitas penilai.') + (tabs.length > 1 ? P.tabHtml(tabs, sub, 'penilaian') : '') + '<div id="wadah"></div>';
+      main.innerHTML = A.kepalaHal('SIKERJA', 'Sistem Penilaian Kinerja Relawan · bulanan dan rahasia: relawan hanya melihat hasilnya sendiri, tanpa identitas penilai.') + (tabs.length > 1 ? P.tabHtml(tabs, sub, 'penilaian') : '') + '<div id="wadah"></div>';
       P.pasangTab(main);
       var w = $('#wadah');
       if (sub === 'layanan') return nLayanan(w);
-      if (sub === 'arsip') return nRelawan(w);
       if (sub === 'saya') return A.kinerjaSaya(w, st);
       if (sub === 'nilai') return A.kinerjaNilai(w, st);
       return A.kinerjaKelola(w, st);
     }, function (e) { P.gagalMuat(main, e, function () { vPenilaian(main, sub); }); });
   }
-  var ASPEK = [['kerja_sama', 'Kerja sama'], ['kebersihan', 'Kebersihan'], ['kecekatan', 'Kecekatan'], ['kepatuhan', 'Kepatuhan SOP']];
-  function nRelawan(w) {
-    w.innerHTML = '<div class="kerangka"></div>';
-    P.api('daftar', { entitas: 'PERIODE' }).then(function (pr) {
-      var per = pr.baris.filter(function (p) { return p.jenis !== 'PIC' && p.jenis !== 'SEWA'; }).sort(function (a, b) { return a.mulai < b.mulai ? 1 : -1; });
-      if (!per.length) { w.innerHTML = P.kosong('Belum ada periode', 'Penilaian dibuat per periode. Buat periode di Insentif › Periode.'); return; }
-      var pid = nRelawan.p || per[0].id;
-      w.innerHTML = '<div class="baris">' + A.pilihSelect('nr_p', 'Periode', per, pid) + '</div><div id="nr_h"><div class="kerangka"></div></div>';
-      $('#nr_p').onchange = function () { nRelawan.p = this.value; nRelawan(w); };
-      P.api('penilaianData', { periode_id: pid }).then(function (r) {
-        var WARNA = { 'Sangat baik': 'hijau', Baik: 'biru', Cukup: 'kuning', 'Perlu pembinaan': 'merah' };
-        // 1.40: akumulasi periode — rata-rata, sebaran kategori, rata-rata per divisi, teladan & perlu pembinaan.
-        var B0 = r.baris, n0 = B0.length, rata = n0 ? Math.round(B0.reduce(function (a2, x) { return a2 + x.skor; }, 0) / n0) : 0;
-        var kat = ['Sangat baik', 'Baik', 'Cukup', 'Perlu pembinaan'], jml = {}; B0.forEach(function (x) { jml[x.kategori] = (jml[x.kategori] || 0) + 1; });
-        var perDiv = {}; B0.forEach(function (x) { var k = x.divisi || 'Tanpa divisi'; (perDiv[k] = perDiv[k] || []).push(x.skor); });
-        var urut = B0.slice().sort(function (a2, b2) { return b2.skor - a2.skor; }), belumNilai = B0.filter(function (x) { return !x.dinilai; }).length;
-        var akum = n0 ? '<div class="kartu nr-akum"><div class="rk-atas"><div><span class="kecil mute">' + esc(r.periode.nama) + ' · ' + n0 + ' relawan</span><b class="rk-persen">Rata-rata ' + rata + '</b></div>' +
-          (belumNilai ? '<div class="ka"><span class="kecil mute">Belum dinilai Koordinator</span><b class="rk-uang" style="color:var(--kuning)">' + belumNilai + '</b></div>' : '') + '</div>' +
-          '<div class="nr-sebar">' + kat.map(function (k) { var v = jml[k] || 0; return '<div class="nr-sb ' + WARNA[k] + '"><b>' + v + '</b><span>' + k + '</span><i style="width:' + Math.round(v / n0 * 100) + '%"></i></div>'; }).join('') + '</div>' +
-          '<div class="nr-div">' + Object.keys(perDiv).sort().map(function (k) { var a3 = perDiv[k], m = Math.round(a3.reduce(function (x, y) { return x + y; }, 0) / a3.length); return '<div><span>' + esc(k) + '</span><span class="nr-bar"><i style="width:' + m + '%"></i></span><b>' + m + '</b></div>'; }).join('') + '</div>' +
-          '<div class="nr-sorot"><div><span class="kecil mute">Teladan</span>' + urut.slice(0, 3).map(function (x) { return '<b>' + esc(x.nama) + ' · ' + x.skor + '</b>'; }).join('') + '</div>' +
-          '<div><span class="kecil mute">Perlu pembinaan</span>' + (B0.filter(function (x) { return x.kategori === 'Perlu pembinaan'; }).slice(0, 5).map(function (x) { return '<b class="merah-teks">' + esc(x.nama) + ' · ' + x.skor + '</b>'; }).join('') || '<b class="mute">—</b>') + '</div></div></div>' : '';
-        $('#nr_h').innerHTML = '<div class="kartu peringatan" style="margin-bottom:10px">Arsip penilaian lama (sebelum SIKERJA), baca saja. Penilaian baru dilakukan di tab Menilai dan Validasi & pengesahan.</div>' + akum + '<p class="kecil mute">Skor lama 0–100: kehadiran 30, nilai Koordinator 30, ketepatan waktu 20, disiplin (alfa/lupa pulang) 10, dasar 10.</p>' +
-          '<div class="daftar">' + (r.baris.length ? r.baris.map(function (x) {
-            return '<div class="kartu" data-o="' + esc(x.orang_id) + '"><div class="baris antara"><div><b>' + esc(x.nama) + '</b><div class="kecil mute">' + esc(x.divisi) + ' · hadir ' + x.hadirPersen + '% · tepat ' + x.tepatPersen + '%' + (x.alfa ? ' · alfa ' + x.alfa : '') + '</div></div>' +
-              '<div style="text-align:right"><div class="angka" style="font-size:22px">' + x.skor + '</div>' + A.lencana(x.kategori, WARNA[x.kategori]) + '<div><button class="tautan kecil" data-rapor="' + esc(x.orang_id) + '" style="min-height:0;padding:4px 0">Rapor</button></div></div></div>' +
-              (r.bolehNilai ? '<div class="nilai-aspek">' + ASPEK.map(function (a) {
-                return '<label><span class="kecil">' + a[1] + '</span><select data-a="' + a[0] + '"><option value="">-</option>' + [1, 2, 3, 4, 5].map(function (n) { return '<option' + (String(x.nilai[a[0]]) === String(n) ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></label>';
-              }).join('') + '</div><input data-a="catatan" class="mini" placeholder="Catatan (opsional)" value="' + esc(x.nilai.catatan) + '">' : (x.nilai.catatan ? '<p class="kecil">' + esc(x.nilai.catatan) + '</p>' : '')) + '</div>';
-          }).join('') : P.kosong('Belum ada data', 'Kehadiran pada periode ini belum ada.')) + '</div>' +
-          (r.bolehNilai && r.baris.length ? '<div class="baris" style="justify-content:flex-end;margin-top:12px"><button class="btn utama" id="nr_s">Simpan nilai</button></div>' : '');
-        $$('[data-rapor]', $('#nr_h')).forEach(function (b) { b.onclick = function () { A.bukaRapor(b.dataset.rapor); }; });
-        var s = $('#nr_s'); if (s) s.onclick = function () {
-          var nilai = $$('#nr_h [data-o]').map(function (k) { var o = { orang_id: k.dataset.o }; $$('[data-a]', k).forEach(function (e) { o[e.dataset.a] = e.value; }); return o; });
-          P.sibuk(s, true); P.api('penilaianSimpan', { periode_id: pid, nilai: nilai }).then(function () { P.toast('Nilai tersimpan.'); nRelawan(w); }, function (e) { P.sibuk(s, false); P.galat(e); });
-        };
-      }, function (e) { P.gagalMuat($('#nr_h'), e, function () { nRelawan(w); }); });
-    }, function (e) { P.gagalMuat(w, e, function () { nRelawan(w); }); });
-  }
+  // 1.49: formulir penilaian lama (4 aspek) dihapus — dilebur ke SIKERJA (m-kinerja.js). Data lama tetap tersimpan di tabel PENILAIAN_RELAWAN.
   function nLayanan(w) {
     var r0 = nLayanan.r || { dari: A.geser(A.tglLokal(), -30), sampai: A.tglLokal() };
     w.innerHTML = '<div class="baris">' + A.pilihTanggal('nl_d', r0.dari, 'Dari') + A.pilihTanggal('nl_s', r0.sampai, 'Sampai') + '<button class="btn utama" id="nl_ok" style="align-self:flex-end">Tampilkan</button></div><div id="nl_h"><div class="kerangka"></div></div>';

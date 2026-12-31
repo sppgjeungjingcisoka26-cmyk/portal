@@ -25,7 +25,7 @@
     // menu utama
     'Beranda': 'Home', 'Perencanaan Menu': 'Menu Planning', 'Jadwal': 'Schedule', 'Kehadiran': 'Attendance', 'Upah & Insentif': 'Incentives', 'Insentif': 'Incentives', 'Insentif saya': 'My incentives', 'Anggaran': 'Budget',
     'Orang': 'People', 'Penerima Manfaat': 'Beneficiaries', 'Dokumen & Surat': 'Documents & Letters', 'Gudang': 'Warehouse', 'Pesanan & Nota': 'Orders & Invoices',
-    'Penilaian': 'Evaluation', 'Informasi': 'Information', 'Pengaturan': 'Settings', 'Profil Saya': 'My Profile', 'Lainnya': 'More', 'Semua menu': 'All menus',
+    'Penilaian': 'Evaluation', 'SIKERJA': 'SIKERJA', 'Informasi': 'Information', 'Pengaturan': 'Settings', 'Profil Saya': 'My Profile', 'Lainnya': 'More', 'Semua menu': 'All menus',
     'Keluar': 'Sign out', 'Akun saya': 'My account',
     // halaman masuk
     'Masuk': 'Sign in', 'Gunakan nomor HP dan kata sandi akun Anda.': 'Use your phone number and account password.', 'Nomor HP': 'Phone number',
