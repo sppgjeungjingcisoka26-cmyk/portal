@@ -1491,3 +1491,19 @@ table.tabel-insentif td:first-child b{display:block}
 .pd-cari { display: flex; gap: 8px; align-items: stretch; }
 .pd-cari input { flex: 1; min-width: 0; }
 .pd-cari select { flex: none; max-width: 46%; }
+
+/* 1.50: nama sistem di atas halaman, SIFOTO & SIPINDAI */
+main[data-sistem]::before{content:attr(data-sistem);display:block;font-size:11.5px;font-weight:800;letter-spacing:.05em;color:var(--utama);margin:0 0 6px;text-transform:none}
+.bk-lok{padding:10px 12px;border-radius:12px;background:var(--lembut);margin-bottom:10px;font-size:14px;line-height:1.35}
+.bk-pratinjau{display:block;width:100%;height:auto;border-radius:12px;margin:10px 0;border:1px solid var(--garis)}
+.bk-riw{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--garis)}
+.bk-riw .baris{flex-shrink:0}
+.pi-hal{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin-top:12px}
+.pi-kotak{border:1px solid var(--garis);border-radius:12px;padding:6px;background:var(--kartu)}
+.pi-kotak img{display:block;width:100%;aspect-ratio:3/4;object-fit:contain;background:var(--lembut);border-radius:8px}
+.pi-ket{font-size:12px;margin:4px 2px}
+.pi-tb{display:flex;justify-content:space-between}
+.pi-tb .tombol-ikon{width:30px;height:30px;font-size:15px}
+.pi-kanvas canvas{display:block;width:100%;height:auto;border-radius:10px;background:#111;touch-action:none}
+.pi-filter{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.kolom2{display:grid;grid-template-columns:1fr 1fr;gap:10px}

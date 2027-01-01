@@ -1,9 +1,17 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '1.49.2';
+  var VERSI = '1.50.0';
   /** Catatan pembaruan (tampil di Pengaturan › Sistem › Tentang sistem). Tambahkan baris baru di atas setiap rilis. */
   var RILIS = [
+    ['1.50.0', '31 Des 2026', ['**SIFOTO — foto bukti bertanda** (mirip Timemark): foto diberi tanda waktu server, hari & tanggal, alamat, koordinat, jenis foto, catatan, nama & divisi pengambil, kode keaslian, dan QR. Foto tidak disimpan di portal: simpan ke galeri atau bagikan langsung ke grup. Merek/logo, gaya pita, alamat, dan jenis foto diatur di Pengaturan.',
+      '**SIPINDAI — pemindai dokumen** (mirip CamScanner): foto halaman, sudut terdeteksi otomatis lalu bisa digeser, kemiringan diluruskan, filter Asli / Tingkatkan / Abu-abu / Hitam putih / Hapus tinta warna, gabung banyak halaman jadi satu PDF (A4, F4, atau sesuai gambar) dengan tanda SIPINDAI, kode keaslian, dan QR di kaki setiap halaman.',
+      '**Cek keaslian** di website (#/bukti/kode): ketik kode, pindai QR, atau unggah foto/PDF. Hasilnya: asli sama persis, cocok (sudah dikompres WhatsApp), mirip sebagian, atau tidak cocok. Pengambil atau Admin bisa membatalkan kode (tetap tercatat). Tanpa internet foto tetap bisa diambil; kodenya didaftarkan otomatis saat online.',
+      '**Nama sistem tampil di atas halaman** tiap menu: SIPRES (Kehadiran), SIKERJA (Penilaian), SIPOGIM (Perencanaan Menu), SIJADWAL (Jadwal), SIDANA (Insentif), SIMSDM (Orang), SIPANDU (Penerima Manfaat), SIPENDOK (Dokumen), SIRAGA (Gudang), SIPIKA (Informasi), SIPANDAI (Asisten AI), SIFOTO, SIPINDAI. Nama menu tetap nama biasa; daftar nama bisa diubah di Pengaturan › NAMA_SISTEM.',
+      'Layar pindai QR bersuara (bahasa Indonesia) menggantikan bunyi nada: "Absensi masuk/pulang berhasil", "sudah absen", "Absensi ditolak", "Absensi gagal", lalu nama panggilan dari Profil (bila kosong, nama terdaftar). Tombol Suara nyala/mati di layar pindai.',
+      'Program alat SIPRES 1.4.10: kartu yang sama tidak dibaca ulang selama hasil tap masih tampil (layar tidak lagi langsung tertimpa), dan saat tidur layar LCD serta layar angka benar-benar padam. Perbarui lewat Pengaturan › Alat absen › Perbarui program.',
+      'Layar alat saat menunggu bergantian (4 detik) menampilkan jadwal MASUK/PULANG terdekat, mis. "MASUK PERSIAPAN · 22:00 (30 MNT)", dan pengumuman singkat yang diketik Admin di Pengaturan › Alat absen (bisa diberi batas tampil). Perlu program alat 1.4.10.',
+      'Pesan absen ditolak kini mengarahkan ke Admin (pembuat jadwal), bukan Koordinator: "Jadwal belum ada · Hubungi Admin", termasuk di layar alat dan poster.']],
     ['1.49.2', '31 Des 2026', ['Poster petunjuk absensi A5 didesain ulang: kop mengikuti Pengaturan › Kop surat (logo BGN, SPPG, dan yayasan bila diaktifkan di kop), pita judul SIPRES, langkah absen bergambar, arti bunyi bip sesuai alat (1 panjang masuk, 2 panjang pulang, 2 pendek perhatian, 3 pendek ditolak, 1 panjang + 3 pendek kartu belum terdaftar), keterangan layar alat, kotak PERHATIAN berikon, dan kontak gangguan.',
       'Perbaikan: tabel SIKERJA (NILAI_SKEMA, NILAI_PERIODE, NILAI_ISIAN, NILAI_HASIL) dan kolom baru Pendataan ulang kini dibuat otomatis di database (sebelumnya tampil "hilang" di Pengaturan › Sistem).']],
     ['1.49.1', '31 Des 2026', ['SIKERJA: nilai tambah otomatis per divisi dari data portal — ceklis kebersihan (Kebersihan/Sanitasi), tugas harian selesai (divisi dapur), konfirmasi PIC tepat waktu & kondisi baik (Distribusi), dan melapor kendala/insiden (semua divisi). Hanya bisa menaikkan nilai; tampil di panel bukti penilai. Setelan NILAI_OTOMATIS_DIVISI.',
@@ -677,9 +685,15 @@
     penilaian: ['Penilaian', 'Tahap 5', 'Penilaian kinerja relawan bulanan (SIKERJA) dan penilaian layanan SPPG oleh PIC.'],
     informasi: ['Informasi', 'Tahap 6', 'Pengumuman, notifikasi, pengaduan publik, dan website.']
   };
+  /** 1.50: "kehadiran=SIPRES|Sistem Presensi Relawan;..." dari Pengaturan › NAMA_SISTEM → "SIPRES · Sistem Presensi Relawan". */
+  function namaSistem(r) {
+    var peta = String((S.sesi && S.sesi.namaSistem) || '').split(';'), h = '';
+    peta.forEach(function (x) { var p = x.split('='); if (p.length > 1 && p[0].trim().toLowerCase() === r) { var q = p.slice(1).join('=').split('|'); h = q[0].trim() + (q[1] ? ' · ' + q[1].trim() : ''); } });
+    return h;
+  }
   function modulDariRute(r) { return r === 'saya' ? 'SAYA' : r.toUpperCase(); }
   function namaModul(k) { var m = (S.sesi.menu || []).filter(function (x) { return x.k === k; })[0]; return m ? m.nama : (k === 'SAYA' ? 'Profil Saya' : k); }
-  function bolehLihat(r) { return r === 'saya' || r === 'pengajuan' || r === 'pengaturan' || r === 'laporan' || r === 'sipandai' || r === 'kendala' || r === 'panduan' || ((r === 'alergi' || r === 'tahunajaran') && hak('PENERIMA').tingkat) || (S.sesi.menu || []).some(function (m) { return m.k === r.toUpperCase(); }); }
+  function bolehLihat(r) { if (r === 'sifoto' || r === 'sipindai') return !!S.sesi.bukti; return r === 'saya' || r === 'pengajuan' || r === 'pengaturan' || r === 'laporan' || r === 'sipandai' || r === 'kendala' || r === 'panduan' || ((r === 'alergi' || r === 'tahunajaran') && hak('PENERIMA').tingkat) || (S.sesi.menu || []).some(function (m) { return m.k === r.toUpperCase(); }); }
   function hak(k) { return (S.sesi.hak || {})[k] || { tingkat: '', cakupan: '' }; }
   function bolehUbah(k) { var h = hak(k); return (h.tingkat === 'UBAH' || h.tingkat === 'SETUJU'); }
 
@@ -692,6 +706,7 @@
     $$('.selubung').forEach(function (e) { e.remove(); }); // lembar yang masih terbuka ditutup saat pindah halaman
     kerangka(r);
     var main = $('main');
+    var sis = namaSistem(r); if (sis) main.setAttribute('data-sistem', sis); else main.removeAttribute('data-sistem'); // 1.50: nama sistem di atas halaman
     main.innerHTML = '<div class="kerangka"></div><div class="kerangka"></div><div class="kerangka"></div>';
     RUTE[r](main, sub, r);
     window.scrollTo(0, 0);

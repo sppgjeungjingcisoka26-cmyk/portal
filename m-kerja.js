@@ -348,7 +348,7 @@
   function kPindai(w) {
     var hitung = 0;
     w.innerHTML = '<div class="pindai"><div id="pd_kamera" class="kamera"></div><div id="pd_h" class="hasil-pindai"><p class="mute">Arahkan kamera ke QR kartu relawan.</p></div>' +
-      '<div class="baris antara" style="margin-top:10px"><div class="baris"><button class="btn" id="pd_ganti">Ganti kamera</button><button class="btn" id="pd_manual">Ketik kode</button></div><span class="kecil mute" id="pd_n">0 dipindai</span></div>' +
+      '<div class="baris antara" style="margin-top:10px"><div class="baris"><button class="btn" id="pd_ganti">Ganti kamera</button><button class="btn" id="pd_manual">Ketik kode</button><button class="btn" id="pd_suara" aria-pressed="' + (P.simpan.get('pindaiSuara') !== 'tidak') + '">' + (P.simpan.get('pindaiSuara') === 'tidak' ? 'Suara: mati' : 'Suara: nyala') + '</button></div><span class="kecil mute" id="pd_n">0 dipindai</span></div>' +
       '<div id="pd_ant"></div><div id="pd_log" class="daftar" style="margin-top:12px"></div></div>';
     var kameraDepan = false;
     function tampilAntrean() {
@@ -379,38 +379,66 @@
       P.api('absenPindai', { kode: kode, paksaPulang: !!paksa }).then(function (r) {
         sibukPindai = false;
         if (r.perluKonfirmasi) {
+          suara((r.sebut || r.nama || '') + ', pulang lebih awal? Konfirmasi di layar.', true);
           h.className = 'hasil-pindai tanya'; h.innerHTML = '<b>' + esc(r.nama || '') + '</b><p>' + esc(r.pesan) + '</p><div class="baris"><button class="btn" id="pd_tidak">Batal</button><button class="btn utama" id="pd_ya">Ya, pulang</button></div>';
           $('#pd_ya').onclick = function () { terbaca(kode, true); };
           $('#pd_tidak').onclick = function () { h.className = 'hasil-pindai'; h.innerHTML = '<p class="mute">Dibatalkan.</p>'; };
           return;
         }
+        var nm = r.sebut || r.nama || '';
+        suara(r.ganda ? nm + ', sudah absen.' : 'Absensi ' + (r.jenis === 'MASUK' ? 'masuk' : 'pulang') + ' berhasil. ' + nm + '.', true);
         h.className = 'hasil-pindai ok ' + (r.jenis === 'MASUK' ? 'masuk' : 'pulang');
         h.innerHTML = (r.foto ? '<img class="foto-pindai" src="' + esc(r.foto) + '" alt="Foto ' + esc(r.nama) + '">' : '') + '<div class="jam">' + esc(r.waktu) + '</div><b>' + esc(r.nama) + '</b><span class="kecil">' + esc(r.divisi || '') + '</span><p>' + esc(r.pesan) + '</p>';
-        bunyi(true);
         catatLog(r.nama, r.pesan, r.ganda ? 'Sudah' : r.jenis === 'MASUK' ? 'Masuk' : 'Pulang', r.jenis === 'MASUK' ? 'hijau' : 'biru');
       }, function (e) {
         sibukPindai = false;
         if (e.kode === 'JARINGAN' && /^SPPG:ORG-\d+:(K\d+:)?[0-9a-f]{8}$/.test(kode)) {
           var a = antrean(); a.push({ kode: kode, waktu: waktu }); simpanAntrean(a);
-          bunyi(true);
+          suara('Absensi tersimpan. Dikirim saat ada sinyal.', true);
           h.className = 'hasil-pindai tanya'; h.innerHTML = '<div class="jam">' + esc(waktu.slice(11)) + '</div><b>Tersimpan di HP</b><p>Tidak ada sinyal. Absen dikirim otomatis saat internet kembali.</p>';
           catatLog('Kartu ' + kode.split(':')[1], 'menunggu sinyal · ' + waktu.slice(11), 'Tertunda', 'kuning');
           tampilAntrean(); return;
         }
-        bunyi(false);
+        suara(e.kode === 'JARINGAN' || e.kode === 'SERVER' || e.kode === 'SIBUK' ? 'Absensi gagal. Coba lagi.' : 'Absensi ditolak.' + (e.sebut ? ' ' + e.sebut + '.' : ''), false);
         h.className = 'hasil-pindai gagal'; h.innerHTML = '<b>Ditolak</b><p>' + esc(e.pesan) + '</p>';
       });
     }
     $('#pd_ganti').onclick = function () { kameraDepan = !kameraDepan; mulaiKamera(); };
+    w.addEventListener('pointerdown', bukaSuara);
+    $('#pd_suara').onclick = function () {
+      var mati = P.simpan.get('pindaiSuara') !== 'tidak'; P.simpan.set('pindaiSuara', mati ? 'tidak' : 'ya');
+      this.textContent = mati ? 'Suara: mati' : 'Suara: nyala'; this.setAttribute('aria-pressed', String(!mati));
+      if (!mati) { bukaSuara(); suara('Suara absensi menyala.', true); }
+    };
     $('#pd_manual').onclick = function () {
       P.lembar({ judul: 'Ketik kode', isi: '<label class="f"><span>Kode di bawah QR kartu</span><input id="pm_k" autocapitalize="off" placeholder="SPPG:ORG-…"></label>', tombol: [{ label: 'Periksa', kelas: 'utama', klik: function (l) { var k = $('#pm_k', l.root).value.trim(); l.tutup(); if (k) terbaca(k); } }] });
     };
     tampilAntrean(); kirimAntrean(function (n) { if (n) P.toast(n + ' absen tertunda terkirim.'); tampilAntrean(); });
     mulaiKamera();
   }
-  var ctxAudio = null;
-  function bunyi(ok) {
+  // 1.49.3: layar pindai bersuara (bahasa Indonesia) — "Absensi masuk berhasil. <nama panggilan>". Tanpa mesin suara → bunyi nada.
+  var suaraSiap = false;
+  function bukaSuara() { // peramban HP baru mengizinkan suara setelah layar disentuh
+    if (suaraSiap || !window.speechSynthesis) return; suaraSiap = true;
+    try { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; window.speechSynthesis.speak(u); } catch (e) {}
+  }
+  function suaraId() {
+    var v = (window.speechSynthesis && window.speechSynthesis.getVoices()) || [];
+    return v.filter(function (x) { return /^id([-_]|$)/i.test(x.lang); })[0] || v.filter(function (x) { return /^(ms|jv|su)/i.test(x.lang); })[0] || null;
+  }
+  function suara(teks, ok) {
     try { if (navigator.vibrate) navigator.vibrate(ok ? 80 : [60, 60, 60]); } catch (e) {}
+    if (P.simpan.get('pindaiSuara') === 'tidak' || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return bunyi(ok, true);
+    try {
+      var ss = window.speechSynthesis, u = new SpeechSynthesisUtterance(String(teks).replace(/\s+/g, ' ').trim());
+      var v = suaraId(); if (v) u.voice = v; u.lang = v ? v.lang : 'id-ID'; u.rate = 1; u.pitch = 1; u.volume = 1;
+      ss.cancel(); ss.speak(u);
+    } catch (e) { bunyi(ok, true); }
+  }
+  if (window.speechSynthesis) { try { window.speechSynthesis.getVoices(); } catch (e) {} }
+  var ctxAudio = null;
+  function bunyi(ok, tanpaGetar) {
+    if (!tanpaGetar) { try { if (navigator.vibrate) navigator.vibrate(ok ? 80 : [60, 60, 60]); } catch (e) {} }
     try {
       ctxAudio = ctxAudio || new (window.AudioContext || window.webkitAudioContext)();
       var o = ctxAudio.createOscillator(), g = ctxAudio.createGain();
@@ -686,7 +714,7 @@
       if (!tabs.length) { main.innerHTML = P.kosong('Penilaian kinerja', 'Belum ada penilaian untuk akun Anda.'); return; }
       sub = sub === 'relawan' ? tabs[0][0] : sub;
       sub = tabs.some(function (t) { return t[0] === sub; }) ? sub : tabs[0][0];
-      main.innerHTML = A.kepalaHal('SIKERJA', 'Sistem Penilaian Kinerja Relawan · bulanan dan rahasia: relawan hanya melihat hasilnya sendiri, tanpa identitas penilai.') + (tabs.length > 1 ? P.tabHtml(tabs, sub, 'penilaian') : '') + '<div id="wadah"></div>';
+      main.innerHTML = A.kepalaHal('Penilaian kinerja', 'Bulanan dan rahasia: relawan hanya melihat hasilnya sendiri, tanpa identitas penilai.') + (tabs.length > 1 ? P.tabHtml(tabs, sub, 'penilaian') : '') + '<div id="wadah"></div>';
       P.pasangTab(main);
       var w = $('#wadah');
       if (sub === 'layanan') return nLayanan(w);
