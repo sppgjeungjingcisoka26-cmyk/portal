@@ -24,9 +24,9 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '1.49.2';
+var VERSI = '1.50.0';
 var VERSI_RILIS = '2026-12-31';
-var VERSI_SKEMA = 35; // 1.49.2: tabel SIKERJA (NILAI_*) & kolom pendataan ulang belum dibuat di 1.49.0–1.49.1
+var VERSI_SKEMA = 36; // 1.50: tabel FOTO_BUKTI (SIFOTO & SIPINDAI)
 var ZONA_BAWAAN = 'Asia/Jakarta';
 
 var META = ['sppg_id', 'dibuat_pada', 'dibuat_oleh', 'diubah_pada', 'diubah_oleh', 'dihapus'];
@@ -359,7 +359,7 @@ function galat_(kode, pesan) {
 }
 
 function galatKeJawaban_(err) {
-  if (err && err.kode) return { ok: false, kode: err.kode, pesan: err.message, versi: VERSI };
+  if (err && err.kode) { var gl = { ok: false, kode: err.kode, pesan: err.message, versi: VERSI }; if (err.sebut) gl.sebut = String(err.sebut).slice(0, 40); return gl; } // 1.49.3: sebut = nama untuk suara layar pindai
   console.error(err && err.stack ? err.stack : err);
   catatGalat_(err);
   return { ok: false, kode: 'SERVER', pesan: 'Ada kendala di server. Coba lagi sebentar; bila berulang, hubungi Admin.', versi: VERSI };
@@ -1558,6 +1558,8 @@ function ringkasSesi_(ctx) {
     admin: ctx.admin, hak: ctx.hak, menu: menu,
     relawan: !!ctx.relawan, petugas: petugasAbsen_(ctx), pic: ctx.instansiIds.length > 0, pemasok: pemasok,
     sppg: { nama: p.nama, logo: p.logo_url, warna: p.warna, kabupaten: p.kabupaten, nomor: p.nomor || '' },
+    bukti: typeof bolehBukti150_ === 'function' ? bolehBukti150_(ctx) : false,       // 1.50: SIFOTO & SIPINDAI
+    namaSistem: String(nilaiPengaturan_('NAMA_SISTEM') || ''),                          // 1.50: nama sistem di atas halaman
     versi: VERSI
   };
 }
@@ -4619,11 +4621,11 @@ function catatAbsen_(orangId, cara, bukti, ctx) {
     pesan: 'Anda sudah absen pulang ' + plg.waktu.slice(11, 16) + '. Tempelan ini tidak dicatat.' };
   if (!j) {
     var lewatB = kandidat.filter(function (x) { return x.status === 'TERJADWAL' && !sudahMasukJ(x) && m > menit_(x.mulai) + batasM * 60 && m <= menit_(x.selesai); })[0];
-    if (lewatB) throw tolakAbsen_(orangId, cara, 'Batas absen masuk sudah lewat. Shift ' + lewatB.mulai.slice(11, 16) + '–' + lewatB.selesai.slice(11, 16) + ', absen masuk paling lambat ' + jamTambah_(lewatB.mulai, batasM * 60).slice(11, 16) + '. Hubungi Koordinator bila perlu koreksi.');
+    if (lewatB) throw tolakAbsen_(orangId, cara, 'Batas absen masuk sudah lewat. Shift ' + lewatB.mulai.slice(11, 16) + '–' + lewatB.selesai.slice(11, 16) + ', absen masuk paling lambat ' + jamTambah_(lewatB.mulai, batasM * 60).slice(11, 16) + '. Hubungi Admin bila perlu koreksi.');
     var lain = kandidat.filter(function (x) { return x.status !== 'TERJADWAL' && x.tanggal === kini.slice(0, 10); })[0];
     if (lain) throw tolakAbsen_(orangId, cara, 'Hari ini tercatat ' + { LIBUR_GILIRAN: 'libur giliran', IZIN: 'izin', SAKIT: 'sakit', CUTI: 'cuti', BATAL: 'jadwal dibatalkan' }[lain.status] + ' untuk Anda.');
     var berikut = baca_('JADWAL', function (x) { return x.orang_id === orangId && x.status === 'TERJADWAL'; }).map(jadwalNormal_).filter(function (x) { return x && menit_(x.mulai) > m; }).sort(function (a, b) { return a.mulai < b.mulai ? -1 : 1; })[0];
-    throw tolakAbsen_(orangId, cara, berikut ? 'Belum waktunya. Jadwal berikutnya ' + berikut.mulai + ', absen dibuka ' + buka + ' menit sebelumnya.' : 'Jadwal Anda belum dibuat. Hubungi Koordinator.');
+    throw tolakAbsen_(orangId, cara, berikut ? 'Belum waktunya. Jadwal berikutnya ' + berikut.mulai + ', absen dibuka ' + buka + ' menit sebelumnya.' : 'Jadwal Anda belum dibuat. Hubungi Admin.');
   }
   var scMasuk = scans.filter(function (s) { return s.jadwal_id === j.id && s.jenis === 'MASUK'; })[0], masuk = !!scMasuk;
   var jenis = masuk ? 'PULANG' : 'MASUK';
@@ -4664,7 +4666,7 @@ function aAbsen(d, ctx) {
     var akun = cari_('AKUN', ctx.akun.id);
     if (d.perangkat) {
       if (!akun.perangkat_id) ubah_('AKUN', akun.id, { perangkat_id: String(d.perangkat).slice(0, 64) }, ctx, true);
-      else if (akun.perangkat_id !== d.perangkat) throw tolakAbsen_(orangId, 'HP', 'HP ini berbeda dengan HP yang terdaftar untuk absen. Minta Koordinator/Admin mengatur ulang HP absen Anda, atau absen lewat petugas.');
+      else if (akun.perangkat_id !== d.perangkat) throw tolakAbsen_(orangId, 'HP', 'HP ini berbeda dengan HP yang terdaftar untuk absen. Minta Admin mengatur ulang HP absen Anda, atau absen lewat petugas.');
     }
     if (!d.lat || !d.lng) throw tolakAbsen_(orangId, 'HP', 'Lokasi HP belum terbaca. Izinkan akses lokasi, atau absen lewat petugas.');
     if (!d.foto) throw tolakAbsen_(orangId, 'HP', 'Ambil swafoto dulu.');
@@ -4695,8 +4697,12 @@ function aAbsenPindai(d, ctx) {
     bukti.waktu = w; q.cara = 'KARTU_TUNDA';
   }
   // 1.41: hanya pencatatan di dalam kunci; nama, divisi, dan foto dibaca sesudahnya supaya antrean absen lebih cepat.
-  var h = denganKunci_(function () { return catatAbsen_(q.orangId, q.cara, bukti, ctx); });
-  h.orang_id = q.orangId; h.nama = namaOrang_(q.orangId);
+  // 1.49.3: nama panggilan (Profil) untuk suara layar pindai; kosong → nama terdaftar.
+  var oq = cari_('ORANG', q.orangId) || {}, sebut = String(oq.panggilan || '').trim() || namaOrang_(q.orangId);
+  var h;
+  try { h = denganKunci_(function () { return catatAbsen_(q.orangId, q.cara, bukti, ctx); }); }
+  catch (e) { if (e && e.kode) e.sebut = sebut; throw e; }
+  h.orang_id = q.orangId; h.nama = namaOrang_(q.orangId); h.sebut = sebut;
   var r = baca_('RELAWAN', function (x) { return x.orang_id === q.orangId; })[0];
   h.divisi = r ? (cari_('DIVISI', r.divisi_id) || {}).nama : '';
   h.foto = (cari_('ORANG', q.orangId) || {}).foto_url || '';
@@ -8553,6 +8559,9 @@ function ingatkanLegal_() {
   B.STEMPEL_PADA = ['KEPALA_SPPG', 'Stempel dibubuhkan pada tanda tangan pejabat dengan kode ini (pisahkan dengan koma), mis. KEPALA_SPPG'];
   B.RFID_BUZZER = ['TINGGI', 'Jenis modul buzzer alat: TINGGI (bunyi saat sinyal HIGH, umumnya) atau RENDAH (modul low level trigger)'];
   B.RFID_PESAN_DETIK = ['8', 'Lama tiap layar keterangan di alat setelah kartu ditempel (detik, 2–15). Keterangan tampil 2 layar, jadi total ± 2× angka ini'];
+  B.RFID_INFO_JADWAL_MENIT = ['60', 'Layar alat saat menunggu bergantian menampilkan jadwal MASUK/PULANG terdekat bila tinggal sekian menit lagi (0 = mati, maks 240)'];
+  B.RFID_PENGUMUMAN = ['', 'Pengumuman singkat di layar alat, bergantian dengan tanggal & jadwal (maks 90 huruf, mis. BUTUH 2 TABUNG GAS · LAPOR GUDANG). Kosong = tidak tampil'];
+  B.RFID_PENGUMUMAN_SAMPAI = ['', 'Pengumuman tampil sampai (yyyy-mm-dd jj:mm atau yyyy-mm-dd). Kosong = sampai dihapus'];
   B.RFID_LAYAR_ANGKA = ['JAM', 'Isi layar angka 4 digit di alat: JAM (jam besar) atau HADIR (jumlah hadir hari ini)'];
   KET_TABEL.RITASE = 'Jadwal ritase distribusi: armada, nomor polisi, kurir, jam berangkat/ambil, instansi tujuan.';
   KET_TABEL.SPS = 'Surat Penetapan KPM Sementara (SPS) dari BGN: nomor, tanggal, status aktif/diganti.';
@@ -8878,6 +8887,38 @@ function tidurAlat_() {
   if (!sh.length) return false;
   return ![-1, 0, 1].some(function (g) { return sh.some(function (x) { return dalam(waktuShift_(x, geserTgl_(t, g))); }); });
 }
+/** 1.49.4: layar bergiliran di alat saat menunggu — jadwal masuk/pulang terdekat & pengumuman singkat dari Pengaturan.
+ *  Format "baris1~baris2|baris1~baris2" (maks 4 layar), dibaca alat SIPRES 1.4.11. */
+function layarInfoAlat_() {
+  var hasil = [], kini = jamKini_(), m = menit_(kini), t = kini.slice(0, 10);
+  var bersihL = function (x) { return teksLcd_(String(x || '').replace(/[|~]/g, ' ')); };
+  var batasMnt = Math.max(0, Math.min(240, Math.round(angka_(nilaiPengaturan_('RFID_INFO_JADWAL_MENIT') || 0))));
+  if (batasMnt > 0) {
+    var jd = baca_('JADWAL', function (j) { return j.tanggal >= geserTgl_(t, -1) && j.tanggal <= geserTgl_(t, 1) && j.status === 'TERJADWAL' && j.mulai && j.selesai; });
+    var sh = {}; baca_('SHIFT').forEach(function (x) { sh[x.id] = x; });
+    var ev = {};
+    jd.forEach(function (j) {
+      var nm = String((sh[j.shift_id] || {}).nama || 'SHIFT').toUpperCase();
+      [['MASUK', j.mulai], ['PULANG', j.selesai]].forEach(function (e) {
+        var sisa = menit_(e[1]) - m;
+        if (sisa <= 0 || sisa > batasMnt) return;
+        var k = e[0] + '|' + nm + '|' + e[1]; ev[k] = ev[k] || { jenis: e[0], nama: nm, w: e[1], sisa: sisa, n: 0 }; ev[k].n++;
+      });
+    });
+    Object.keys(ev).map(function (k) { return ev[k]; }).sort(function (x, y) { return x.sisa - y.sisa; }).slice(0, 2).forEach(function (e) {
+      var lama = e.sisa >= 60 ? Math.floor(e.sisa / 60) + 'J ' + (e.sisa % 60) + 'M' : e.sisa + ' MNT';
+      hasil.push(bersihL(e.jenis + ' ' + e.nama) + '~' + bersihL(e.w.slice(11, 16) + ' (' + lama + ')'));
+    });
+  }
+  var info = String(nilaiPengaturan_('RFID_PENGUMUMAN') || '').replace(/\s+/g, ' ').trim(), sampai = String(nilaiPengaturan_('RFID_PENGUMUMAN_SAMPAI') || '').trim();
+  if (info && (!sampai || (sampai.length <= 10 ? sampai + ' 23:59' : sampai) >= kini)) {
+    var kata = ('INFO: ' + info).replace(/[|~]/g, ' ').split(' '), baris = [], b = '';
+    kata.forEach(function (w) { while (w.length > 16) { if (b) { baris.push(b); b = ''; } baris.push(w.slice(0, 16)); w = w.slice(16); } if (!w) return; if ((b ? b.length + 1 : 0) + w.length > 16) { baris.push(b); b = w; } else b = b ? b + ' ' + w : w; });
+    if (b) baris.push(b);
+    for (var i = 0; i < Math.min(baris.length, 6) && hasil.length < 4; i += 2) hasil.push(bersihL(baris[i]) + '~' + bersihL(baris[i + 1] || ''));
+  }
+  return hasil.join('|');
+}
 var PERINTAH_ALAT = ['RESTART', 'BUNYI', 'SINKRON', 'PERBARUI', 'HAPUS_ANTREAN', 'SETUP_WIFI', 'WIFI'];
 function daftarAlat_() {
   return baca_('PERANGKAT_ABSEN').map(function (a) {
@@ -9089,9 +9130,9 @@ function jawabAlat_(l1, l2, bunyi, x) {
 }
 function petunjukTolak_(m) {
   m = String(m || '');
-  if (/Batas absen masuk sudah lewat/.test(m)) { var bt = m.match(/paling lambat (\d{2}:\d{2})/); return ['BATAS ' + (bt ? bt[1] : ''), 'HUBUNGI KOORD.']; }
+  if (/Batas absen masuk sudah lewat/.test(m)) { var bt = m.match(/paling lambat (\d{2}:\d{2})/); return ['BATAS ' + (bt ? bt[1] : ''), 'HUBUNGI ADMIN']; }
   if (/Belum waktunya/.test(m)) { var b = m.match(/dibuka (\d+) menit/), j = m.match(/berikutnya (\d{4}-\d{2}-\d{2} )?(\d{2}):(\d{2})/); if (j) { var mm = Number(j[2]) * 60 + Number(j[3]) - (b ? Number(b[1]) : 60); mm = (mm + 1440) % 1440; return ['ABSEN DIBUKA', ('0' + Math.floor(mm / 60)).slice(-2) + ':' + ('0' + mm % 60).slice(-2)]; } }
-  if (/belum dibuat/.test(m)) return ['HUBUNGI', 'KOORDINATOR'];
+  if (/belum dibuat/.test(m)) return ['JADWAL BELUM ADA', 'HUBUNGI ADMIN'];
   if (/libur|izin|sakit|cuti/.test(m)) return ['TIDAK PERLU', 'ABSEN HARI INI'];
   return ['LIHAT PORTAL', ''];
 }
@@ -9184,7 +9225,8 @@ function aRfid(d) {
     if (jenis === 'PING' && a.perintah) { patch.perintah = ''; patch.perintah_pada = ''; patch.perintah_isi = ''; }
     if (Object.keys(patch).length) ubah_('PERANGKAT_ABSEN', a.id, patch, { akun: null }, true);
     if (jenis === 'PING') {
-      var daftar = a.mode === 'DAFTAR' && a.mode_sampai >= kini, hd = hadirHariIni_(), x = { mode: daftar ? 'DAFTAR' : '', hadir: hd.hadir, total: hd.total };
+      var daftar = a.mode === 'DAFTAR' && a.mode_sampai >= kini, hd = hadirHariIni_(), x = { mode: daftar ? 'DAFTAR' : '', hadir: hd.hadir, total: hd.total, layarInfo: '' };
+      try { x.layarInfo = layarInfoAlat_(); } catch (e) { x.layarInfo = ''; }
       if (a.perintah) {
         x.perintah = a.perintah;
         if (a.perintah === 'WIFI') { try { var wi = JSON.parse(a.perintah_isi || '{}'); x.wifiNama = wi.s || ''; x.wifiSandi = wi.p || ''; } catch (e) { delete x.perintah; } }
