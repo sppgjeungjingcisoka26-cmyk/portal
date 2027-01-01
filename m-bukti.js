@@ -169,7 +169,7 @@
     function mulai() {
       if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { tutup(); o.gagal && o.gagal(new Error('Kamera langsung tidak didukung peramban ini.')); return; }
-      navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: depan ? 'user' : { ideal: 'environment' }, width: { ideal: 2560 }, height: { ideal: 1920 } } }).then(function (s) {
+      navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: depan ? 'user' : { ideal: 'environment' }, width: { ideal: o.resolusi || 2560 }, height: { ideal: Math.round((o.resolusi || 2560) * 0.75) } } }).then(function (s) {
         if (!jalan) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
         stream = s; video.srcObject = s; var p = video.play(); if (p && p.catch) p.catch(function () {});
         try { var tr = s.getVideoTracks()[0], kap = tr.getCapabilities ? tr.getCapabilities() : {}; if (kap.focusMode && kap.focusMode.indexOf('continuous') >= 0) tr.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(function () {}); } catch (e) {}
@@ -188,14 +188,30 @@
       return true;
     }
     function putar() { if (!jalan) return; if (ukur() && o.gambar) o.gambar(ov, video, api); }
-    function jepret() {
-      var vw = video.videoWidth, vh = video.videoHeight; if (!vw) return;
+    function bingkai() {
+      var vw = video.videoWidth, vh = video.videoHeight;
       var cv = document.createElement('canvas'); cv.width = vw; cv.height = vh; var c = cv.getContext('2d');
       if (depan) { c.translate(vw, 0); c.scale(-1, 1); }
-      c.drawImage(video, 0, 0, vw, vh);
+      c.drawImage(video, 0, 0, vw, vh); return cv;
+    }
+    function jepret() {
+      var vw = video.videoWidth; if (!vw) return;
       var k = root.querySelector('.kam-kilat'); k.classList.remove('nyala'); void k.offsetWidth; k.classList.add('nyala');
       try { if (navigator.vibrate) navigator.vibrate(30); } catch (e) {}
-      o.jepret && o.jepret(cv, api);
+      // 1.50.4: bila peramban mendukung (Chrome Android), ambil foto resolusi penuh sensor — jauh lebih tajam dari bingkai video.
+      var tr = stream && stream.getVideoTracks()[0];
+      if (o.fotoPenuh && !depan && tr && window.ImageCapture && window.createImageBitmap) {
+        var selesai = false, cad = bingkai(), wkt = setTimeout(function () { if (!selesai) { selesai = true; o.jepret && o.jepret(cad, api); } }, 3500);
+        try {
+          new window.ImageCapture(tr).takePhoto().then(function (b) { return createImageBitmap(b); }).then(function (bm) {
+            if (selesai) return; selesai = true; clearTimeout(wkt);
+            var cv = document.createElement('canvas'); cv.width = bm.width; cv.height = bm.height; cv.getContext('2d').drawImage(bm, 0, 0);
+            o.jepret && o.jepret(cv.width >= cad.width ? cv : cad, api);
+          }).catch(function () { if (!selesai) { selesai = true; clearTimeout(wkt); o.jepret && o.jepret(cad, api); } });
+        } catch (e) { if (!selesai) { selesai = true; clearTimeout(wkt); o.jepret && o.jepret(cad, api); } }
+        return;
+      }
+      o.jepret && o.jepret(bingkai(), api);
     }
     function tutup() {
       if (!jalan) return; jalan = false; clearInterval(tik);
@@ -204,6 +220,7 @@
       o.tutup && o.tutup();
     }
     api.jepret = jepret; api.tutup = tutup; api.depan = function () { return depan; };
+    api.ulang = function (res, penuh) { o.resolusi = res; o.fotoPenuh = penuh; mulai(); };   // 1.51: ganti mutu tanpa menutup kamera
     root.querySelector('.kam-x').onclick = tutup; root.querySelector('.kam-selesai').onclick = tutup; root.querySelector('.kam-jepret').onclick = jepret;
     root.querySelector('.kam-ganti').onclick = function () { depan = !depan; video.classList.toggle('cermin', depan); mulai(); };
     window.addEventListener('hashchange', tutup);
@@ -212,6 +229,99 @@
     return api;
   }
   function gambarMini(cv, lebar) { var k = lebar / cv.width, c = perkecil(cv, Math.round(cv.width * k), Math.round(cv.height * k)); return c.toDataURL('image/jpeg', 0.6); }
+
+  // ================= GAYA FOTO (1.51): mutu ultra, ukuran, warna, efek =================
+  var GAYA_BAWAAN = { terang: 0, kontras: 0, jenuh: 0, hangat: 0, efek: 'NORMAL', mutu: 'STANDAR', ukuran: 'ASLI' };
+  var EFEK = [['NORMAL', 'Normal'], ['HALUS', 'Halus'], ['TAJAM', 'Tajam'], ['CERAH', 'Cerah'], ['HANGAT', 'Hangat'], ['HP', 'Hitam putih']];
+  var UKURAN = [['ASLI', 'Asli (penuh)'], ['2560', '2560 px'], ['1920', '1920 px (Full HD)'], ['1280', '1280 px (WhatsApp)'], ['1080', '1080 px (kecil)']];
+  function gayaFoto() { var g = {}; try { g = JSON.parse(localStorage.getItem('fotoGaya') || '{}'); } catch (e) {} return Object.assign({}, GAYA_BAWAAN, g); }
+  function simpanGaya(g) { try { localStorage.setItem('fotoGaya', JSON.stringify(g)); } catch (e) {} }
+  function disunting(g) { return !!(g.terang || g.kontras || g.jenuh || g.hangat || (g.efek && g.efek !== 'NORMAL')); }
+  /** Nilai efektif (preset efek + penggeser). */
+  function nilaiGaya(g) {
+    var v = { terang: g.terang, kontras: g.kontras, jenuh: g.jenuh, hangat: g.hangat };
+    if (g.efek === 'CERAH') { v.terang += 10; v.kontras += 8; v.jenuh += 12; }
+    if (g.efek === 'HANGAT') { v.hangat += 25; v.jenuh += 6; }
+    if (g.efek === 'HP') { v.jenuh = -100; v.kontras += 12; }
+    if (g.efek === 'HALUS') { v.terang += 4; }
+    return v;
+  }
+  function pratinjauGaya(video, g) {
+    var v = nilaiGaya(g), f = 'brightness(' + (1 + v.terang / 100) + ') contrast(' + (1 + v.kontras / 100) + ') saturate(' + Math.max(0, 1 + v.jenuh / 100) + ')';
+    if (v.hangat > 0) f += ' sepia(' + (v.hangat / 220) + ')'; else if (v.hangat < 0) f += ' hue-rotate(' + (v.hangat / 5) + 'deg)';
+    if (g.efek === 'HALUS') f += ' blur(0.6px)'; if (g.efek === 'TAJAM') f += ' contrast(1.06)';
+    video.style.filter = disunting(g) ? f : '';
+  }
+  /** Olah piksel: perkecil sesuai ukuran, lalu kecerahan/kontras/saturasi/kehangatan, lalu efek halus/tajam. */
+  function olahFoto(cv, g) {
+    var maks = g.ukuran && g.ukuran !== 'ASLI' ? Number(g.ukuran) : 0;
+    if (maks && Math.max(cv.width, cv.height) > maks) { var k = maks / Math.max(cv.width, cv.height); cv = perkecil(cv, Math.round(cv.width * k), Math.round(cv.height * k)); }
+    if (!disunting(g)) return cv;
+    var w = cv.width, h = cv.height, x = cv.getContext('2d'), img = x.getImageData(0, 0, w, h), d = img.data, n = w * h, i, v = nilaiGaya(g);
+    if (g.efek === 'HALUS') {   // kecantikan: haluskan bidang rata (kulit, dinding), tepi & detail tetap
+      var kc = perkecil(cv, Math.max(8, Math.round(w / 7)), Math.max(8, Math.round(h / 7))), bc = document.createElement('canvas'); bc.width = w; bc.height = h;
+      var bx = bc.getContext('2d'); bx.imageSmoothingQuality = 'high'; bx.drawImage(kc, 0, 0, w, h); var bd = bx.getImageData(0, 0, w, h).data;
+      for (i = 0; i < n * 4; i += 4) {
+        var df = Math.abs((d[i] + d[i + 1] + d[i + 2]) - (bd[i] + bd[i + 1] + bd[i + 2])) / 3, a = 0.62 * Math.max(0, 1 - df / 26);
+        d[i] = d[i] * (1 - a) + bd[i] * a; d[i + 1] = d[i + 1] * (1 - a) + bd[i + 1] * a; d[i + 2] = d[i + 2] * (1 - a) + bd[i + 2] * a;
+      }
+    }
+    var lut = new Uint8ClampedArray(256), cb = 1 + v.kontras / 100, tb = v.terang * 2.55;
+    for (i = 0; i < 256; i++) lut[i] = (i - 128) * cb + 128 + tb;
+    var sat = Math.max(0, 1 + v.jenuh / 100), hr = v.hangat * 0.5;
+    for (i = 0; i < n * 4; i += 4) {
+      var r = lut[d[i]], gg = lut[d[i + 1]], b = lut[d[i + 2]], l = r * 0.299 + gg * 0.587 + b * 0.114;
+      r = l + (r - l) * sat; gg = l + (gg - l) * sat; b = l + (b - l) * sat;
+      d[i] = r + hr; d[i + 1] = gg + hr * 0.25; d[i + 2] = b - hr;
+    }
+    if (g.efek === 'TAJAM') tajamkan(d, w, h, 0.8, Math.max(1, Math.round(Math.max(w, h) / 1400)));
+    var out = document.createElement('canvas'); out.width = w; out.height = h; out.getContext('2d').putImageData(img, 0, 0); return out;
+  }
+  /** Panel Gaya di kamera: efek, penggeser warna (pratinjau langsung), mutu & ukuran simpan. */
+  function panelGaya(kam, onUbah) {
+    var ada = kam.root.querySelector('.kam-panel'); if (ada) { ada.remove(); return; }
+    var g = gayaFoto(), el = document.createElement('div'); el.className = 'kam-panel';
+    var geser = function (k, label) { return '<label class="kp-geser"><span>' + label + ' <b id="kpv_' + k + '">' + g[k] + '</b></span><input type="range" min="-50" max="50" step="1" id="kp_' + k + '" value="' + g[k] + '"></label>'; };
+    el.innerHTML = '<div class="kp-efek">' + EFEK.map(function (e) { return '<button class="kam-btn' + (g.efek === e[0] ? ' nyala' : '') + '" data-efek="' + e[0] + '">' + e[1] + '</button>'; }).join('') + '</div>' +
+      geser('terang', 'Kecerahan') + geser('kontras', 'Kontras') + geser('jenuh', 'Warna') + geser('hangat', 'Hangat') +
+      '<div class="kgp-baris"><label>Mutu <select id="kp_mutu"><option value="STANDAR"' + (g.mutu !== 'ULTRA' ? ' selected' : '') + '>Standar</option><option value="ULTRA"' + (g.mutu === 'ULTRA' ? ' selected' : '') + '>Ultra (resolusi penuh)</option></select></label>' +
+      '<label>Ukuran <select id="kp_uk">' + UKURAN.map(function (u) { return '<option value="' + u[0] + '"' + (g.ukuran === u[0] ? ' selected' : '') + '>' + u[1] + '</option>'; }).join('') + '</select></label></div>' +
+      '<div class="kgp-baris"><button class="kam-btn" id="kp_reset">Atur ulang</button><button class="kam-btn nyala" id="kp_ok">Selesai</button></div>' +
+      '<p class="kp-ket">Foto yang diberi warna/efek ditandai "disunting" pada tanda foto.</p>';
+    kam.root.appendChild(el);
+    var terap = function () { simpanGaya(g); pratinjauGaya(kam.video, g); kam.ubah = true; onUbah && onUbah(g); };
+    $$('[data-efek]', el).forEach(function (b) { b.onclick = function () { g.efek = b.dataset.efek; $$('[data-efek]', el).forEach(function (z) { z.classList.toggle('nyala', z === b); }); terap(); }; });
+    ['terang', 'kontras', 'jenuh', 'hangat'].forEach(function (k) { $('#kp_' + k, el).oninput = function () { g[k] = Number(this.value); $('#kpv_' + k, el).textContent = g[k]; terap(); }; });
+    $('#kp_mutu', el).onchange = function () { g.mutu = this.value; terap(); if (kam.ulang) kam.ulang(g.mutu === 'ULTRA' ? 3840 : 2560, g.mutu === 'ULTRA'); P.toast(g.mutu === 'ULTRA' ? 'Mutu ultra: resolusi penuh, berkas lebih besar.' : 'Mutu standar.'); };
+    $('#kp_uk', el).onchange = function () { g.ukuran = this.value; terap(); };
+    $('#kp_reset', el).onclick = function () { var m = g.mutu, u = g.ukuran; g = Object.assign({}, GAYA_BAWAAN, { mutu: m, ukuran: u }); terap(); el.remove(); panelGaya(kam, onUbah); };
+    $('#kp_ok', el).onclick = function () { el.remove(); };
+  }
+  function namaBerkasFoto(meta) {
+    var w = meta.waktu.iso.replace(/[-:]/g, '').replace(' ', '-'), kat = String(meta.kategori || 'Foto').replace(/[^\w ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 24) || 'Foto';
+    return w + '_' + kat + '_' + meta.kode + '.jpg';
+  }
+  /** Kolase: susun foto ke kolom (isi kolom terpendek dulu), kepala berisi merek, tanggal, jumlah. */
+  function buatKolase(daftarFoto, s) {
+    s = s || siap || {};
+    return Promise.all(daftarFoto.map(function (x) { return muatGambarUrl(x.kanvas || x.mini); })).then(function (ims) {
+      ims = ims.filter(Boolean); if (!ims.length) throw new Error('Belum ada foto.');
+      var kol = ims.length <= 4 ? 2 : 3, W = 2160, gap = 16, lw = (W - gap * (kol + 1)) / kol, kepala = 150, tinggiKol = [];
+      for (var c = 0; c < kol; c++) tinggiKol.push(kepala + gap);
+      var posisi = ims.map(function (im) { var j = tinggiKol.indexOf(Math.min.apply(null, tinggiKol)), h = lw * im.naturalHeight / im.naturalWidth, p = { x: gap + j * (lw + gap), y: tinggiKol[j], h: h }; tinggiKol[j] += h + gap; return p; });
+      var H = Math.max.apply(null, tinggiKol) + 40, k = Math.min(1, Math.sqrt(16000000 / (W * H)));
+      var cv = document.createElement('canvas'); cv.width = Math.round(W * k); cv.height = Math.round(H * k);
+      var x = cv.getContext('2d'); x.scale(k, k); x.fillStyle = '#eef1f5'; x.fillRect(0, 0, W, H);
+      x.fillStyle = '#0f2a5c'; x.fillRect(0, 0, W, kepala);
+      x.fillStyle = '#f4b938'; x.fillRect(0, kepala - 8, W, 8);
+      x.fillStyle = '#fff'; huruf(x, 800, 52); x.fillText((s.merk || 'SIFOTO'), 40, 70);
+      huruf(x, 600, 34); x.fillStyle = 'rgba(255,255,255,.85)'; var wk = waktuKini(); x.fillText(wk.hari + ', ' + wk.tgl + ' · ' + ims.length + ' foto bertanda · SIFOTO', 40, 118);
+      x.imageSmoothingQuality = 'high';
+      ims.forEach(function (im, i) { var p = posisi[i]; x.fillStyle = '#fff'; x.fillRect(p.x - 4, p.y - 4, lw + 8, p.h + 8); x.drawImage(im, p.x, p.y, lw, p.h); });
+      huruf(x, 600, 24); x.fillStyle = '#4b5563'; x.fillText('Kode keaslian tercetak di setiap foto · cek: ' + urlCek('').replace(/^https?:\/\//, ''), 40, H - 14);
+      return keBlob(cv, 'image/jpeg', 0.9);
+    });
+  }
 
   // ================= SIFOTO =================
   var sesiFoto = [];   // foto yang diambil di sesi ini: { kode, blob, mini, st: 'proses'|'ok'|'antre'|'gagal', pesan }
@@ -236,10 +346,10 @@
         e.innerHTML = '<b>' + (lok.alamat ? esc(lok.alamat) : 'Alamat dicari…') + '</b><br><span class="mute kecil">' + lok.lat.toFixed(6) + ', ' + lok.lng.toFixed(6) + ' · akurasi ±' + lok.akurasi + ' m</span>';
       };
       mulaiLokasi(tulisLok);
-      $('#bk_gal').onchange = function () { var fs = Array.prototype.slice.call(this.files || []); this.value = ''; fs.forEach(function (f) { antreProses = antreProses.then(function () { return muatGambarBerkas(f).then(function (im) { return prosesFoto(keKanvas(im, 2560), true, s); }); }).catch(function () {}); }); };
+      $('#bk_gal').onchange = function () { var fs = Array.prototype.slice.call(this.files || []); this.value = ''; fs.forEach(function (f) { antreProses = antreProses.then(function () { return muatGambarBerkas(f).then(function (im) { return prosesFoto(keKanvas(im, gayaFoto().mutu === 'ULTRA' ? 4096 : 2560), true, s); }); }).catch(function () {}); }); };
       $('#bk_kamera').onclick = function () { kameraFoto(s); };
       $('#bk_riw').onclick = function () { riwayat(false); };
-      if ($('#bk_atur')) $('#bk_atur').onclick = function () { try { sessionStorage.setItem('plCari', 'SIFOTO'); } catch (e) {} location.hash = '#/pengaturan/lanjutan'; };
+      if ($('#bk_atur')) $('#bk_atur').onclick = function () { aturBukti('foto'); };
       daftarSesiFoto();
       kirimAntrean().then(function (n) { if (n) P.toast(n + ' foto yang tertunda sudah terdaftar.'); tulisAntre(); });
       tulisAntre();
@@ -250,9 +360,10 @@
     var logo = null; muatGambarUrl(s.logo).then(function (im) { logo = im; });
     qrKanvas('x');   // muat pustaka QR lebih dulu supaya jepretan pertama cepat
     var terakhir = 0;
+    var gy = gayaFoto(), ultra = gy.mutu === 'ULTRA';
     var kam = bukaKamera({
-      judul: 'SIFOTO', jeda: 250,
-      atasKanan: '<span class="kam-hitung" id="kf_n">' + sesiFoto.length + '</span>',
+      judul: 'SIFOTO', jeda: 250, resolusi: ultra ? 3840 : 2560, fotoPenuh: ultra,
+      atasKanan: '<button class="kam-btn" id="kf_gaya" aria-label="Warna, efek, mutu">Gaya</button><span class="kam-hitung" id="kf_n">' + sesiFoto.length + '</span>',
       bawah: '<div class="kam-isian"><select id="kf_kat" aria-label="Jenis foto">' + opsi + '</select><input id="kf_cat" maxlength="160" placeholder="Catatan (opsional)" value="' + esc($('#bk_cat').value) + '"></div>',
       gambar: function (ov) { // tanda langsung di layar, diperbarui tiap detik
         var t = Math.floor(Date.now() / 1000); if (t === terakhir && !kam.ubah) return; terakhir = t; kam.ubah = false;
@@ -269,11 +380,13 @@
     });
     var ubah = function () { kam.ubah = true; $('#bk_kat').value = $('#kf_kat', kam.root).value; $('#bk_cat').value = $('#kf_cat', kam.root).value; };
     $('#kf_kat', kam.root).onchange = ubah; $('#kf_cat', kam.root).oninput = ubah;
+    pratinjauGaya(kam.video, gy);
+    $('#kf_gaya', kam.root).onclick = function () { panelGaya(kam); };
     stripFoto(kam);
   }
   function kameraBawaan(s) { // cadangan: kamera bawaan HP lewat input berkas
     var i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.capture = 'environment';
-    i.onchange = function () { var f = i.files && i.files[0]; if (f) muatGambarBerkas(f).then(function (im) { prosesFoto(keKanvas(im, 2560), false, s); }); };
+    i.onchange = function () { var f = i.files && i.files[0]; if (f) muatGambarBerkas(f).then(function (im) { prosesFoto(keKanvas(im, gayaFoto().mutu === 'ULTRA' ? 4096 : 2560), false, s); }); };
     i.click();
   }
   function metaFoto(s, kode, galeri) {
@@ -286,12 +399,14 @@
   }
   /** Tempel tanda final (dengan kode & QR), buat JPEG, catat sidik ke portal. */
   function stempel(cv, meta, logo, item, s) {
+    var gy = gayaFoto();
     return Promise.all([qrKanvas(urlCek(meta.kode)), document.fonts ? document.fonts.ready : null]).then(function (a) {
+      cv = olahFoto(cv, gy); meta.disunting = disunting(gy);    // 1.51: ukuran, warna & efek sebelum tanda ditempel
       gambarTanda(cv, meta, logo, a[0]);
-      return keBlob(cv, 'image/jpeg', 0.9);
+      return keBlob(cv, 'image/jpeg', gy.mutu === 'ULTRA' ? 0.97 : 0.9);
     }).then(function (blob) {
-      item.blob = blob; item.mini = gambarMini(cv, 240);
-      if (s.simpanOtomatis) A.unduhBlob('SIFOTO-' + meta.kode + '.jpg', blob);
+      item.blob = blob; item.mini = gambarMini(cv, 240); item.kategori = meta.kategori; item.nama = namaBerkasFoto(meta); item.w = cv.width; item.h = cv.height; item.kanvas = (function () { var k = Math.min(1, 900 / Math.max(cv.width, cv.height)); return perkecil(cv, Math.round(cv.width * k), Math.round(cv.height * k)).toDataURL('image/jpeg', 0.85); })();
+      if (s.simpanOtomatis) A.unduhBlob(item.nama, blob);
       return sha256Hex(blob).then(function (sha) {
         var dh = dhash(cv);
         return daftar({ kode: meta.kode, jenis: 'FOTO', kategori: meta.kategori, catatan: meta.catatan, judul: meta.galeri ? 'Dari galeri' : '', waktu: meta.waktu.iso, waktu_sumber: meta.waktu.sumber,
@@ -321,19 +436,30 @@
         var st = x.st === 'ok' ? '<span class="lencana hijau">Terdaftar</span>' : x.st === 'antre' ? '<span class="lencana kuning">Menunggu internet</span>' : x.st === 'gagal' ? '<span class="lencana merah">Gagal</span>' : '<span class="lencana">Memproses…</span>';
         return '<button class="bk-kotak" data-i="' + i + '"><img alt="Foto ' + esc(x.kode) + '" src="' + x.mini + '"><span class="kecil">' + esc(x.kode) + '</span>' + st + '</button>';
       }).join('') + '</div>' +
-      '<div class="baris"><button class="btn utama" id="bk_bagi"' + (siap.length ? '' : ' disabled') + '>Bagikan semua (' + siap.length + ')</button><button class="btn" id="bk_simpan"' + (siap.length ? '' : ' disabled') + '>Simpan semua</button></div></div>';
+      '<div class="baris"><button class="btn utama" id="bk_bagi"' + (siap.length ? '' : ' disabled') + '>Bagikan semua (' + siap.length + ')</button><button class="btn" id="bk_simpan"' + (siap.length ? '' : ' disabled') + '>Simpan semua</button>' +
+      '<button class="btn" id="bk_kolase"' + (siap.length > 1 ? '' : ' disabled') + '>Kolase (1 gambar)</button></div>' +
+      '<p class="kecil mute" style="margin:6px 0 0">Nama berkas otomatis rapi: tanggal-jam_jenis_kode, jadi urut di galeri. Kolase menyusun semua foto jadi satu gambar untuk grup.</p></div>';
     $('#bk_kosong').onclick = function () { sesiFoto = []; daftarSesiFoto(); };
     $('#bk_bagi').onclick = function () {
-      var fs = siap.map(function (x) { return new File([x.blob], 'SIFOTO-' + x.kode + '.jpg', { type: 'image/jpeg' }); });
+      var fs = siap.map(function (x) { return new File([x.blob], x.nama || 'SIFOTO-' + x.kode + '.jpg', { type: 'image/jpeg' }); });
       var teks = siap.map(function (x) { return 'Kode ' + x.kode; }).join(', ') + '\nCek keaslian: ' + urlCek('');
       if (navigator.canShare && navigator.canShare({ files: fs })) navigator.share({ files: fs, text: teks }).catch(function () {});
-      else { siap.forEach(function (x, i) { setTimeout(function () { A.unduhBlob('SIFOTO-' + x.kode + '.jpg', x.blob); }, i * 400); }); P.toast('Foto diunduh. Bagikan dari galeri/berkas HP.'); }
+      else { siap.forEach(function (x, i) { setTimeout(function () { A.unduhBlob(x.nama || 'SIFOTO-' + x.kode + '.jpg', x.blob); }, i * 400); }); P.toast('Foto diunduh. Bagikan dari galeri/berkas HP.'); }
     };
-    $('#bk_simpan').onclick = function () { siap.forEach(function (x, i) { setTimeout(function () { A.unduhBlob('SIFOTO-' + x.kode + '.jpg', x.blob); }, i * 400); }); };
+    $('#bk_simpan').onclick = function () { siap.forEach(function (x, i) { setTimeout(function () { A.unduhBlob(x.nama || 'SIFOTO-' + x.kode + '.jpg', x.blob); }, i * 400); }); };
+    $('#bk_kolase').onclick = function () {
+      var b = this; b.disabled = true;
+      buatKolase(siap.slice().sort(function (a, c) { return String(a.kategori || '').localeCompare(String(c.kategori || '')); }), siap[0] && siap[0].s).then(function (blob) {
+        b.disabled = false; var nama = 'SIFOTO-kolase-' + waktuKini().iso.replace(/[^\d]/g, '').slice(0, 12) + '.jpg';
+        var u = URL.createObjectURL(blob), lb = P.lembar({ judul: 'Kolase ' + siap.length + ' foto', isi: '<img class="bk-pratinjau" alt="" src="' + u + '"><div class="baris"><button class="btn utama" id="kl_bagi">Bagikan</button><button class="btn" id="kl_simpan">Simpan</button></div>' });
+        $('#kl_bagi', lb.root).onclick = function () { bagikan(blob, nama, siap.length + ' foto bertanda · kode keaslian tercetak di tiap foto · cek: ' + urlCek('')); };
+        $('#kl_simpan', lb.root).onclick = function () { A.unduhBlob(nama, blob); };
+      }, function (e) { b.disabled = false; P.toast(e.message || 'Kolase gagal.', true); });
+    };
     $$('.bk-kotak', el).forEach(function (b) {
       b.onclick = function () {
         var x = sesiFoto[Number(b.dataset.i)]; if (!x || !x.blob) return;
-        var u = URL.createObjectURL(x.blob), nama = 'SIFOTO-' + x.kode + '.jpg';
+        var u = URL.createObjectURL(x.blob), nama = x.nama || 'SIFOTO-' + x.kode + '.jpg';
         var lb = P.lembar({ judul: 'Foto ' + x.kode, isi: (x.pesan ? '<p class="pesan galat">' + esc(x.pesan) + '</p>' : '') + '<img class="bk-pratinjau" alt="" src="' + u + '">' +
           '<div class="baris"><button class="btn utama" id="lf_bagi">Bagikan</button><button class="btn" id="lf_simpan">Simpan</button><a class="btn" href="#/bukti/' + esc(x.kode) + '">Cek keaslian</a></div>' });
         $('#lf_bagi', lb.root).onclick = function () { bagikan(x.blob, nama, 'Kode keaslian ' + x.kode + ' — ' + urlCek(x.kode)); };
@@ -354,7 +480,7 @@
     huruf(c, 600, 2.6 * u);
     var koordinat = m.lok.lat != null ? m.lok.lat.toFixed(6) + ', ' + m.lok.lng.toFixed(6) + '  ±' + m.lok.akurasi + ' m' : 'Lokasi tidak tersedia';
     var bCat = m.catatan ? bungkus(c, m.catatan, lebarKiri - 0, 2) : [];
-    var siapa = 'Diambil: ' + (m.s.saya.panggilan || m.s.saya.nama || '-') + (m.s.saya.divisi ? ' · ' + m.s.saya.divisi : '') + (m.galeri ? ' · dari galeri' : '');
+    var siapa = 'Diambil: ' + (m.s.saya.panggilan || m.s.saya.nama || '-') + (m.s.saya.divisi ? ' · ' + m.s.saya.divisi : '') + (m.galeri ? ' · dari galeri' : '') + (m.disunting ? ' · disunting' : '');
     var hMerk = 6 * u, hJam = 9.5 * u, hAl = bAl.length * 3.5 * u, hKo = 3.4 * u, hKat = 4.4 * u + bCat.length * 3.4 * u, hSiapa = 3.4 * u;
     var tinggi = pad + hMerk + 1.5 * u + hJam + 1 * u + hAl + hKo + 1 * u + hKat + hSiapa + pad;
     tinggi = Math.max(tinggi, qrUk + 9 * u);
@@ -431,46 +557,94 @@
   }
 
   // ================= SIPINDAI =================
-  var FILTER = [['ASLI', 'Asli'], ['TINGKAT', 'Tingkatkan'], ['ABU', 'Abu-abu'], ['HP', 'Hitam putih'], ['TINTA', 'Hapus tinta warna']];
+  var FILTER = [['ASLI', 'Asli'], ['TINGKAT', 'Tingkatkan (tajam)'], ['ABU', 'Abu-abu'], ['HP', 'Hitam putih'], ['TINTA', 'Hapus tinta warna']];
+  var FORMAT = [['PDF', 'PDF (satu berkas)'], ['JPG', 'JPG (gambar per halaman)'], ['PNG', 'PNG (gambar tajam, berkas besar)']];
+  var KERTAS = [['A4', 'A4'], ['F4', 'F4 / Folio'], ['SESUAI', 'Sesuai gambar']];
+  // 1.50.4: resolusi hasil. px = sisi panjang halaman diluruskan; s = piksel per mm halaman jadi; q = mutu JPEG.
+  var MUTU = { STANDAR: { px: 1754, s: 6, q: 0.86, nama: 'Standar (±150 dpi)' }, TINGGI: { px: 2480, s: 8.5, q: 0.9, nama: 'Tinggi (±220 dpi)' }, SANGAT_TINGGI: { px: 3508, s: 11.8, q: 0.92, nama: 'Sangat tinggi (±300 dpi)' } };
   var halaman = [];   // { asal: canvas, sudut: [[x,y]×4], filter, hasil: canvas }
-  var filterBawaan = 'TINGKAT';
+  var filterBawaan = 'TINGKAT', opsiP = null;
+  function pilihan(id, daftar, nilai) { return '<select id="' + id + '">' + daftar.map(function (f) { return '<option value="' + f[0] + '"' + (f[0] === nilai ? ' selected' : '') + '>' + esc(f[1]) + '</option>'; }).join('') + '</select>'; }
+  /** Pilihan pindai: bawaan dari pengaturan Admin, lalu pilihan terakhir pengguna di HP ini. */
+  function opsiPindai(s) {
+    var b = s.pindai || { tanda: 'PILIH_YA', format: 'PDF', mutu: 'TINGGI', filter: 'TINGKAT', kertas: 'A4' }, simpan = {};
+    try { simpan = JSON.parse(localStorage.getItem('pindaiOpsi') || '{}'); } catch (e) {}
+    var o = { gabung: simpan.gabung === true, format: simpan.format || b.format, kertas: simpan.kertas || b.kertas, filter: simpan.filter || b.filter, mutu: MUTU[b.mutu] ? b.mutu : 'TINGGI', aturTanda: b.tanda };
+    o.bolehPilihTanda = /^PILIH/.test(b.tanda);
+    o.tanda = b.tanda === 'SELALU' ? true : b.tanda === 'TIDAK' ? false : (typeof simpan.tanda === 'boolean' ? simpan.tanda : b.tanda === 'PILIH_YA');
+    return o;
+  }
+  function simpanOpsi() { try { localStorage.setItem('pindaiOpsi', JSON.stringify({ gabung: opsiP.gabung, format: opsiP.format, kertas: opsiP.kertas, filter: opsiP.filter, tanda: opsiP.tanda })); } catch (e) {} }
   function vSipindai(main) {
     main.innerHTML = '<div class="kerangka"></div>';
     siapkan().then(function (s) {
+      opsiP = opsiPindai(s); filterBawaan = opsiP.filter;
       var opsi = (s.kategori || ['Dokumen']).map(function (k) { return '<option' + (k === 'Dokumen' ? ' selected' : '') + '>' + esc(k) + '</option>'; }).join('');
-      main.innerHTML = A.kepalaHal('Pindai dokumen', 'Arahkan kamera ke dokumen: garis tepi terdeteksi langsung dan foto diambil otomatis saat dokumen diam. Kemiringan diluruskan, lalu gabungkan jadi PDF bertanda kode keaslian. Dokumen tidak disimpan di portal.',
+      main.innerHTML = A.kepalaHal('Pindai dokumen', 'Arahkan kamera ke dokumen: garis tepi terdeteksi langsung dan foto diambil otomatis saat dokumen diam. Kemiringan diluruskan dan tulisan dipertajam, lalu simpan sebagai PDF atau gambar — dengan atau tanpa tanda keaslian. Dokumen tidak disimpan di portal.',
           '<button class="btn" id="pi_riw">Riwayat</button>' + (s.admin ? '<button class="btn" id="pi_atur">Atur</button>' : '')) +
         '<div class="kartu"><div class="baris"><button class="btn utama besar" id="pi_kamera">' + P.ikon('kamera') + ' Buka kamera</button>' +
+        '<label class="btn">Kamera HP (paling tajam)<input type="file" accept="image/*" capture="environment" id="pi_hp" hidden></label>' +
         '<label class="btn">Dari galeri<input type="file" accept="image/*" multiple id="pi_gal" hidden></label></div>' +
-        '<label class="f" style="margin-top:10px"><span>Filter untuk halaman baru</span><select id="pi_fb">' + FILTER.map(function (f) { return '<option value="' + f[0] + '"' + (f[0] === filterBawaan ? ' selected' : '') + '>' + esc(f[1]) + '</option>'; }).join('') + '</select></label>' +
-        '<div id="pi_hal" class="pi-hal"></div></div>' +
+        '<p class="kecil mute" style="margin:6px 0 0">Tulisan kurang tajam? Pakai <b>Kamera HP</b>: memakai aplikasi kamera bawaan (fokus otomatis, resolusi penuh), lalu tepi dokumen dicari otomatis.</p>' +
+        '<label class="f" style="margin-top:10px"><span>Filter untuk halaman baru</span>' + pilihan('pi_fb', FILTER, filterBawaan) + '</label>' +
+        '<div id="pi_hal" class="pi-hal"></div><button class="btn" id="pi_teks" hidden>' + P.ikon('dokumen') + ' Ambil teks semua halaman (OCR)</button></div>' +
         '<div class="kartu"><label class="f"><span>Judul dokumen</span><input id="pi_judul" maxlength="120" placeholder="mis. Nota pembelian gas 31 Des"></label>' +
-        '<div class="kolom2"><label class="f"><span>Jenis</span><select id="pi_kat">' + opsi + '</select></label>' +
-        '<label class="f"><span>Ukuran kertas</span><select id="pi_uk"><option value="A4">A4</option><option value="F4">F4 / Folio</option><option value="SESUAI">Sesuai gambar</option></select></label></div>' +
-        '<label class="f"><span>Catatan (opsional)</span><input id="pi_cat" maxlength="160"></label>' +
-        '<button class="btn utama" id="pi_pdf" disabled>Buat PDF bertanda</button></div><div id="pi_hasil"></div><div id="bk_antre"></div>';
+        '<div class="kolom2"><label class="f"><span>Simpan sebagai</span>' + pilihan('pi_fmt', FORMAT, opsiP.format) + '</label>' +
+        '<label class="f"><span>Ukuran kertas</span>' + pilihan('pi_uk', KERTAS, opsiP.kertas) + '</label></div>' +
+        '<label class="f" id="pi_gabf"><span>Bila lebih dari satu halaman</span>' + pilihan('pi_gab', [['PISAH', 'Satu gambar per halaman'], ['GABUNG', 'Gabung jadi satu gambar (halaman disusun ke bawah)']], opsiP.gabung ? 'GABUNG' : 'PISAH') + '</label>' +
+        (opsiP.bolehPilihTanda ? '<label class="cek"><input type="checkbox" id="pi_tanda"' + (opsiP.tanda ? ' checked' : '') + '> Pakai tanda keaslian (kaki berisi merek, pengambil, waktu, kode & QR)</label>'
+          : '<p class="kecil mute">' + (opsiP.tanda ? 'Hasil selalu diberi tanda keaslian (diatur Admin).' : 'Hasil tanpa tanda keaslian (diatur Admin).') + '</p>') +
+        '<div id="pi_tandaf"><div class="kolom2"><label class="f"><span>Jenis</span><select id="pi_kat">' + opsi + '</select></label>' +
+        '<label class="f"><span>Catatan (opsional)</span><input id="pi_cat" maxlength="160"></label></div></div>' +
+        '<p class="kecil mute" id="pi_mutu">Resolusi: ' + esc(MUTU[opsiP.mutu].nama) + '</p>' +
+        '<button class="btn utama" id="pi_pdf" disabled>Buat hasil</button></div><div id="pi_hasil"></div><div id="bk_antre"></div>';
       mulaiLokasi(function () {});   // lokasi ikut dicatat di sidik dokumen (tidak tercetak di halaman)
-      $('#pi_fb').onchange = function () { filterBawaan = this.value; };
+      $('#pi_fb').onchange = function () { filterBawaan = opsiP.filter = this.value; simpanOpsi(); };
+      function gabUi() { $('#pi_gabf').hidden = opsiP.format === 'PDF'; }
+      $('#pi_fmt').onchange = function () { opsiP.format = this.value; simpanOpsi(); gabUi(); daftarHalaman(); };
+      $('#pi_gab').onchange = function () { opsiP.gabung = this.value === 'GABUNG'; simpanOpsi(); daftarHalaman(); };
+      gabUi();
+      $('#pi_uk').onchange = function () { opsiP.kertas = this.value; simpanOpsi(); };
+      function tandaUi() { $('#pi_tandaf').hidden = !opsiP.tanda; daftarHalaman(); }
+      if ($('#pi_tanda')) $('#pi_tanda').onchange = function () { opsiP.tanda = this.checked; simpanOpsi(); tandaUi(); };
+      tandaUi();
       $('#pi_gal').onchange = function () {
         var fs = Array.prototype.slice.call(this.files || []); this.value = '';
-        fs.reduce(function (p, f) { return p.then(function () { return muatGambarBerkas(f).then(function (im) { return aturHalaman(keKanvas(im, 3000)); }); }); }, Promise.resolve());
+        fs.reduce(function (p, f) { return p.then(function () { return muatGambarBerkas(f).then(function (im) { return aturHalaman(keKanvas(im, 4000)); }); }); }, Promise.resolve());
+      };
+      $('#pi_hp').onchange = function () {
+        var f = (this.files || [])[0]; this.value = ''; if (!f) return;
+        muatGambarBerkas(f).then(function (im) {
+          var cv = keKanvas(im, 4000), item = { asal: null, sudut: null, filter: filterBawaan, hasil: null, proses: true, mini: gambarMini(cv, 120) };
+          halaman.push(item); daftarHalaman();
+          setTimeout(function () { prosesHalaman(item, cv, null); daftarHalaman(); P.toast('Halaman ' + halaman.length + ' ditambahkan. Ketuk ✎ bila sudut perlu dibetulkan.'); }, 30);
+        }, function (e) { P.toast(e.message, true); });
       };
       $('#pi_kamera').onclick = kameraDokumen;
       $('#pi_riw').onclick = function () { riwayat(false); };
-      if ($('#pi_atur')) $('#pi_atur').onclick = function () { try { sessionStorage.setItem('plCari', 'SIFOTO'); } catch (e) {} location.hash = '#/pengaturan/lanjutan'; };
-      $('#pi_pdf').onclick = function () { buatPdf(s); };
+      if ($('#pi_atur')) $('#pi_atur').onclick = function () { aturBukti('pindai'); };
+      $('#pi_pdf').onclick = function () { buatHasil(s); };
+      $('#pi_teks').onclick = function () { var h = halaman.filter(function (x) { return x.hasil; }); if (h.length) ambilTeks(h.map(function (x) { return x.hasil; }), 'Teks ' + h.length + ' halaman'); };
       daftarHalaman();
       kirimAntrean().then(function () { tulisAntre(); });
     }, function (e) { main.innerHTML = '<div class="pesan galat">' + esc(e.pesan || 'SIPINDAI tidak bisa dibuka.') + '</div>'; });
   }
+  /** Cari sudut di resolusi ±900 px, luruskan sesuai resolusi pilihan, lalu saring. qAwal: sudut dari kamera langsung (cadangan). */
+  function prosesHalaman(item, cv, qAwal) {
+    var asal = keKanvas(cv, 4000), sk = asal.width / cv.width;
+    var k2 = Math.min(1, 900 / Math.max(asal.width, asal.height)), kc = perkecil(asal, Math.round(asal.width * k2), Math.round(asal.height * k2)), d = deteksiDokumen(kc);
+    var sudut = d.ok ? d.q.map(function (p) { return [p[0] / k2, p[1] / k2]; }) : qAwal ? qAwal.map(function (p) { return [p[0] * sk, p[1] * sk]; }) : sudutCadangan(asal);
+    item.asal = asal; item.sudut = sudut; item.hasil = saring(luruskan(asal, sudut, pxMutu()), item.filter); item.proses = false;
+  }
+  function pxMutu() { return MUTU[(opsiP && opsiP.mutu) || 'TINGGI'].px; }
   /** Kamera dokumen: deteksi tepi langsung (±4×/detik), garis hijau saat stabil, jepret otomatis bila dokumen diam ±1 detik. */
   function kameraDokumen() {
-    var oto = true, riwQ = [], tunggu = false, terakhirJepret = 0, q = null, ok = false;
+    var oto = true, riwQ = [], tunggu = false, terakhirJepret = 0, q = null, ok = false, rasioV = 0;
     var kam = bukaKamera({
-      judul: 'SIPINDAI', jeda: 220,
+      judul: 'SIPINDAI', jeda: 220, resolusi: 3840, fotoPenuh: true,
       atasKanan: '<button class="kam-btn kam-oto nyala" id="kd_oto" aria-pressed="true">Otomatis</button><span class="kam-hitung" id="kd_n">' + halaman.length + '</span>',
       gambar: function (ov, video) {
-        var vw = video.videoWidth, vh = video.videoHeight, k = Math.min(1, 420 / Math.max(vw, vh));
+        var vw = video.videoWidth, vh = video.videoHeight, k = Math.min(1, 420 / Math.max(vw, vh)); rasioV = vw / vh;
         var kecil = document.createElement('canvas'); kecil.width = Math.round(vw * k); kecil.height = Math.round(vh * k); kecil.getContext('2d').drawImage(video, 0, 0, kecil.width, kecil.height);
         var d = deteksiDokumen(kecil); ok = d.ok; q = d.ok ? d.q.map(function (p) { return [p[0] / kecil.width, p[1] / kecil.height]; }) : null;
         var c = ov.getContext('2d'), W = ov.width, H = ov.height; c.clearRect(0, 0, W, H);
@@ -486,19 +660,13 @@
         if (oto && diam && !tunggu && Date.now() - terakhirJepret > 1800) { tunggu = true; terakhirJepret = Date.now(); kam.jepret(); }
       },
       jepret: function (cv) {
-        var qAwal = q ? q.map(function (p) { return [p[0] * cv.width, p[1] * cv.height]; }) : null;
+        // sudut kamera langsung hanya dipakai sebagai cadangan bila bentuk foto sama dengan bingkai video
+        var qAwal = q && Math.abs(cv.width / cv.height - rasioV) < 0.03 ? q.map(function (p) { return [p[0] * cv.width, p[1] * cv.height]; }) : null;
         var item = { asal: null, sudut: null, filter: filterBawaan, hasil: null, proses: true, mini: gambarMini(cv, 120) }; halaman.push(item);
         stripDok(kam); daftarHalaman();
-        setTimeout(function () {
-          var asal = keKanvas(cv, 3000), sk = asal.width / cv.width;
-          // deteksi ulang di resolusi lebih tinggi supaya sudut lebih presisi
-          var k2 = Math.min(1, 900 / Math.max(asal.width, asal.height)), kc = perkecil(asal, Math.round(asal.width * k2), Math.round(asal.height * k2)), d = deteksiDokumen(kc);
-          var sudut = d.ok ? d.q.map(function (p) { return [p[0] / k2, p[1] / k2]; }) : qAwal ? qAwal.map(function (p) { return [p[0] * sk, p[1] * sk]; }) : sudutCadangan(asal);
-          item.asal = asal; item.sudut = sudut; item.hasil = saring(luruskan(asal, sudut, 1754), item.filter); item.proses = false;
-          stripDok(kam); daftarHalaman();
-        }, 30);
+        setTimeout(function () { prosesHalaman(item, cv, qAwal); stripDok(kam); daftarHalaman(); }, 30);
       },
-      gagal: function (e) { P.toast((e && e.name === 'NotAllowedError' ? 'Izin kamera ditolak. ' : 'Kamera tidak bisa dibuka. ') + 'Pilih foto dari galeri.', true); },
+      gagal: function (e) { P.toast((e && e.name === 'NotAllowedError' ? 'Izin kamera ditolak. ' : 'Kamera tidak bisa dibuka. ') + 'Pakai Kamera HP atau pilih foto dari galeri.', true); },
       tutup: function () { daftarHalaman(); }
     });
     $('#kd_oto', kam.root).onclick = function () { oto = !oto; this.classList.toggle('nyala', oto); this.setAttribute('aria-pressed', String(oto)); tunggu = false; };
@@ -506,15 +674,15 @@
   }
   function stripDok(kam) {
     if (!kam.strip) return;
-    kam.strip.innerHTML = halaman.slice(-12).map(function (h) { return '<span class="kam-mini' + (h.proses ? ' st-proses' : ' st-ok') + '"><img alt="" src="' + (h.hasil ? h.hasil.toDataURL('image/jpeg', 0.4) : h.mini) + '"></span>'; }).join('');
+    kam.strip.innerHTML = halaman.slice(-12).map(function (h) { return '<span class="kam-mini' + (h.proses ? ' st-proses' : ' st-ok') + '"><img alt="" src="' + (h.hasil ? gambarMini(h.hasil, 90) : h.mini) + '"></span>'; }).join('');
     var n = kam.root.querySelector('#kd_n'); if (n) n.textContent = halaman.length;
   }
   function daftarHalaman() {
     var el = $('#pi_hal'); if (!el) return;
     el.innerHTML = halaman.length ? halaman.map(function (h, i) {
-      return '<div class="pi-kotak"><img alt="Halaman ' + (i + 1) + '" src="' + (h.hasil ? h.hasil.toDataURL('image/jpeg', 0.5) : h.mini) + '"><div class="pi-ket"><b>' + (i + 1) + '</b> · ' + (h.proses ? 'memproses…' : esc(namaFilter(h.filter))) + '</div>' +
+      return '<div class="pi-kotak"><img alt="Halaman ' + (i + 1) + '" src="' + (h.hasil ? gambarMini(h.hasil, 360) : h.mini) + '"><div class="pi-ket"><b>' + (i + 1) + '</b> · ' + (h.proses ? 'memproses…' : esc(namaFilter(h.filter))) + '</div>' +
         '<div class="pi-tb"><button class="tombol-ikon" data-a="naik" data-i="' + i + '" aria-label="Naikkan">↑</button><button class="tombol-ikon" data-a="turun" data-i="' + i + '" aria-label="Turunkan">↓</button>' +
-        '<button class="tombol-ikon" data-a="ubah" data-i="' + i + '" aria-label="Ubah sudut/filter">✎</button><button class="tombol-ikon" data-a="hapus" data-i="' + i + '" aria-label="Hapus">✕</button></div></div>';
+        '<button class="tombol-ikon" data-a="teks" data-i="' + i + '" aria-label="Ambil teks halaman ini" title="Ambil teks">T</button><button class="tombol-ikon" data-a="ubah" data-i="' + i + '" aria-label="Ubah sudut/filter">✎</button><button class="tombol-ikon" data-a="hapus" data-i="' + i + '" aria-label="Hapus">✕</button></div></div>';
     }).join('') : '<p class="mute">Belum ada halaman. Letakkan dokumen di alas yang lebih gelap supaya tepinya terdeteksi.</p>';
     $$('[data-a]', el).forEach(function (b) {
       b.onclick = function () {
@@ -523,13 +691,45 @@
         if (a === 'naik' && i > 0) halaman.splice(i - 1, 0, halaman.splice(i, 1)[0]);
         if (a === 'turun' && i < halaman.length - 1) halaman.splice(i + 1, 0, halaman.splice(i, 1)[0]);
         if (a === 'ubah') return aturHalaman(halaman[i].asal, i);
+        if (a === 'teks') return ambilTeks([halaman[i].hasil], 'Teks halaman ' + (i + 1));
         daftarHalaman();
       };
     });
     var siapN = halaman.filter(function (h) { return !h.proses; }).length, t = $('#pi_pdf');
-    if (t) { t.disabled = !siapN || siapN < halaman.length; t.textContent = halaman.length ? 'Buat PDF bertanda (' + halaman.length + ' halaman)' : 'Buat PDF bertanda'; }
+    if ($('#pi_teks')) $('#pi_teks').hidden = !siapN;
+    if (t) {
+      var fmt = opsiP ? opsiP.format : 'PDF', tanda = opsiP ? opsiP.tanda : true;
+      t.disabled = !siapN || siapN < halaman.length;
+      t.textContent = 'Buat ' + fmt + (tanda ? ' bertanda' : '') + (halaman.length ? ' (' + halaman.length + ' halaman' + (fmt !== 'PDF' && halaman.length > 1 ? (opsiP && opsiP.gabung ? ' → 1 gambar' : ' → ' + halaman.length + ' gambar') : '') + ')' : '');
+    }
   }
   function namaFilter(k) { var f = FILTER.filter(function (x) { return x[0] === k; })[0]; return f ? f[1] : k; }
+
+  /** 1.51: pindai teks (OCR) lewat Asisten AI portal — halaman dikirim satu per satu (diperkecil ±2000 px), gambar tidak disimpan. */
+  function ambilTeks(kanvas, judul) {
+    var lb = P.lembar({ judul: judul, isi: '<p class="mute kecil" id="ot_s">Membaca teks… (halaman 1/' + kanvas.length + ')</p><textarea id="ot_t" class="ot-teks" rows="14" placeholder="Teks muncul di sini"></textarea>' +
+      '<div class="baris"><button class="btn utama" id="ot_salin" disabled>Salin</button><button class="btn" id="ot_bagi" disabled>Bagikan</button><button class="btn" id="ot_txt" disabled>Simpan .txt</button></div>' +
+      '<p class="kecil mute">Dibaca oleh Asisten AI portal. Periksa kembali angka & nama penting sebelum dipakai.</p>' });
+    var hasil = [], ta = $('#ot_t', lb.root), st = $('#ot_s', lb.root);
+    var selesai = function () {
+      st.textContent = 'Selesai · ' + kanvas.length + ' halaman. Teks bisa diedit sebelum disalin.';
+      ['#ot_salin', '#ot_bagi', '#ot_txt'].forEach(function (id) { $(id, lb.root).disabled = false; });
+    };
+    kanvas.reduce(function (p, cv, i) {
+      return p.then(function () {
+        st.textContent = 'Membaca teks… (halaman ' + (i + 1) + '/' + kanvas.length + ')';
+        var k = Math.min(1, 2000 / Math.max(cv.width, cv.height)), kc = k < 1 ? perkecil(cv, Math.round(cv.width * k), Math.round(cv.height * k)) : cv;
+        return P.api('bukti', { aksi: 'teks', gambar: kc.toDataURL('image/jpeg', 0.85) }).then(function (r) {
+          hasil.push((kanvas.length > 1 ? '— Halaman ' + (i + 1) + ' —\n' : '') + r.teks); ta.value = hasil.join('\n\n');
+        });
+      });
+    }, Promise.resolve()).then(selesai, function (e) { st.innerHTML = '<span class="pesan galat">' + esc(e.pesan || e.message || 'Gagal membaca teks.') + '</span>'; if (hasil.length) selesai(); });
+    $('#ot_salin', lb.root).onclick = function () {
+      var t = ta.value; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { P.toast('Teks disalin.'); }, function () { ta.select(); document.execCommand('copy'); P.toast('Teks disalin.'); });
+    };
+    $('#ot_bagi', lb.root).onclick = function () { if (navigator.share) navigator.share({ text: ta.value }).catch(function () {}); else $('#ot_salin', lb.root).onclick(); };
+    $('#ot_txt', lb.root).onclick = function () { A.unduhBlob('SIPINDAI-teks-' + waktuKini().iso.replace(/\D/g, '').slice(0, 12) + '.txt', new Blob([ta.value], { type: 'text/plain;charset=utf-8' })); };
+  }
 
   /** Lembar pengatur: geser 4 sudut (dengan kaca pembesar) → luruskan → pilih filter → simpan halaman. */
   function aturHalaman(asal, indeks) {
@@ -573,7 +773,7 @@
       $('#pi_oto', lb.root).onclick = function () { sudut = autoSudut(asal); gambar(); };
       $('#pi_full', lb.root).onclick = function () { sudut = [[0, 0], [asal.width, 0], [asal.width, asal.height], [0, asal.height]]; gambar(); };
       $('#pi_putar', lb.root).onclick = function () { asal = putar90(asal); sudut = autoSudut(asal); langkahSudut(); };
-      $('#pi_lurus', lb.root).onclick = function () { lurus = luruskan(asal, sudut, 1754); langkahFilter(); };
+      $('#pi_lurus', lb.root).onclick = function () { lurus = luruskan(asal, sudut, pxMutu()); langkahFilter(); };
     }
     function langkahFilter() {
       lb.bd.innerHTML = '<div class="pi-filter">' + FILTER.map(function (f) { return '<button class="btn kecil' + (f[0] === filterKini ? ' utama' : '') + '" data-f="' + f[0] + '">' + esc(f[1]) + '</button>'; }).join('') + '</div>' +
@@ -716,17 +916,35 @@
     oc.putImageData(od, 0, 0); return out;
   }
 
-  /** Filter: ASLI, TINGKAT (ratakan bayangan & putihkan kertas), ABU, HP (ambang adaptif Bradley), TINTA (hapus tinta berwarna). */
+  /** Pertajam (unsharp mask): tepi tulisan diperkuat — rata-rata kotak (2r+1)² dikurangkan dari piksel. */
+  function tajamkan(d, w, h, kuat, r) {
+    var n = w * h, tmp = new Float32Array(n), blur = new Float32Array(n), c, x, y, s, a, b;
+    for (c = 0; c < 3; c++) {
+      for (y = 0; y < h; y++) { // horizontal
+        var o = y * w; s = 0;
+        for (x = -r; x <= r; x++) s += d[(o + Math.min(w - 1, Math.max(0, x))) * 4 + c];
+        for (x = 0; x < w; x++) { tmp[o + x] = s; a = Math.max(0, x - r); b = Math.min(w - 1, x + r + 1); s += d[(o + b) * 4 + c] - d[(o + a) * 4 + c]; }
+      }
+      var k = 1 / ((2 * r + 1) * (2 * r + 1));
+      for (x = 0; x < w; x++) { // vertikal
+        s = 0; for (y = -r; y <= r; y++) s += tmp[Math.min(h - 1, Math.max(0, y)) * w + x];
+        for (y = 0; y < h; y++) { blur[y * w + x] = s * k; a = Math.max(0, y - r); b = Math.min(h - 1, y + r + 1); s += tmp[b * w + x] - tmp[a * w + x]; }
+      }
+      for (var i = 0; i < n; i++) { var v = d[i * 4 + c]; d[i * 4 + c] = v + kuat * (v - blur[i]); }
+    }
+  }
+  /** Filter: ASLI, TINGKAT (ratakan bayangan, putihkan kertas, pertegas & pertajam tulisan), ABU, HP (ambang adaptif Bradley), TINTA (hapus tinta berwarna). */
   function saring(src, jenis) {
     var w = src.width, h = src.height, out = document.createElement('canvas'); out.width = w; out.height = h;
     var oc = out.getContext('2d'); oc.drawImage(src, 0, 0);
-    if (jenis === 'ASLI') return out;
-    var img = oc.getImageData(0, 0, w, h), d = img.data, n = w * h, i;
+    var img = oc.getImageData(0, 0, w, h), d = img.data, n = w * h, i, c, rT = Math.max(1, Math.round(Math.max(w, h) / 1400));
+    if (jenis === 'ASLI') { tajamkan(d, w, h, 0.45, rT); oc.putImageData(img, 0, 0); return out; }   // 1.50.4: asli tetap sedikit dipertajam
     // latar (bayangan & warna kertas) dari gambar yang diperkecil lalu diperbesar → dibagi supaya kertas jadi putih rata
     var kecil = perkecil(src, Math.max(4, Math.round(w / 40)), Math.max(4, Math.round(h / 40)));
     var bgc = document.createElement('canvas'); bgc.width = w; bgc.height = h; var bx = bgc.getContext('2d'); bx.imageSmoothingQuality = 'high'; bx.drawImage(kecil, 0, 0, w, h);
     var bg = bx.getImageData(0, 0, w, h).data;
-    for (i = 0; i < n * 4; i += 4) for (var c = 0; c < 3; c++) d[i + c] = Math.min(255, d[i + c] * 255 / Math.max(40, bg[i + c] * 1.02));
+    for (i = 0; i < n * 4; i += 4) for (c = 0; c < 3; c++) d[i + c] = Math.min(255, d[i + c] * 255 / Math.max(40, bg[i + c] * 1.02));
+    tajamkan(d, w, h, jenis === 'HP' ? 0.6 : 0.9, rT);
     if (jenis === 'TINTA') {
       for (i = 0; i < n * 4; i += 4) {
         var r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), s = mx ? (mx - mn) / mx : 0;
@@ -744,19 +962,43 @@
           var sum = ii[(y2 + 1) * (w + 1) + x2 + 1] - ii[y1 * (w + 1) + x2 + 1] - ii[(y2 + 1) * (w + 1) + x1] + ii[y1 * (w + 1) + x1];
           var v = gr[y * w + x] * cnt < sum * (1 - T) ? 0 : 255, j = (y * w + x) * 4; d[j] = d[j + 1] = d[j + 2] = v;
         }
-      } else for (i = 0; i < n; i++) { var q = Math.min(255, Math.max(0, (gr[i] - 20) * 1.12)); d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = q; }
-    } else { // TINGKAT / TINTA: sedikit kontras
-      for (i = 0; i < n * 4; i += 4) for (c = 0; c < 3; c++) d[i + c] = Math.min(255, Math.max(0, (d[i + c] - 128) * 1.12 + 136));
+      } else { var ku = kurvaDari(d, n); for (i = 0; i < n; i++) { var q = ku[gr[i]]; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = q; } }
+    } else { // TINGKAT / TINTA: kertas putih bersih, tulisan lebih hitam (kurva), warna stempel tetap
+      var kv = kurvaDari(d, n); for (i = 0; i < n * 4; i += 4) for (c = 0; c < 3; c++) d[i + c] = kv[d[i + c]];
     }
     oc.putImageData(img, 0, 0); return out;
   }
+  /** Kurva tingkatkan (menyesuaikan gambar): ≥ 232 jadi putih; tinta tergelap (persentil 1,5%) ditarik ke hitam —
+   *  foto yang agak buram/pucat jadi tegas, dokumen yang sudah tajam hampir tidak berubah. */
+  function kurvaDari(d, n) {
+    var hist = new Uint32Array(256), i, langkah = Math.max(1, Math.floor(n / 250000));
+    for (i = 0; i < n; i += langkah) { var j = i * 4, l = (d[j] * 0.299 + d[j + 1] * 0.587 + d[j + 2] * 0.114) | 0; hist[l < 0 ? 0 : l > 255 ? 255 : l]++; }
+    var tot = 0; for (i = 0; i < 256; i++) tot += hist[i];
+    var kum = 0, p = 0; for (i = 0; i < 256; i++) { kum += hist[i]; if (kum >= tot * 0.015) { p = i; break; } }
+    var lo = Math.min(170, Math.max(0, p - 25)), t = new Uint8ClampedArray(256);
+    for (var v = 0; v < 256; v++) t[v] = v >= 232 ? 255 : v <= lo ? 0 : Math.round(255 * Math.pow((v - lo) / (232 - lo), 1.35));
+    return t;
+  }
 
-  /** Susun halaman PDF: gambar dokumen + kaki bertanda (SIPINDAI, merek, pengambil, waktu, kode, hal, QR). */
-  function susunHalaman(h, i, n, m, qr, logo) {
-    var s = 6, kaki = 15, marg = 7, uk = m.ukuran;
+  /** Ukuran halaman (mm) untuk kertas & gambar. */
+  function ukuranHalaman(h, uk, kakiMm, margMm) {
     var wmm = uk === 'F4' ? 215 : 210, hmm = uk === 'F4' ? 330 : 297;
-    if (uk === 'SESUAI') hmm = Math.round(wmm * h.height / h.width) + kaki + marg;
-    var cv = document.createElement('canvas'); cv.width = wmm * s; cv.height = hmm * s;
+    if (uk === 'SESUAI') hmm = Math.round((wmm - margMm * 2) * h.height / h.width) + kakiMm + margMm * 2;
+    return [wmm, hmm];
+  }
+  /** Halaman tanpa tanda: Sesuai gambar = gambar apa adanya; A4/F4 = gambar di tengah kertas putih. */
+  function susunPolos(h, m) {
+    if (m.ukuran === 'SESUAI') return h;
+    var s = m.s, marg = 5, uk = ukuranHalaman(h, m.ukuran, 0, marg), cv = document.createElement('canvas'); cv.width = Math.round(uk[0] * s); cv.height = Math.round(uk[1] * s);
+    var c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height);
+    var aw = (uk[0] - marg * 2) * s, ah = (uk[1] - marg * 2) * s, k = Math.min(aw / h.width, ah / h.height), dw = h.width * k, dh = h.height * k;
+    c.imageSmoothingQuality = 'high'; c.drawImage(h, marg * s + (aw - dw) / 2, marg * s + (ah - dh) / 2, dw, dh);
+    return cv;
+  }
+  /** Susun halaman bertanda: gambar dokumen + kaki (SIPINDAI, merek, pengambil, waktu, kode, hal, QR). */
+  function susunHalaman(h, i, n, m, qr, logo) {
+    var s = m.s, kaki = 15, marg = 7, uk = ukuranHalaman(h, m.ukuran, kaki + 3, marg), wmm = uk[0], hmm = uk[1];
+    var cv = document.createElement('canvas'); cv.width = Math.round(wmm * s); cv.height = Math.round(hmm * s);
     var c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height);
     var aw = (wmm - marg * 2) * s, ah = (hmm - marg - kaki - 3) * s, k = Math.min(aw / h.width, ah / h.height), dw = h.width * k, dh = h.height * k;
     c.imageSmoothingQuality = 'high'; c.drawImage(h, marg * s + (aw - dw) / 2, marg * s + (ah - dh) / 2, dw, dh);
@@ -773,34 +1015,98 @@
     c.fillText('Kode keaslian ' + m.kode + ' · Halaman ' + (i + 1) + '/' + n + ' · cek: ' + urlCek('').replace(/^https?:\/\//, ''), x, y0 + 12 * s);
     return cv;
   }
-  function buatPdf(s) {
+  /** 1.50.4: hasil PDF / JPG / PNG, dengan atau tanpa tanda keaslian. Tanpa tanda = tidak didaftarkan (tidak ada kode). */
+  function buatHasil(s) {
     if (!halaman.length) return;
-    var el = $('#pi_hasil'); el.innerHTML = '<div class="kartu"><div class="kerangka"></div><p class="mute">Menyusun PDF…</p></div>';
-    var kode = kodeBaru(), w = waktuKini(), judul = $('#pi_judul').value.trim(), kat = $('#pi_kat').value, cat = $('#pi_cat').value.trim(), uk = $('#pi_uk').value;
-    var m = { kode: kode, waktu: w, merk: s.merk, ukuran: uk, siapa: (s.saya.panggilan || s.saya.nama || '-') + (s.saya.divisi ? ' · ' + s.saya.divisi : '') };
-    Promise.all([qrKanvas(urlCek(kode)), muatGambarUrl(s.logo), document.fonts ? document.fonts.ready : null]).then(function (a) {
-      var kan = halaman.map(function (h, i) { return susunHalaman(h.hasil, i, halaman.length, m, a[0], a[1]); });
-      var jp = kan.map(function (cv) {
-        return keBlob(cv, 'image/jpeg', 0.85).then(function (b) { return b.arrayBuffer().then(function (ab) { return { data: new Uint8Array(ab), wpx: cv.width, hpx: cv.height, wmm: cv.width / 6, hmm: cv.height / 6 }; }); });
-      });
-      return Promise.all(jp).then(function (hs) {
-        var pdf = P.kartuAlat.pdfDari(hs);
-        return sha256Hex(pdf).then(function (sha) {
-          var muatan = { kode: kode, jenis: 'DOKUMEN', kategori: kat, judul: judul, catatan: cat, waktu: w.iso, waktu_sumber: w.sumber, lat: lok.lat, lng: lok.lng, akurasi: lok.akurasi, alamat: lok.alamat, wilayah: lok.wilayah,
-            halaman: kan.length, sha256: sha, dhash: kan.map(dhash).join(','), ukuran: pdf.size };
-          return daftar(muatan).then(function (d) {
-            var nama = 'SIPINDAI-' + kode + '.pdf';
-            var st = d.ok ? '<span class="lencana hijau">Terdaftar · ' + esc(kode) + '</span>' : d.antre ? '<span class="lencana kuning">Menunggu internet · ' + esc(kode) + '</span>' : '<span class="lencana merah">Gagal didaftarkan</span>';
-            el.innerHTML = '<div class="kartu"><div class="antara"><b>' + esc(judul || 'Dokumen') + ' · ' + kan.length + ' halaman · ' + Math.round(pdf.size / 1024) + ' KB</b>' + st + '</div>' + (d.galat ? '<p class="pesan galat">' + esc(d.galat.pesan || '') + '</p>' : '') +
-              '<img class="bk-pratinjau" alt="Halaman pertama" src="' + kan[0].toDataURL('image/jpeg', 0.6) + '">' +
-              '<div class="baris"><button class="btn utama" id="pi_bagi">Bagikan PDF</button><button class="btn" id="pi_unduh">Unduh PDF</button><a class="btn" href="#/bukti/' + esc(kode) + '">Cek keaslian</a></div></div>';
-            $('#pi_unduh').onclick = function () { A.unduhBlob(nama, pdf); };
-            $('#pi_bagi').onclick = function () { bagikan(pdf, nama, (judul || kat) + '\nKode keaslian ' + kode + ' — ' + urlCek(kode)); };
-            tulisAntre();
-          });
+    var fmt = opsiP.format, tanda = opsiP.tanda, mt = MUTU[opsiP.mutu] || MUTU.TINGGI;
+    var el = $('#pi_hasil'); el.innerHTML = '<div class="kartu"><div class="kerangka"></div><p class="mute">Menyusun ' + fmt + '…</p></div>';
+    var kode = tanda ? kodeBaru() : '', w = waktuKini(), judul = $('#pi_judul').value.trim(), kat = $('#pi_kat').value, cat = $('#pi_cat').value.trim();
+    var m = { kode: kode, waktu: w, merk: s.merk, ukuran: opsiP.kertas, s: mt.s, siapa: (s.saya.panggilan || s.saya.nama || '-') + (s.saya.divisi ? ' · ' + s.saya.divisi : '') };
+    var dasar = (judul ? judul.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 40) : 'SIPINDAI') + (kode ? '-' + kode : '-' + w.iso.slice(0, 10) + '-' + w.iso.slice(11, 16).replace(':', ''));
+    Promise.all([tanda ? qrKanvas(urlCek(kode)) : null, tanda ? muatGambarUrl(s.logo) : null, document.fonts ? document.fonts.ready : null]).then(function (a) {
+      var kan = halaman.map(function (h, i) { return tanda ? susunHalaman(h.hasil, i, halaman.length, m, a[0], a[1]) : susunPolos(h.hasil, m); });
+      var nHal = kan.length;
+      if (fmt !== 'PDF' && opsiP.gabung && kan.length > 1) kan = [gabungGambar(kan)];   // 1.50.4: semua halaman jadi satu gambar panjang
+      var mime = fmt === 'PNG' ? 'image/png' : 'image/jpeg';
+      return Promise.all(kan.map(function (cv) { return keBlob(cv, mime, mt.q); })).then(function (blobs) {
+        var berkas;
+        if (fmt === 'PDF') {
+          return Promise.all(blobs.map(function (b, i) { return b.arrayBuffer().then(function (ab) { return { data: new Uint8Array(ab), wpx: kan[i].width, hpx: kan[i].height, wmm: kan[i].width / mt.s, hmm: kan[i].height / mt.s }; }); }))
+            .then(function (hs) { return [{ nama: dasar + '.pdf', blob: P.kartuAlat.pdfDari(hs) }]; });
+        }
+        berkas = blobs.map(function (b, i) { return { nama: dasar + (blobs.length > 1 ? '-hal' + (i + 1) : '') + '.' + fmt.toLowerCase(), blob: b }; });
+        return berkas;
+      }).then(function (berkas) {
+        var total = berkas.reduce(function (t, b) { return t + b.blob.size; }, 0);
+        var daftarkan = !tanda ? Promise.resolve(null) : Promise.all(berkas.map(function (b) { return sha256Hex(b.blob); })).then(function (shas) {
+          return daftar({ kode: kode, jenis: 'DOKUMEN', kategori: kat, judul: judul, catatan: cat, waktu: w.iso, waktu_sumber: w.sumber, lat: lok.lat, lng: lok.lng, akurasi: lok.akurasi, alamat: lok.alamat, wilayah: lok.wilayah,
+            halaman: nHal, sha256: shas.join(','), dhash: kan.map(dhash).join(','), ukuran: total });
+        });
+        return daftarkan.then(function (d) {
+          var st = !tanda ? '<span class="lencana">Tanpa tanda</span>' : d.ok ? '<span class="lencana hijau">Terdaftar · ' + esc(kode) + '</span>' : d.antre ? '<span class="lencana kuning">Menunggu internet · ' + esc(kode) + '</span>' : '<span class="lencana merah">Gagal didaftarkan</span>';
+          var banyak = berkas.length > 1;
+          el.innerHTML = '<div class="kartu"><div class="antara"><b>' + esc(judul || 'Dokumen') + ' · ' + nHal + ' halaman · ' + fmt + (fmt !== 'PDF' && nHal > 1 ? (kan.length === 1 ? ' (1 gambar)' : ' (' + kan.length + ' gambar)') : '') + ' · ' + (total > 1048576 ? (total / 1048576).toFixed(1) + ' MB' : Math.round(total / 1024) + ' KB') + '</b>' + st + '</div>' + (d && d.galat ? '<p class="pesan galat">' + esc(d.galat.pesan || '') + '</p>' : '') +
+            '<img class="bk-pratinjau" alt="Halaman pertama" src="' + gambarMini(kan[0], 720) + '">' +
+            '<div class="baris"><button class="btn utama" id="pi_bagi">Bagikan' + (banyak ? ' ' + berkas.length + ' gambar' : '') + '</button><button class="btn" id="pi_unduh">Unduh' + (banyak ? ' semua' : '') + '</button>' +
+            (tanda ? '<a class="btn" href="#/bukti/' + esc(kode) + '">Cek keaslian</a>' : '') + '</div></div>';
+          $('#pi_unduh').onclick = function () { berkas.forEach(function (b, i) { setTimeout(function () { A.unduhBlob(b.nama, b.blob); }, i * 400); }); };
+          $('#pi_bagi').onclick = function () { bagikanBanyak(berkas, (judul || kat) + (tanda ? '\nKode keaslian ' + kode + ' — ' + urlCek(kode) : '')); };
+          tulisAntre();
         });
       });
-    }).catch(function (e) { el.innerHTML = '<div class="pesan galat">' + esc(e.message || e.pesan || 'PDF gagal dibuat.') + '</div>'; });
+    }).catch(function (e) { el.innerHTML = '<div class="pesan galat">' + esc(e.message || e.pesan || 'Hasil gagal dibuat.') + '</div>'; });
+  }
+  /** Susun halaman ke bawah jadi satu gambar (jarak abu-abu tipis). Luas dibatasi ±16 juta piksel supaya aman di iPhone. */
+  function gabungGambar(kan) {
+    var lebar = Math.max.apply(null, kan.map(function (c) { return c.width; })), jarak = Math.round(lebar * 0.012);
+    var tinggi = kan.reduce(function (t, c) { return t + Math.round(c.height * lebar / c.width); }, 0) + jarak * (kan.length - 1);
+    var k = Math.min(1, Math.sqrt(16000000 / (lebar * tinggi)));
+    var out = document.createElement('canvas'); out.width = Math.round(lebar * k); out.height = Math.round(tinggi * k);
+    var c = out.getContext('2d'); c.fillStyle = '#d1d5db'; c.fillRect(0, 0, out.width, out.height); c.imageSmoothingQuality = 'high';
+    var y = 0; kan.forEach(function (cv) { var h = Math.round(cv.height * lebar / cv.width * k); c.drawImage(cv, 0, Math.round(y), out.width, h); y += h + jarak * k; });
+    return out;
+  }
+  function bagikanBanyak(berkas, teks) {
+    var fs = berkas.map(function (b) { return new File([b.blob], b.nama, { type: b.blob.type }); });
+    if (navigator.canShare && navigator.canShare({ files: fs })) navigator.share({ files: fs, text: teks }).catch(function () {});
+    else { berkas.forEach(function (b, i) { setTimeout(function () { A.unduhBlob(b.nama, b.blob); }, i * 400); }); P.toast('Berkas diunduh. Bagikan dari galeri/berkas HP.'); }
+  }
+
+  /** 1.50.4: lembar Atur (Admin) — semua pengaturan SIFOTO & SIPINDAI di satu tempat. */
+  function aturBukti(fokus) {
+    var s = siap || {}, v = s.atur || {};
+    var pil = function (k, label, daftar, ket) { return '<label class="f"><span>' + esc(label) + '</span>' + pilihan('ab_' + k, daftar, String(v[k] || '').toUpperCase() || daftar[0][0]) + (ket ? '<small class="mute">' + esc(ket) + '</small>' : '') + '</label>'; };
+    var tks = function (k, label, ph, ket) { return '<label class="f"><span>' + esc(label) + '</span><input id="ab_' + k + '" value="' + esc(v[k] || '') + '" placeholder="' + esc(ph || '') + '">' + (ket ? '<small class="mute">' + esc(ket) + '</small>' : '') + '</label>'; };
+    var YT = [['YA', 'Ya'], ['TIDAK', 'Tidak']];
+    var lb = P.lembar({ judul: 'Atur SIFOTO & SIPINDAI', isi:
+      '<h3 class="ab-h" id="ab_umum">Umum (foto & dokumen)</h3>' +
+      pil('BUKTI_AKTIF', 'Aktifkan SIFOTO & SIPINDAI', YT) +
+      tks('BUKTI_MERK', 'Teks merek pada tanda', s.merk || 'nama SPPG', 'Kosong = nama SPPG.') +
+      pil('BUKTI_LOGO', 'Logo SPPG pada tanda', [['YA', 'Tampilkan logo'], ['TIDAK', 'Teks merek saja']]) +
+      tks('BUKTI_KATEGORI', 'Jenis foto/dokumen (pisahkan koma)', 'Barang masuk,Kendala,…') +
+      tks('BUKTI_PERAN', 'Peran yang boleh memakai', 'kosong = semua akun aktif', 'Kode peran dipisah koma, mis. ADMIN,KEPALA,RELAWAN.') +
+      '<h3 class="ab-h" id="ab_foto">SIFOTO · foto bukti</h3>' +
+      pil('BUKTI_GAYA', 'Gaya pita tanda', [['GELAP', 'Gelap transparan'], ['TERANG', 'Putih']]) +
+      pil('BUKTI_ALAMAT', 'Alamat pada tanda', [['LENGKAP', 'Lengkap'], ['WILAYAH', 'Desa/kecamatan saja'], ['TIDAK', 'Tidak ditampilkan']]) +
+      pil('BUKTI_SIMPAN_OTOMATIS', 'Simpan setiap foto ke HP', [['TIDAK', 'Tidak — kumpulkan dulu, lalu Bagikan/Simpan semua'], ['YA', 'Ya — langsung unduh setiap jepret']]) +
+      '<h3 class="ab-h" id="ab_pindai">SIPINDAI · pindai dokumen</h3>' +
+      pil('BUKTI_PINDAI_TANDA', 'Tanda keaslian pada hasil', [['PILIH_YA', 'Bisa dipilih pengguna · bawaan pakai tanda'], ['PILIH_TIDAK', 'Bisa dipilih pengguna · bawaan tanpa tanda'], ['SELALU', 'Selalu pakai tanda'], ['TIDAK', 'Tidak pernah pakai tanda']], 'Tanpa tanda = hasil pindai biasa tanpa kode, tidak tercatat dan tidak bisa dicek keasliannya.') +
+      pil('BUKTI_PINDAI_FORMAT', 'Format hasil bawaan', FORMAT, 'Pengguna tetap bisa memilih PDF, JPG, atau PNG.') +
+      pil('BUKTI_PINDAI_MUTU', 'Resolusi hasil', [['TINGGI', MUTU.TINGGI.nama + ' · disarankan'], ['STANDAR', MUTU.STANDAR.nama + ' · berkas kecil'], ['SANGAT_TINGGI', MUTU.SANGAT_TINGGI.nama + ' · berkas besar']]) +
+      pil('BUKTI_PINDAI_FILTER', 'Filter bawaan', FILTER) +
+      pil('BUKTI_PINDAI_KERTAS', 'Ukuran kertas bawaan', KERTAS) +
+      '<p class="kecil"><a href="#/pengaturan/lanjutan" id="ab_semua">Buka di Semua pengaturan</a></p>',
+      tombol: [{ label: 'Batal', klik: function (l) { l.tutup(); } }, { label: 'Simpan', kelas: 'utama', klik: function (l, b) {
+        var nilai = {};
+        $$('[id^="ab_BUKTI_"]', l.root).forEach(function (x) { nilai[x.id.slice(3)] = x.value.trim(); });
+        P.api('pengaturanSimpan', { nilai: nilai }).then(function () {
+          l.tutup(); P.toast('Pengaturan SIFOTO & SIPINDAI tersimpan.');
+          siap = null; try { localStorage.removeItem('pindaiOpsi'); } catch (e) {}
+          var mn = document.querySelector('main'); if (mn && /#\/sipindai/.test(location.hash)) vSipindai(mn); else if (mn && /#\/sifoto/.test(location.hash)) vSifoto(mn);
+        }, P.galat);
+      } }] });
+    var ab = $('#ab_semua', lb.root); if (ab) ab.onclick = function () { try { sessionStorage.setItem('plCari', 'SIFOTO'); } catch (e) {} lb.tutup(); };
+    var f = $('#ab_' + (fokus || 'umum'), lb.root); if (f && f.scrollIntoView) setTimeout(function () { f.scrollIntoView({ block: 'start' }); }, 60);
   }
 
   // ================= CEK KEASLIAN (publik) =================
@@ -821,6 +1127,19 @@
       if (!r.ada) { h.innerHTML = '<div class="pesan galat"><b>Kode tidak terdaftar.</b> Foto/dokumen ini tidak tercatat di ' + esc(r.sppg || 'portal') + '. Periksa kembali kodenya.</div>'; return; }
       var cocok = { PERSIS: ['sukses', 'Berkas ASLI — sama persis dengan yang didaftarkan.'], MIRIP: ['sukses', 'Gambar COCOK — sudah dikompres atau diperkecil (mis. terkirim lewat WhatsApp), isinya sama.'],
         RAGU: ['', 'Mirip sebagian. Periksa tanda waktu, nama, dan isi dengan teliti.'], BEDA: ['galat', 'Gambar TIDAK COCOK dengan catatan. Kemungkinan sudah diedit, atau bukan berkas aslinya.'] }[r.cocok];
+      if (r.jenis === 'LAPORAN') {   // 1.51: laporan daftar periksa (SIPERIKSA)
+        var kt = { TEPAT: 'Tepat waktu', TERLAMBAT: 'Terlambat', DI_LUAR_JADWAL: 'Di luar jadwal' }[r.ketepatan] || '';
+        h.innerHTML = (r.status === 'DICABUT' ? '<div class="pesan galat"><b>Laporan ini sudah dibatalkan.</b> ' + esc(r.alasan_cabut || '') + '</div>' : '<div class="pesan sukses"><b>Laporan terdaftar</b> di ' + esc(r.sppg) + '.</div>') +
+          (cocok ? '<div class="pesan ' + cocok[0] + '">' + esc(cocok[1]) + '</div>' : '<p class="mute kecil">Unggah foto atau gambar laporannya untuk memastikan tidak diubah.</p>') +
+          A.tabel(['', ''], [['Kode', esc(r.kode)], ['Daftar periksa', esc(r.judul)], ['Waktu', esc(r.waktu + ' WIB' + (r.waktu_sumber === 'HP' ? ' (jam HP)' : ''))],
+            r.slot ? ['Jadwal', esc(String(r.slot).slice(11, 16) + (kt ? ' · ' + kt : ''))] : ['Jadwal', esc(kt)], ['Petugas', esc(r.nama + (r.divisi ? ' · ' + r.divisi : ''))],
+            ['Temuan', r.masalah ? '<b style="color:#b91c1c">' + r.masalah + '</b>' : 'Tidak ada'], r.catatan ? ['Catatan', esc(r.catatan)] : null].filter(Boolean)) +
+          '<h3 style="margin:14px 0 6px">Isian</h3>' + A.tabel(['Langkah', 'Hasil'], (r.isian || []).map(function (i) {
+            var v = i.jenis === 'FOTO' ? (i.foto || 0) + ' foto' : i.jenis === 'YATIDAK' ? (i.nilai === 'YA' ? 'Ya' : i.nilai === 'TIDAK' ? 'Tidak' : '—') : (i.nilai || '—');
+            return [esc(i.judul), (i.masalah ? '<b style="color:#b91c1c">' + esc(v) + ' · temuan</b>' : esc(v))];
+          }));
+        return;
+      }
       h.innerHTML = (r.status === 'DICABUT' ? '<div class="pesan galat"><b>Kode ini sudah dibatalkan.</b> ' + esc(r.alasan_cabut || '') + '</div>' : '<div class="pesan sukses"><b>Kode terdaftar</b> di ' + esc(r.sppg) + '.</div>') +
         (cocok ? '<div class="pesan ' + cocok[0] + '">' + esc(cocok[1]) + '</div>' : '<p class="mute kecil">Unggah foto/PDF-nya untuk memastikan isinya tidak diubah.</p>') +
         A.tabel(['', ''], [['Kode', esc(r.kode)], ['Jenis', esc((r.jenis === 'DOKUMEN' ? 'Dokumen (SIPINDAI)' : 'Foto (SIFOTO)') + (r.kategori ? ' · ' + r.kategori : ''))],
@@ -880,7 +1199,11 @@
   // ---------------- rute & Beranda ----------------
   P.RUTE.sifoto = vSifoto;
   P.RUTE.sipindai = vSipindai;
-  window.addEventListener('hashchange', function () { if (!/^#\/(sifoto|sipindai)/.test(location.hash)) berhentiLokasi(); });
+  window.addEventListener('hashchange', function () { if (!/^#\/(sifoto|sipindai|periksa)/.test(location.hash)) berhentiLokasi(); });
   window.addEventListener('online', function () { kirimAntrean(); });
-  P.buktiAlat = { deteksiDokumen: deteksiDokumen, autoSudut: autoSudut, luruskan: luruskan, saring: saring, dhash: dhash, kodeBaru: kodeBaru, homografi: homografi, gambarTanda: gambarTanda, susunHalaman: susunHalaman };
+  P.buktiAlat = { siapkan: siapkan, bukaKamera: bukaKamera, waktuKini: waktuKini, sha256Hex: sha256Hex, qrKanvas: qrKanvas, keBlob: keBlob, gambarMini: gambarMini, muatGambarUrl: muatGambarUrl,
+    keKanvas: keKanvas, muatGambarBerkas: muatGambarBerkas, mulaiLokasi: mulaiLokasi, berhentiLokasi: berhentiLokasi, lokasi: function () { return Object.assign({}, lok); }, urlCek: urlCek,
+    huruf: huruf, bungkus: bungkus, bulat: bulat, bagikan: bagikan, bagikanBanyak: bagikanBanyak, olahFoto: olahFoto, gayaFoto: gayaFoto, disunting: disunting, panelGaya: panelGaya, pratinjauGaya: pratinjauGaya,
+    perkecil: perkecil, ambilTeks: ambilTeks, buatKolase: buatKolase,
+    deteksiDokumen: deteksiDokumen, autoSudut: autoSudut, luruskan: luruskan, saring: saring, dhash: dhash, kodeBaru: kodeBaru, homografi: homografi, gambarTanda: gambarTanda, susunHalaman: susunHalaman };
 })(window.Portal);

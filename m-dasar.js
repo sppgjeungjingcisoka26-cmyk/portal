@@ -251,6 +251,7 @@
     if (s.petugas) a.push(['#/kehadiran/pindai', 'kehadiran', 'Pindai absen']);
     if (s.relawan) a.push(['#/kehadiran/kartusaya', 'kehadiran', 'Kartu absen saya']);
     if (s.pic) a.push(['#/penerima/penerimaan', 'penerima', 'Konfirmasi penerimaan']);
+    if (s.periksa) a.push(['#/periksa', 'periksa', 'Daftar periksa']); // 1.51
     if (s.bukti) { a.push(['#/sifoto', 'kamera', 'Foto bukti']); a.push(['#/sipindai', 'pindai', 'Pindai dokumen']); } // 1.50
     if (h('MENU').cakupan === 'SEMUA' && h('MENU').tingkat) a.push(['#/menu/kalender', 'menu', ubah('MENU') ? 'Rencana menu' : 'Menu minggu ini']);
     if (h('MENU').tingkat && /CHEF|AHLI_GIZI|ADMIN/.test((s.peran || []).map(function (p) { return p.kode; }).join())) a.push(['#/menu/hariini', 'menu', 'Menu & resep hari ini']);

@@ -1551,3 +1551,60 @@ body.kam-buka{overflow:hidden}
 .ca-tombol.nyala{border-color:#1f9d55;background:rgba(31,157,85,.08)}
 .ca-tombol.nyala span{color:#1f9d55}
 .ca-tombol:disabled{opacity:.5}
+/* 1.50.4: lembar Atur SIFOTO & SIPINDAI */
+.ab-h{font-size:15px;margin:18px 0 6px;padding-top:10px;border-top:1px solid var(--garis,#e5e7eb)}
+.ab-h:first-child{margin-top:0;border-top:0;padding-top:0}
+.f small.mute{display:block;margin-top:3px;font-size:12px;line-height:1.35}
+/* 1.51: panel Gaya kamera SIFOTO */
+.kam-panel{position:absolute;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 150px);z-index:5;background:rgba(17,24,39,.92);color:#fff;border-radius:16px;padding:12px;max-height:60vh;overflow:auto;backdrop-filter:blur(6px)}
+.kp-efek{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}
+.kp-efek .kam-btn{flex:0 0 auto;height:34px;font-size:13px}
+.kam-btn.nyala{background:#f4b938;color:#111}
+.kp-geser{display:block;margin:8px 0 0;font-size:13px}
+.kp-geser span{display:flex;justify-content:space-between}
+.kp-geser input{width:100%;accent-color:#f4b938}
+.kgp-baris{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center}
+.kgp-baris label{display:flex;flex-direction:column;gap:3px;font-size:12px;flex:1;min-width:130px}
+.kgp-baris select{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:10px;height:36px;padding:0 8px}
+.kgp-baris select option{color:#111}
+.kgp-baris .kam-btn{flex:1}
+.kp-ket{font-size:11px;opacity:.7;margin:8px 0 0}
+.ot-teks{width:100%;font:14px/1.45 ui-monospace,Menlo,monospace;border-radius:12px;border:1px solid var(--garis,#d8dce3);padding:10px;box-sizing:border-box}
+/* 1.51: Daftar periksa */
+.pr-kartu{display:block;text-align:left;width:100%}
+.pr-kepala{display:flex;gap:12px;align-items:center}
+.pr-ikon{flex:0 0 44px;height:44px;border-radius:12px;background:var(--latar2,#eef2f8);display:grid;place-items:center;color:var(--utama,#1e40af)}
+.pr-ikon .ikon{width:24px;height:24px}
+.pr-slot{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.pr-chip{font-size:12px;font-weight:700;border-radius:999px;padding:4px 9px;background:#f1f5f9;color:#475569;border:1px solid #e2e8f0}
+.pr-chip.SELESAI{background:#dcfce7;color:#166534;border-color:#bbf7d0}
+.pr-chip.TERLAMBAT{background:#fef3c7;color:#92400e;border-color:#fde68a}
+.pr-chip.SEKARANG{background:#1e40af;color:#fff;border-color:#1e40af;animation:prDenyut 1.6s infinite}
+.pr-chip.TERLEWAT{background:#fee2e2;color:#991b1b;border-color:#fecaca}
+@keyframes prDenyut{50%{box-shadow:0 0 0 4px rgba(30,64,175,.2)}}
+.pr-langkah{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--garis,#eef0f3)}
+.pr-langkah:last-child{border-bottom:0}
+.pr-no{flex:0 0 40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#eef2ff;color:#1e40af;font-weight:800}
+.pr-langkah.ok .pr-no{background:#dcfce7;color:#166534}
+.pr-langkah.masalah .pr-no{background:#fee2e2;color:#991b1b}
+.pr-isi{flex:1;min-width:0}
+
+.pr-foto{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.pr-foto img{width:64px;height:64px;object-fit:cover;border-radius:10px;border:1px solid #e5e7eb}
+.pr-foto .pr-tambah{width:64px;height:64px;border-radius:10px;border:2px dashed #93c5fd;background:#eff6ff;color:#1e40af;font-size:26px;font-weight:700}
+.pr-yt{display:flex;gap:8px;margin-top:8px}
+.pr-yt button{flex:1}
+.pr-yt button.pilih-ya{background:#16a34a;color:#fff;border-color:#16a34a}
+.pr-yt button.pilih-tidak{background:#dc2626;color:#fff;border-color:#dc2626}
+.pr-edit{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--garis,#eef0f3)}
+.pr-edit .pr-isi small{display:block;color:#6b7280}
+.pr-jenis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pr-jenis button{padding:12px 6px;border-radius:12px;border:1px solid var(--garis,#d8dce3);background:#fff;font-weight:700}
+.pr-jenis button.nyala{border-color:#1e40af;background:#eef2ff;color:#1e40af}
+.pr-rekap td,.pr-rekap th{font-size:13px}
+.pr-bilah{position:sticky;bottom:calc(env(safe-area-inset-bottom,0px) + 74px);z-index:3;background:var(--latar,#f6f7fb);padding:10px 0}
+.pr-chip.SEBELUM{opacity:.45;text-decoration:line-through}
+.kam-panel label{color:#fff}
+.kam-panel select{background:#1f2937!important;color:#fff!important;border:1px solid rgba(255,255,255,.3)!important;border-radius:10px;height:36px;padding:0 8px;width:100%}
+.kam-panel .kam-btn{background:rgba(255,255,255,.16);color:#fff}
+.kam-panel .kam-btn.nyala{background:#f4b938;color:#111}
