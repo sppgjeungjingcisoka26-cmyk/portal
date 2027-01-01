@@ -1,8 +1,8 @@
 {
- "versi": "1.4.9",
- "berkas": "SIPRES-1.4.9.bin",
- "ukuran": 1261008,
- "md5": "ae2b5d0cdd8408908f95ca873ee9006b",
+ "versi": "1.4.10",
+ "berkas": "SIPRES-1.4.10.bin",
+ "ukuran": 1262304,
+ "md5": "32b33e5956ea6e78eaf6fbc6a5a5a30f",
  "inti": "esp32 4.0.0",
  "papan": "ESP32 Dev Module"
 }

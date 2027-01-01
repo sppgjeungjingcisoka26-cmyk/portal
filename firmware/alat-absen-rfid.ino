@@ -47,7 +47,7 @@
 // Alamat Portal diisi otomatis saat diunduh dari Portal. Jangan diubah.
 const char* ALAMAT_API = "ISI_ALAMAT_API";
 
-const char* VERSI_PROGRAM = "1.4.9";
+const char* VERSI_PROGRAM = "1.4.10";
 const char* PENANDA = "SIPRES_PROGRAM_UMUM";
 #define PIN_SS     5
 #define PIN_RST    4
@@ -78,6 +78,8 @@ String cobaNama = "", cobaSandi = ""; bool cobaSambung = false; unsigned long tC
 unsigned long tPing = 0, tSinkron = 0, tLayar = 0, tReset = 0, tKartu = 0, tPesan = 0, tPasang = 0, tBoot = 0;
 String uidTerakhir = "";
 int jumlahAntrean = 0, hadirHariIni = -1, totalHariIni = 0;
+// 1.4.10: layar bergiliran dari Portal (jadwal masuk/pulang terdekat & pengumuman). Format "baris1~baris2|...", maks 4 layar.
+String infoA[4], infoB[4]; uint8_t jumlahInfo = 0;
 bool jamSiap = false, siaga = false, buzzerRendah = false;
 bool tidur = false, gelap = false;      // 1.4.9: tidur = tidak ada shift (dari Portal); gelap = layar mati & hemat daya
 unsigned long tBangun = 0;             // kartu/tombol menyalakan layar sebentar saat tidur
@@ -506,6 +508,12 @@ void ping() {
   if (bz != buzzerRendah) { buzzerRendah = bz; buzzer(false); simpanan.begin("sipres", false); simpanan.putBool("bzr", bz); simpanan.end(); }
   String h = ambil(jwb, "hadir"), t = ambil(jwb, "total");
   if (h.length()) { hadirHariIni = h.toInt(); totalHariIni = t.toInt(); }
+  { String li = ambil(jwb, "layarInfo"); jumlahInfo = 0;
+    while (li.length() && jumlahInfo < 4) {
+      int p = li.indexOf('|'); String sat = p < 0 ? li : li.substring(0, p); li = p < 0 ? "" : li.substring(p + 1);
+      int q = sat.indexOf('~'); infoA[jumlahInfo] = bersih(q < 0 ? sat : sat.substring(0, q)); infoB[jumlahInfo] = bersih(q < 0 ? "" : sat.substring(q + 1));
+      if (infoA[jumlahInfo].length() || infoB[jumlahInfo].length()) jumlahInfo++;
+    } }
   bool siagaBaru = ambil(jwb, "siaga") == "true";
   if (siagaBaru != siaga) { siaga = siagaBaru; layarA = ""; }
   tidur = ambil(jwb, "tidur") == "true";
@@ -527,12 +535,18 @@ void layarDiam() {
     if (!online) { tampil("MENUNGGU WIFI", wifiNama); angkaKata(K_OFF); return; }
     tampil("KODE PASANG", kodePasang.substring(0, 3) + " " + kodePasang.substring(3) + (giliran ? "  KETIK" : "  DI PORTAL")); angkaKata(K_PAS); return;
   }
-  if (siaga) { tampil("ALAT SIAGA", jam + " TUNGGU JAM"); angkaJam(dtk % 2 == 0); return; }
-  if (gelap) { tampil("ALAT TIDUR", jam + " HEMAT DAYA"); angkaJam(dtk % 2 == 0); return; }
+  if (siaga) { tampil("ALAT SIAGA", jam + " TUNGGU JAM"); return; }   // 1.4.10: layar padam, angka tidak ditulis ulang
+  if (gelap) { tampil("ALAT TIDUR", jam + " HEMAT DAYA"); return; }
   // Baris 1: hari & tanggal + ikon status kecil di pojok. Baris 2 bergiliran: ajakan tempel kartu, jumlah hadir, antrean offline.
   uint8_t ikon = !online ? 1 : !server ? 2 : 0;
   String hadir = hadirHariIni >= 0 && totalHariIni > 0 ? "HADIR " + String(hadirHariIni) + " DARI " + String(totalHariIni) : "";
-  int fase = (dtk / 4) % 3;
+  int fase = (dtk / 4) % (3 + jumlahInfo);
+  if (fase >= 3) {   // 1.4.10: layar info dari Portal (jadwal terdekat / pengumuman), 4 detik lalu bergantian
+    tampil(infoA[fase - 3], infoB[fase - 3]);
+    if (modeAngka == "HADIR") { if (!online && (dtk % 10) >= 8) angkaKata(K_OFF); else angkaHadir(); }
+    else { if (!online && (dtk % 10) >= 8) angkaKata(K_OFF); else angkaJam(dtk % 2 == 0); }
+    return;
+  }
   String baris2 = ">> TEMPEL KARTU";
   if (fase == 1 && hadir.length()) baris2 = hadir;
   else if (fase == 2 && jumlahAntrean > 0) baris2 = "ANTRE " + String(jumlahAntrean) + " ABSEN";
@@ -549,8 +563,10 @@ void aturGelap(unsigned long kini) {
   bool g = siaga || (tidur && (long)(kini - tBangun) > 0 && !web && kodePasang.length() != 6 && wifiNama.length() > 0);
   if (g == gelap) return;
   gelap = g;
-  if (lcd) { if (g) lcd->noBacklight(); else lcd->backlight(); }
-  angka.setBrightness(g ? 0 : 5); layarA = "";
+  // 1.4.10: saat tidur layar LCD dan layar angka benar-benar padam (sebelumnya angka hanya diredupkan sehingga tampak tetap hidup).
+  if (lcd) { if (g) { lcd->noBacklight(); lcd->noDisplay(); } else { lcd->display(); lcd->backlight(); } }
+  if (g) { angka.setBrightness(0, false); angka.clear(); } else angka.setBrightness(5, true);
+  layarA = "";
   setCpuFrequencyMhz(g ? 80 : 160);
   WiFi.setSleep(g);
 }
@@ -659,7 +675,8 @@ void loop() {
     for (byte i = 0; i < rfid.uid.size; i++) { if (rfid.uid.uidByte[i] < 0x10) uid += "0"; uid += String(rfid.uid.uidByte[i], HEX); }
     uid.toUpperCase();
     rfid.PICC_HaltA(); rfid.PCD_StopCrypto1();
-    if (uid != uidTerakhir || kini - tKartu > 4000) { uidTerakhir = uid; tKartu = kini; tBangun = kini + 60000 + lamaPesan; aturGelap(kini); prosesKartu(uid); }
+    // 1.4.10: kartu yang sama diabaikan selama hasilnya masih tampil (kartu dibiarkan menempel / tergeser tidak menimpa layar).
+    if (uid != uidTerakhir || (!tPesan && millis() - tKartu > 4000)) { uidTerakhir = uid; tBangun = kini + 60000 + lamaPesan * 2; aturGelap(kini); prosesKartu(uid); tKartu = millis(); }
   }
   // 1.4.8: tiap layar keterangan tampil selama lamaPesan (Portal › Aturan absen kartu). Kartu baru langsung menggantikan.
   if (tPesan && pesan3.length() && kini - tPesan > lamaPesan) { tampil(pesan3, pesan4); pesan3 = ""; pesan4 = ""; tPesan = kini; }
