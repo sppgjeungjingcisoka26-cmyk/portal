@@ -23,8 +23,9 @@ function daftarBukti150_() {
   B.BUKTI_PERAN = ['', 'SIFOTO & SIPINDAI · peran yang boleh memakai (kosong = semua akun aktif; pisahkan koma, mis. ADMIN,KEPALA,RELAWAN)'];
   B.BUKTI_MERK = ['', 'SIFOTO & SIPINDAI · teks merek pada tanda foto (kosong = nama SPPG, mis. SPPG JEUNGJING)'];
   B.BUKTI_LOGO = ['YA', 'SIFOTO & SIPINDAI · tampilkan logo SPPG pada tanda foto (YA/TIDAK; TIDAK = teks merek saja)'];
-  B.BUKTI_GAYA = ['GELAP', 'SIFOTO · gaya pita tanda foto (GELAP = latar gelap transparan, TERANG = latar putih)'];
-  B.BUKTI_ALAMAT = ['LENGKAP', 'SIFOTO · alamat pada tanda foto (LENGKAP, WILAYAH = desa/kecamatan saja, TIDAK)'];
+  B.BUKTI_GAYA = ['GELAP', 'SIFOTO & SIPINDAI · gaya pita tanda foto SIFOTO (GELAP = latar gelap transparan, TERANG = latar putih)'];
+  B.BUKTI_ALAMAT = ['LENGKAP', 'SIFOTO & SIPINDAI · alamat pada tanda foto SIFOTO (LENGKAP, WILAYAH = desa/kecamatan saja, TIDAK)'];
+  B.BUKTI_SIMPAN_OTOMATIS = ['TIDAK', 'SIFOTO & SIPINDAI · langsung unduh setiap foto ke HP begitu dipotret (YA/TIDAK; bawaan TIDAK = dikumpulkan dulu lalu Bagikan/Simpan semua)'];
   B.BUKTI_KATEGORI = ['Barang masuk,Kendala,Laporan kegiatan,Distribusi,Kebersihan,Dokumen,Lainnya', 'SIFOTO & SIPINDAI · jenis foto/dokumen (pisahkan koma)'];
   B.NAMA_SISTEM = ['kehadiran=SIPRES|Sistem Presensi Relawan;penilaian=SIKERJA|Sistem Penilaian Kinerja Relawan;menu=SIPOGIM|Sistem Perencanaan Gizi & Menu;jadwal=SIJADWAL|Sistem Jadwal & Libur Giliran;upah=SIDANA|Sistem Insentif & Anggaran;orang=SIMSDM|Sistem Manajemen SDM Relawan;penerima=SIPANDU|Sistem Pendataan Penerima Manfaat;dokumen=SIPENDOK|Sistem Penerbitan Dokumen;gudang=SIRAGA|Sistem Persediaan Gudang;informasi=SIPIKA|Sistem Informasi & Pengumuman;sipandai=SIPANDAI|Asisten AI Portal;sifoto=SIFOTO|Foto Bukti Bertanda;sipindai=SIPINDAI|Pemindai Dokumen Bertanda',
     'Nama sistem yang tampil di atas halaman tiap menu (rute=NAMA|keterangan; pisahkan titik koma). Nama menu tetap nama biasa.'];
@@ -78,6 +79,7 @@ function aBukti150(d, ctx) {
       merk: String(nilaiPengaturan_('BUKTI_MERK') || '').trim() || String(pf.nama || 'SPPG').toUpperCase(),
       logo: String(nilaiPengaturan_('BUKTI_LOGO') || 'YA').toUpperCase() !== 'TIDAK' ? (pf.logo_url || '') : '',
       gaya: String(nilaiPengaturan_('BUKTI_GAYA') || 'GELAP').toUpperCase(),
+      simpanOtomatis: String(nilaiPengaturan_('BUKTI_SIMPAN_OTOMATIS') || 'TIDAK').toUpperCase() === 'YA',
       alamat: String(nilaiPengaturan_('BUKTI_ALAMAT') || 'LENGKAP').toUpperCase(),
       kategori: String(nilaiPengaturan_('BUKTI_KATEGORI') || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean),
       sppg: pf.nama || '', saya: { nama: ctx.orang.nama || '', panggilan: ctx.orang.panggilan || '', divisi: divisiOrang150_(ctx) },

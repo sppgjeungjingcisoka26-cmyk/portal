@@ -24,7 +24,7 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '1.50.0';
+var VERSI = '1.50.1';
 var VERSI_RILIS = '2026-12-31';
 var VERSI_SKEMA = 36; // 1.50: tabel FOTO_BUKTI (SIFOTO & SIPINDAI)
 var ZONA_BAWAAN = 'Asia/Jakarta';
