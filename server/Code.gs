@@ -24,9 +24,9 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '1.50.3';
+var VERSI = '1.51.0';
 var VERSI_RILIS = '2026-12-31';
-var VERSI_SKEMA = 36; // 1.50: tabel FOTO_BUKTI (SIFOTO & SIPINDAI)
+var VERSI_SKEMA = 37; // 1.51: TEMPLAT_PERIKSA & LAPORAN_PERIKSA (daftar periksa)
 var ZONA_BAWAAN = 'Asia/Jakarta';
 
 var META = ['sppg_id', 'dibuat_pada', 'dibuat_oleh', 'diubah_pada', 'diubah_oleh', 'dihapus'];
@@ -1559,7 +1559,8 @@ function ringkasSesi_(ctx) {
     relawan: !!ctx.relawan, petugas: petugasAbsen_(ctx), pic: ctx.instansiIds.length > 0, pemasok: pemasok,
     sppg: { nama: p.nama, logo: p.logo_url, warna: p.warna, kabupaten: p.kabupaten, nomor: p.nomor || '' },
     bukti: typeof bolehBukti150_ === 'function' ? bolehBukti150_(ctx) : false,       // 1.50: SIFOTO & SIPINDAI
-    namaSistem: String(nilaiPengaturan_('NAMA_SISTEM') || ''),                          // 1.50: nama sistem di atas halaman
+    namaSistem: (function (v) { return /(^|;)\s*periksa=/.test(v) ? v : v + (v ? ';' : '') + 'periksa=SIPERIKSA|Sistem Daftar Periksa & Patroli'; })(String(nilaiPengaturan_('NAMA_SISTEM') || '')),                          // 1.50: nama sistem di atas halaman
+    periksa: typeof aktifPeriksa151_ === 'function' && aktifPeriksa151_() && (ctx.admin || (typeof bolehBukti150_ === 'function' && bolehBukti150_(ctx))), // 1.51: daftar periksa
     caraAbsen: caraAbsen_(),                                                             // 1.50.3: RFID / QR / Portal aktif?
     versi: VERSI
   };
@@ -2247,6 +2248,7 @@ function aPengaturanSimpan(d, ctx) {
       if (!PENGATURAN_BAWAAN[k]) return;
       var v = String(d.nilai[k]).trim();
       if (/^(KARTU_|RFID_|ABSEN_)/.test(k)) periksaAturKartu_(k, v);
+      if (typeof PILIH_PINDAI150 !== 'undefined' && PILIH_PINDAI150[k] && PILIH_PINDAI150[k].indexOf(v.toUpperCase()) < 0) throw galat_('ISIAN', 'Pilihan tidak dikenal untuk ' + k + '.');
       if (k === 'WA_URL' && v && !/^https:\/\//.test(v)) throw galat_('ISIAN', 'Alamat gerbang WhatsApp harus diawali https://');
       if (k === 'WA_PENGIRIM' && v) { v = normalHp_(v); if (!v) throw galat_('ISIAN', 'Nomor pengirim WhatsApp tidak valid.'); }
       if (k === 'ALAMAT_PORTAL' && v && !/^https:\/\/[^\s]+$/.test(v)) throw galat_('ISIAN', 'Alamat portal harus diawali https://');
@@ -9770,13 +9772,13 @@ function teksDariJawabanAi_(j) {
   return '';
 }
 /** Satu panggilan ke penyedia. Mengembalikan { teks, model } atau melempar galat AI. */
-function panggilAi_(k, sistem, pesan, model, lampiran) {
+function panggilAi_(k, sistem, pesan, model, lampiran, maksToken) {
   var m = model || k.model, r, j, teks = '';
   if (k.penyedia === 'CLAUDE') {
     // 1.43.1: lampiran foto (image) atau PDF (document) dikirim bersama pertanyaan
     var isiC = lampiran ? [{ type: /pdf/.test(lampiran.mime) ? 'document' : 'image', source: { type: 'base64', media_type: lampiran.mime, data: lampiran.data } }, { type: 'text', text: pesan }] : pesan;
     r = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-      headers: { 'x-api-key': k.kunci, 'anthropic-version': '2023-06-01' }, payload: JSON.stringify({ model: m, max_tokens: 1500, system: sistem, messages: [{ role: 'user', content: isiC }] }) });
+      headers: { 'x-api-key': k.kunci, 'anthropic-version': '2023-06-01' }, payload: JSON.stringify({ model: m, max_tokens: maksToken || 1500, system: sistem, messages: [{ role: 'user', content: isiC }] }) });
   } else if (lampiran) {
     // Lampiran Gemini lewat generateContent (inline_data) — format paling luas didukung
     r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
