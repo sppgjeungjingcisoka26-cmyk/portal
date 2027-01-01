@@ -5,6 +5,43 @@
   var STATUS_JADWAL = [['TERJADWAL', 'Terjadwal'], ['LIBUR_GILIRAN', 'Libur giliran'], ['IZIN', 'Izin'], ['SAKIT', 'Sakit'], ['CUTI', 'Cuti'], ['BATAL', 'Batal']];
   function jam(s) { return s ? String(s).slice(11, 16) : ''; }
   function sesi() { return P.S.sesi || {}; }
+  // 1.50.3: cara absen yang dibuka Admin (server lama tanpa caraAbsen → anggap semua dibuka).
+  function cara() { return sesi().caraAbsen || { rfid: true, qr: true, portal: true, pesan: '' }; }
+  var NAMA_CARA = { rfid: ['RFID', 'Tempel kartu di alat absen', 'RFID_AKTIF'], qr: ['QR', 'Petugas memindai QR kartu', 'ABSEN_QR_AKTIF'], portal: ['Portal', 'Absen sendiri lewat aplikasi (lokasi + swafoto)', 'ABSEN_PORTAL_AKTIF'] };
+  function pesanTutup(nama) {
+    var c = cara(), lain = [];
+    if (c.rfid) lain.push('tempel kartu di alat RFID');
+    if (c.qr && nama !== 'qr') lain.push('pindai QR oleh petugas');
+    if (c.portal && nama !== 'portal') lain.push('absen lewat aplikasi');
+    return (nama === 'qr' ? 'Absen pindai QR' : 'Absen lewat aplikasi') + ' sedang ditutup Admin. ' + (lain.length ? 'Silakan ' + lain.join(' atau ') + '.' : 'Hubungi Admin.') + (c.pesan ? ' ' + c.pesan : '');
+  }
+  /** Panel Admin: buka/tutup cara absen dengan satu ketukan (mis. buka QR/Portal saat alat RFID gangguan). */
+  function panelCara(el, ulang) {
+    if (!el || !sesi().admin) return;
+    var c = cara();
+    el.innerHTML = '<div class="kartu cara-absen"><div class="baris antara"><b>Cara absen yang dibuka</b><span class="kecil mute">ketuk untuk buka/tutup</span></div>' +
+      '<div class="ca-daftar">' + ['rfid', 'qr', 'portal'].map(function (k) {
+        return '<button class="ca-tombol' + (c[k] ? ' nyala' : '') + '" data-ca="' + k + '" aria-pressed="' + !!c[k] + '"><b>' + NAMA_CARA[k][0] + '</b><span>' + (c[k] ? 'Dibuka' : 'Ditutup') + '</span><small>' + NAMA_CARA[k][1] + '</small></button>';
+      }).join('') + '</div>' + (!c.rfid && !c.qr && !c.portal ? '<p class="pesan galat kecil">Semua cara absen ditutup — relawan tidak bisa absen.</p>' : '') + '</div>';
+    $$('[data-ca]', el).forEach(function (b) {
+      b.onclick = function () {
+        var k = b.dataset.ca, buka = !cara()[k], nv = {};
+        var sisa = ['rfid', 'qr', 'portal'].filter(function (x) { return x === k ? buka : cara()[x]; });
+        P.konfirmasi((buka ? 'Buka' : 'Tutup') + ' absen ' + NAMA_CARA[k][0] + '?',
+          buka ? NAMA_CARA[k][1] + ' bisa dipakai lagi mulai sekarang.' : (sisa.length ? 'Relawan masih bisa: ' + sisa.map(function (x) { return NAMA_CARA[x][0]; }).join(', ') + '.' : 'Semua cara absen akan tertutup — relawan tidak bisa absen sampai dibuka lagi.'),
+          buka ? 'Buka' : 'Tutup', !buka && !sisa.length).then(function (ya) {
+          if (!ya) return;
+          nv[NAMA_CARA[k][2]] = buka ? 'YA' : 'TIDAK';
+          b.disabled = true;
+          P.api('pengaturanSimpan', { nilai: nv }).then(function () {
+            var s = sesi(); s.caraAbsen = Object.assign({}, cara()); s.caraAbsen[k] = buka;
+            P.toast('Absen ' + NAMA_CARA[k][0] + (buka ? ' dibuka.' : ' ditutup.'));
+            panelCara(el, ulang); if (ulang) ulang();
+          }, function (e) { b.disabled = false; P.toast(e.pesan, true); });
+        });
+      };
+    });
+  }
 
   // ================= JADWAL =================
   var mingguJadwal = null;
@@ -244,9 +281,9 @@
   function kQr(w) {
     w.innerHTML = '<div class="qr-saya kartu"><p class="mute" style="margin:0">Tunjukkan ke petugas absen</p><div id="qr_g" class="qr-kotak"><div class="kerangka" style="height:240px"></div></div>' +
       '<b id="qr_n" style="font-size:18px"></b><div class="batang tipis"><i id="qr_b"></i></div><p class="kecil mute" id="qr_s">Kode berganti otomatis, tangkapan layar tidak berlaku.</p></div>' +
-      '<div class="kartu" style="margin-top:14px"><b>Tidak ada petugas?</b><p class="kecil mute">Absen lewat aplikasi: harus berada di dapur (lokasi HP aktif) dan swafoto.</p><button class="btn penuh" id="qr_hp">' + P.ikon('lokasi') + ' Absen lewat aplikasi</button></div>' +
+      (!cara().qr ? '<p class="pesan info" style="margin-top:14px">' + esc(pesanTutup('qr')) + '</p>' : '') + (cara().portal ? '<div class="kartu" style="margin-top:14px"><b>Tidak ada petugas?</b><p class="kecil mute">Absen lewat aplikasi: harus berada di dapur (lokasi HP aktif) dan swafoto.</p><button class="btn penuh" id="qr_hp">' + P.ikon('lokasi') + ' Absen lewat aplikasi</button></div>' : '') +
       '<div id="qr_jd"></div>';
-    $('#qr_hp').onclick = absenHp;
+    if ($('#qr_hp')) $('#qr_hp').onclick = absenHp;
     function muat() {
       if (!document.body.contains(w) || !$('#qr_g')) return berhentiQr();
       P.api('qrSaya').then(function (r) {
@@ -267,7 +304,8 @@
   }
 
   function kKartuSaya(w) {
-    if (P.vKartuSaya) return P.vKartuSaya(w, sesi().relawan ? absenHp : null, function () {
+    if (P.vKartuSaya) return P.vKartuSaya(w, sesi().relawan && cara().portal ? absenHp : null, function () {
+      if (!cara().qr) { var pq = document.createElement('p'); pq.className = 'pesan info'; pq.textContent = pesanTutup('qr'); w.insertBefore(pq, w.firstChild); }
       if (!sesi().relawan) return;
       P.api('shiftSaya').then(function (sj) {
         var t = A.tglLokal(), j = sj.jadwal.filter(function (x) { return x.tanggal >= t; }).slice(0, 3);
@@ -281,9 +319,9 @@
       w.innerHTML = '<p class="mute kecil" style="text-align:center">Tunjukkan kartu cetak Anda ke petugas absen. Lupa membawa kartu? Tunjukkan kartu di layar ini — QR-nya sama.</p>' +
         '<div class="kartu-tunggal">' + A.kartuHtml(k, r.sppg, 'kq0') + '</div>' +
         '<p class="kecil mute" style="text-align:center">Naikkan kecerahan layar supaya mudah dipindai. Kartu hilang? Minta Admin mengganti kartu; kartu lama otomatis tidak berlaku.</p>' +
-        '<div class="kartu" style="margin-top:14px"><b>Tidak ada petugas?</b><p class="kecil mute">Absen lewat aplikasi: harus berada di dapur (lokasi HP aktif) dan swafoto.</p><button class="btn penuh" id="qr_hp">' + P.ikon('lokasi') + ' Absen lewat aplikasi</button></div><div id="qr_jd"></div>';
+        (!cara().qr ? '<p class="pesan info" style="margin-top:14px">' + esc(pesanTutup('qr')) + '</p>' : '') + (cara().portal ? '<div class="kartu" style="margin-top:14px"><b>Tidak ada petugas?</b><p class="kecil mute">Absen lewat aplikasi: harus berada di dapur (lokasi HP aktif) dan swafoto.</p><button class="btn penuh" id="qr_hp">' + P.ikon('lokasi') + ' Absen lewat aplikasi</button></div>' : '') + '<div id="qr_jd"></div>';
       A.isiQrKartu([k], w);
-      $('#qr_hp').onclick = absenHp;
+      if ($('#qr_hp')) $('#qr_hp').onclick = absenHp;
       P.api('shiftSaya').then(function (sj) {
         var t = A.tglLokal(), j = sj.jadwal.filter(function (x) { return x.tanggal >= t; }).slice(0, 3);
         if ($('#qr_jd')) $('#qr_jd').innerHTML = j.length ? '<div class="kartu" style="margin-top:14px"><b>Shift terdekat</b>' + j.map(function (x) { return '<div class="baris antara kecil" style="margin-top:6px"><span>' + A.namaHari(x.tanggal) + ' ' + jam(x.mulai) + '–' + jam(x.selesai) + '</span>' + A.lencanaHadir(x.status) + '</div>'; }).join('') + '</div>' : '';
@@ -347,6 +385,13 @@
 
   function kPindai(w) {
     var hitung = 0;
+    if (!cara().qr) {
+      w.innerHTML = '<div id="pd_ca"></div><div class="kartu" style="text-align:center;margin-top:12px">' + P.ikon('perisai') + '<h3 style="margin:6px 0">Pindai QR sedang ditutup</h3><p class="mute">' + esc(pesanTutup('qr')) + '</p>' +
+        (antrean().length ? '<p class="pesan info">' + antrean().length + ' pindaian lama menunggu sinyal tetap akan dikirim.</p>' : '') + '</div>';
+      panelCara($('#pd_ca'), function () { kPindai(w); });
+      if (antrean().length) kirimAntrean(function () {});
+      return;
+    }
     w.innerHTML = '<div class="pindai"><div id="pd_kamera" class="kamera"></div><div id="pd_h" class="hasil-pindai"><p class="mute">Arahkan kamera ke QR kartu relawan.</p></div>' +
       '<div class="baris antara" style="margin-top:10px"><div class="baris"><button class="btn" id="pd_ganti">Ganti kamera</button><button class="btn" id="pd_manual">Ketik kode</button><button class="btn" id="pd_suara" aria-pressed="' + (P.simpan.get('pindaiSuara') !== 'tidak') + '">' + (P.simpan.get('pindaiSuara') === 'tidak' ? 'Suara: mati' : 'Suara: nyala') + '</button></div><span class="kecil mute" id="pd_n">0 dipindai</span></div>' +
       '<div id="pd_ant"></div><div id="pd_log" class="daftar" style="margin-top:12px"></div></div>';
@@ -450,7 +495,8 @@
   // ---------- Papan ----------
   function kPapan(w) {
     var t = kPapan.t || A.tglLokal();
-    w.innerHTML = '<div class="baris">' + A.pilihTanggal('kp_t', t) + '<button class="btn" id="kp_r" style="align-self:flex-end">Muat ulang</button></div><div id="kp_h"><div class="kerangka"></div></div>';
+    w.innerHTML = '<div id="kp_ca"></div><div class="baris">' + A.pilihTanggal('kp_t', t) + '<button class="btn" id="kp_r" style="align-self:flex-end">Muat ulang</button></div><div id="kp_h"><div class="kerangka"></div></div>';
+    panelCara($('#kp_ca'));
     $('#kp_t').onchange = function () { kPapan.t = this.value; kPapan(w); };
     $('#kp_r').onclick = function () { kPapan(w); };
     P.api('papanKehadiran', { tanggal: t }).then(function (r) {

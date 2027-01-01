@@ -1541,3 +1541,13 @@ body.kam-buka{overflow:hidden}
 .bk-kotak{display:flex;flex-direction:column;gap:4px;align-items:flex-start;padding:6px;border:1px solid var(--garis);border-radius:12px;background:var(--kartu);text-align:left}
 .bk-kotak img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px}
 .btn.besar{min-height:48px;font-size:16px}
+/* 1.50.3: panel Admin buka/tutup cara absen */
+.cara-absen{margin-bottom:12px}
+.ca-daftar{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.ca-tombol{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:10px;border-radius:12px;border:1.5px solid var(--garis,#d8dce3);background:var(--latar2,#f4f5f7);color:inherit;font:inherit;cursor:pointer}
+.ca-tombol b{font-size:16px}
+.ca-tombol span{font-size:12px;font-weight:700;color:#b42318}
+.ca-tombol small{font-size:11px;opacity:.7;line-height:1.25}
+.ca-tombol.nyala{border-color:#1f9d55;background:rgba(31,157,85,.08)}
+.ca-tombol.nyala span{color:#1f9d55}
+.ca-tombol:disabled{opacity:.5}
