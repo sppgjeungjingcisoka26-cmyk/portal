@@ -1507,3 +1507,37 @@ main[data-sistem]::before{content:attr(data-sistem);display:block;font-size:11.5
 .pi-kanvas canvas{display:block;width:100%;height:auto;border-radius:10px;background:#111;touch-action:none}
 .pi-filter{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 .kolom2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+/* 1.50.1: kamera langsung SIFOTO & SIPINDAI */
+body.kam-buka{overflow:hidden}
+.kam{position:fixed;inset:0;z-index:9999;background:#000;color:#fff;display:flex;flex-direction:column;touch-action:manipulation}
+.kam-layar{position:absolute;inset:0}
+.kam-layar video{width:100%;height:100%;object-fit:contain;background:#000;display:block}
+.kam-layar video.cermin{transform:scaleX(-1)}
+.kam-ov{position:absolute;pointer-events:none}
+.kam-kilat{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.kam-kilat.nyala{animation:kamKilat .28s ease-out}
+@keyframes kamKilat{0%{opacity:.85}100%{opacity:0}}
+.kam-pesan{position:absolute;left:50%;top:calc(env(safe-area-inset-top,0px) + 64px);transform:translateX(-50%);background:rgba(0,0,0,.6);padding:6px 12px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+.kam-atas{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 10px) 12px 18px;background:linear-gradient(rgba(0,0,0,.6),transparent)}
+.kam-judul{flex:1;font-size:15px;letter-spacing:.06em}
+.kam-atas-kanan{display:flex;gap:8px;align-items:center}
+.kam-btn{background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:999px;min-width:40px;height:40px;padding:0 14px;font-weight:700;font-size:14px}
+.kam-oto.nyala{background:#f4b938;color:#111}
+.kam-hitung{min-width:28px;height:28px;border-radius:999px;background:#fff;color:#111;font-weight:800;display:inline-flex;align-items:center;justify-content:center;font-size:13px}
+.kam-bawah{position:absolute;left:0;right:0;bottom:0;padding:14px 12px calc(env(safe-area-inset-bottom,0px) + 14px);background:linear-gradient(transparent,rgba(0,0,0,.7) 30%)}
+.kam-isian{display:flex;gap:8px;margin-bottom:10px}
+.kam-isian select,.kam-isian input{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:10px;height:38px;padding:0 10px;font-size:14px;min-width:0}
+.kam-isian select{flex:0 0 40%}.kam-isian input{flex:1}
+.kam-isian select option{color:#111}
+.kam-strip{display:flex;gap:6px;overflow-x:auto;min-height:0;margin-bottom:10px}
+.kam-mini{flex:0 0 auto;width:44px;height:44px;border-radius:8px;overflow:hidden;border:2px solid rgba(255,255,255,.6);position:relative}
+.kam-mini img{width:100%;height:100%;object-fit:cover}
+.kam-mini.st-proses{border-color:#f4b938}.kam-mini.st-ok{border-color:#22c55e}.kam-mini.st-antre{border-color:#f59e0b}.kam-mini.st-gagal{border-color:#ef4444}
+.kam-tb{display:flex;align-items:center;justify-content:space-between}
+.kam-jepret{width:74px;height:74px;border-radius:50%;border:4px solid #fff;background:transparent;padding:4px}
+.kam-jepret span{display:block;width:100%;height:100%;border-radius:50%;background:#fff}
+.kam-jepret:active span{transform:scale(.9)}
+.bk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin:10px 0}
+.bk-kotak{display:flex;flex-direction:column;gap:4px;align-items:flex-start;padding:6px;border:1px solid var(--garis);border-radius:12px;background:var(--kartu);text-align:left}
+.bk-kotak img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px}
+.btn.besar{min-height:48px;font-size:16px}

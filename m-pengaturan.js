@@ -35,6 +35,7 @@
           d.style.display = cocok ? '' : 'none'; if (q && cocok) d.open = true;
         });
       };
+      try { var qc = sessionStorage.getItem('plCari'); if (qc) { sessionStorage.removeItem('plCari'); $('#pl_cari', w).value = qc; $('#pl_cari', w).oninput(); } } catch (e) {} // 1.50.1: tautan langsung dari halaman lain
       $$('[data-simpan]', w).forEach(function (b) { b.onclick = function () {
         var g = b.dataset.simpan, nilai = {}, n = 0;
         grup[g].forEach(function (x) { var e = $('[data-k="' + x.k + '"]', w); if (e && e.value !== x.nilai) { nilai[x.k] = e.value; n++; } });

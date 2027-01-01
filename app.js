@@ -1,9 +1,12 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '1.50.0';
+  var VERSI = '1.50.1';
   /** Catatan pembaruan (tampil di Pengaturan › Sistem › Tentang sistem). Tambahkan baris baru di atas setiap rilis. */
   var RILIS = [
+    ['1.50.1', '1 Jan 2027', ['SIFOTO kini memakai **kamera langsung**: tanda waktu, alamat, koordinat, jenis, catatan, dan pengambil sudah tampil di layar sebelum memotret (seperti Timemark). Bisa memotret berkali-kali tanpa menunggu; setiap foto langsung diberi kode & QR lalu dikumpulkan untuk Bagikan semua / Simpan semua. Jenis & catatan bisa diganti dari layar kamera.',
+      'SIPINDAI kini memakai **kamera langsung** dengan garis tepi dokumen terdeteksi saat itu juga (kuning → hijau saat stabil) dan **jepret otomatis** ketika dokumen diam ±1 detik; halaman langsung diluruskan dan diberi filter. Deteksi sudut baru (segi empat terluas) lebih presisi: galat ±0,2% diagonal pada uji miring/perspektif. Saat menggeser sudut manual muncul kaca pembesar 4× dan titik digeser relatif (tidak melompat ke bawah jari).',
+      'Tombol **Atur** (Admin) di SIFOTO/SIPINDAI langsung membuka Pengaturan › Semua pengaturan › kelompok SIFOTO & SIPINDAI. Setelan baru: simpan otomatis setiap foto ke HP (BUKTI_SIMPAN_OTOMATIS).']],
     ['1.50.0', '31 Des 2026', ['**SIFOTO — foto bukti bertanda** (mirip Timemark): foto diberi tanda waktu server, hari & tanggal, alamat, koordinat, jenis foto, catatan, nama & divisi pengambil, kode keaslian, dan QR. Foto tidak disimpan di portal: simpan ke galeri atau bagikan langsung ke grup. Merek/logo, gaya pita, alamat, dan jenis foto diatur di Pengaturan.',
       '**SIPINDAI — pemindai dokumen** (mirip CamScanner): foto halaman, sudut terdeteksi otomatis lalu bisa digeser, kemiringan diluruskan, filter Asli / Tingkatkan / Abu-abu / Hitam putih / Hapus tinta warna, gabung banyak halaman jadi satu PDF (A4, F4, atau sesuai gambar) dengan tanda SIPINDAI, kode keaslian, dan QR di kaki setiap halaman.',
       '**Cek keaslian** di website (#/bukti/kode): ketik kode, pindai QR, atau unggah foto/PDF. Hasilnya: asli sama persis, cocok (sudah dikompres WhatsApp), mirip sebagian, atau tidak cocok. Pengambil atau Admin bisa membatalkan kode (tetap tercatat). Tanpa internet foto tetap bisa diambil; kodenya didaftarkan otomatis saat online.',
