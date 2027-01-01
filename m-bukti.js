@@ -607,59 +607,80 @@
     return d.ok ? d.q.map(function (p) { return [p[0] / k, p[1] / k]; }) : sudutCadangan(src);
   }
 
-  /** Deteksi dokumen: ambang Otsu (setelah diratakan) → wilayah terang terbesar → selubung cembung → segi empat terluas di selubung.
-   *  Segi empat terluas tahan terhadap kemiringan/perspektif (beda dengan titik ekstrem). ok = bentuknya memang segi empat. */
+  /** Deteksi dokumen (1.50.2): beberapa calon topeng — "keputihan" min(R,G,B) (kertas putih vs meja kayu/berwarna) dan
+   *  kecerahan biasa — masing-masing diambang Otsu, lalu tiap wilayah terang besar diuji: selubung cembung → segi empat terluas.
+   *  Dipilih calon yang paling berbentuk segi empat, paling sedikit menempel tepi gambar, dan cukup besar. */
   function deteksiDokumen(src) {
-    var w = src.width, h = src.height, n = w * h, d = src.getContext('2d').getImageData(0, 0, w, h).data, g0 = new Float32Array(n), g = new Uint8Array(n), hist = new Array(256).fill(0), i;
-    for (i = 0; i < n; i++) g0[i] = d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114;
-    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) { // rata-rata 3×3 untuk meredam bintik
-      var s = 0, c = 0; for (var dy = -1; dy <= 1; dy++) { var yy = y + dy; if (yy < 0 || yy >= h) continue; for (var dx = -1; dx <= 1; dx++) { var xx = x + dx; if (xx < 0 || xx >= w) continue; s += g0[yy * w + xx]; c++; } }
-      var v = (s / c) | 0; g[y * w + x] = v; hist[v]++;
-    }
-    var tot = 0, sB = 0, wB = 0, maks = 0, amb = 128, t;
-    for (t = 0; t < 256; t++) tot += t * hist[t];
-    for (t = 0; t < 256; t++) { wB += hist[t]; if (!wB) continue; var wF = n - wB; if (!wF) break; sB += t * hist[t]; var mB = sB / wB, mF = (tot - sB) / wF, b = wB * wF * (mB - mF) * (mB - mF); if (b > maks) { maks = b; amb = t; } }
-    var lab = new Int32Array(n), besar = 0, idBesar = 0, id = 0, tumpuk = new Int32Array(n);
-    for (i = 0; i < n; i++) {
-      if (lab[i] || g[i] <= amb) continue;
-      id++; var sp = 0, luas = 0; tumpuk[sp++] = i; lab[i] = id;
-      while (sp) { var p = tumpuk[--sp]; luas++; var px = p % w, py = (p / w) | 0;
-        if (px > 0 && !lab[p - 1] && g[p - 1] > amb) { lab[p - 1] = id; tumpuk[sp++] = p - 1; }
-        if (px < w - 1 && !lab[p + 1] && g[p + 1] > amb) { lab[p + 1] = id; tumpuk[sp++] = p + 1; }
-        if (py > 0 && !lab[p - w] && g[p - w] > amb) { lab[p - w] = id; tumpuk[sp++] = p - w; }
-        if (py < h - 1 && !lab[p + w] && g[p + w] > amb) { lab[p + w] = id; tumpuk[sp++] = p + w; } }
-      if (luas > besar) { besar = luas; idBesar = id; }
-    }
-    var gagal = { ok: false, q: null, skor: 0 };
-    if (besar < n * 0.1 || besar > n * 0.96) return gagal;
-    // titik tepi wilayah → selubung cembung (Andrew monotone chain)
-    var tepi = [];
-    for (y = 0; y < h; y++) { var kiri = -1, kanan = -1; for (x = 0; x < w; x++) if (lab[y * w + x] === idBesar) { if (kiri < 0) kiri = x; kanan = x; } if (kiri >= 0) { tepi.push([kiri, y]); if (kanan !== kiri) tepi.push([kanan + 1, y]); } }
-    tepi.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
-    var silang = function (o, a, b) { return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); };
-    var bawah = [], atas = [];
-    tepi.forEach(function (p) { while (bawah.length >= 2 && silang(bawah[bawah.length - 2], bawah[bawah.length - 1], p) <= 0) bawah.pop(); bawah.push(p); });
-    for (i = tepi.length - 1; i >= 0; i--) { var p2 = tepi[i]; while (atas.length >= 2 && silang(atas[atas.length - 2], atas[atas.length - 1], p2) <= 0) atas.pop(); atas.push(p2); }
-    var hull = bawah.slice(0, -1).concat(atas.slice(0, -1)), m = hull.length;
-    if (m < 4) return gagal;
-    var luasQ = function (a, b, c, e) { return Math.abs((a[0] * b[1] - b[0] * a[1]) + (b[0] * c[1] - c[0] * b[1]) + (c[0] * e[1] - e[0] * c[1]) + (e[0] * a[1] - a[0] * e[1])) / 2; };
-    // mulai dari titik ekstrem, lalu perbaiki tiap sudut sepanjang selubung sampai luas maksimal
-    var ix = [0, 0, 0, 0], f = [function (p) { return -(p[0] + p[1]); }, function (p) { return p[0] - p[1]; }, function (p) { return p[0] + p[1]; }, function (p) { return p[1] - p[0]; }];
-    for (var j = 0; j < 4; j++) { var bb = -Infinity; for (i = 0; i < m; i++) { var fv = f[j](hull[i]); if (fv > bb) { bb = fv; ix[j] = i; } } }
-    var L = luasQ(hull[ix[0]], hull[ix[1]], hull[ix[2]], hull[ix[3]]);
-    for (var ulang = 0; ulang < 30; ulang++) {
-      var baik = false;
-      for (j = 0; j < 4; j++) for (i = 0; i < m; i++) {
-        var coba = ix.slice(); coba[j] = i; if (new Set(coba).size < 4) continue;
-        var l2 = luasQ(hull[coba[0]], hull[coba[1]], hull[coba[2]], hull[coba[3]]);
-        if (l2 > L + 0.5) { var urut = coba.slice().sort(function (a, b) { return a - b; }); var tetap = [0, 1, 2, 3].every(function (z) { return coba[z] === urut[(urut.indexOf(coba[0]) + z) % 4]; }); if (tetap) { ix = coba; L = l2; baik = true; } }
+    var w = src.width, h = src.height, n = w * h, d = src.getContext('2d').getImageData(0, 0, w, h).data, i;
+    var mn0 = new Float32Array(n), lu0 = new Float32Array(n);
+    for (i = 0; i < n; i++) { var r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2]; mn0[i] = Math.min(r, g, b); lu0[i] = r * 0.299 + g * 0.587 + b * 0.114; }
+    function ratakan(a) { // rata-rata 3×3
+      var o = new Uint8Array(n);
+      for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+        var s = 0, c = 0; for (var dy = -1; dy <= 1; dy++) { var yy = y + dy; if (yy < 0 || yy >= h) continue; for (var dx = -1; dx <= 1; dx++) { var xx = x + dx; if (xx < 0 || xx >= w) continue; s += a[yy * w + xx]; c++; } }
+        o[y * w + x] = (s / c) | 0;
       }
-      if (!baik) break;
+      return o;
     }
-    var q = ix.map(function (z) { return hull[z].slice(); });
-    var rasio = L / besar;                      // ≈1 bila wilayahnya memang segi empat
-    var ok = rasio > 0.88 && rasio < 1.08 && L > n * 0.1;
-    return { ok: ok, q: q, skor: rasio };
+    function otsu(g) {
+      var hist = new Array(256).fill(0), t, tot = 0, sB = 0, wB = 0, maks = 0, amb = 128;
+      for (i = 0; i < n; i++) hist[g[i]]++;
+      for (t = 0; t < 256; t++) tot += t * hist[t];
+      for (t = 0; t < 256; t++) { wB += hist[t]; if (!wB) continue; var wF = n - wB; if (!wF) break; sB += t * hist[t]; var mB = sB / wB, mF = (tot - sB) / wF, bb = wB * wF * (mB - mF) * (mB - mF); if (bb > maks) { maks = bb; amb = t; } }
+      return amb;
+    }
+    var silang = function (o, a, b) { return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); };
+    var luasQ = function (a, b, c, e) { return Math.abs((a[0] * b[1] - b[0] * a[1]) + (b[0] * c[1] - c[0] * b[1]) + (c[0] * e[1] - e[0] * c[1]) + (e[0] * a[1] - a[0] * e[1])) / 2; };
+    function segiEmpat(lab, id, luasW) {
+      var tepi = [], sentuh = 0;
+      for (var y = 0; y < h; y++) { var kiri = -1, kanan = -1; for (var x = 0; x < w; x++) if (lab[y * w + x] === id) { if (kiri < 0) kiri = x; kanan = x; }
+        if (kiri >= 0) { tepi.push([kiri, y]); if (kanan !== kiri) tepi.push([kanan + 1, y]); if (kiri <= 1 || kanan >= w - 2 || y <= 1 || y >= h - 2) sentuh++; } }
+      tepi.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+      var bawah = [], atas = [], k;
+      tepi.forEach(function (p) { while (bawah.length >= 2 && silang(bawah[bawah.length - 2], bawah[bawah.length - 1], p) <= 0) bawah.pop(); bawah.push(p); });
+      for (k = tepi.length - 1; k >= 0; k--) { var p2 = tepi[k]; while (atas.length >= 2 && silang(atas[atas.length - 2], atas[atas.length - 1], p2) <= 0) atas.pop(); atas.push(p2); }
+      var hull = bawah.slice(0, -1).concat(atas.slice(0, -1)), m = hull.length;
+      if (m < 4) return null;
+      var ix = [0, 0, 0, 0], f = [function (p) { return -(p[0] + p[1]); }, function (p) { return p[0] - p[1]; }, function (p) { return p[0] + p[1]; }, function (p) { return p[1] - p[0]; }];
+      for (var j = 0; j < 4; j++) { var bb = -Infinity; for (k = 0; k < m; k++) { var fv = f[j](hull[k]); if (fv > bb) { bb = fv; ix[j] = k; } } }
+      var L = luasQ(hull[ix[0]], hull[ix[1]], hull[ix[2]], hull[ix[3]]);
+      for (var ulang = 0; ulang < 30; ulang++) {
+        var baik = false;
+        for (j = 0; j < 4; j++) for (k = 0; k < m; k++) {
+          var coba = ix.slice(); coba[j] = k; if (new Set(coba).size < 4) continue;
+          var l2 = luasQ(hull[coba[0]], hull[coba[1]], hull[coba[2]], hull[coba[3]]);
+          if (l2 > L + 0.5) { var urut = coba.slice().sort(function (a, b) { return a - b; }), mulai = urut.indexOf(coba[0]);
+            if ([0, 1, 2, 3].every(function (z) { return coba[z] === urut[(mulai + z) % 4]; })) { ix = coba; L = l2; baik = true; } }
+        }
+        if (!baik) break;
+      }
+      return { q: ix.map(function (z) { return hull[z].slice(); }), L: L, rasio: L / luasW, sentuh: sentuh / h };
+    }
+    var calon = [];
+    [ratakan(mn0), ratakan(lu0)].forEach(function (g, ke) {
+      var amb = otsu(g), lab = new Int32Array(n), tumpuk = new Int32Array(n), id = 0, luas = [];
+      for (i = 0; i < n; i++) {
+        if (lab[i] || g[i] <= amb) continue;
+        id++; var sp = 0, l = 0; tumpuk[sp++] = i; lab[i] = id;
+        while (sp) { var p = tumpuk[--sp]; l++; var px = p % w, py = (p / w) | 0;
+          if (px > 0 && !lab[p - 1] && g[p - 1] > amb) { lab[p - 1] = id; tumpuk[sp++] = p - 1; }
+          if (px < w - 1 && !lab[p + 1] && g[p + 1] > amb) { lab[p + 1] = id; tumpuk[sp++] = p + 1; }
+          if (py > 0 && !lab[p - w] && g[p - w] > amb) { lab[p - w] = id; tumpuk[sp++] = p - w; }
+          if (py < h - 1 && !lab[p + w] && g[p + w] > amb) { lab[p + w] = id; tumpuk[sp++] = p + w; } }
+        luas.push([id, l]);
+      }
+      luas.sort(function (a, b) { return b[1] - a[1]; }).slice(0, 3).forEach(function (z) {
+        if (z[1] < n * 0.08 || z[1] > n * 0.96) return;
+        var s = segiEmpat(lab, z[0], z[1]); if (!s) return;
+        // nilai: bentuk segi empat (rasio≈1), tidak menempel tepi gambar, cukup besar; topeng "keputihan" sedikit diutamakan
+        s.nilai = (1 - Math.min(1, Math.abs(1 - s.rasio) * 5)) - s.sentuh * 0.8 + Math.min(0.3, z[1] / n) + (ke === 0 ? 0.05 : 0);
+        s.luas = z[1]; calon.push(s);
+      });
+    });
+    if (!calon.length) return { ok: false, q: null, skor: 0 };
+    calon.sort(function (a, b) { return b.nilai - a.nilai; });
+    var t = calon[0];
+    return { ok: t.rasio > 0.88 && t.rasio < 1.1 && t.L > n * 0.08 && t.sentuh < 0.5, q: t.q, skor: t.rasio, sentuh: t.sentuh };
   }
   /** Homografi: titik tujuan (persegi) → titik asal (segi empat). */
   function homografi(dst, src) {

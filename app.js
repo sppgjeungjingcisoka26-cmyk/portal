@@ -1,9 +1,10 @@
 /* Portal SPPG — tampilan (satu halaman). Semua isi datang dari server; tidak ada nama SPPG di sini. */
 (function () {
   'use strict';
-  var VERSI = '1.50.1';
+  var VERSI = '1.50.2';
   /** Catatan pembaruan (tampil di Pengaturan › Sistem › Tentang sistem). Tambahkan baris baru di atas setiap rilis. */
   var RILIS = [
+    ['1.50.2', '1 Jan 2027', ['SIPINDAI: deteksi tepi dokumen lebih tepat di meja kayu/berwarna dan bila ada kertas lain di sekitarnya — portal kini menilai "keputihan" kertas (bukan hanya terang-gelap), menguji beberapa calon wilayah, dan memilih yang paling berbentuk lembar kertas serta tidak menempel tepi gambar.']],
     ['1.50.1', '1 Jan 2027', ['SIFOTO kini memakai **kamera langsung**: tanda waktu, alamat, koordinat, jenis, catatan, dan pengambil sudah tampil di layar sebelum memotret (seperti Timemark). Bisa memotret berkali-kali tanpa menunggu; setiap foto langsung diberi kode & QR lalu dikumpulkan untuk Bagikan semua / Simpan semua. Jenis & catatan bisa diganti dari layar kamera.',
       'SIPINDAI kini memakai **kamera langsung** dengan garis tepi dokumen terdeteksi saat itu juga (kuning → hijau saat stabil) dan **jepret otomatis** ketika dokumen diam ±1 detik; halaman langsung diluruskan dan diberi filter. Deteksi sudut baru (segi empat terluas) lebih presisi: galat ±0,2% diagonal pada uji miring/perspektif. Saat menggeser sudut manual muncul kaca pembesar 4× dan titik digeser relatif (tidak melompat ke bawah jari).',
       'Tombol **Atur** (Admin) di SIFOTO/SIPINDAI langsung membuka Pengaturan › Semua pengaturan › kelompok SIFOTO & SIPINDAI. Setelan baru: simpan otomatis setiap foto ke HP (BUKTI_SIMPAN_OTOMATIS).']],
