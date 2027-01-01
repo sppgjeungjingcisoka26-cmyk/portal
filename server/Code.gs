@@ -24,7 +24,7 @@
 // 1. VERSI DAN SKEMA DATA
 // =====================================================================
 
-var VERSI = '1.50.2';
+var VERSI = '1.50.3';
 var VERSI_RILIS = '2026-12-31';
 var VERSI_SKEMA = 36; // 1.50: tabel FOTO_BUKTI (SIFOTO & SIPINDAI)
 var ZONA_BAWAAN = 'Asia/Jakarta';
@@ -1560,6 +1560,7 @@ function ringkasSesi_(ctx) {
     sppg: { nama: p.nama, logo: p.logo_url, warna: p.warna, kabupaten: p.kabupaten, nomor: p.nomor || '' },
     bukti: typeof bolehBukti150_ === 'function' ? bolehBukti150_(ctx) : false,       // 1.50: SIFOTO & SIPINDAI
     namaSistem: String(nilaiPengaturan_('NAMA_SISTEM') || ''),                          // 1.50: nama sistem di atas halaman
+    caraAbsen: caraAbsen_(),                                                             // 1.50.3: RFID / QR / Portal aktif?
     versi: VERSI
   };
 }
@@ -4658,10 +4659,26 @@ function catatAbsen_(orangId, cara, bukti, ctx) {
     pesan: (jenis === 'MASUK' ? 'Masuk' : 'Pulang') + ' tercatat ' + kini.slice(11) + (jenis === 'MASUK' && tel > tol ? ' (terlambat ' + tel + ' menit)' : '') + (jenis === 'MASUK' ? '. Jadwal pulang ' + j.selesai.slice(11, 16) : '') + '. Shift ' + j.mulai.slice(11) + '–' + j.selesai.slice(11) + (j.tanggal !== kini.slice(0, 10) ? ', tercatat untuk ' + tglPanjang_(j.tanggal) : '') + '.' };
 }
 
+/** 1.50.3: cara absen yang sedang dibuka Admin. RFID memakai RFID_AKTIF (bawaan TIDAK); QR & Portal bawaan YA. */
+function caraAbsen_() {
+  return { rfid: nilaiPengaturan_('RFID_AKTIF') === 'YA', qr: nilaiPengaturan_('ABSEN_QR_AKTIF') !== 'TIDAK',
+    portal: nilaiPengaturan_('ABSEN_PORTAL_AKTIF') !== 'TIDAK', pesan: String(nilaiPengaturan_('ABSEN_TUTUP_PESAN') || '').trim() };
+}
+/** Pesan penolakan bila cara absen ditutup, sekaligus menyebut cara yang masih dibuka. */
+function absenDitutup_(nama) {
+  var c = caraAbsen_(), lain = [];
+  if (c.rfid) lain.push('tempel kartu di alat RFID');
+  if (c.qr && nama !== 'QR') lain.push('pindai QR oleh petugas');
+  if (c.portal && nama !== 'PORTAL') lain.push('absen lewat aplikasi');
+  return galat_('ABSEN_DITUTUP', (nama === 'QR' ? 'Absen pindai QR' : 'Absen lewat aplikasi') + ' sedang ditutup Admin. ' +
+    (lain.length ? 'Silakan ' + lain.join(' atau ') + '.' : 'Hubungi Admin.') + (c.pesan ? ' ' + c.pesan : ''));
+}
+
 /** Absen lewat aplikasi relawan (cadangan): wajib lokasi dalam radius dapur dan swafoto. */
 function aAbsen(d, ctx) {
   var orangId = ctx.akun.orang_id;
   if (!ctx.relawan) throw galat_('AKSES', 'Absen hanya untuk relawan.');
+  if (!caraAbsen_().portal) throw absenDitutup_('PORTAL');
   return denganKunci_(function () {
     var akun = cari_('AKUN', ctx.akun.id);
     if (d.perangkat) {
@@ -4685,6 +4702,8 @@ function aAbsen(d, ctx) {
 /** Petugas memindai QR relawan (QR aplikasi yang berganti, atau kartu cetak). */
 function aAbsenPindai(d, ctx) {
   if (!petugasAbsen_(ctx)) throw galat_('AKSES', 'Layar pindai hanya untuk petugas absen (keamanan) atau Admin.');
+  // 1.50.3: pindaian tertunda (diambil saat QR masih dibuka, terkirim belakangan) tetap diterima.
+  if (!d.waktu && !caraAbsen_().qr) throw absenDitutup_('QR');
   var q = orangDariQr_(d.kode);
   var izin = ctx.peran.some(function (p) { return p.kode === 'PETUGAS_ABSEN'; }) ? null : cakupanOrang_(ctx, 'KEHADIRAN');
   if (izin && izin.indexOf(q.orangId) < 0) throw galat_('AKSES', namaOrang_(q.orangId) + ' bukan anggota divisi Anda.');
@@ -8529,6 +8548,10 @@ function ingatkanLegal_() {
   B.KARTU_TEMPLAT = ['', 'Kartu petugas · daftar template desain (JSON, diatur dari editor kartu; kosong = disusun dari pengaturan lama)'];
   B.KARTU_TEMPLAT_AKTIF = ['', 'Kartu petugas · template bawaan yang dipakai saat cetak'];
   B.RFID_AKTIF = ['TIDAK', 'Absen dengan kartu RFID di alat absen (YA/TIDAK)'];
+  // 1.50.3: cara absen lain bisa ditutup/dibuka Admin (mis. dibuka hanya saat alat RFID gangguan).
+  B.ABSEN_QR_AKTIF = ['YA', 'Cara absen · Pindai QR oleh petugas absen (kartu cetak / kartu di layar HP) (YA/TIDAK)'];
+  B.ABSEN_PORTAL_AKTIF = ['YA', 'Cara absen · Absen sendiri lewat aplikasi portal: lokasi di dapur + swafoto (YA/TIDAK)'];
+  B.ABSEN_TUTUP_PESAN = ['', 'Cara absen · Pesan tambahan saat cara absen ditutup (mis. "Alat RFID sudah normal, pakai kartu.")'];
   B.ABSEN_JEDA_GANDA_MENIT = ['5', 'Tempel/pindai ulang dalam sekian menit dianggap sama (semua cara absen)'];
   B.ABSEN_BATAS_MASUK_JAM = ['2', 'Absen masuk diterima sampai sekian jam setelah jam mulai jadwal (dicatat Terlambat); lewat dari itu ditolak'];
   B.ABSEN_PULANG_MIN_JAM = ['5', 'Absen pulang baru diterima sekian jam setelah jam MULAI JADWAL (bukan jam absen masuk). Sebelumnya tempelan hanya menampilkan "Sedang bekerja" dan jam pulang jadwal'];
@@ -8573,7 +8596,7 @@ function ingatkanLegal_() {
 var KARTU_SELESAI = { DIGANTI: 1, DITARIK: 1, KEDALUWARSA: 1 };
 var PILIH_KARTU = {
   KARTU_GAYA: ['BERSIH', 'PENUH', 'PITA'], KARTU_STAF: ['YA', 'TIDAK'], KARTU_METODE: ['RFID_QR', 'QR', 'RFID', 'PORTAL', 'SEMUA'],
-  KARTU_CETAK_TATA: ['PER_KARTU', 'A4_8', 'KUSTOM'], KARTU_CETAK_TANDA: ['YA', 'TIDAK'], RFID_AKTIF: ['YA', 'TIDAK'], RFID_LAYAR_ANGKA: ['JAM', 'HADIR'], RFID_BUZZER: ['TINGGI', 'RENDAH']
+  KARTU_CETAK_TATA: ['PER_KARTU', 'A4_8', 'KUSTOM'], KARTU_CETAK_TANDA: ['YA', 'TIDAK'], RFID_AKTIF: ['YA', 'TIDAK'], ABSEN_QR_AKTIF: ['YA', 'TIDAK'], ABSEN_PORTAL_AKTIF: ['YA', 'TIDAK'], RFID_LAYAR_ANGKA: ['JAM', 'HADIR'], RFID_BUZZER: ['TINGGI', 'RENDAH']
 };
 
 /** Memeriksa isian Pengaturan kartu/RFID sebelum disimpan. */
